@@ -13,7 +13,8 @@ export class NodeRunner {
 
     public async run(
         node: RuntimeGraphNode,
-        resolvedConfig: Record<string, any>
+        resolvedConfig: Record<string, any>,
+        signal?: AbortSignal
     ) {
         const startTime = performance.now();
         const policy = normalizeExecutionPolicy(node.config as BaseNodeConfig);
@@ -35,6 +36,7 @@ export class NodeRunner {
         let attempts = 0;
 
         for (let i = 0; i < policy.retryAttempts; i++) {
+            if (signal?.aborted) throw signal.reason ?? new Error('Execution cancelled');
             attempts++;
 
             try {
@@ -43,7 +45,8 @@ export class NodeRunner {
                         executor({
                             nodeType: node.type as NodeType,
                             config: resolvedConfig as BaseNodeConfig,
-                            input: resolvedConfig
+                            input: resolvedConfig,
+                            signal
                         }),
                     policy.timeoutMs
                 );
@@ -55,6 +58,7 @@ export class NodeRunner {
                 };
 
             } catch (err: any) {
+                if (signal?.aborted) throw signal.reason ?? err;
                 lastError = err;
 
                 logger.debug("Execution error", err);
