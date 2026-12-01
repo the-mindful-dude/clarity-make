@@ -153,6 +153,7 @@ const mocks = vi.hoisted(() => ({
     debug: vi.fn(),
     error: vi.fn(),
     createWorkspace: vi.fn(),
+    createWorkflow: vi.fn(),
     getWorkspacesByUser: vi.fn(),
     getWorkflowsByUser: vi.fn(),
     moveWorkflowToWorkspace: vi.fn(),
@@ -178,8 +179,14 @@ vi.mock("@neuron/shared", () => ({
     },
 }));
 
+vi.mock("@/engine/execution", () => ({ executeWorkflow: vi.fn() }));
+vi.mock("../src/application/index.js", () => ({
+    InternalExecutionService: class {},
+}));
+
 vi.mock("@neuron/db", () => ({
     createWorkspace: mocks.createWorkspace,
+    createWorkflow: mocks.createWorkflow,
     getWorkspacesByUser: mocks.getWorkspacesByUser,
     getWorkflowsByUser: mocks.getWorkflowsByUser,
     moveWorkflowToWorkspace: mocks.moveWorkflowToWorkspace,
@@ -197,6 +204,7 @@ vi.mock("@neuron/db", () => ({
 }));
 
 import { createWorkspaceController } from "../src/controllers/workspace.controller";
+import { createWorkflowController } from "../src/controllers/workflow.controllers";
 
 function makeResponse() {
     return {
@@ -212,6 +220,43 @@ function makeResponse() {
         },
     };
 }
+
+describe("workflow creation ownership", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it("ignores a caller-supplied userId and uses the authenticated identity", async () => {
+        const workflow = { id: "workflow-1", userId: "authenticated-user" };
+        mocks.createWorkflow.mockResolvedValueOnce(workflow);
+        const response = makeResponse();
+
+        await createWorkflowController({
+            user: { id: "authenticated-user" },
+            body: { name: "  Example  ", userId: "attacker-controlled-user" },
+        } as any, response as any);
+
+        expect(mocks.createWorkflow).toHaveBeenCalledWith({
+            name: "Example",
+            userId: "authenticated-user",
+        });
+        expect(response.statusCode).toBe(201);
+        expect(response.body).toEqual(workflow);
+    });
+
+    it("rejects missing or blank workflow names before persistence", async () => {
+        const response = makeResponse();
+
+        await createWorkflowController({
+            user: { id: "authenticated-user" },
+            body: { name: "   " },
+        } as any, response as any);
+
+        expect(mocks.createWorkflow).not.toHaveBeenCalled();
+        expect(response.statusCode).toBe(400);
+        expect(response.body).toEqual({ error: "Name is required" });
+    });
+});
 
 describe("workspace controller runtime logging", () => {
     beforeEach(() => {
