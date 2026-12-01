@@ -15,6 +15,13 @@ export function delay(ms: number, signal?: AbortSignal): Promise<void> {
     });
 }
 
+export class ExecutionTimeoutError extends Error {
+    constructor() {
+        super("Execution timeout");
+        this.name = "ExecutionTimeoutError";
+    }
+}
+
 /**
  * Runs one executor attempt with a child signal linked to its workflow signal.
  *
@@ -74,7 +81,7 @@ export async function runWithTimeout<T>(
         if (outcome.kind === "success") return outcome.value;
 
         const abortReason = outcome.kind === "timeout"
-            ? new Error("Execution timeout")
+            ? new ExecutionTimeoutError()
             : outcome.error;
         controller.abort(abortReason);
 
