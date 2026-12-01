@@ -44,17 +44,16 @@ export async function runWithTimeout<T>(
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let removeParentListener = () => {};
-    let resolveInterruption!: (reason: {kind: "timeout"} | {kind: "aborted"; error: unknown}) => void;
+    let resolveInterruption!: (reason: {kind: "timeout"; error: ExecutionTimeoutError} | {kind: "aborted"; error: unknown}) => void;
 
-    const interruption = new Promise<{kind: "timeout"} | {kind: "aborted"; error: unknown}>(resolve => {
+    const interruption = new Promise<{kind: "timeout"; error: ExecutionTimeoutError} | {kind: "aborted"; error: unknown}>(resolve => {
         resolveInterruption = resolve;
     });
 
     const onParentAbort = () => {
-        resolveInterruption({
-            kind: "aborted",
-            error: parentSignal?.reason ?? new Error("Execution cancelled")
-        });
+        const error = parentSignal?.reason ?? new Error("Execution cancelled");
+        if (!controller.signal.aborted) controller.abort(error);
+        resolveInterruption({kind: "aborted", error});
     };
 
     if (parentSignal) {
@@ -65,7 +64,11 @@ export async function runWithTimeout<T>(
     }
 
     if (timeoutMs !== undefined) {
-        timer = setTimeout(() => resolveInterruption({kind: "timeout"}), timeoutMs);
+        timer = setTimeout(() => {
+            const error = new ExecutionTimeoutError();
+            if (!controller.signal.aborted) controller.abort(error);
+            resolveInterruption({kind: "timeout", error});
+        }, timeoutMs);
     }
 
     const execution = Promise.resolve().then(() => {
@@ -80,10 +83,8 @@ export async function runWithTimeout<T>(
 
         if (outcome.kind === "success") return outcome.value;
 
-        const abortReason = outcome.kind === "timeout"
-            ? new ExecutionTimeoutError()
-            : outcome.error;
-        controller.abort(abortReason);
+        const abortReason = outcome.error;
+        if (!controller.signal.aborted) controller.abort(abortReason);
 
         // Do not let a late side effect overlap retries or compensation.
         await execution.then(() => undefined, () => undefined);
