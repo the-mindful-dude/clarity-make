@@ -339,17 +339,14 @@ export class Runtime {
                     execution.nodesContext,
                     {variables: execution.globalVariables, vault: this.vault}
                 );
-                const compensationConfig = {
-                    ...resolvedConfig,
-                    compensationContext: {
-                        originalNodeId: completed.nodeId,
-                        originalOutput: completed.output,
-                        failure
-                    }
+                const compensationContext = {
+                    originalNodeId: completed.nodeId,
+                    originalOutput: completed.output,
+                    failure
                 };
                 this.eventDispatcher?.dispatch({type: "node.started", nodeId: compensationNode.id});
                 const runner = new NodeRunner();
-                const result = await runner.run(compensationNode, compensationConfig);
+                const result = await runner.run(compensationNode, resolvedConfig, undefined, compensationContext);
                 if (result.signal !== "success") {
                     throw new Error(result.result.error?.message || ("Compensation failed: " + compensationNode.id));
                 }
