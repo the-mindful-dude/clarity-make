@@ -124,3 +124,93 @@ describe("Runtime with injected ports", () => {
         expect(result.response).toBeNull();
     });
 });
+
+
+describe("Runtime failure recovery paths", () => {
+    beforeEach(() => {
+        for (const key of Object.keys(fakes.executors)) delete fakes.executors[key];
+    });
+
+    it("runs the configured fallback node even when continueOnError is false", async () => {
+        fakes.executors["Trigger.Manual"] = async () => {
+            throw new Error("primary operation failed");
+        };
+        fakes.executors["Utility.Output"] = async () => ({
+            success: true,
+            output: {recovered: true}
+        });
+
+        const runtime = new Runtime({
+            workflowId: "wf-fallback",
+            userId: "u-1",
+            executionId: "ex-fallback",
+            graph: {
+                nodes: [
+                    {
+                        id: "primary",
+                        type: "Trigger.Manual",
+                        config: {
+                            executionConfig: {
+                                timeout: {enabled: true, durationMs: 1000},
+                                errorHandling: {
+                                    continueOnError: false,
+                                    fallbackNodeId: "fallback"
+                                }
+                            }
+                        }
+                    },
+                    {id: "fallback", type: "Utility.Output", config: config()}
+                ],
+                edges: []
+            },
+            variables: {getForWorkflow: async () => ({})}
+        });
+
+        const result = await runtime.execute();
+
+        expect(fakes.executors["Utility.Output"]).toBeDefined();
+        expect(result.nodesContext.fallback).toEqual({recovered: true});
+    });
+
+    it("routes retry-exhausted failures through the matching error edge", async () => {
+        fakes.executors["Trigger.Manual"] = async () => {
+            throw new Error("primary operation failed");
+        };
+        fakes.executors["Utility.Output"] = async () => ({
+            success: true,
+            output: {recovered: "edge"}
+        });
+
+        const runtime = new Runtime({
+            workflowId: "wf-error-edge",
+            userId: "u-1",
+            executionId: "ex-error-edge",
+            graph: {
+                nodes: [
+                    {
+                        id: "primary",
+                        type: "Trigger.Manual",
+                        config: config({executionConfig: {
+                            timeout: {enabled: true, durationMs: 1000},
+                            errorHandling: {continueOnError: false}
+                        }})
+                    },
+                    {id: "fallback", type: "Utility.Output", config: config()}
+                ],
+                edges: [
+                    {
+                        id: "error-route",
+                        source: "primary",
+                        target: "fallback",
+                        sourceHandle: "retry_exhausted"
+                    }
+                ]
+            },
+            variables: {getForWorkflow: async () => ({})}
+        });
+
+        const result = await runtime.execute();
+
+        expect(result.nodesContext.fallback).toEqual({recovered: "edge"});
+    });
+});
