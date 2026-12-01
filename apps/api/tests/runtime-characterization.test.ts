@@ -348,7 +348,7 @@ describe("Runtime saga cancellation", () => {
         const started = new Promise<void>(resolve => { markStarted = resolve; });
         const compensationCalls: string[] = [];
         fakes.executors["Trigger.Manual"] = async () => ({success: true, output: {created: "resource"}});
-        fakes.executors["Utility.Debug"] = async ({signal}: any) => new Promise((_, reject) => {
+        fakes.executors["Utility.Debug"] = async ({signal}: any) => new Promise<{success: boolean; output: any}>((_, reject) => {
             markStarted();
             signal.addEventListener("abort", () => reject(signal.reason), {once: true});
         });
