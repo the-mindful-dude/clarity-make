@@ -74,6 +74,16 @@ describe("runWithTimeout", () => {
         expect(observedReason).toEqual(new Error("workflow cancelled"));
     });
 
+    it("does not start an attempt when the parent aborts before executor dispatch", async () => {
+        const parent = new AbortController();
+        const operation = vi.fn(async () => "must not run");
+        const result = runWithTimeout(operation, undefined, parent.signal);
+        parent.abort(new Error("cancelled before dispatch"));
+
+        await expect(result).rejects.toThrow("cancelled before dispatch");
+        expect(operation).not.toHaveBeenCalled();
+    });
+
     it("rejects immediately when the parent signal is already aborted", async () => {
         const parent = new AbortController();
         parent.abort(new Error("already cancelled"));
