@@ -27,7 +27,13 @@ export async function getWorkspacesByUser(userId: string) {
 
 export async function updateWorkspace(params: { id: string; userId: string; data: any }) {
     const [updated] = await db.update(workspaces)
-        .set({ ...params.data, updatedAt: new Date() })
+        .set({
+            ...(typeof params.data?.name === "string" ? { name: params.data.name } : {}),
+            ...(typeof params.data?.description === "string" || params.data?.description === null
+                ? { description: params.data.description }
+                : {}),
+            updatedAt: new Date(),
+        })
         .where(and(eq(workspaces.id, params.id), eq(workspaces.userId, params.userId)))
         .returning();
     return updated;
