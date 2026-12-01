@@ -40,6 +40,7 @@ export const nodeConfigSchema = z.object({
         errorHandling: z.object({
             continueOnError: z.boolean(),
             fallbackNodeId: z.string().optional(),
+            compensationNodeId: z.string().min(1).optional(),
         }),
         async: z.object({
             enabled: z.boolean(),
