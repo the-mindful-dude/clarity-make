@@ -5,6 +5,7 @@ export interface NodeExecutorContext {
     nodeType: NodeType;
     config: BaseNodeConfig;
     input: any;
+    signal?: AbortSignal;
 }
 
 export type NodeExecutor = (
