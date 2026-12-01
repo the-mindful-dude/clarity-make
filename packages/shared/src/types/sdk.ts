@@ -1,11 +1,18 @@
 import {BaseNode, BaseNodeConfig, NodeCategory, NodeType, WorkflowNode} from "./nodes.js";
 import {NodeConfigSchema} from "../config-schema";
 
+export interface NodeCompensationContext {
+    originalNodeId: string;
+    originalOutput: any;
+    failure: {message: string; name?: string} | null;
+}
+
 export interface NodeExecutorContext {
     nodeType: NodeType;
     config: BaseNodeConfig;
     input: any;
     signal?: AbortSignal;
+    compensationContext?: NodeCompensationContext;
 }
 
 export type NodeExecutor = (
