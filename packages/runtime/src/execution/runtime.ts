@@ -82,7 +82,7 @@ export class Execution {
         for (const node of graph) {
             this.nodeMap[node.id] = node;
             const compensationNodeId = (node.config as BaseNodeConfig)?.executionConfig?.compensationNodeId;
-            if (compensationNodeId) this.compensationNodeIds.add(compensationNodeId);
+            if (compensationNodeId !== undefined) this.compensationNodeIds.add(compensationNodeId);
             this.incoming[node.id] = [];
             this.outgoing[node.id] = [];
 
@@ -93,7 +93,7 @@ export class Execution {
 
         for (const node of graph) {
             const compensationNodeId = (node.config as BaseNodeConfig)?.executionConfig?.compensationNodeId;
-            if (!compensationNodeId) continue;
+            if (compensationNodeId === undefined) continue;
             const compensationNode = this.nodeMap[compensationNodeId];
             if (!compensationNode || compensationNodeId === node.id) {
                 throw new Error("Invalid compensationNodeId '" + compensationNodeId + "' on node '" + node.id + "'");
