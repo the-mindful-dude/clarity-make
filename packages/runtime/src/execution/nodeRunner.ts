@@ -1,6 +1,6 @@
 import { nodeExecutors } from "@neuron/nodes/server";
 import {BaseNodeConfig, logger, NodeCompensationContext, NodeExecutor, NodeType} from "@neuron/shared";
-import { createExecutionResult, normalizeExecutionPolicy, delay, runWithTimeout } from "../utils";
+import { createExecutionResult, normalizeExecutionPolicy, delay, runWithTimeout, ExecutionTimeoutError } from "../utils";
 import { ExecutionSignal } from "@neuron/shared";
 import type { RuntimeGraphNode } from "../types";
 
@@ -62,7 +62,7 @@ export class NodeRunner {
                 lastError = err;
                 logger.debug("Execution error", err);
 
-                if (err instanceof Error && err.message === "Execution timeout") {
+                if (err instanceof ExecutionTimeoutError) {
                     return {
                         result: createExecutionResult("timeout", null, startTime, {
                             message: err.message,
