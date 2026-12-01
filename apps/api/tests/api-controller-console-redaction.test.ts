@@ -132,6 +132,9 @@ describe("API controller logging redaction (SC-07.1)", () => {
         expect(source).toContain("const body = req.body");
         expect(source).not.toMatch(/createWorkflow\(req\.body\)/);
         expect(source).toContain('typeof body.name !== "string"');
+        expect(source).toContain('typeof body.description !== "string"');
+        expect(source).toContain('typeof body.workspaceId !== "string"');
+        expect(source).not.toContain("...body");
     });
 
     it("inserts each replacement workflow graph only once", () => {
@@ -149,6 +152,10 @@ describe("API controller logging redaction (SC-07.1)", () => {
         expect(workspaceRepository).toContain("where: eq(workflows.userId, userId)");
         expect(workspaceRepository).not.toContain("...params.data");
         expect(workspaceRepository).toContain('typeof params.data?.name === "string"');
+        expect(workspaceRepository).not.toMatch(/set\\(\\{\\s*\.\.\.params\.data/);
+        const workflowController = read("../src/controllers/workflow.controllers.ts");
+        expect(workflowController).not.toContain("res.status(error.statusCode)");
+        expect(workflowController).toContain('error.message === "Workflow not found or unauthorized"');
     });
 
     it("orders vault secrets by the vault table creation timestamp", () => {
