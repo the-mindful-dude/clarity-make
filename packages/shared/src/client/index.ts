@@ -39,8 +39,6 @@ export const schemaVersion = "1.0.0";
  * @returns The inferred typed payload if valid
  * @throws {z.ZodError} If the payload does not conform to the schema
  */
-import { z } from "zod";
-
 /**
  * Parses an unknown payload with the caller-selected versioned schema.
  *
