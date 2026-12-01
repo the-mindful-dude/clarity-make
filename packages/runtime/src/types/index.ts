@@ -44,6 +44,7 @@ export interface ExecuteWorkflowType {
     vault?: IVaultResolver;
     variables?: WorkflowVariableSource;
     events?: WorkflowEventSink;
+    signal?: AbortSignal;
 }
 
 export type NodeExecutionResult =
