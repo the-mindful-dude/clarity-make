@@ -28,6 +28,7 @@ export const graphNodeSchema = z.object({
                 enabled: z.boolean(),
                 durationMs: z.number().int().positive(),
             }),
+            compensationNodeId: z.string().min(1).optional(),
             errorHandling: z.object({
                 continueOnError: z.boolean(),
                 fallbackNodeId: z.string().optional(),
