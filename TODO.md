@@ -719,3 +719,12 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 The previous `runWithTimeout` raced a timer against executor work and returned immediately when the timer won. The underlying executor could therefore continue mutating external state while the runtime retried or began saga compensation. RT-02.1 now gives each attempt a child `AbortSignal` linked to workflow cancellation, aborts it on timeout/cancellation, waits for executor settlement before returning, and makes retry backoff abortable. Focused helper and NodeRunner tests cover timeout signaling, parent cancellation, late/non-cooperative settlement, and cancellation during backoff.
 
 **Safety boundary:** an executor that ignores `AbortSignal` and never settles cannot be forcibly terminated by JavaScript. In that case the workflow intentionally remains pending and compensation does not start. Validation remains pending until repository checks are run in an environment with the project dependencies.
+
+
+## Tenant ownership and persistence corrective tranche (T-316)
+
+A focused review of workflow/workspace persistence found that the API trusted a client-supplied workflow owner, workspace updates spread arbitrary request fields into the database update, and workflow assignment/creation did not verify workspace ownership. The repository now derives workflow ownership from the authenticated identity, allowlists workflow/workspace mutation fields, verifies workspace ownership in the same transaction as workflow creation/assignment, and filters nested workspace workflow results by owner. The graph replacement path also contained two consecutive inserts of the same node set; it now performs one insert per graph table. Vault listing now orders by the vault table's own creation timestamp. Raw database repository console logging was removed, and add-node failure handling no longer calls Express with an undefined status code.
+
+**Regression coverage added:** session-derived workflow ownership, blank-name rejection, one graph insert per table, workspace ownership checks, workspace update field allowlisting, and vault ordering.
+
+**Validation status:** source-level and controller regression tests were added, but no test, typecheck, lint, database integration, or build result is claimed until executed in a project environment. Existing database rows that may already reference another user's workspace require a separate data audit; read filtering now prevents those relationships from being exposed through the workspace listing.
