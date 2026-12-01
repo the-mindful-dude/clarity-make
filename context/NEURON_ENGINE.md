@@ -446,7 +446,7 @@ Neuron Engine enables developers and organizations to orchestrate distributed sy
 
 Side-effecting nodes may declare `executionConfig.compensationNodeId` to reference a compensation handler node in the same workflow graph. The handler is excluded from normal graph traversal and runs only when the workflow enters fatal failure handling or is cancelled.
 
-After a node succeeds, the runtime records its compensation handler and output. On failure or cancellation, registered handlers run sequentially in reverse successful-completion order. Each handler receives a `compensationContext` object containing:
+After a node succeeds, the runtime records its compensation handler and output. On failure or cancellation, registered handlers run sequentially in reverse successful-completion order. Each handler receives a `compensationContext` object on its `NodeExecutorContext` containing:
 
 - `originalNodeId`: ID of the successful node being compensated
 - `originalOutput`: output captured from that node
