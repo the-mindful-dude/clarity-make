@@ -158,7 +158,6 @@ export class Runtime {
         execution.running.add(nodeId);
         let releaseNodeSlot: (() => void) | undefined;
         try {
-            await this.events?.emit({ type: "node.started", nodeId });
             const resolvedConfig = await resolveConfig(
                 node.config,
                 execution.nodesContext,
@@ -171,6 +170,7 @@ export class Runtime {
             logger.debug("Runtime", "Workflow resolved configs", resolvedConfig);
 
             releaseNodeSlot = await execution.acquireNodeSlot(this.signal);
+            await this.events?.emit({ type: "node.started", nodeId });
             const runner = new NodeRunner();
             const { result, signal } = await runner.run(node, resolvedConfig, this.signal);
             releaseNodeSlot();
