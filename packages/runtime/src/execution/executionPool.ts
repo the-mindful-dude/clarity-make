@@ -120,6 +120,18 @@ export class ExecutionPool {
                 })
                 .then(value => {
                     if (job.timedOut) return;
+                    if (job.controller.signal.aborted) {
+                        const reason = job.controller.signal.reason ?? new Error("Execution cancelled");
+                        job.status = "cancelled";
+                        job.reject(reason);
+                        this.recordDeadLetter({
+                            executionId: job.executionId,
+                            status: "cancelled",
+                            error: this.errorMessage(reason),
+                            timestamp: new Date().toISOString()
+                        });
+                        return;
+                    }
                     job.status = "success";
                     job.resolve(value);
                 })
