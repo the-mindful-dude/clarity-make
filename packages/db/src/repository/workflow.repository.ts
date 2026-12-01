@@ -8,12 +8,27 @@ import {
     WorkflowVersion
 } from "../types";
 import {and, desc, eq} from "drizzle-orm";
-import {workflowEdges, workflowNodes, workflows, workflowVersions} from "../schemas";
+import {workflowEdges, workflowNodes, workflows, workflowVersions, workspaces} from "../schemas";
 import {convertEdgeToDBSchema, convertNodeToDBSchema} from "@neuron/shared";
 
 export async function createWorkflow(data: NewWorkflow): Promise<Workflow> {
-    const [workflow] = await db.insert(workflows).values(data as any).returning();
-    return workflow as Workflow;
+    return db.transaction(async (tx) => {
+        if (data.workspaceId) {
+            const workspace = await tx.query.workspaces.findFirst({
+                where: and(
+                    eq(workspaces.id, data.workspaceId),
+                    eq(workspaces.userId, data.userId),
+                ),
+            });
+
+            if (!workspace) {
+                throw new Error("Workspace not found or unauthorized");
+            }
+        }
+
+        const [workflow] = await tx.insert(workflows).values(data as any).returning();
+        return workflow as Workflow;
+    });
 }
 
 export async function getWorkflowById(workflowId: string, userId: string): Promise<Workflow | null> {
