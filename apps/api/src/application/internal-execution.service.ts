@@ -1,5 +1,5 @@
 import {logger} from "@neuron/shared";
-import {ExecutionPool} from "@neuron/runtime";
+import {sharedExecutionPool, type ExecutionPool} from "@neuron/runtime";
 import {HttpExecutionProjector} from "./projectors/http-execution.projector.js";
 import type {ExecuteWorkflowFn} from "./deployed-execution.service.js";
 
@@ -22,7 +22,7 @@ export interface InternalExecutionCommand {
 export class InternalExecutionService {
     constructor(
         private readonly deps: InternalExecutionDeps,
-        private readonly pool: ExecutionPool = new ExecutionPool()
+        private readonly pool: ExecutionPool = sharedExecutionPool
     ) {}
 
     async start(command: InternalExecutionCommand) {
@@ -69,12 +69,22 @@ export class InternalExecutionService {
             });
         } catch (err: any) {
             if (err?.name === "ExecutionPoolFullError") {
+                await this.deps.updateExecutionStatus({
+                    executionId: execution.id,
+                    status: "failed",
+                    userId: command.userId,
+                    result: "Execution pool is full",
+                }, command.workflowId);
                 return {ok: false as const, reason: "execution_pool_full" as const};
             }
             throw err;
         }
 
         return {ok: true as const, executionId: execution.id};
+    }
+
+    cancel(executionId: string, reason?: string): boolean {
+        return this.pool.cancel(executionId, reason);
     }
 
     projectAccepted(res: any, workflowId: string) {
