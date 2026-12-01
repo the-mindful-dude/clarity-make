@@ -224,12 +224,16 @@ describe("Runtime saga compensation", () => {
     });
 
     it("compensates successful side effects in reverse completion order with original outputs", async () => {
-        const calls: string[] = [];
+        const calls: Array<{nodeId: string; output: any; failure: any}> = [];
         fakes.executors["Trigger.Manual"] = async () => ({success: true, output: {created: "resource-a"}});
         fakes.executors["Utility.Transform"] = async () => ({success: true, output: {created: "resource-b"}});
         fakes.executors["Utility.Debug"] = async () => { throw new Error("downstream failed"); };
         fakes.executors["Utility.Output"] = async ({compensationContext}: any) => {
-            calls.push(compensationContext.originalNodeId);
+            calls.push({
+                nodeId: compensationContext.originalNodeId,
+                output: compensationContext.originalOutput,
+                failure: compensationContext.failure
+            });
             return {success: true, output: {compensated: true}};
         };
 
@@ -276,7 +280,18 @@ describe("Runtime saga compensation", () => {
 
         await runtime.execute();
 
-        expect(calls).toEqual(["create-b", "create-a"]);
+        expect(calls).toEqual([
+            {
+                nodeId: "create-b",
+                output: {created: "resource-b"},
+                failure: {message: "downstream failed", name: "NodeExecutionError"}
+            },
+            {
+                nodeId: "create-a",
+                output: {created: "resource-a"},
+                failure: {message: "downstream failed", name: "NodeExecutionError"}
+            }
+        ]);
     });
 
     it("does not let a compensation failure stop earlier compensations", async () => {
