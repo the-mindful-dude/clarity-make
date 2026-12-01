@@ -38,6 +38,16 @@ describe("NodeRunner cancellation and timeout", () => {
         expect(observedSignal?.reason).toEqual(new Error("Execution timeout"));
     });
 
+    it("does not classify an executor-thrown timeout message as a deadline expiry", async () => {
+        fakes.executors["Trigger.Manual"] = async () => { throw new Error("Execution timeout"); };
+        const result = await new NodeRunner().run(
+            node({executionConfig: {timeout: {enabled: false}}}),
+            {}
+        );
+        expect(result.signal).toBe("retry_exhausted");
+        expect(result.result.error?.code).toBe("RETRY_EXHAUSTED");
+    });
+
     it("propagates workflow cancellation into the active executor and waits for settlement", async () => {
         const parent = new AbortController();
         let observedSignal: AbortSignal | undefined;
