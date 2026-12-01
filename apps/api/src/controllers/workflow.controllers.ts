@@ -25,8 +25,20 @@ export const createWorkflowController = async (req: AuthRequest, res: Response) 
             });
         }
 
-        const workflow = await createWorkflow(req.body);
-        res.status(201).json(workflow);
+        const body = req.body;
+        if (!body || typeof body !== "object" || Array.isArray(body)
+            || typeof body.name !== "string" || body.name.trim().length === 0) {
+            return res.status(400).json({ error: "Name is required" });
+        }
+
+        // Ownership is derived exclusively from the authenticated session.
+        // Never trust a userId supplied in the request body.
+        const workflow = await createWorkflow({
+            ...body,
+            name: body.name.trim(),
+            userId: user.id,
+        });
+        return res.status(201).json(workflow);
     } catch (error) {
         res.status(500).json({ message: (error as Error).message });
     }
