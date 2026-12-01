@@ -217,5 +217,3 @@ export class ExecutionPool {
     }
 }
 
-/** Shared process-level supervisor; services must not create per-request pools. */
-export const sharedExecutionPool = new ExecutionPool();
