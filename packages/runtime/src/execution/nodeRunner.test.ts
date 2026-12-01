@@ -41,8 +41,11 @@ describe("NodeRunner cancellation and timeout", () => {
     it("propagates workflow cancellation into the active executor and waits for settlement", async () => {
         const parent = new AbortController();
         let observedSignal: AbortSignal | undefined;
+        let markStarted!: () => void;
+        const started = new Promise<void>(resolve => { markStarted = resolve; });
         fakes.executors["Trigger.Manual"] = async ({signal}: any) => new Promise((_, reject) => {
             observedSignal = signal;
+            markStarted();
             signal.addEventListener("abort", () => reject(signal.reason), {once: true});
         });
 
@@ -51,7 +54,7 @@ describe("NodeRunner cancellation and timeout", () => {
             {},
             parent.signal
         );
-        await Promise.resolve();
+        await started;
         parent.abort(new Error("workflow cancelled"));
 
         await expect(execution).rejects.toThrow("workflow cancelled");
@@ -60,7 +63,12 @@ describe("NodeRunner cancellation and timeout", () => {
 
     it("does not start another retry after cancellation during retry backoff", async () => {
         const parent = new AbortController();
-        const executor = vi.fn(async () => { throw new Error("transient failure"); });
+        let markStarted!: () => void;
+        const started = new Promise<void>(resolve => { markStarted = resolve; });
+        const executor = vi.fn(async () => {
+            markStarted();
+            throw new Error("transient failure");
+        });
         fakes.executors["Trigger.Manual"] = executor;
 
         const execution = new NodeRunner().run(
@@ -71,7 +79,7 @@ describe("NodeRunner cancellation and timeout", () => {
             {},
             parent.signal
         );
-        await Promise.resolve();
+        await started;
         await Promise.resolve();
         parent.abort(new Error("cancelled during backoff"));
 
