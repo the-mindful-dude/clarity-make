@@ -61,7 +61,10 @@ export async function runWithTimeout<T>(
         timer = setTimeout(() => resolveInterruption({kind: "timeout"}), timeoutMs);
     }
 
-    const execution = Promise.resolve().then(() => fn(controller.signal));
+    const execution = Promise.resolve().then(() => {
+        if (controller.signal.aborted) throw controller.signal.reason ?? new Error("Execution cancelled");
+        return fn(controller.signal);
+    });
     try {
         const outcome = await Promise.race([
             execution.then(value => ({kind: "success" as const, value})),
