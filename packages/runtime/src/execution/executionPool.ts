@@ -1,0 +1,168 @@
+export type ExecutionPoolStatus = "pending" | "running" | "success" | "failed" | "cancelled";
+
+export interface ExecutionPoolDeadLetter {
+    executionId: string;
+    status: "failed" | "cancelled";
+    error: string;
+    timestamp: string;
+}
+
+export interface ExecutionPoolOptions {
+    maxConcurrentExecutions?: number;
+    maxQueuedExecutions?: number;
+    maxDeadLetters?: number;
+}
+
+export interface ExecutionHandle<T> {
+    readonly executionId: string;
+    status(): ExecutionPoolStatus;
+    cancel(reason?: string): boolean;
+    result(): Promise<T>;
+}
+
+interface Job<T> {
+    executionId: string;
+    task: (signal: AbortSignal) => Promise<T>;
+    controller: AbortController;
+    status: ExecutionPoolStatus;
+    resolve(value: T): void;
+    reject(reason: unknown): void;
+}
+
+/**
+ * In-process supervisor for background workflow work.
+ *
+ * Both active work and queued work are bounded. Tasks must honor the supplied
+ * AbortSignal for cooperative cancellation; a task that ignores it continues
+ * to occupy its concurrency slot until it settles.
+ */
+export class ExecutionPool {
+    private readonly maxConcurrent: number;
+    private readonly maxQueued: number;
+    private readonly maxDeadLetters: number;
+    private readonly queue: Job<unknown>[] = [];
+    private readonly jobs = new Map<string, Job<unknown>>();
+    private readonly deadLetters: ExecutionPoolDeadLetter[] = [];
+    private active = 0;
+
+    constructor(options: ExecutionPoolOptions = {}) {
+        this.maxConcurrent = this.positiveInteger(options.maxConcurrentExecutions, 4);
+        this.maxQueued = this.nonNegativeInteger(options.maxQueuedExecutions, 100);
+        this.maxDeadLetters = this.nonNegativeInteger(options.maxDeadLetters, 100);
+    }
+
+    submit<T>(executionId: string, task: (signal: AbortSignal) => Promise<T>): ExecutionHandle<T> {
+        if (!executionId.trim()) throw new Error("executionId is required");
+        if (this.jobs.has(executionId)) throw new Error(`Execution already submitted: ${executionId}`);
+        if (this.active + this.queue.length >= this.maxConcurrent + this.maxQueued) {
+            const error = new Error("Execution pool is full");
+            error.name = "ExecutionPoolFullError";
+            throw error;
+        }
+
+        let resolve!: (value: T) => void;
+        let reject!: (reason: unknown) => void;
+        const result = new Promise<T>((res, rej) => {
+            resolve = res;
+            reject = rej;
+        });
+        // The handle owns this promise; attach a rejection observer so accepted
+        // fire-and-forget submissions do not create process-level rejections.
+        void result.catch(() => undefined);
+
+        const job: Job<T> = {
+            executionId,
+            task,
+            controller: new AbortController(),
+            status: "pending",
+            resolve,
+            reject
+        };
+        this.jobs.set(executionId, job as Job<unknown>);
+        this.queue.push(job as Job<unknown>);
+        this.pump();
+
+        return {
+            executionId,
+            status: () => job.status,
+            result: () => result,
+            cancel: (reason = "Execution cancelled") => this.cancel(job, reason)
+        };
+    }
+
+    getDeadLetters(): readonly ExecutionPoolDeadLetter[] {
+        return this.deadLetters.slice();
+    }
+
+    private pump(): void {
+        while (this.active < this.maxConcurrent && this.queue.length > 0) {
+            const job = this.queue.shift()!;
+            if (job.status !== "pending") continue;
+            this.active++;
+            job.status = "running";
+
+            Promise.resolve()
+                .then(() => job.task(job.controller.signal))
+                .then(value => {
+                    job.status = "success";
+                    job.resolve(value);
+                })
+                .catch(error => {
+                    const cancelled = job.controller.signal.aborted;
+                    job.status = cancelled ? "cancelled" : "failed";
+                    job.reject(error);
+                    this.recordDeadLetter({
+                        executionId: job.executionId,
+                        status: cancelled ? "cancelled" : "failed",
+                        error: this.errorMessage(error),
+                        timestamp: new Date().toISOString()
+                    });
+                })
+                .finally(() => {
+                    this.jobs.delete(job.executionId);
+                    this.active--;
+                    this.pump();
+                });
+        }
+    }
+
+    private cancel(job: Job<unknown>, reason: string): boolean {
+        if (job.status === "success" || job.status === "failed" || job.status === "cancelled") {
+            return false;
+        }
+        job.controller.abort(reason);
+        if (job.status === "pending") {
+            const index = this.queue.indexOf(job);
+            if (index >= 0) this.queue.splice(index, 1);
+            job.status = "cancelled";
+            job.reject(new Error(reason));
+            this.jobs.delete(job.executionId);
+            this.recordDeadLetter({
+                executionId: job.executionId,
+                status: "cancelled",
+                error: reason,
+                timestamp: new Date().toISOString()
+            });
+            this.pump();
+        }
+        return true;
+    }
+
+    private recordDeadLetter(entry: ExecutionPoolDeadLetter): void {
+        if (this.maxDeadLetters === 0) return;
+        this.deadLetters.push(entry);
+        if (this.deadLetters.length > this.maxDeadLetters) this.deadLetters.shift();
+    }
+
+    private errorMessage(error: unknown): string {
+        return error instanceof Error ? error.message : String(error);
+    }
+
+    private positiveInteger(value: number | undefined, fallback: number): number {
+        return Number.isSafeInteger(value) && value! > 0 ? value! : fallback;
+    }
+
+    private nonNegativeInteger(value: number | undefined, fallback: number): number {
+        return Number.isSafeInteger(value) && value! >= 0 ? value! : fallback;
+    }
+}
