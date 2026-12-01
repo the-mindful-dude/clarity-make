@@ -7,7 +7,7 @@ describe("Logic.Delay registry mapping", () => {
         expect(nodeExecutors["Logic.Delay"]).toBe(delayNodeExecutor);
     });
 
-    it("Logic.Delay is not the conditionNodeExecutor", () => {
+    it("Logic.Delay is not the conditionNodeExecutor", async () => {
         const { conditionNodeExecutor } = await import("@neuron/node-condition/server");
         expect(nodeExecutors["Logic.Delay"]).not.toBe(conditionNodeExecutor);
     });
