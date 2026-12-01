@@ -39,6 +39,17 @@ describe("runWithTimeout", () => {
         expect(settled).toBe(true);
     });
 
+    it("keeps timeout authoritative when the executor resolves on abort", async () => {
+        vi.useFakeTimers();
+        const operation = vi.fn((signal?: AbortSignal) => new Promise<string>(resolve => {
+            signal?.addEventListener("abort", () => resolve("late success"), {once: true});
+        }));
+        const result = runWithTimeout(operation, 10);
+        await vi.advanceTimersByTimeAsync(10);
+        await expect(result).rejects.toThrow("Execution timeout");
+        expect(operation).toHaveBeenCalledTimes(1);
+    });
+
     it("does not reject on timeout until a non-cooperative executor settles", async () => {
         vi.useFakeTimers();
         let finish!: () => void;
