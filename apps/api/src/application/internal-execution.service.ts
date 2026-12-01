@@ -66,6 +66,8 @@ export class InternalExecutionService {
                     }, command.workflowId);
                     throw err;
                 }
+            }, {
+                deadlineMs: this.executionDeadlineMs()
             });
         } catch (err: any) {
             if (err?.name === "ExecutionPoolFullError") {
@@ -81,6 +83,11 @@ export class InternalExecutionService {
         }
 
         return {ok: true as const, executionId: execution.id};
+    }
+
+    private executionDeadlineMs(): number {
+        const configured = Number(process.env.WORKFLOW_EXECUTION_TIMEOUT_MS ?? 300_000);
+        return Number.isSafeInteger(configured) && configured > 0 ? configured : 300_000;
     }
 
     cancel(executionId: string, reason?: string): boolean {
