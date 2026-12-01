@@ -5,7 +5,7 @@ import {
     logger,
     NodeType
 } from "@neuron/shared";
-import type {IVaultResolver, WorkflowEventSink, WorkflowVariableSource} from "@neuron/shared";
+import type {IVaultResolver, WorkflowVariableSource} from "@neuron/shared";
 import {NodeRunner} from "./nodeRunner";
 import {WorkflowEventDispatcher} from "./eventDispatcher";
 import {resolveConfig} from "../utils";
