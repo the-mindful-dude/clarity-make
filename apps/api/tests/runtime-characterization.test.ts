@@ -407,3 +407,70 @@ describe("Runtime saga cancellation", () => {
         expect(compensationCalls).toEqual(["create"]);
     });
 });
+
+
+describe("Runtime timeout compensation safety", () => {
+    beforeEach(() => {
+        for (const key of Object.keys(fakes.executors)) delete fakes.executors[key];
+    });
+
+    it("waits for a timed-out node to finish cleanup before starting saga compensation", async () => {
+        let cleanupComplete = false;
+        let compensationStarted = false;
+        fakes.executors["Trigger.Manual"] = async () => ({
+            success: true,
+            output: {resourceId: "resource-1"}
+        });
+        fakes.executors["Utility.Debug"] = async ({signal}: any) => new Promise((_, reject) => {
+            signal.addEventListener("abort", () => {
+                // Model an executor that needs time to release its external resource.
+                setTimeout(() => {
+                    cleanupComplete = true;
+                    reject(signal.reason);
+                }, 15);
+            }, {once: true});
+        });
+        fakes.executors["Utility.Output"] = async ({compensationContext}: any) => {
+            compensationStarted = true;
+            expect(cleanupComplete).toBe(true);
+            expect(compensationContext.originalNodeId).toBe("create");
+            return {success: true, output: {compensated: true}};
+        };
+
+        const runtime = new Runtime({
+            workflowId: "wf-timeout-saga",
+            userId: "u-1",
+            executionId: "ex-timeout-saga",
+            graph: {
+                nodes: [
+                    {
+                        id: "create",
+                        type: "Trigger.Manual",
+                        config: {executionConfig: {
+                            timeout: {enabled: true, durationMs: 1_000},
+                            compensationNodeId: "undo"
+                        }}
+                    },
+                    {
+                        id: "timed-operation",
+                        type: "Utility.Debug",
+                        config: {executionConfig: {
+                            timeout: {enabled: true, durationMs: 5},
+                            errorHandling: {continueOnError: false}
+                        }}
+                    },
+                    {id: "undo", type: "Utility.Output", config: config()}
+                ],
+                edges: [
+                    {id: "create-operation", source: "create", target: "timed-operation", sourceHandle: "success"}
+                ]
+            },
+            variables: {getForWorkflow: async () => ({})}
+        });
+
+        await runtime.execute();
+
+        expect(cleanupComplete).toBe(true);
+        expect(compensationStarted).toBe(true);
+    });
+});
