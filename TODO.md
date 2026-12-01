@@ -712,4 +712,10 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - Do not edit source, tests, config, manifests, or governance files as part of T-208; this lease is `TODO.md` only.
 - Do not reformat unrelated documentation or duplicate the ledger's task state; link task IDs and evidence instead.
 - Re-read this file after every material decision so priorities, dependencies, and sign-offs remain accurate.
-\n\n## Runtime timeout and cancellation safety (RT-02.1)\n\nThe previous `runWithTimeout` raced a timer against executor work and returned immediately when the timer won. The underlying executor could therefore continue mutating external state while the runtime retried or began saga compensation. RT-02.1 now gives each attempt a child `AbortSignal` linked to workflow cancellation, aborts it on timeout/cancellation, waits for executor settlement before returning, and makes retry backoff abortable. Focused helper and NodeRunner tests cover timeout signaling, parent cancellation, late/non-cooperative settlement, and cancellation during backoff.\n\n**Safety boundary:** an executor that ignores `AbortSignal` and never settles cannot be forcibly terminated by JavaScript. In that case the workflow intentionally remains pending and compensation does not start. Validation remains pending until repository checks are run in an environment with the project dependencies.\n
+
+
+## Runtime timeout and cancellation safety (RT-02.1)
+
+The previous `runWithTimeout` raced a timer against executor work and returned immediately when the timer won. The underlying executor could therefore continue mutating external state while the runtime retried or began saga compensation. RT-02.1 now gives each attempt a child `AbortSignal` linked to workflow cancellation, aborts it on timeout/cancellation, waits for executor settlement before returning, and makes retry backoff abortable. Focused helper and NodeRunner tests cover timeout signaling, parent cancellation, late/non-cooperative settlement, and cancellation during backoff.
+
+**Safety boundary:** an executor that ignores `AbortSignal` and never settles cannot be forcibly terminated by JavaScript. In that case the workflow intentionally remains pending and compensation does not start. Validation remains pending until repository checks are run in an environment with the project dependencies.
