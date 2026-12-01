@@ -90,6 +90,18 @@ export class Execution {
             }
         }
 
+        for (const node of graph) {
+            const compensationNodeId = (node.config as BaseNodeConfig)?.executionConfig?.compensationNodeId;
+            if (!compensationNodeId) continue;
+            const compensationNode = this.nodeMap[compensationNodeId];
+            if (!compensationNode || compensationNodeId === node.id) {
+                throw new Error("Invalid compensationNodeId '" + compensationNodeId + "' on node '" + node.id + "'");
+            }
+            if ((compensationNode.config as BaseNodeConfig)?.executionConfig?.compensationNodeId) {
+                throw new Error("Compensation nodes cannot declare nested compensation actions: " + compensationNodeId);
+            }
+        }
+
         for (const edge of edges) {
             if (!this.nodeMap[edge.source] || !this.nodeMap[edge.target]) continue;
             this.incoming[edge.target].push(edge.source);
