@@ -152,7 +152,6 @@ describe("API controller logging redaction (SC-07.1)", () => {
         expect(workspaceRepository).toContain("where: eq(workflows.userId, userId)");
         expect(workspaceRepository).not.toContain("...params.data");
         expect(workspaceRepository).toContain('typeof params.data?.name === "string"');
-        expect(workspaceRepository).not.toMatch(/set\\(\\{\\s*\.\.\.params\.data/);
         const workflowController = read("../src/controllers/workflow.controllers.ts");
         expect(workflowController).not.toContain("res.status(error.statusCode)");
         expect(workflowController).toContain('error.message === "Workflow not found or unauthorized"');
