@@ -7,6 +7,7 @@ import {
 } from "@neuron/shared";
 import type {IVaultResolver, WorkflowEventSink, WorkflowVariableSource} from "@neuron/shared";
 import {NodeRunner} from "./nodeRunner";
+import {WorkflowEventDispatcher} from "./eventDispatcher";
 import {resolveConfig} from "../utils";
 import type {ExecuteWorkflowType, RuntimeGraphEdge, RuntimeGraphNode} from "../types";
 import {getEdgeTargets} from "../utils/branching";
@@ -100,7 +101,7 @@ export class Runtime {
 
     private readonly vault?: IVaultResolver;
     private readonly variables?: WorkflowVariableSource;
-    private readonly events?: WorkflowEventSink;
+    private readonly eventDispatcher?: WorkflowEventDispatcher;
     private readonly signal?: AbortSignal;
 
     constructor(params: ExecuteWorkflowType) {
@@ -111,7 +112,7 @@ export class Runtime {
         this.edges = params.graph.edges;
         this.vault = params.vault;
         this.variables = params.variables;
-        this.events = params.events;
+        this.eventDispatcher = params.events ? new WorkflowEventDispatcher(params.events) : undefined;
         this.signal = params.signal;
     }
 
@@ -170,7 +171,7 @@ export class Runtime {
             logger.debug("Runtime", "Workflow resolved configs", resolvedConfig);
 
             releaseNodeSlot = await execution.acquireNodeSlot(this.signal);
-            await this.events?.emit({ type: "node.started", nodeId });
+            this.eventDispatcher?.dispatch({ type: "node.started", nodeId });
             const runner = new NodeRunner();
             const { result, signal } = await runner.run(node, resolvedConfig, this.signal);
             releaseNodeSlot();
@@ -190,7 +191,7 @@ export class Runtime {
 
             if (signal !== "success") {
                 execution.failed.add(nodeId);
-                await this.events?.emit({
+                this.eventDispatcher?.dispatch({
                     type: "node.failed",
                     nodeId,
                     error: result.error?.message
@@ -215,7 +216,7 @@ export class Runtime {
             execution.executed.add(nodeId);
 
             if (signal === "success") {
-                await this.events?.emit({ type: "node.succeeded", nodeId, output });
+                this.eventDispatcher?.dispatch({ type: "node.succeeded", nodeId, output });
             }
 
             // Allow Error/Timeout routes to trigger even if continueOnError is false
@@ -233,7 +234,7 @@ export class Runtime {
             });
 
             execution.failed.add(nodeId);
-            await this.events?.emit({
+            this.eventDispatcher?.dispatch({
                 type: "node.failed",
                 nodeId,
                 error: e.message
