@@ -204,7 +204,6 @@ export class Runtime {
             const { result, signal } = await runner.run(node, resolvedConfig, this.signal);
             releaseNodeSlot();
             releaseNodeSlot = undefined;
-            if (this.signal?.aborted) throw this.signal.reason ?? new Error('Execution cancelled');
 
             const output = result.data;
             const policy = node.config as BaseNodeConfig;
@@ -259,6 +258,9 @@ export class Runtime {
             if (signal === "success") {
                 this.eventDispatcher?.dispatch({ type: "node.succeeded", nodeId, output });
             }
+
+            // Preserve a completed side effect in the compensation ledger before honoring cancellation.
+            if (this.signal?.aborted) throw this.signal.reason ?? new Error('Execution cancelled');
 
             // Allow Error/Timeout routes to trigger even if continueOnError is false
             await this.triggerNext(nodeId, output, signal, execution);
