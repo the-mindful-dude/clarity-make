@@ -125,6 +125,26 @@ describe("API controller logging redaction (SC-07.1)", () => {
             expect(workspace).toContain(literal);
         }
     });
+    
+    it("derives workflow ownership from the authenticated session", () => {
+        const source = read("../src/controllers/workflow.controllers.ts");
+        expect(source).toContain("userId: user.id");
+        expect(source).toContain("const body = req.body");
+        expect(source).not.toMatch(/createWorkflow\\(req\\.body\\)/);
+        expect(source).toContain('typeof body.name !== "string"');
+    });
+
+    it("inserts each replacement workflow graph only once", () => {
+        const source = read("../../packages/db/src/repository/workflow.repository.ts");
+        expect(source.match(/tx\\.insert\\(workflowNodes\\)/g)).toHaveLength(1);
+        expect(source.match(/tx\\.insert\\(workflowEdges\\)/g)).toHaveLength(1);
+    });
+
+    it("orders vault secrets by the vault table creation timestamp", () => {
+        const source = read("../../packages/db/src/repository/vault.repository.ts");
+        expect(source).toContain("desc(vaultSecrets.createdAt)");
+        expect(source).not.toContain("workspaces.createdAt");
+    });
 });
 
 const mocks = vi.hoisted(() => ({
