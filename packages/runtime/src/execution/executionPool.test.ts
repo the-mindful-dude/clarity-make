@@ -48,6 +48,7 @@ describe("ExecutionPool", () => {
     it("propagates cancellation to running work and records failures", async () => {
         const pool = new ExecutionPool({ maxConcurrentExecutions: 1 });
         const handle = pool.submit("cancel-me", signal => new Promise<never>((_, reject) => {
+            if (signal.aborted) return reject(new Error("aborted"));
             signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
         }));
         expect(handle.cancel()).toBe(true);
