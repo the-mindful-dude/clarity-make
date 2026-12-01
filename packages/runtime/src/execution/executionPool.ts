@@ -156,7 +156,7 @@ export class ExecutionPool {
         }
     }
 
-    private cancelJob(job: Job<unknown>, reason: string): boolean {
+    private cancelJob<T>(job: Job<T>, reason: string): boolean {
         if (["success", "failed", "timeout", "cancelled"].includes(job.status)) return false;
         job.controller.abort(reason);
         if (job.deadlineTimer) clearTimeout(job.deadlineTimer);
@@ -177,7 +177,7 @@ export class ExecutionPool {
         return true;
     }
 
-    private expire(job: Job<unknown>, deadlineMs: number): void {
+    private expire<T>(job: Job<T>, deadlineMs: number): void {
         if (["success", "failed", "timeout", "cancelled"].includes(job.status)) return;
         const error = new Error(`Execution deadline exceeded after ${deadlineMs}ms`);
         job.timedOut = true;
