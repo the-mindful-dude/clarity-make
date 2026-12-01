@@ -228,8 +228,8 @@ describe("Runtime saga compensation", () => {
         fakes.executors["Trigger.Manual"] = async () => ({success: true, output: {created: "resource-a"}});
         fakes.executors["Utility.Transform"] = async () => ({success: true, output: {created: "resource-b"}});
         fakes.executors["Utility.Debug"] = async () => { throw new Error("downstream failed"); };
-        fakes.executors["Utility.Output"] = async ({config: resolved}: any) => {
-            calls.push(resolved.compensationContext.originalNodeId);
+        fakes.executors["Utility.Output"] = async ({compensationContext}: any) => {
+            calls.push(compensationContext.originalNodeId);
             return {success: true, output: {compensated: true}};
         };
 
@@ -283,8 +283,8 @@ describe("Runtime saga compensation", () => {
         const calls: string[] = [];
         fakes.executors["Trigger.Manual"] = async () => ({success: true, output: {created: true}});
         fakes.executors["Utility.Debug"] = async () => { throw new Error("workflow failed"); };
-        fakes.executors["Utility.Output"] = async ({config: resolved}: any) => {
-            calls.push(resolved.compensationContext.originalNodeId);
+        fakes.executors["Utility.Output"] = async ({compensationContext}: any) => {
+            calls.push(compensationContext.originalNodeId);
             if (resolved.compensationContext.originalNodeId === "create-b") {
                 throw new Error("compensation failed");
             }
@@ -352,8 +352,8 @@ describe("Runtime saga cancellation", () => {
             markStarted();
             signal.addEventListener("abort", () => reject(signal.reason), {once: true});
         });
-        fakes.executors["Utility.Output"] = async ({config: resolved}: any) => {
-            compensationCalls.push(resolved.compensationContext.originalNodeId);
+        fakes.executors["Utility.Output"] = async ({compensationContext}: any) => {
+            compensationCalls.push(compensationContext.originalNodeId);
             return {success: true, output: null};
         };
 
