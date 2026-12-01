@@ -317,24 +317,13 @@ export async function addNodeController(
         });
 
         return res.status(201).json(insertedNode);
-    } catch (error: any) {
-        if (error) {
-            return res.status(error.statusCode).json({
-                error: error.message,
-            });
-        }
-
-        if (error.message === "Workflow not found or unauthorized") {
-            return res.status(404).json({
-                error: error.message,
-            });
+    } catch (error) {
+        if (error instanceof Error && error.message === "Workflow not found or unauthorized") {
+            return res.status(404).json({ error: error.message });
         }
 
         logger.error("WorkflowController", "Add Node Error", error);
-
-        return res.status(500).json({
-            error: "Internal server error",
-        });
+        return res.status(500).json({ error: "Internal server error" });
     }
 }
 
