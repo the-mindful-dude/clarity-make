@@ -15,7 +15,7 @@ Add optional `executionConfig.compensationNodeId` to the shared node configurati
 
 A node with this property registers its compensation handler only after its own execution succeeds. If the workflow reaches a fatal node failure (`continueOnError` is not true), or execution is cancelled/aborted, the runtime executes registered compensation handlers in reverse successful-completion order.
 
-Each compensation handler is an ordinary graph node referenced by ID, but it is excluded from normal root/edge traversal and invoked only by the compensation runner. The handler receives a runtime-injected `compensationContext` in its executor config/input:
+Each compensation handler is an ordinary graph node referenced by ID, but it is excluded from normal root/edge traversal and invoked only by the compensation runner. The handler receives a typed `compensationContext` property on `NodeExecutorContext`:
 
 - `originalNodeId`: the node whose successful side effect is being reversed
 - `originalOutput`: the original node's successful output
