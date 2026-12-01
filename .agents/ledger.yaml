@@ -1545,6 +1545,7 @@ tasks:
       - "packages/runtime/src/utils/executionHelpers.test.ts"
       - "packages/runtime/src/execution/nodeRunner.ts"
       - "packages/runtime/src/execution/nodeRunner.test.ts"
+      - "apps/api/tests/runtime-characterization.test.ts"
       - "packages/runtime/src/execution/runtime.ts"
       - ".agents/decisions/T-313-ADR-saga-compensation.md"
       - "context/NEURON_ENGINE.md"
@@ -1569,10 +1570,11 @@ tasks:
       - "Timeout and parent cancellation abort the attempt and await executor settlement before returning"
       - "NodeRunner passes the child signal to executors and uses abortable retry backoff"
       - "Added helper tests for cooperative timeout, non-cooperative late settlement, parent cancellation, and abortable delay"
-      - "Added NodeRunner tests for timeout signaling, parent cancellation, and cancellation during retry backoff"
+      - "Added NodeRunner tests for timeout signaling, parent cancellation, cancellation during retry backoff, and typed timeout classification"
+      - "Added runtime integration coverage proving saga rollback waits for timed-out executor cleanup"
       - "Updated saga ADR, engine contract, and TODO with the cooperative cancellation safety boundary"
     reports: []
     open_risks:
       - "JavaScript cannot forcibly terminate non-cooperative executor work; an executor that ignores AbortSignal and never settles leaves the workflow pending and prevents compensation"
       - "Repository tests, typecheck, lint, and build have not yet been executed for this change"
-    commit: 0c9f92c2ff3764cbdb1f1058e7c72d132484aa3c
+    commit: dee0db971272ad22a341edd7939bc6ccb35283d5
