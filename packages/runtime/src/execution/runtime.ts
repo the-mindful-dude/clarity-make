@@ -56,6 +56,7 @@ export class Runtime {
     private readonly vault?: IVaultResolver;
     private readonly variables?: WorkflowVariableSource;
     private readonly events?: WorkflowEventSink;
+    private readonly signal?: AbortSignal;
 
     constructor(params: ExecuteWorkflowType) {
         this.workflowId = params.workflowId;
@@ -66,6 +67,7 @@ export class Runtime {
         this.vault = params.vault;
         this.variables = params.variables;
         this.events = params.events;
+        this.signal = params.signal;
     }
 
     public async execute(): Promise<{
@@ -73,6 +75,7 @@ export class Runtime {
         globalVariables: Record<string, string>;
         response: any;
     }> {
+        if (this.signal?.aborted) throw this.signal.reason ?? new Error('Execution cancelled');
         const execution = new Execution();
         execution.initialize(this.nodes, this.edges);
 
@@ -101,6 +104,7 @@ export class Runtime {
     }
 
     private async runNode(nodeId: string, execution: Execution): Promise<void> {
+        if (this.signal?.aborted) throw this.signal.reason ?? new Error('Execution cancelled');
         if (execution.executed.has(nodeId) || execution.running.has(nodeId)) return;
 
         const node = execution.nodeMap[nodeId];
@@ -121,7 +125,8 @@ export class Runtime {
             logger.debug("Runtime", "Workflow resolved configs", resolvedConfig);
 
             const runner = new NodeRunner();
-            const { result, signal } = await runner.run(node, resolvedConfig);
+            const { result, signal } = await runner.run(node, resolvedConfig, this.signal);
+            if (this.signal?.aborted) throw this.signal.reason ?? new Error('Execution cancelled');
 
             const output = result.data;
             const policy = node.config as BaseNodeConfig;
@@ -172,6 +177,7 @@ export class Runtime {
             }
 
         } catch (e: any) {
+            if (this.signal?.aborted) throw this.signal.reason ?? e;
             logger.error("Runtime", `Node execution failed: ${nodeId}`, e, {
                 nodeType: node.type,
                 workflowId: this.workflowId
