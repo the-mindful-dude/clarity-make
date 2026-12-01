@@ -1493,8 +1493,12 @@ tasks:
     scope:
       - "packages/runtime/src/execution/runtime.ts"
       - "packages/shared/src/types/nodes.ts"
+      - "packages/shared/src/types/sdk.ts"
       - "packages/shared/src/client/v1/config.ts"
       - "packages/shared/src/client/v1/graphNode.ts"
+      - "packages/shared/src/client/v1/graphNode.test.ts"
+      - "packages/runtime/src/execution/nodeRunner.ts"
+      - "packages/runtime/src/execution/runtime.test.ts"
       - "apps/api/tests/runtime-characterization.test.ts"
       - "context/NEURON_ENGINE.md"
       - ".agents/decisions/T-313-ADR-saga-compensation.md"
@@ -1504,7 +1508,7 @@ tasks:
       - "Optional compensationNodeId is represented in shared types and v1 graph/config schemas"
       - "Successful side-effect nodes register compensation only after success"
       - "Fatal failure and cancellation invoke compensations in reverse successful-completion order"
-      - "Compensation handlers receive original node ID, original output, and failure context"
+      - "Compensation handlers receive typed original node ID, original output, and failure context through NodeExecutorContext"
       - "Compensation failures do not prevent earlier compensations or replace the original failure"
       - "Compensation references are validated and handlers are excluded from normal graph traversal"
       - "Focused tests, typecheck, lint, and full suite pass"
@@ -1518,11 +1522,12 @@ tasks:
     evidence:
       - "User approved saga contract; D-24 and ADR T-313 recorded"
       - "Implemented opt-in compensationNodeId in runtime and versioned schemas"
-      - "Added reverse-order, compensation-failure-isolation, and cancellation tests"
+      - "Added reverse-order, original-output/failure-context, compensation-failure-isolation, cancellation, invalid-reference, and v1 backward-compatibility tests"
+      - "Compensation context is a typed NodeExecutorContext property, not an injected node-config field"
       - "Documented best-effort/in-memory semantics and deferred durability/idempotency"
     reports: []
     open_risks:
       - "Validation has not yet been executed"
       - "Compensation stack is process-local and cannot recover from process termination"
       - "Compensation handlers must be designed idempotently by workflow authors"
-    commit: 5d7608793884894e7dfd44e57f737b808703c283
+    commit: 90dedf2d02edc7ba8b4d1877209c7b4cf7dea3c1
