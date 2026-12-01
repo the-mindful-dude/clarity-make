@@ -30,13 +30,20 @@ export const createWorkflowController = async (req: AuthRequest, res: Response) 
             || typeof body.name !== "string" || body.name.trim().length === 0) {
             return res.status(400).json({ error: "Name is required" });
         }
+        if ((body.description !== undefined && body.description !== null
+                && typeof body.description !== "string")
+            || (body.workspaceId !== undefined && body.workspaceId !== null
+                && typeof body.workspaceId !== "string")) {
+            return res.status(400).json({ error: "Invalid workflow fields" });
+        }
 
-        // Ownership is derived exclusively from the authenticated session.
-        // Never trust a userId supplied in the request body.
+        // Only explicit workflow fields are accepted. Ownership is derived
+        // exclusively from the authenticated session, never the request body.
         const workflow = await createWorkflow({
-            ...body,
             name: body.name.trim(),
             userId: user.id,
+            ...(typeof body.description === "string" ? { description: body.description } : {}),
+            ...(typeof body.workspaceId === "string" ? { workspaceId: body.workspaceId } : {}),
         });
         return res.status(201).json(workflow);
     } catch (error) {
