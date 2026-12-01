@@ -39,8 +39,14 @@ export const schemaVersion = "1.0.0";
  * @returns The inferred typed payload if valid
  * @throws {z.ZodError} If the payload does not conform to the schema
  */
-export function validatePayload<T>(payload: unknown): T {
-    // This is a placeholder; concrete validations use the individual schemas
-    // (graphNodeSchema, graphEdgeSchema, nodeConfigSchema, workflowSchema, executionSchema, executionLogSchema) directly.
-    throw new Error("Use individual schema validators instead");
+import { z } from "zod";
+
+/**
+ * Parses an unknown payload with the caller-selected versioned schema.
+ *
+ * The schema is explicit so this helper cannot silently guess a contract
+ * from an untagged payload.
+ */
+export function validatePayload<T>(schema: z.ZodType<T>, payload: unknown): T {
+    return schema.parse(payload);
 }
