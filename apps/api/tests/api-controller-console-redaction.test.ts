@@ -140,6 +140,17 @@ describe("API controller logging redaction (SC-07.1)", () => {
         expect(source.match(/tx\.insert\(workflowNodes\)/g)).toHaveLength(1);
     });
 
+    it("enforces workspace ownership for workflow assignment and creation", () => {
+        const workflowRepository = read("../../packages/db/src/repository/workflow.repository.ts");
+        const workspaceRepository = read("../../packages/db/src/repository/workspace.repository.ts");
+
+        expect(workflowRepository).toContain("eq(workspaces.userId, data.userId)");
+        expect(workspaceRepository).toContain("eq(workspaces.userId, params.userId)");
+        expect(workspaceRepository).toContain("where: eq(workflows.userId, userId)");
+        expect(workspaceRepository).not.toContain("...params.data");
+        expect(workspaceRepository).toContain('typeof params.data?.name === "string"');
+    });
+
     it("orders vault secrets by the vault table creation timestamp", () => {
         const source = read("../../packages/db/src/repository/vault.repository.ts");
         expect(source).toContain("desc(vaultSecrets.createdAt)");
