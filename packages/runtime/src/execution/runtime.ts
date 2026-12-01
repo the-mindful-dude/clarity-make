@@ -24,6 +24,7 @@ export class Execution {
     readonly incoming: Record<string, string[]> = {};
     readonly outgoing: Record<string, string[]> = {};
     readonly nodeMap: Record<string, RuntimeGraphNode> = {};
+    readonly compensationNodeIds = new Set<string>();
 
     readonly contextNode: Record<string, any> = { isPresent: false };
     readonly nodesContext: Record<string, any> = {};
@@ -79,6 +80,8 @@ export class Execution {
     initialize(graph: RuntimeGraphNode[], edges: RuntimeGraphEdge[]): void {
         for (const node of graph) {
             this.nodeMap[node.id] = node;
+            const compensationNodeId = (node.config as BaseNodeConfig)?.executionConfig?.compensationNodeId;
+            if (compensationNodeId) this.compensationNodeIds.add(compensationNodeId);
             this.incoming[node.id] = [];
             this.outgoing[node.id] = [];
 
@@ -143,7 +146,7 @@ export class Runtime {
             executorId: this.executorId
         });
 
-        const startNodes = this.nodes.filter(n => execution.incoming[n.id]?.length === 0);
+        const startNodes = this.nodes.filter(node => execution.incoming[node.id]?.length === 0 && !execution.compensationNodeIds.has(node.id));
         try {
             await this.runNodes(startNodes.map(node => node.id), execution);
         } catch (error) {
@@ -163,7 +166,7 @@ export class Runtime {
 
     private async runNode(nodeId: string, execution: Execution): Promise<void> {
         if (this.signal?.aborted) throw this.signal.reason ?? new Error('Execution cancelled');
-        if (execution.executed.has(nodeId) || execution.running.has(nodeId)) return;
+        if (execution.executed.has(nodeId) || execution.running.has(nodeId) || execution.compensationNodeIds.has(nodeId)) return;
 
         const node = execution.nodeMap[nodeId];
         if (!node) throw new Error(`Unknown Node Error: ${nodeId}`);
