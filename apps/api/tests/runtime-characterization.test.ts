@@ -285,7 +285,7 @@ describe("Runtime saga compensation", () => {
         fakes.executors["Utility.Debug"] = async () => { throw new Error("workflow failed"); };
         fakes.executors["Utility.Output"] = async ({compensationContext}: any) => {
             calls.push(compensationContext.originalNodeId);
-            if (resolved.compensationContext.originalNodeId === "create-b") {
+            if (compensationContext.originalNodeId === "create-b") {
                 throw new Error("compensation failed");
             }
             return {success: true, output: null};
