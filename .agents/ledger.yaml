@@ -1530,5 +1530,49 @@ tasks:
       - "Validation has not yet been executed"
       - "Compensation stack is process-local and cannot recover from process termination"
       - "Compensation handlers must be designed idempotently by workflow authors"
-      - "Existing runWithTimeout does not abort underlying executor work; a timed-out side effect or compensation handler may continue while later compensation starts until RT-02.1 fixes timeout cancellation"
+      - "Executors that ignore AbortSignal can continue indefinitely; runtime waits for settlement and will not begin compensation while an attempt remains unsettled"
     commit: 1d7b20e37b5b116308194bec9dff411e4d59ee96
+
+
+  - id: T-315
+    objective: "Close the RT-02.1 timeout/cancellation race so timed-out executor work cannot overlap retries or saga compensation."
+    owner: coder
+    reviewer: architect
+    signoff: [performance]
+    dependencies: [T-314]
+    scope:
+      - "packages/runtime/src/utils/executionHelpers.ts"
+      - "packages/runtime/src/utils/executionHelpers.test.ts"
+      - "packages/runtime/src/execution/nodeRunner.ts"
+      - "packages/runtime/src/execution/nodeRunner.test.ts"
+      - "packages/runtime/src/execution/runtime.ts"
+      - ".agents/decisions/T-313-ADR-saga-compensation.md"
+      - "context/NEURON_ENGINE.md"
+      - "TODO.md"
+    acceptance:
+      - "Each executor attempt receives an AbortSignal linked to parent workflow cancellation"
+      - "Timeout aborts the attempt signal and waits for executor settlement before returning"
+      - "Parent cancellation aborts the attempt signal and waits for executor settlement"
+      - "Retry backoff is cancellation-aware and no retry starts after cancellation"
+      - "A timed-out side effect or compensation handler cannot overlap a later retry or compensation invocation"
+      - "Tests cover cooperative timeout, parent cancellation, late settlement, and cancellation during retry backoff"
+      - "Focused tests, typecheck, lint, and full suite pass"
+    verification:
+      - "pnpm exec vitest run packages/runtime/src/utils/executionHelpers.test.ts packages/runtime/src/execution/nodeRunner.test.ts"
+      - "pnpm test"
+      - "pnpm check-types"
+      - "pnpm lint"
+    status: in_progress
+    lease: null
+    evidence:
+      - "runWithTimeout now creates an attempt-scoped AbortController and links the parent signal"
+      - "Timeout and parent cancellation abort the attempt and await executor settlement before returning"
+      - "NodeRunner passes the child signal to executors and uses abortable retry backoff"
+      - "Added helper tests for cooperative timeout, non-cooperative late settlement, parent cancellation, and abortable delay"
+      - "Added NodeRunner tests for timeout signaling, parent cancellation, and cancellation during retry backoff"
+      - "Updated saga ADR, engine contract, and TODO with the cooperative cancellation safety boundary"
+    reports: []
+    open_risks:
+      - "JavaScript cannot forcibly terminate non-cooperative executor work; an executor that ignores AbortSignal and never settles leaves the workflow pending and prevents compensation"
+      - "Repository tests, typecheck, lint, and build have not yet been executed for this change"
+    commit: 0c9f92c2ff3764cbdb1f1058e7c72d132484aa3c
