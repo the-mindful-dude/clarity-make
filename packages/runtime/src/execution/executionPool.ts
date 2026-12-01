@@ -93,7 +93,7 @@ export class ExecutionPool {
             executionId,
             status: () => job.status,
             result: () => result,
-            cancel: (reason = "Execution cancelled") => this.cancel(job, reason)
+            cancel: (reason = "Execution cancelled") => this.cancelJob(job, reason)
         };
     }
 
