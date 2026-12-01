@@ -1483,3 +1483,46 @@ tasks:
       - "Distinct compensating-action/saga semantics require an architecture decision; do not infer them from fallbackNodeId"
       - "Tests, typecheck, lint, and full suite have not been run in this environment"
     commit: b4fa0f767296ac7a41cffc2f6ab5173c2bf3df52
+
+  - id: T-314
+    objective: "Implement the user-approved opt-in saga compensation contract for RT-05.2."
+    owner: coder
+    reviewer: architect
+    signoff: [architect, performance]
+    dependencies: [T-313]
+    scope:
+      - "packages/runtime/src/execution/runtime.ts"
+      - "packages/shared/src/types/nodes.ts"
+      - "packages/shared/src/client/v1/config.ts"
+      - "packages/shared/src/client/v1/graphNode.ts"
+      - "apps/api/tests/runtime-characterization.test.ts"
+      - "context/NEURON_ENGINE.md"
+      - ".agents/decisions/T-313-ADR-saga-compensation.md"
+      - ".agents/decisions/user-decisions.md"
+      - "TODO.md"
+    acceptance:
+      - "Optional compensationNodeId is represented in shared types and v1 graph/config schemas"
+      - "Successful side-effect nodes register compensation only after success"
+      - "Fatal failure and cancellation invoke compensations in reverse successful-completion order"
+      - "Compensation handlers receive original node ID, original output, and failure context"
+      - "Compensation failures do not prevent earlier compensations or replace the original failure"
+      - "Compensation references are validated and handlers are excluded from normal graph traversal"
+      - "Focused tests, typecheck, lint, and full suite pass"
+    verification:
+      - "pnpm exec vitest run apps/api/tests/runtime-characterization.test.ts"
+      - "pnpm test"
+      - "pnpm check-types"
+      - "pnpm lint"
+    status: in_progress
+    lease: null
+    evidence:
+      - "User approved saga contract; D-24 and ADR T-313 recorded"
+      - "Implemented opt-in compensationNodeId in runtime and versioned schemas"
+      - "Added reverse-order, compensation-failure-isolation, and cancellation tests"
+      - "Documented best-effort/in-memory semantics and deferred durability/idempotency"
+    reports: []
+    open_risks:
+      - "Validation has not yet been executed"
+      - "Compensation stack is process-local and cannot recover from process termination"
+      - "Compensation handlers must be designed idempotently by workflow authors"
+    commit: 5d7608793884894e7dfd44e57f737b808703c283
