@@ -1,4 +1,5 @@
 import {logger} from "@neuron/shared";
+import {ExecutionPool} from "@neuron/runtime";
 import {HttpExecutionProjector} from "./projectors/http-execution.projector.js";
 import type {ExecuteWorkflowFn} from "./deployed-execution.service.js";
 
@@ -19,7 +20,10 @@ export interface InternalExecutionCommand {
 }
 
 export class InternalExecutionService {
-    constructor(private readonly deps: InternalExecutionDeps) {}
+    constructor(
+        private readonly deps: InternalExecutionDeps,
+        private readonly pool: ExecutionPool = new ExecutionPool()
+    ) {}
 
     async start(command: InternalExecutionCommand) {
         const execution = await this.deps.createExecution({
@@ -31,33 +35,44 @@ export class InternalExecutionService {
             return {ok: false as const, reason: "execution_create_failed" as const};
         }
 
-        void this.deps.executeWorkflow({
-            executionId: execution.id,
-            workflowId: command.workflowId,
-            graph: command.graph,
-            userId: command.userId,
-            request: command.request,
-        })
-            .then(async finalContext => {
-                await this.deps.updateExecutionStatus({
-                    executionId: execution.id,
-                    status: "success",
-                    userId: command.userId,
-                    result: finalContext,
-                }, command.workflowId);
-            })
-            .catch(async err => {
-                logger.error("InternalExecution", "Workflow execution failed", err, {
-                    workflowId: command.workflowId,
-                    executionId: execution.id,
-                });
-                await this.deps.updateExecutionStatus({
-                    executionId: execution.id,
-                    status: "failed",
-                    userId: command.userId,
-                    result: err?.message ?? err,
-                }, command.workflowId);
+        try {
+            this.pool.submit(execution.id, async signal => {
+                try {
+                    const finalContext = await this.deps.executeWorkflow({
+                        executionId: execution.id,
+                        workflowId: command.workflowId,
+                        graph: command.graph,
+                        userId: command.userId,
+                        request: command.request,
+                        signal,
+                    });
+                    await this.deps.updateExecutionStatus({
+                        executionId: execution.id,
+                        status: "success",
+                        userId: command.userId,
+                        result: finalContext,
+                    }, command.workflowId);
+                    return finalContext;
+                } catch (err: any) {
+                    logger.error("InternalExecution", "Workflow execution failed", err, {
+                        workflowId: command.workflowId,
+                        executionId: execution.id,
+                    });
+                    await this.deps.updateExecutionStatus({
+                        executionId: execution.id,
+                        status: "failed",
+                        userId: command.userId,
+                        result: err?.message ?? String(err),
+                    }, command.workflowId);
+                    throw err;
+                }
             });
+        } catch (err: any) {
+            if (err?.name === "ExecutionPoolFullError") {
+                return {ok: false as const, reason: "execution_pool_full" as const};
+            }
+            throw err;
+        }
 
         return {ok: true as const, executionId: execution.id};
     }
