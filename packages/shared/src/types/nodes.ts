@@ -60,6 +60,7 @@ export type NodeExecutionConfig = {
     errorHandling?: {
         continueOnError: boolean;   // don't break workflow
         fallbackNodeId?: string;    // optional redirect
+        compensationNodeId?: string; // node to run if this successful operation must be compensated
     };
     async?: {
         enabled: boolean;           // run in background
