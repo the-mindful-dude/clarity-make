@@ -36,39 +36,47 @@ export class InternalExecutionService {
         }
 
         try {
-            this.pool.submit(execution.id, async signal => {
-                try {
-                    const finalContext = await this.deps.executeWorkflow({
-                        executionId: execution.id,
-                        workflowId: command.workflowId,
-                        graph: command.graph,
-                        userId: command.userId,
-                        request: command.request,
-                        signal,
-                    });
+            const handle = this.pool.submit(execution.id, signal => this.deps.executeWorkflow({
+                executionId: execution.id,
+                workflowId: command.workflowId,
+                graph: command.graph,
+                userId: command.userId,
+                request: command.request,
+                signal,
+            }), {
+                deadlineMs: this.executionDeadlineMs()
+            });
+
+            // Persist terminal state for both queued and running jobs, including
+            // deadlines that expire before the task is admitted by the pool.
+            void handle.result()
+                .then(async finalContext => {
                     await this.deps.updateExecutionStatus({
                         executionId: execution.id,
                         status: "success",
                         userId: command.userId,
                         result: finalContext,
                     }, command.workflowId);
-                    return finalContext;
-                } catch (err: any) {
+                })
+                .catch(async err => {
                     logger.error("InternalExecution", "Workflow execution failed", err, {
                         workflowId: command.workflowId,
                         executionId: execution.id,
                     });
-                    await this.deps.updateExecutionStatus({
-                        executionId: execution.id,
-                        status: "failed",
-                        userId: command.userId,
-                        result: err?.message ?? String(err),
-                    }, command.workflowId);
-                    throw err;
-                }
-            }, {
-                deadlineMs: this.executionDeadlineMs()
-            });
+                    try {
+                        await this.deps.updateExecutionStatus({
+                            executionId: execution.id,
+                            status: "failed",
+                            userId: command.userId,
+                            result: err instanceof Error ? err.message : String(err),
+                        }, command.workflowId);
+                    } catch (statusError) {
+                        logger.error("InternalExecution", "Failed to persist terminal execution status", statusError, {
+                            workflowId: command.workflowId,
+                            executionId: execution.id,
+                        });
+                    }
+                });
         } catch (err: any) {
             if (err?.name === "ExecutionPoolFullError") {
                 await this.deps.updateExecutionStatus({
