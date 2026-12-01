@@ -52,8 +52,8 @@ export async function runWithTimeout<T>(
 
     const onParentAbort = () => {
         const error = parentSignal?.reason ?? new Error("Execution cancelled");
-        if (!controller.signal.aborted) controller.abort(error);
         resolveInterruption({kind: "aborted", error});
+        if (!controller.signal.aborted) controller.abort(error);
     };
 
     if (parentSignal) {
@@ -66,8 +66,8 @@ export async function runWithTimeout<T>(
     if (timeoutMs !== undefined) {
         timer = setTimeout(() => {
             const error = new ExecutionTimeoutError();
-            if (!controller.signal.aborted) controller.abort(error);
             resolveInterruption({kind: "timeout", error});
+            if (!controller.signal.aborted) controller.abort(error);
         }, timeoutMs);
     }
 
