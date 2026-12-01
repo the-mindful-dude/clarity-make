@@ -17,6 +17,9 @@ export class Execution {
     readonly success = new Set<string>();
     readonly failed = new Set<string>();
     readonly running = new Set<string>();
+    readonly compensationOrder: Array<{nodeId: string; compensationNodeId: string; output: any}> = [];
+    compensationRequired = false;
+    compensationStarted = false;
 
     readonly incoming: Record<string, string[]> = {};
     readonly outgoing: Record<string, string[]> = {};
@@ -141,7 +144,16 @@ export class Runtime {
         });
 
         const startNodes = this.nodes.filter(n => execution.incoming[n.id]?.length === 0);
-        await Promise.all(startNodes.map(n => this.runNode(n.id, execution)));
+        try {
+            await this.runNodes(startNodes.map(node => node.id), execution);
+        } catch (error) {
+            await this.runCompensations(execution, error);
+            throw error;
+        }
+
+        if (execution.compensationRequired) {
+            await this.runCompensations(execution);
+        }
 
         logger.info("Runtime", "Workflow execution completed", {
             workflowId: this.workflowId,
@@ -198,6 +210,10 @@ export class Runtime {
                 });
             } else {
                 execution.success.add(nodeId);
+                const compensationNodeId = (node.config as BaseNodeConfig)?.executionConfig?.compensationNodeId;
+                if (compensationNodeId) {
+                    execution.compensationOrder.push({nodeId, compensationNodeId, output});
+                }
                 if (execution.contextNode.isPresent) {
                     execution.contextNode[nodeId] = createContextEntry(node, output, performance.now());
                 }
@@ -222,7 +238,8 @@ export class Runtime {
             // Allow Error/Timeout routes to trigger even if continueOnError is false
             await this.triggerNext(nodeId, output, signal, execution);
 
-            if (signal !== "success" && policy?.executionConfig?.errorHandling?.continueOnError === false) {
+            if (signal !== "success" && policy?.executionConfig?.errorHandling?.continueOnError !== true) {
+                execution.compensationRequired = true;
                 return;
             }
 
@@ -234,6 +251,9 @@ export class Runtime {
             });
 
             execution.failed.add(nodeId);
+            if ((node.config as BaseNodeConfig)?.executionConfig?.errorHandling?.continueOnError !== true) {
+                execution.compensationRequired = true;
+            }
             this.eventDispatcher?.dispatch({
                 type: "node.failed",
                 nodeId,
@@ -271,6 +291,70 @@ export class Runtime {
             return execution.incoming[id]?.every(parent => execution.executed.has(parent));
         });
 
-        await Promise.all(readyNodes.map(id => this.runNode(id, execution)));
+        await this.runNodes(readyNodes, execution);
+    }
+
+    private async runNodes(nodeIds: string[], execution: Execution): Promise<void> {
+        const results = await Promise.allSettled(nodeIds.map(id => this.runNode(id, execution)));
+        const rejected = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+        if (rejected) throw rejected.reason;
+    }
+
+    private async runCompensations(execution: Execution, cause?: unknown): Promise<void> {
+        if (execution.compensationStarted) return;
+        execution.compensationStarted = true;
+        const failure = cause instanceof Error
+            ? {message: cause.message, name: cause.name}
+            : cause === undefined ? null : {message: String(cause)};
+
+        for (const completed of [...execution.compensationOrder].reverse()) {
+            const compensationNode = execution.nodeMap[completed.compensationNodeId];
+            if (!compensationNode) {
+                logger.error("Runtime", "Compensation node not found", new Error(completed.compensationNodeId), {
+                    workflowId: this.workflowId,
+                    originalNodeId: completed.nodeId,
+                    compensationNodeId: completed.compensationNodeId
+                });
+                continue;
+            }
+
+            try {
+                const resolvedConfig = await resolveConfig(
+                    compensationNode.config,
+                    execution.nodesContext,
+                    {variables: execution.globalVariables, vault: this.vault}
+                );
+                const compensationConfig = {
+                    ...resolvedConfig,
+                    compensationContext: {
+                        originalNodeId: completed.nodeId,
+                        originalOutput: completed.output,
+                        failure
+                    }
+                };
+                this.eventDispatcher?.dispatch({type: "node.started", nodeId: compensationNode.id});
+                const runner = new NodeRunner();
+                const result = await runner.run(compensationNode, compensationConfig);
+                if (result.signal !== "success") {
+                    throw new Error(result.result.error?.message || ("Compensation failed: " + compensationNode.id));
+                }
+                this.eventDispatcher?.dispatch({
+                    type: "node.succeeded",
+                    nodeId: compensationNode.id,
+                    output: result.result.data
+                });
+            } catch (error: any) {
+                this.eventDispatcher?.dispatch({
+                    type: "node.failed",
+                    nodeId: compensationNode.id,
+                    error: error?.message || "Compensation failed"
+                });
+                logger.error("Runtime", "Compensation action failed", error, {
+                    workflowId: this.workflowId,
+                    originalNodeId: completed.nodeId,
+                    compensationNodeId: completed.compensationNodeId
+                });
+            }
+        }
     }
 }
