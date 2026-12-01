@@ -107,8 +107,8 @@ export class Runtime {
         if (!node) throw new Error(`Unknown Node Error: ${nodeId}`);
 
         execution.running.add(nodeId);
-        await this.events?.emit({ type: "node.started", nodeId });
         try {
+            await this.events?.emit({ type: "node.started", nodeId });
             const resolvedConfig = await resolveConfig(
                 node.config,
                 execution.nodesContext,
