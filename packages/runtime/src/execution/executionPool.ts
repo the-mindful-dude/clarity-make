@@ -1,8 +1,8 @@
-export type ExecutionPoolStatus = "pending" | "running" | "success" | "failed" | "cancelled";
+export type ExecutionPoolStatus = "pending" | "running" | "success" | "failed" | "timeout" | "cancelled";
 
 export interface ExecutionPoolDeadLetter {
     executionId: string;
-    status: "failed" | "cancelled";
+    status: "failed" | "timeout" | "cancelled";
     error: string;
     timestamp: string;
 }
@@ -27,14 +27,14 @@ interface Job<T> {
     status: ExecutionPoolStatus;
     resolve(value: T): void;
     reject(reason: unknown): void;
+    deadlineTimer?: ReturnType<typeof setTimeout>;
+    timedOut?: boolean;
 }
 
 /**
- * In-process supervisor for background workflow work.
- *
- * Both active work and queued work are bounded. Tasks must honor the supplied
- * AbortSignal for cooperative cancellation; a task that ignores it continues
- * to occupy its concurrency slot until it settles.
+ * In-process supervisor with bounded active and queued work.
+ * Tasks must honor AbortSignal cooperatively. A task that ignores cancellation
+ * or its deadline retains its active slot until the underlying promise settles.
  */
 export class ExecutionPool {
     private readonly maxConcurrent: number;
@@ -51,7 +51,11 @@ export class ExecutionPool {
         this.maxDeadLetters = this.nonNegativeInteger(options.maxDeadLetters, 100);
     }
 
-    submit<T>(executionId: string, task: (signal: AbortSignal) => Promise<T>): ExecutionHandle<T> {
+    submit<T>(
+        executionId: string,
+        task: (signal: AbortSignal) => Promise<T>,
+        options: { deadlineMs?: number } = {}
+    ): ExecutionHandle<T> {
         if (!executionId.trim()) throw new Error("executionId is required");
         if (this.jobs.has(executionId)) throw new Error(`Execution already submitted: ${executionId}`);
         if (this.active + this.queue.length >= this.maxConcurrent + this.maxQueued) {
@@ -62,12 +66,8 @@ export class ExecutionPool {
 
         let resolve!: (value: T) => void;
         let reject!: (reason: unknown) => void;
-        const result = new Promise<T>((res, rej) => {
-            resolve = res;
-            reject = rej;
-        });
-        // The handle owns this promise; attach a rejection observer so accepted
-        // fire-and-forget submissions do not create process-level rejections.
+        const result = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+        // The service intentionally detaches accepted work; observe rejection here.
         void result.catch(() => undefined);
 
         const job: Job<T> = {
@@ -80,6 +80,13 @@ export class ExecutionPool {
         };
         this.jobs.set(executionId, job as Job<unknown>);
         this.queue.push(job as Job<unknown>);
+
+        if (Number.isSafeInteger(options.deadlineMs) && options.deadlineMs! > 0) {
+            job.deadlineTimer = setTimeout(
+                () => this.expire(job, options.deadlineMs!),
+                options.deadlineMs
+            );
+        }
         this.pump();
 
         return {
@@ -90,9 +97,9 @@ export class ExecutionPool {
         };
     }
 
-    cancel(executionId: string, reason = 'Execution cancelled'): boolean {
+    cancel(executionId: string, reason = "Execution cancelled"): boolean {
         const job = this.jobs.get(executionId);
-        return job ? this.cancel(job, reason) : false;
+        return job ? this.cancelJob(job, reason) : false;
     }
 
     getDeadLetters(): readonly ExecutionPoolDeadLetter[] {
@@ -107,12 +114,17 @@ export class ExecutionPool {
             job.status = "running";
 
             Promise.resolve()
-                .then(() => job.task(job.controller.signal))
+                .then(() => {
+                    if (job.controller.signal.aborted) throw job.controller.signal.reason;
+                    return job.task(job.controller.signal);
+                })
                 .then(value => {
+                    if (job.timedOut) return;
                     job.status = "success";
                     job.resolve(value);
                 })
                 .catch(error => {
+                    if (job.timedOut) return;
                     const cancelled = job.controller.signal.aborted;
                     job.status = cancelled ? "cancelled" : "failed";
                     job.reject(error);
@@ -124,6 +136,7 @@ export class ExecutionPool {
                     });
                 })
                 .finally(() => {
+                    if (job.deadlineTimer) clearTimeout(job.deadlineTimer);
                     this.jobs.delete(job.executionId);
                     this.active--;
                     this.pump();
@@ -131,11 +144,10 @@ export class ExecutionPool {
         }
     }
 
-    private cancel(job: Job<unknown>, reason: string): boolean {
-        if (job.status === "success" || job.status === "failed" || job.status === "cancelled") {
-            return false;
-        }
+    private cancelJob(job: Job<unknown>, reason: string): boolean {
+        if (["success", "failed", "timeout", "cancelled"].includes(job.status)) return false;
         job.controller.abort(reason);
+        if (job.deadlineTimer) clearTimeout(job.deadlineTimer);
         if (job.status === "pending") {
             const index = this.queue.indexOf(job);
             if (index >= 0) this.queue.splice(index, 1);
@@ -151,6 +163,27 @@ export class ExecutionPool {
             this.pump();
         }
         return true;
+    }
+
+    private expire(job: Job<unknown>, deadlineMs: number): void {
+        if (["success", "failed", "timeout", "cancelled"].includes(job.status)) return;
+        const error = new Error(`Execution deadline exceeded after ${deadlineMs}ms`);
+        job.timedOut = true;
+        job.controller.abort(error);
+        job.status = "timeout";
+        job.reject(error);
+        this.recordDeadLetter({
+            executionId: job.executionId,
+            status: "timeout",
+            error: error.message,
+            timestamp: new Date().toISOString()
+        });
+        if (job.status === "pending" || this.queue.includes(job)) {
+            const index = this.queue.indexOf(job);
+            if (index >= 0) this.queue.splice(index, 1);
+            this.jobs.delete(job.executionId);
+            this.pump();
+        }
     }
 
     private recordDeadLetter(entry: ExecutionPoolDeadLetter): void {
