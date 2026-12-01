@@ -23,6 +23,7 @@ export interface ExecuteWorkflowCommand {
     };
     userId: string;
     request?: any;
+    signal?: AbortSignal;
 }
 
 export interface RuntimeCollaborators {
@@ -58,7 +59,8 @@ export class ExecuteWorkflowUseCase {
             workflowId: command.workflowId,
             graph: command.graph,
             userId: command.userId,
-            ...this.deps.collaborators
+            ...this.deps.collaborators,
+            signal: command.signal
         });
 
         const result = await runtime.execute();
