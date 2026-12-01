@@ -61,6 +61,21 @@ describe("ExecutionPool", () => {
         });
     });
 
+    it("aborts work at its deadline and records a timeout dead letter", async () => {
+        const pool = new ExecutionPool({ maxConcurrentExecutions: 1 });
+        const handle = pool.submit("deadline", signal => new Promise<never>((_, reject) => {
+            if (signal.aborted) return reject(signal.reason);
+            signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        }), { deadlineMs: 5 });
+
+        await expect(handle.result()).rejects.toThrow("Execution deadline exceeded");
+        expect(handle.status()).toBe("timeout");
+        expect(pool.getDeadLetters()[0]).toMatchObject({
+            executionId: "deadline",
+            status: "timeout"
+        });
+    });
+
     it("bounds dead-letter retention", async () => {
         const pool = new ExecutionPool({ maxDeadLetters: 1 });
         const a = pool.submit("a", async () => { throw new Error("first"); });
