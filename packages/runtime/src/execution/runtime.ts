@@ -20,6 +20,7 @@ export class Execution {
     readonly compensationOrder: Array<{nodeId: string; compensationNodeId: string; output: any}> = [];
     compensationRequired = false;
     compensationStarted = false;
+    failureContext: {message: string; name?: string} | null = null;
 
     readonly incoming: Record<string, string[]> = {};
     readonly outgoing: Record<string, string[]> = {};
@@ -167,7 +168,7 @@ export class Runtime {
         }
 
         if (execution.compensationRequired) {
-            await this.runCompensations(execution);
+            await this.runCompensations(execution, execution.failureContext ?? undefined);
         }
 
         logger.info("Runtime", "Workflow execution completed", {
@@ -218,6 +219,15 @@ export class Runtime {
 
             if (signal !== "success") {
                 execution.failed.add(nodeId);
+                if (
+                    policy?.executionConfig?.errorHandling?.continueOnError !== true &&
+                    !execution.failureContext
+                ) {
+                    execution.failureContext = {
+                        message: result.error?.message || ("Node execution failed: " + nodeId),
+                        name: "NodeExecutionError"
+                    };
+                }
                 this.eventDispatcher?.dispatch({
                     type: "node.failed",
                     nodeId,
@@ -268,6 +278,9 @@ export class Runtime {
             execution.failed.add(nodeId);
             if ((node.config as BaseNodeConfig)?.executionConfig?.errorHandling?.continueOnError !== true) {
                 execution.compensationRequired = true;
+                if (!execution.failureContext) {
+                    execution.failureContext = {message: e?.message || String(e), name: e?.name || "NodeExecutionError"};
+                }
             }
             this.eventDispatcher?.dispatch({
                 type: "node.failed",
@@ -320,7 +333,7 @@ export class Runtime {
         execution.compensationStarted = true;
         const failure = cause instanceof Error
             ? {message: cause.message, name: cause.name}
-            : cause === undefined ? null : {message: String(cause)};
+            : cause === undefined ? execution.failureContext : {message: String(cause)};
 
         for (const completed of [...execution.compensationOrder].reverse()) {
             const compensationNode = execution.nodeMap[completed.compensationNodeId];
