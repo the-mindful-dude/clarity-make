@@ -336,3 +336,59 @@ describe("Runtime saga compensation", () => {
         expect(calls).toEqual(["create-b", "create-a"]);
     });
 });
+
+
+describe("Runtime saga cancellation", () => {
+    beforeEach(() => {
+        for (const key of Object.keys(fakes.executors)) delete fakes.executors[key];
+    });
+
+    it("runs completed compensations after an in-flight node observes cancellation", async () => {
+        let markStarted!: () => void;
+        const started = new Promise<void>(resolve => { markStarted = resolve; });
+        const compensationCalls: string[] = [];
+        fakes.executors["Trigger.Manual"] = async () => ({success: true, output: {created: "resource"}});
+        fakes.executors["Utility.Debug"] = async ({signal}: any) => new Promise((_, reject) => {
+            markStarted();
+            signal.addEventListener("abort", () => reject(signal.reason), {once: true});
+        });
+        fakes.executors["Utility.Output"] = async ({config: resolved}: any) => {
+            compensationCalls.push(resolved.compensationContext.originalNodeId);
+            return {success: true, output: null};
+        };
+
+        const controller = new AbortController();
+        const runtime = new Runtime({
+            workflowId: "wf-saga-abort",
+            userId: "u-1",
+            executionId: "ex-saga-abort",
+            signal: controller.signal,
+            graph: {
+                nodes: [
+                    {
+                        id: "create",
+                        type: "Trigger.Manual",
+                        config: {executionConfig: {
+                            timeout: {enabled: true, durationMs: 1000},
+                            compensationNodeId: "undo"
+                        }}
+                    },
+                    {
+                        id: "wait",
+                        type: "Utility.Debug",
+                        config: {executionConfig: {timeout: {enabled: true, durationMs: 1000}}}
+                    },
+                    {id: "undo", type: "Utility.Output", config: config()}
+                ],
+                edges: [{id: "create-wait", source: "create", target: "wait", sourceHandle: "success"}]
+            },
+            variables: {getForWorkflow: async () => ({})}
+        });
+
+        const execution = runtime.execute();
+        await started;
+        controller.abort(new Error("operator cancelled"));
+        await expect(execution).rejects.toThrow("operator cancelled");
+        expect(compensationCalls).toEqual(["create"]);
+    });
+});
