@@ -27,6 +27,51 @@ export class Execution {
 
     public finalResponse: any = null;
 
+    private activeNodeExecutions = 0;
+    private readonly nodeWaiters: Array<{
+        resolve: (release: () => void) => void;
+        reject: (reason: unknown) => void;
+        signal?: AbortSignal;
+        onAbort?: () => void;
+    }> = [];
+
+    async acquireNodeSlot(signal?: AbortSignal): Promise<() => void> {
+        if (signal?.aborted) throw signal.reason ?? new Error("Execution cancelled");
+        if (this.activeNodeExecutions < 10) {
+            this.activeNodeExecutions++;
+            return this.createNodeSlotRelease();
+        }
+        if (this.nodeWaiters.length >= 100) {
+            throw new Error("Node execution queue is full");
+        }
+
+        return new Promise((resolve, reject) => {
+            const waiter = { resolve, reject, signal } as (typeof this.nodeWaiters)[number];
+            waiter.onAbort = () => {
+                const index = this.nodeWaiters.indexOf(waiter);
+                if (index >= 0) this.nodeWaiters.splice(index, 1);
+                reject(signal?.reason ?? new Error("Execution cancelled"));
+            };
+            signal?.addEventListener("abort", waiter.onAbort, { once: true });
+            this.nodeWaiters.push(waiter);
+        });
+    }
+
+    private createNodeSlotRelease(): () => void {
+        let released = false;
+        return () => {
+            if (released) return;
+            released = true;
+            const waiter = this.nodeWaiters.shift();
+            if (waiter) {
+                if (waiter.onAbort) waiter.signal?.removeEventListener("abort", waiter.onAbort);
+                waiter.resolve(this.createNodeSlotRelease());
+            } else {
+                this.activeNodeExecutions--;
+            }
+        };
+    }
+
     initialize(graph: RuntimeGraphNode[], edges: RuntimeGraphEdge[]): void {
         for (const node of graph) {
             this.nodeMap[node.id] = node;
@@ -111,6 +156,7 @@ export class Runtime {
         if (!node) throw new Error(`Unknown Node Error: ${nodeId}`);
 
         execution.running.add(nodeId);
+        let releaseNodeSlot: (() => void) | undefined;
         try {
             await this.events?.emit({ type: "node.started", nodeId });
             const resolvedConfig = await resolveConfig(
@@ -124,8 +170,11 @@ export class Runtime {
 
             logger.debug("Runtime", "Workflow resolved configs", resolvedConfig);
 
+            releaseNodeSlot = await execution.acquireNodeSlot(this.signal);
             const runner = new NodeRunner();
             const { result, signal } = await runner.run(node, resolvedConfig, this.signal);
+            releaseNodeSlot();
+            releaseNodeSlot = undefined;
             if (this.signal?.aborted) throw this.signal.reason ?? new Error('Execution cancelled');
 
             const output = result.data;
@@ -190,6 +239,7 @@ export class Runtime {
                 error: e.message
             });
         } finally {
+            releaseNodeSlot?.();
             execution.running.delete(nodeId);
         }
     }
