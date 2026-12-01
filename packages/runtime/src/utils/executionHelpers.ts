@@ -39,8 +39,6 @@ export async function runWithTimeout<T>(
     if (parentSignal?.aborted) {
         throw parentSignal.reason ?? new Error("Execution cancelled");
     }
-    if (timeoutMs === undefined && !parentSignal) return fn();
-
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let removeParentListener = () => {};
