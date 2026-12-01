@@ -13,6 +13,8 @@ import {z} from "zod";
 export const workflowSchema = z.object({
     id: z.string().min(1),
     name: z.string().min(1),
+    userId: z.string().optional(),
+    workspaceId: z.string().nullable().optional(),
     description: z.string().optional(),
     isActive: z.boolean().default(true),
     status: z.enum(["draft", "active", "archived"]).default("draft"),
@@ -38,12 +40,4 @@ export const workflowSchema = z.object({
 /**
  * Inferred type from the v1 workflow schema.
  * 
- * Users should import `WorkflowV1` rather than constructing the type manually.
- * This type guarantees a structured payload rather than a DB row or `any`.
- */
-export type WorkflowV1 = z.infer<typeof workflowSchema>;
-
-/**
- * Narrows the workflow to its base shape without type-specific extensions.
- */
-export type BaseWorkflowV1 = WorkflowV1 extends {nodes: infer N; edges: infer E} ? {nodes: N; edges: E} : never;
+ * Users should import `WorkflowV1` rather than constructing the type manually¶»§q«^

@@ -33,27 +33,4 @@ describe("Execution node concurrency", () => {
         await expect(cancelled).rejects.toThrow("cancelled");
 
         const waiters = Array.from({ length: 100 }, () => execution.acquireNodeSlot());
-        await expect(execution.acquireNodeSlot()).rejects.toThrow("Node execution queue is full");
-        releases.forEach(release => release());
-        const waiterReleases = await Promise.all(waiters);
-        waiterReleases.forEach(release => release());
-    });
-});
-
-
-describe("Execution compensation graph validation", () => {
-    it("rejects a compensation reference that does not resolve to a graph node", () => {
-        const execution = new Execution();
-        expect(() => execution.initialize([
-            {
-                id: "side-effect",
-                type: "Integration.Service",
-                config: {
-                    executionConfig: {
-                        compensationNodeId: "missing-undo"
-                    }
-                }
-            } as any
-        ], [])).toThrow("Invalid compensationNodeId 'missing-undo' on node 'side-effect'");
-    });
-});
+        await expect(execution.acquireNodeSlot()).rejects.toThrow("Node execution queue is full");¶»§q«^

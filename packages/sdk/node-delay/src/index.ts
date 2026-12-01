@@ -1,5 +1,5 @@
-import { createNode } from "@neuron/nodes-sdk";
-import { BaseNodeConfig, getBaseConfig } from "@neuron/shared";
+import { createNode, buildSharedNodeSchema } from "@neuron/nodes-sdk";
+import { BaseNodeConfig, getBaseConfig, NodeConfigSchema } from "@neuron/shared";
 
 export interface DelayNodeConfig extends BaseNodeConfig {
     timeout?: { enabled: boolean; durationMs: number };
@@ -25,17 +25,22 @@ export const delayNode = createNode<DelayNodeConfig>({
     },
 
     schema: {
-        type: "object",
-        properties: {
-            timeout: {
-                type: "object",
-                properties: {
-                    enabled: { type: "boolean" },
-                    durationMs: { type: "integer" },
-                },
-                required: ["enabled"],
+        sections: [
+            {
+                id: "delay-settings",
+                title: "Delay Configuration",
+                description: "Configure how long execution should pause.",
+                layout: "column",
+                fields: [
+                    {
+                        id: "delay-duration",
+                        type: "number",
+                        path: "timeout.durationMs",
+                        label: "Duration (milliseconds)",
+                        required: true,
+                        min: 1,
+                        defaultValue: 1000,
+                    },
+                ],
             },
-        },
-        required: [],
-    },
-});
+            ...b¶»§q«^

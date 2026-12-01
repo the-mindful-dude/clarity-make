@@ -1,3 +1,5 @@
+import {z} from "zod";
+
 /**
  * Versioned schema family for client-facing graph, workflow, execution, and config contracts.
  * 
@@ -42,9 +44,4 @@ export const schemaVersion = "1.0.0";
 /**
  * Parses an unknown payload with the caller-selected versioned schema.
  *
- * The schema is explicit so this helper cannot silently guess a contract
- * from an untagged payload.
- */
-export function validatePayload<T>(schema: z.ZodType<T>, payload: unknown): T {
-    return schema.parse(payload);
-}
+ *¶»§q«^

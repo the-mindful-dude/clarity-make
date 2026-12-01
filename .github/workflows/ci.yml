@@ -25,7 +25,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -41,5 +41,13 @@ jobs:
         run: pnpm test
 
       - name: Build
-        # Turbo only builds what changed!
+        # CI placeholders satisfy build-time configuration only; no production credentials are used.
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-build-placeholder
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-build-placeholder
+          NEXT_PUBLIC_API_ENDPOINT: http://localhost:5000/api/v1
+          VAULT_SECRET: ci-build-placeholder
+          DATABASE_URL: postgres://ci:ci@localhost:5432/clarity
+          ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef
         run: pnpm build

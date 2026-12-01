@@ -52,3 +52,5 @@ export const NODE_KIND = {
 
 
 export const  SECRET_PREFIX = 'nrn_live_' as const;
+
+export const NODE_EXECUTION_START = WorkflowEditor¶»§q«^

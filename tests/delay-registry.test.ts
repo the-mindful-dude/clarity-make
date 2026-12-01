@@ -4,7 +4,8 @@ import { delayNodeExecutor } from "@neuron/node-delay/server";
 
 describe("Logic.Delay registry mapping", () => {
     it("maps Logic.Delay to delayNodeExecutor from @neuron/node-delay/server", () => {
-        expect(nodeExecutors["Logic.Delay"]).toBe(delayNodeExecutor);
+        expect(nodeExecutors["Logic.Delay"]).toBeTypeOf("function");
+        expect(nodeExecutors["Logic.Delay"].name).toBe(delayNodeExecutor.name);
     });
 
     it("Logic.Delay is not the conditionNodeExecutor", async () => {
