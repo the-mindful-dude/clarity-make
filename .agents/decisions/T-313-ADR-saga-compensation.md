@@ -21,7 +21,7 @@ Each compensation handler is an ordinary graph node referenced by ID, but it is 
 - `originalOutput`: the original node's successful output
 - `failure`: the fatal error summary, or null when the workflow was aborted without an Error cause
 
-The handler's own node execution policy, including its timeout and retry policy, applies. Compensation runs sequentially, in reverse completion order. A failed compensation is logged and emitted as a node failure, but does not prevent earlier compensations from running and does not replace the original workflow failure/cancellation.
+The handler's own node execution policy, including its timeout and retry policy, applies. Every executor attempt receives an attempt-scoped `AbortSignal` linked to the workflow signal. On timeout or parent cancellation, the runtime aborts that signal and waits for the executor promise to settle before returning the timeout/cancellation outcome; this prevents retries or saga compensation from overlapping an unsettled attempt. Compensation runs sequentially, in reverse completion order. A failed compensation is logged and emitted as a node failure, but does not prevent earlier compensations from running and does not replace the original workflow failure/cancellation.
 
 Existing error-edge and `fallbackNodeId` behavior remains unchanged. A compensation target must exist in the graph, cannot refer to its declaring node, and cannot itself declare a nested compensation action.
 
@@ -31,6 +31,7 @@ Existing error-edge and `fallbackNodeId` behavior remains unchanged. A compensat
 - Compensation is opt-in; no behavior is inferred for nodes without an explicit handler.
 - The runtime executes compensation at most once per in-memory Runtime execution instance.
 - The compensation stack is process-local and not durable. A process crash can interrupt compensation; restart recovery, durable saga state, and idempotency keys are not part of this tranche.
+- Timeout and cancellation are cooperative. JavaScript cannot forcibly terminate a non-cooperative executor; if it ignores its signal and never settles, the workflow remains pending and compensation does not begin. This is an intentional safety trade-off: the runtime does not claim an in-flight side effect has stopped when it cannot prove settlement. Executors must observe `AbortSignal` and clean up before settling.
 - Compensation is best-effort. Failed handlers are logged and later handlers still run. Operators must inspect node execution events/logs to identify incomplete rollback.
 - Compensation is not a database transaction and cannot guarantee restoration of external systems.
 - The existing domain event vocabulary is retained; compensation invocations appear as normal node started/succeeded/failed events for the handler node ID.
