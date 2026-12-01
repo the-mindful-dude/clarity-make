@@ -16,7 +16,8 @@ export async function executeWorkflow({
                                           executionId,
                                           workflowId,
                                           graph,
-                                          userId
+                                          userId,
+                                          signal
                                       }: ExecuteWorkflowType, req?: any) {
 
     const useCase = new ExecuteWorkflowUseCase({
@@ -28,6 +29,7 @@ export async function executeWorkflow({
         workflowId,
         graph,
         userId,
-        request: req
+        request: req,
+        signal
     });
 }
