@@ -161,7 +161,9 @@ describe("Runtime failure recovery paths", () => {
                     },
                     {id: "fallback", type: "Utility.Output", config: config()}
                 ],
-                edges: []
+                edges: [
+                    {id: "success-route", source: "primary", target: "fallback", sourceHandle: "success"}
+                ]
             },
             variables: {getForWorkflow: async () => ({})}
         });
