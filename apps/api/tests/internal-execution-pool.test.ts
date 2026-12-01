@@ -65,7 +65,7 @@ describe("InternalExecutionService bounded execution", () => {
         const updateExecutionStatus = vi.fn(async () => { failed(); });
         const service = new InternalExecutionService({
             createExecution: async () => ({ id: "execution-3" }),
-            executeWorkflow: async command => new Promise((_, reject) => {
+            executeWorkflow: async command => new Promise<any>((_, reject) => {
                 observedSignal = command.signal!;
                 if (observedSignal.aborted) return reject(observedSignal.reason);
                 observedSignal.addEventListener("abort", () => reject(observedSignal.reason), { once: true });
