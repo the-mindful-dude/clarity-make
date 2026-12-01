@@ -333,7 +333,9 @@ export class Runtime {
         execution.compensationStarted = true;
         const failure = cause instanceof Error
             ? {message: cause.message, name: cause.name}
-            : cause === undefined ? execution.failureContext : {message: String(cause)};
+            : cause && typeof cause === "object" && "message" in cause
+                ? {message: String((cause as {message: unknown}).message), name: "name" in cause ? String((cause as {name: unknown}).name) : undefined}
+                : cause === undefined ? execution.failureContext : {message: String(cause)};
 
         for (const completed of [...execution.compensationOrder].reverse()) {
             const compensationNode = execution.nodeMap[completed.compensationNodeId];
