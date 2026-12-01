@@ -39,3 +39,21 @@ describe("Execution node concurrency", () => {
         waiterReleases.forEach(release => release());
     });
 });
+
+
+describe("Execution compensation graph validation", () => {
+    it("rejects a compensation reference that does not resolve to a graph node", () => {
+        const execution = new Execution();
+        expect(() => execution.initialize([
+            {
+                id: "side-effect",
+                type: "Integration.Service",
+                config: {
+                    executionConfig: {
+                        compensationNodeId: "missing-undo"
+                    }
+                }
+            } as any
+        ], [])).toThrow("Invalid compensationNodeId 'missing-undo' on node 'side-effect'");
+    });
+});
