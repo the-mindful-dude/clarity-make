@@ -1580,3 +1580,54 @@ tasks:
       - "Draft PR #1 was opened to trigger the repository CI workflow, but GitHub currently reports zero Actions workflow runs; validation therefore remains unverified"
       - "The Vercel status is failing with build-rate-limit; this is an infrastructure quota failure, not a code-validation result"
     commit: ac9c57c4fb15d68df1a9af45e4fd644946aab163
+
+  - id: T-316
+    objective: "Close workflow/workspace tenant-ownership gaps and repair graph/vault persistence regressions found during security review."
+    owner: coder
+    reviewer: reviewer
+    signoff: [security, architect]
+    dependencies: [T-309, T-310]
+    scope:
+      - "apps/api/src/controllers/workflow.controllers.ts"
+      - "apps/api/src/controllers/workspace.controller.ts"
+      - "apps/api/tests/api-controller-console-redaction.test.ts"
+      - "packages/db/src/repository/workflow.repository.ts"
+      - "packages/db/src/repository/workspace.repository.ts"
+      - "packages/db/src/repository/vault.repository.ts"
+      - "packages/db/src/repository/global.variables.repository.ts"
+      - "TODO.md"
+    acceptance:
+      - "Workflow ownership is derived from the authenticated session; client-supplied userId and unapproved fields are ignored."
+      - "Workflow creation and assignment verify workspace ownership transactionally."
+      - "Workspace updates cannot change userId or other non-editable columns."
+      - "Workspace workflow listings do not return foreign-owned workflow records."
+      - "Workflow graph replacement inserts each node and edge collection exactly once."
+      - "Vault ordering references vaultSecrets.createdAt, not another table."
+      - "Add-node errors map to safe HTTP statuses and do not call res.status with undefined."
+      - "Focused tests, typecheck, lint, database integration, and build pass."
+    verification:
+      - "pnpm exec vitest run apps/api/tests/api-controller-console-redaction.test.ts"
+      - "pnpm test"
+      - "pnpm check-types"
+      - "pnpm lint"
+      - "pnpm build"
+      - "git diff --check"
+    status: in_progress
+    lease: null
+    evidence:
+      - "Workflow create controller now validates and allowlists name, description, and workspaceId; userId always comes from req.user."
+      - "Workflow repository checks workspace ownership before insert within the transaction."
+      - "Workspace assignment checks workspace ownership and workflow ownership within one transaction."
+      - "Workspace update persists only name and description; owner and other columns cannot be overwritten by request data."
+      - "Workspace listing filters related workflows by authenticated owner."
+      - "Removed duplicate workflow-node insert that previously attempted to insert the same rows twice."
+      - "Vault list ordering now uses vaultSecrets.createdAt."
+      - "Removed raw console output from workflow/global-variable repositories."
+      - "Add-node error handling maps missing/unauthorized workflows to 404 and unexpected errors to 500."
+      - "Added source and controller regression assertions for ownership, allowlists, graph insert count, and vault ordering."
+    reports: []
+    open_risks:
+      - "No tests, typecheck, lint, build, or live database integration have been executed in the available environment."
+      - "Pre-existing cross-tenant workspace references in persisted rows have not been audited or migrated; read filtering limits exposure from the workspace listing."
+      - "Workspace deletion and foreign-key behavior have not been exercised against a live database."
+    commit: 7b5ce41174244b5e12a814d9481e94e207af6490
