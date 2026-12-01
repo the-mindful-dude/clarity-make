@@ -216,3 +216,123 @@ describe("Runtime failure recovery paths", () => {
         expect(result.nodesContext.fallback).toEqual({recovered: "edge"});
     });
 });
+
+
+describe("Runtime saga compensation", () => {
+    beforeEach(() => {
+        for (const key of Object.keys(fakes.executors)) delete fakes.executors[key];
+    });
+
+    it("compensates successful side effects in reverse completion order with original outputs", async () => {
+        const calls: string[] = [];
+        fakes.executors["Trigger.Manual"] = async () => ({success: true, output: {created: "resource-a"}});
+        fakes.executors["Utility.Transform"] = async () => ({success: true, output: {created: "resource-b"}});
+        fakes.executors["Utility.Debug"] = async () => { throw new Error("downstream failed"); };
+        fakes.executors["Utility.Output"] = async ({config: resolved}: any) => {
+            calls.push(resolved.compensationContext.originalNodeId);
+            return {success: true, output: {compensated: true}};
+        };
+
+        const runtime = new Runtime({
+            workflowId: "wf-saga",
+            userId: "u-1",
+            executionId: "ex-saga",
+            graph: {
+                nodes: [
+                    {
+                        id: "create-a",
+                        type: "Trigger.Manual",
+                        config: {executionConfig: {
+                            timeout: {enabled: true, durationMs: 1000},
+                            compensationNodeId: "undo-a"
+                        }}
+                    },
+                    {
+                        id: "create-b",
+                        type: "Utility.Transform",
+                        config: {executionConfig: {
+                            timeout: {enabled: true, durationMs: 1000},
+                            compensationNodeId: "undo-b"
+                        }}
+                    },
+                    {
+                        id: "fail",
+                        type: "Utility.Debug",
+                        config: {executionConfig: {
+                            timeout: {enabled: true, durationMs: 1000},
+                            errorHandling: {continueOnError: false}
+                        }}
+                    },
+                    {id: "undo-a", type: "Utility.Output", config: config()},
+                    {id: "undo-b", type: "Utility.Output", config: config()}
+                ],
+                edges: [
+                    {id: "a-b", source: "create-a", target: "create-b", sourceHandle: "success"},
+                    {id: "b-fail", source: "create-b", target: "fail", sourceHandle: "success"}
+                ]
+            },
+            variables: {getForWorkflow: async () => ({})}
+        });
+
+        await runtime.execute();
+
+        expect(calls).toEqual(["create-b", "create-a"]);
+    });
+
+    it("does not let a compensation failure stop earlier compensations", async () => {
+        const calls: string[] = [];
+        fakes.executors["Trigger.Manual"] = async () => ({success: true, output: {created: true}});
+        fakes.executors["Utility.Debug"] = async () => { throw new Error("workflow failed"); };
+        fakes.executors["Utility.Output"] = async ({config: resolved}: any) => {
+            calls.push(resolved.compensationContext.originalNodeId);
+            if (resolved.compensationContext.originalNodeId === "create-b") {
+                throw new Error("compensation failed");
+            }
+            return {success: true, output: null};
+        };
+
+        const runtime = new Runtime({
+            workflowId: "wf-saga-failure",
+            userId: "u-1",
+            executionId: "ex-saga-failure",
+            graph: {
+                nodes: [
+                    {
+                        id: "create-a",
+                        type: "Trigger.Manual",
+                        config: {executionConfig: {
+                            timeout: {enabled: true, durationMs: 1000},
+                            compensationNodeId: "undo-a"
+                        }}
+                    },
+                    {
+                        id: "create-b",
+                        type: "Trigger.Manual",
+                        config: {executionConfig: {
+                            timeout: {enabled: true, durationMs: 1000},
+                            compensationNodeId: "undo-b"
+                        }}
+                    },
+                    {
+                        id: "fail",
+                        type: "Utility.Debug",
+                        config: {executionConfig: {
+                            timeout: {enabled: true, durationMs: 1000},
+                            errorHandling: {continueOnError: false}
+                        }}
+                    },
+                    {id: "undo-a", type: "Utility.Output", config: config()},
+                    {id: "undo-b", type: "Utility.Output", config: config()}
+                ],
+                edges: [
+                    {id: "a-b", source: "create-a", target: "create-b", sourceHandle: "success"},
+                    {id: "b-fail", source: "create-b", target: "fail", sourceHandle: "success"}
+                ]
+            },
+            variables: {getForWorkflow: async () => ({})}
+        });
+
+        await expect(runtime.execute()).resolves.toBeDefined();
+        expect(calls).toEqual(["create-b", "create-a"]);
+    });
+});
