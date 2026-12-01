@@ -1,5 +1,5 @@
 import { nodeExecutors } from "@neuron/nodes/server";
-import {BaseNodeConfig, logger, NodeExecutor, NodeType} from "@neuron/shared";
+import {BaseNodeConfig, logger, NodeCompensationContext, NodeExecutor, NodeType} from "@neuron/shared";
 import { createExecutionResult, normalizeExecutionPolicy,  delay, runWithTimeout  } from "../utils";
 import { ExecutionSignal } from "@neuron/shared";
 import type { RuntimeGraphNode } from "../types";
@@ -14,7 +14,8 @@ export class NodeRunner {
     public async run(
         node: RuntimeGraphNode,
         resolvedConfig: Record<string, any>,
-        signal?: AbortSignal
+        signal?: AbortSignal,
+        compensationContext?: NodeCompensationContext
     ) {
         const startTime = performance.now();
         const policy = normalizeExecutionPolicy(node.config as BaseNodeConfig);
@@ -46,7 +47,8 @@ export class NodeRunner {
                             nodeType: node.type as NodeType,
                             config: resolvedConfig as BaseNodeConfig,
                             input: resolvedConfig,
-                            signal
+                            signal,
+                            compensationContext
                         }),
                     policy.timeoutMs
                 );
