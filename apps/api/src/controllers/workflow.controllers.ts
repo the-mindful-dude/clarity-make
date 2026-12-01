@@ -347,10 +347,11 @@ export const executeWorkflowController = async (req: AuthRequest, res: Response)
     });
 
     if (!started.ok) {
-        return res.status(500).json({
+        const isPoolFull = started.reason === "execution_pool_full";
+        return res.status(isPoolFull ? 503 : 500).json({
             success: false,
             error: "Execution Error",
-            message: "Fail to create execution.",
+            message: isPoolFull ? "Execution capacity is currently full. Retry shortly." : "Fail to create execution.",
         });
     }
 
