@@ -90,6 +90,11 @@ export class ExecutionPool {
         };
     }
 
+    cancel(executionId: string, reason = 'Execution cancelled'): boolean {
+        const job = this.jobs.get(executionId);
+        return job ? this.cancel(job, reason) : false;
+    }
+
     getDeadLetters(): readonly ExecutionPoolDeadLetter[] {
         return this.deadLetters.slice();
     }
@@ -166,3 +171,6 @@ export class ExecutionPool {
         return Number.isSafeInteger(value) && value! >= 0 ? value! : fallback;
     }
 }
+
+/** Shared process-level supervisor; services must not create per-request pools. */
+export const sharedExecutionPool = new ExecutionPool();
