@@ -1,5 +1,5 @@
-import { workspaces, workflows } from '../schemas/index.js';
-import { eq, and, desc } from 'drizzle-orm';
+import { workspaces, workflows } from "../schemas/index.js";
+import { eq, and, desc } from "drizzle-orm";
 import {db} from "../client.js";
 
 export async function createWorkspace(data: { userId: string; name: string; description?: string }) {
@@ -14,9 +14,13 @@ export async function createWorkspace(data: { userId: string; name: string; desc
 }
 
 export async function getWorkspacesByUser(userId: string) {
-    return await db.query.workspaces.findMany({
+    return db.query.workspaces.findMany({
         where: eq(workspaces.userId, userId),
-        with: { workflows: true },
+        with: {
+            workflows: {
+                where: eq(workflows.userId, userId),
+            },
+        },
         orderBy: [desc(workspaces.createdAt)],
     }) ?? [];
 }
@@ -34,10 +38,33 @@ export async function deleteWorkspace(id: string, userId: string) {
         .where(and(eq(workspaces.id, id), eq(workspaces.userId, userId)));
 }
 
-export async function moveWorkflowToWorkspace(params: { workflowId: string; workspaceId: string | null; userId: string }) {
-    const [updatedWorkflow] = await db.update(workflows)
-        .set({ workspaceId: params.workspaceId })
-        .where(and(eq(workflows.id, params.workflowId), eq(workflows.userId, params.userId)))
-        .returning();
-    return updatedWorkflow;
+export async function moveWorkflowToWorkspace(params: {
+    workflowId: string;
+    workspaceId: string | null;
+    userId: string;
+}) {
+    return db.transaction(async (tx) => {
+        if (params.workspaceId !== null) {
+            const workspace = await tx.query.workspaces.findFirst({
+                where: and(
+                    eq(workspaces.id, params.workspaceId),
+                    eq(workspaces.userId, params.userId),
+                ),
+            });
+
+            if (!workspace) {
+                throw new Error("Workspace not found or unauthorized");
+            }
+        }
+
+        const [updatedWorkflow] = await tx.update(workflows)
+            .set({ workspaceId: params.workspaceId })
+            .where(and(
+                eq(workflows.id, params.workflowId),
+                eq(workflows.userId, params.userId),
+            ))
+            .returning();
+
+        return updatedWorkflow;
+    });
 }
