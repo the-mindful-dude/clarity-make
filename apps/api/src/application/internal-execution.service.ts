@@ -1,5 +1,5 @@
 import {logger} from "@neuron/shared";
-import {sharedExecutionPool, type ExecutionPool} from "@neuron/runtime";
+import {ExecutionPool} from "@neuron/runtime";
 import {HttpExecutionProjector} from "./projectors/http-execution.projector.js";
 import type {ExecuteWorkflowFn} from "./deployed-execution.service.js";
 
@@ -18,6 +18,17 @@ export interface InternalExecutionCommand {
     graph: {nodes: any[]; edges: any[]};
     request: any;
 }
+
+function positiveEnvInteger(name: string, fallback: number): number {
+    const value = Number(process.env[name] ?? fallback);
+    return Number.isSafeInteger(value) && value > 0 ? value : fallback;
+}
+
+const sharedExecutionPool = new ExecutionPool({
+    maxConcurrentExecutions: positiveEnvInteger("WORKFLOW_MAX_CONCURRENT_EXECUTIONS", 4),
+    maxQueuedExecutions: positiveEnvInteger("WORKFLOW_MAX_QUEUED_EXECUTIONS", 100),
+    maxDeadLetters: positiveEnvInteger("WORKFLOW_MAX_DEAD_LETTERS", 100),
+});
 
 export class InternalExecutionService {
     constructor(
