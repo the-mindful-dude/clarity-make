@@ -1530,4 +1530,5 @@ tasks:
       - "Validation has not yet been executed"
       - "Compensation stack is process-local and cannot recover from process termination"
       - "Compensation handlers must be designed idempotently by workflow authors"
+      - "Existing runWithTimeout does not abort underlying executor work; a timed-out side effect may continue while compensation starts until RT-02.1 fixes timeout cancellation"
     commit: 90dedf2d02edc7ba8b4d1877209c7b4cf7dea3c1
