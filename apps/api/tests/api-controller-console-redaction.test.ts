@@ -137,7 +137,7 @@ describe("API controller logging redaction (SC-07.1)", () => {
     it("inserts each replacement workflow graph only once", () => {
         const source = read("../../packages/db/src/repository/workflow.repository.ts");
         expect(source.match(/tx\.insert\(workflowNodes\)/g)).toHaveLength(1);
-        expect(source.match(/tx\.insert\(workflowNodes\)/g)).toHaveLength(1);
+        expect(source.match(/tx\.insert\(workflowEdges\)/g)).toHaveLength(1);
     });
 
     it("enforces workspace ownership for workflow assignment and creation", () => {
