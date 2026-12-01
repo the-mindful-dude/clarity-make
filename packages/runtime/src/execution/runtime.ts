@@ -160,11 +160,9 @@ export class Runtime {
             execution.nodesContext[nodeId] = output;
             execution.executed.add(nodeId);
 
-            await this.events?.emit(
-                signal === "success"
-                    ? { type: "node.succeeded", nodeId, output }
-                    : { type: "node.failed", nodeId, error: output }
-            );
+            if (signal === "success") {
+                await this.events?.emit({ type: "node.succeeded", nodeId, output });
+            }
 
             // Allow Error/Timeout routes to trigger even if continueOnError is false
             await this.triggerNext(nodeId, output, signal, execution);
