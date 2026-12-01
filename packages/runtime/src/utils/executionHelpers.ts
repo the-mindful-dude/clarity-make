@@ -6,14 +6,19 @@ export async function runWithTimeout<T>(
     fn: () => Promise<T>,
     timeoutMs?: number
 ): Promise<T> {
-    if (!timeoutMs) return fn();
+    if (timeoutMs === undefined) return fn();
 
-    return Promise.race([
-        fn(),
-        new Promise<T>((_, reject) => {
-            const timer = setTimeout(() => reject(new Error("Execution timeout")), timeoutMs!);
-            // Cleanup: reject immediately if the main promise resolves first
-            fn().then(() => clearTimeout(timer));
-        })
-    ]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+            () => reject(new Error("Execution timeout")),
+            timeoutMs
+        );
+    });
+
+    try {
+        return await Promise.race([Promise.resolve().then(fn), timeout]);
+    } finally {
+        if (timer !== undefined) clearTimeout(timer);
+    }
 }
