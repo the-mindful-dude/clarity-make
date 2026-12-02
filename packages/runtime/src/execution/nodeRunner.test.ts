@@ -39,4 +39,61 @@ describe("NodeRunner cancellation and timeout", () => {
     });
 
     it("does not classify an executor-thrown timeout message as a deadline expiry", async () => {
-        fakes.executors["Trigger.¶»§q«^
+        fakes.executors["Trigger.Manual"] = async () => { throw new Error("Execution timeout"); };
+        const result = await new NodeRunner().run(
+            node({executionConfig: {timeout: {enabled: false}}}),
+            {}
+        );
+        expect(result.signal).toBe("retry_exhausted");
+        expect(result.result.error?.code).toBe("RETRY_EXHAUSTED");
+    });
+
+    it("propagates workflow cancellation into the active executor and waits for settlement", async () => {
+        const parent = new AbortController();
+        let observedSignal: AbortSignal | undefined;
+        let markStarted!: () => void;
+        const started = new Promise<void>(resolve => { markStarted = resolve; });
+        fakes.executors["Trigger.Manual"] = async ({signal}: any) => new Promise((_, reject) => {
+            observedSignal = signal;
+            markStarted();
+            signal.addEventListener("abort", () => reject(signal.reason), {once: true});
+        });
+
+        const execution = new NodeRunner().run(
+            node({executionConfig: {timeout: {enabled: false}}}),
+            {},
+            parent.signal
+        );
+        await started;
+        parent.abort(new Error("workflow cancelled"));
+
+        await expect(execution).rejects.toThrow("workflow cancelled");
+        expect(observedSignal?.aborted).toBe(true);
+    });
+
+    it("does not start another retry after cancellation during retry backoff", async () => {
+        const parent = new AbortController();
+        let markStarted!: () => void;
+        const started = new Promise<void>(resolve => { markStarted = resolve; });
+        const executor = vi.fn(async () => {
+            markStarted();
+            throw new Error("transient failure");
+        });
+        fakes.executors["Trigger.Manual"] = executor;
+
+        const execution = new NodeRunner().run(
+            node({executionConfig: {
+                timeout: {enabled: false},
+                retry: {enabled: true, maxAttempts: 3, delayMs: 1_000, strategy: "fixed"}
+            }}),
+            {},
+            parent.signal
+        );
+        await started;
+        await Promise.resolve();
+        parent.abort(new Error("cancelled during backoff"));
+
+        await expect(execution).rejects.toThrow("cancelled during backoff");
+        expect(executor).toHaveBeenCalledTimes(1);
+    });
+});

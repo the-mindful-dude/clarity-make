@@ -29,4 +29,53 @@ const wirePayloadSchema = z.discriminatedUnion("type", [
         output: z.unknown().optional()
     }),
     z.strictObject({
-        type: z.¶»§q«^
+        type: z.literal(NODE_EXECUTION_ERROR),
+        nodeId: nodeIdSchema,
+        error: z.unknown().optional()
+    })
+]);
+
+function describeEventType(event: unknown): string {
+    if (event === null || typeof event !== "object" || !("type" in event)) return "unknown";
+    return typeof event.type === "string" ? event.type : "unknown";
+}
+
+/**
+ * Maps domain execution events onto the frozen realtime wire contract:
+ * channel `workflow_<runId>`, event `workflow_action`, payload `{ type, ... }`.
+ * The existing editor action string values are reused so no UI consumer
+ * changes are required.
+ */
+export class WorkflowRealtimeEventSink implements WorkflowEventSink {
+    private readonly dispatch: (type: string, payload: Record<string, any>) => Promise<void>;
+
+    constructor(workflowId: string) {
+        this.dispatch = workflowBroadcast(workflowId).dispatch;
+    }
+
+    async emit(event: DomainExecutionEvent): Promise<void> {
+        const validated = domainEventSchema.safeParse(event);
+        if (!validated.success) {
+            logger.warn("WorkflowRealtimeEventSink", "Dropped malformed realtime event", {
+                eventType: describeEventType(event),
+                reason: "invalid domain event"
+            });
+            return;
+        }
+
+        const payload = RealtimeExecutionProjector.toWirePayload(validated.data);
+        if (!payload) return;
+
+        // Validation happens before dispatch: workflowBroadcast opens the
+        // Supabase channel inside dispatch, so no wire interaction may precede it.
+        if (!wirePayloadSchema.safeParse(payload).success) {
+            logger.warn("WorkflowRealtimeEventSink", "Dropped malformed realtime event", {
+                eventType: validated.data.type,
+                reason: "invalid wire payload"
+            });
+            return;
+        }
+
+        await this.dispatch(payload.type, payload);
+    }
+}

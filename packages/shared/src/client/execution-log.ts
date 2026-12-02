@@ -45,4 +45,4 @@ export type ExecutionLogV1 = z.infer<typeof executionLogSchema>;
 /**
  * Narrows the execution log to its base shape without type-specific extensions.
  */
-export type BaseExecutionLogV1 = ExecutionLog¶»§q«^
+export type BaseExecutionLogV1 = ExecutionLogV1 extends {input: infer I; output: infer O} ? {input: I; output: O} : never;

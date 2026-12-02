@@ -26,13 +26,13 @@ const edgeSchema = z.looseObject({
 export const deployPayloadSchema = z
     .object({
         name: z.string().min(1).max(200).optional(),
-        private: z.boolean().optional(),
+        private: z.boolean().default(true),
         secretKey: z.string().min(1).max(4096).optional(),
         nodes: z.array(nodeSchema).min(1).max(MAX_NODES),
         edges: z.array(edgeSchema).max(MAX_EDGES).default([]),
     })
     .superRefine((payload, ctx) => {
-        if (payload.private === true && !payload.secretKey) {
+        if (payload.private && !payload.secretKey) {
             ctx.addIssue({
                 code: "custom",
                 path: ["secretKey"],

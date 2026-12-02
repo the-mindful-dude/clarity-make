@@ -84,10 +84,15 @@ export const deployWorkflowController = async (req: any, res: any) => {
        return res.status(200).json(deployment);
    }catch (e: any) {
 
+       if (e instanceof Error && e.name === "DeploymentOwnershipError") {
+           return res.status(404).json({
+               error: "Workflow not found or unauthorized",
+           });
+       }
+
        logger.error("DeployWorkflowController", "Deployment request failed", e);
        return res.status(500).json({
            error: "Internal server error",
-           message: e.message,
        });
    }
 }
@@ -132,7 +137,6 @@ export const getDeploymentController = async (req: any, res: any) => {
         logger.error("DeployWorkflowController", "Failed to fetch deployment", e);
         return res.status(500).json({
             error: "Internal server error",
-            message: e.message,
         });
     }
 }
@@ -163,7 +167,6 @@ export const getAllDeploymentController = async (req: any, res: any) => {
         logger.error("DeployWorkflowController", "Failed to fetch deployments", e);
         return res.status(500).json({
             error: "Internal server error",
-            message: e.message,
         });
     }
 }

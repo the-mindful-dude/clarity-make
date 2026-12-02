@@ -54,4 +54,35 @@ function ExecutionCard({
     >
       <div className="flex items-center gap-3">
         <div className={cn('rounded-lg border border-white/5 p-2', config.bg)}>
-          <Icon className={cn('h-3.5 w-3.5¶»§q«^
+          <Icon className={cn('h-3.5 w-3.5', config.color)} />
+        </div>
+        <div>
+          <p className="text-xs font-medium text-primary">
+            #{execution.id.slice(0, 8)}
+          </p>
+          <p className="text-[10px] text-neutral-500">
+            {formatDistanceToNow(new Date(execution.startedAt), {
+              addSuffix: true,
+            })}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2">
+        {execution.finishedAt && (
+          <span className="text-[10px] text-neutral-600">
+            {Math.round(
+              (new Date(execution.finishedAt).getTime() -
+                new Date(execution.startedAt).getTime()) /
+                1000
+            )}
+            s
+          </span>
+        )}
+        <ChevronRight className="h-3.5 w-3.5 text-neutral-600 transition-colors group-hover:text-neutral-400" />
+      </div>
+    </button>
+  );
+}
+
+export default ExecutionCard;

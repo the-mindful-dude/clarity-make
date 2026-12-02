@@ -43,4 +43,7 @@ export const delayNode = createNode<DelayNodeConfig>({
                     },
                 ],
             },
-            ...b¶»§q«^
+            ...buildSharedNodeSchema().slice(1),
+        ],
+    } satisfies NodeConfigSchema,
+});

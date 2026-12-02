@@ -35,4 +35,35 @@ export function ExecutionDataInspector({ selectedLog }: { selectedLog: Execution
 
       <TabsContent value="input" className="mt-0">
         <div className="rounded-lg border border-white/5 bg-neutral-950/50 p-2">
-¶»§q«^
+          <JsonRenderer
+            data={(selectedLog.input || {}) as Record<string, unknown>}
+            maxHeight="max-h-[200px]"
+            className="max-h-[200px] text-[11px]"
+          />
+        </div>
+      </TabsContent>
+
+      <TabsContent value="output" className="mt-0">
+        <div className="rounded-lg border border-white/5 bg-neutral-950/50 p-2">
+          <JsonRenderer
+            data={(selectedLog.output || {}) as Record<string, unknown>}
+            maxHeight="max-h-[200px]"
+            className="max-h-[200px] text-[11px]"
+          />
+        </div>
+      </TabsContent>
+
+      {hasError && (
+        <TabsContent value="error" className="mt-0">
+          <div className="rounded-lg border border-red-500/15 bg-red-500/5 p-3 text-[11px] text-red-400">
+            <JsonRenderer
+              data={(selectedLog?.error || {}) as Record<string, unknown>}
+              maxHeight="max-h-[200px]"
+              className="max-h-[200px]"
+            />
+          </div>
+        </TabsContent>
+      )}
+    </Tabs>
+  );
+}

@@ -44,4 +44,21 @@ export const schemaVersion = "1.0.0";
 /**
  * Parses an unknown payload with the caller-selected versioned schema.
  *
- *¶»§q«^
+ * The schema is explicit so this helper cannot silently guess a contract
+ * from an untagged payload.
+ */
+export function validatePayload<T>(schema: z.ZodType<T>, payload: unknown): T {
+    return schema.parse(payload);
+}
+// Compatibility names for existing UI consumers while they migrate to the
+// explicitly versioned DTO names above.
+export type {WorkflowV1 as Workflow, WorkflowV1 as NewWorkflow} from "./workflow.js";
+export type {ExecutionV1 as Execution, ExecutionV1 as DbExecution} from "./execution.js";
+export type {ExecutionLogV1 as ExecutionLog, ExecutionLogV1 as DbExecutionLog} from "./execution-log.js";
+export type {DeployedWorkflowV1 as DeployedWorkflow} from "./deployedWorkflow.js";
+export interface Vault {
+    id: string;
+    name: string;
+    createdAt?: string | Date;
+    updatedAt?: string | Date;
+}

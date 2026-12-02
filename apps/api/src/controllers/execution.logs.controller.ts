@@ -59,6 +59,9 @@ export async function createExecutionLogController(req: any, res: any) {
 
         return res.status(201).json(log);
     } catch (err) {
+        if (err instanceof Error && err.message === "Execution not found or unauthorized") {
+            return res.status(404).json({ message: err.message });
+        }
         return res.status(500).json({ message: "Failed to create execution log" });
     }
 }

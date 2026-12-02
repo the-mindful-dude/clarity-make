@@ -40,4 +40,14 @@ export const workflowSchema = z.object({
 /**
  * Inferred type from the v1 workflow schema.
  * 
- * Users should import `WorkflowV1` rather than constructing the type manually¶»§q«^
+ * Users should import `WorkflowV1` rather than constructing the type manually.
+ * This type guarantees a structured payload rather than a DB row or `any`.
+ */
+export type WorkflowV1 = z.infer<typeof workflowSchema>;
+
+/**
+ * Narrows the workflow to its base shape without type-specific extensions.
+ */
+export type BaseWorkflowV1 = WorkflowV1 extends {nodes: infer N; edges: infer E} ? {nodes: N; edges: E} : never;
+/** Create input accepted by the workflow API. */
+export type NewWorkflowV1 = Partial<WorkflowV1> & Pick<WorkflowV1, "name">;

@@ -1,4 +1,4 @@
-import {executions} from "../schemas/index.js";
+import {executions, executionLogs, workflows, workflowVersions} from "../schemas/index.js";
 import {db} from "../client.js";
 import {and, eq} from "drizzle-orm";
 import { sql } from "drizzle-orm";
@@ -11,31 +11,77 @@ type CreateExecutionInput = {
     userId: string;
 };
 
+export class ExecutionOwnershipError extends Error {
+    constructor(message = "Workflow not found or unauthorized") {
+        super(message);
+        this.name = "ExecutionOwnershipError";
+    }
+}
+
 export async function createExecution(input: CreateExecutionInput) {
+    const execution = await db.transaction(async (tx) => {
+        const [workflow] = await tx
+            .select({ id: workflows.id })
+            .from(workflows)
+            .where(and(
+                eq(workflows.id, input.workflowId),
+                eq(workflows.userId, input.userId),
+            ))
+            .limit(1);
+
+        if (!workflow) {
+            throw new ExecutionOwnershipError();
+        }
+
+        if (input.workflowVersionId) {
+            const [version] = await tx
+                .select({ id: workflowVersions.id })
+                .from(workflowVersions)
+                .where(and(
+                    eq(workflowVersions.id, input.workflowVersionId),
+                    eq(workflowVersions.workflowId, input.workflowId),
+                ))
+                .limit(1);
+
+            if (!version) {
+                throw new ExecutionOwnershipError("Workflow version not found or unauthorized");
+            }
+        }
+
+        const [created] = await tx
+            .insert(executions)
+            .values({
+                workflowId: input.workflowId,
+                workflowVersionId: input.workflowVersionId,
+                userId: input.userId,
+                status: "running",
+            })
+            .returning();
+
+        return created;
+    });
+
+    // Broadcast only after the ownership check and execution insert have committed.
     const { dispatch } = workflowRuntimeBroadcast(input.workflowId);
-
-    const [execution] = await db
-        .insert(executions)
-        .values({
-            workflowId: input.workflowId,
-            workflowVersionId: input.workflowVersionId,
-            userId: input.userId,
-            status: "running",
-        })
-        .returning();
-
-    await dispatch(RuntimeActionType.ADD_EXECUTION, {
-        execution
-    })
+    await dispatch(RuntimeActionType.ADD_EXECUTION, { execution });
     return execution;
 }
 
 export async function getExecutionsByUser(userId: string) {
     return await db.query.executions.findMany({
-        where: eq(executions.userId, userId),
+        where: and(
+            eq(executions.userId, userId),
+            sql`exists (
+                select 1 from ${workflows}
+                where ${workflows.id} = ${executions.workflowId}
+                  and ${workflows.userId} = ${userId}
+            )`,
+        ),
         with: {
             workflow: true,
-            logs: true,
+            logs: {
+                where: eq(executionLogs.userId, userId),
+            },
         },
         orderBy: (exec: { startedAt: any; }, {desc}: any) => [desc(exec.startedAt)],
     });
@@ -58,11 +104,18 @@ export async function getExecutionById(userId: string, executionId: string) {
     return await db.query.executions.findFirst({
         where: and(
             eq(executions.id, executionId),
-            eq(executions.userId, userId)
+            eq(executions.userId, userId),
+            sql`exists (
+                select 1 from ${workflows}
+                where ${workflows.id} = ${executions.workflowId}
+                  and ${workflows.userId} = ${userId}
+            )`,
         ),
         with: {
             workflow: true,
-            logs: true,
+            logs: {
+                where: eq(executionLogs.userId, userId),
+            },
         },
     });
 }

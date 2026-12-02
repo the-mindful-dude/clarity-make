@@ -33,4 +33,7 @@ export function normalizeExecutionPolicy(config?: BaseNodeConfig | BaseNode): No
 
         asyncDetach: exec?.async?.detach ?? false,
 
-        loggingEnabled: ex¶»§q«^
+        loggingEnabled: exec?.logging?.enabled ?? false,
+        loggingLevel: exec?.logging?.level ?? "minimal",
+    };
+}
