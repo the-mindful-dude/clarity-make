@@ -749,3 +749,12 @@ Focused regression coverage includes execution ownership and version ownership, 
 
 
 **Validated source tree commit:** `1fc924f7e618084c64837e414afd315146fc8cf6` (Node 22.23.5; 53 test files / 331 tests; 22/22 typecheck and build tasks; lint 0 errors / 217 warnings).
+
+
+## Vercel runtime and filtered-build correction (T-319)
+
+The Vercel project was configured to use Node 22.x, matching the repository engine range and the supported native isolated-vm runtime. Its install command now runs the frozen workspace install with development dependencies retained, and its build command runs the frontend Turbo filter without performing a second production-only install. This prevents the second install from removing root build tooling such as dotenv.
+
+The frontend package graph also had a missing workspace edge: packages/nodes imports @neuron/node-delay/server but did not declare @neuron/node-delay as a dependency. The dependency is now declared in packages/nodes/package.json and pnpm-lock.yaml, so Turbo builds node-delay before nodes in filtered builds.
+
+**Local verification:** pnpm install --frozen-lockfile passed; pnpm run build --filter=frontend passed with 19/19 tasks, including @neuron/node-delay and @neuron/nodes. The full repository build previously passed with 22/22 tasks. The new Vercel preview is pending confirmation.
