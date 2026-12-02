@@ -454,6 +454,9 @@ importers:
       '@neuron/node-decision':
         specifier: workspace:*
         version: link:../sdk/node-decision
+      '@neuron/node-delay':
+        specifier: workspace:*
+        version: link:../sdk/node-delay
       '@neuron/node-http-request':
         specifier: workspace:*
         version: link:../sdk/node-http-request
