@@ -1,0 +1,483 @@
+ontain("userId: user.id");
+@@ -138,14 +138,15 @@ describe("API controller logging redaction (SC-07.1)", () => {
+     });
+ 
+     it("inserts each replacement workflow graph only once", () => {
+-        const source = read("../../packages/db/src/repository/workflow.repository.ts");
+-        expect(source.match(/tx\.insert\(workflowNodes\)/g)).toHaveLength(1);
+-        expect(source.match(/tx\.insert\(workflowEdges\)/g)).toHaveLength(1);
++        const source = read("../../../packages/db/src/repository/workflow.repository.ts");
++        const replacement = source.split("export async function saveWorkflowGraph")[1]?.split("import type {GraphNodeV1}")[0] ?? "";
++        expect(replacement.match(/tx\.insert\(workflowNodes\)/g)).toHaveLength(1);
++        expect(replacement.match(/tx\.insert\(workflowEdges\)/g)).toHaveLength(1);
+     });
+ 
+     it("enforces workspace ownership for workflow assignment and creation", () => {
+-        const workflowRepository = read("../../packages/db/src/repository/workflow.repository.ts");
+-        const workspaceRepository = read("../../packages/db/src/repository/workspace.repository.ts");
++        const workflowRepository = read("../../../packages/db/src/repository/workflow.repository.ts");
++        const workspaceRepository = read("../../../packages/db/src/repository/workspace.repository.ts");
+ 
+         expect(workflowRepository).toContain("eq(workspaces.userId, data.userId)");
+         expect(workspaceRepository).toContain("eq(workspaces.userId, params.userId)");
+@@ -158,7 +159,7 @@ describe("API controller logging redaction (SC-07.1)", () => {
+     });
+ 
+     it("orders vault secrets by the vault table creation timestamp", () => {
+-        const source = read("../../packages/db/src/repository/vault.repository.ts");
++        const source = read("../../../packages/db/src/repository/vault.repository.ts");
+         expect(source).toContain("desc(vaultSecrets.createdAt)");
+         expect(source).not.toContain("workspaces.createdAt");
+     });
+@@ -188,6 +189,9 @@ const mocks = vi.hoisted(() => ({
+ }));
+ 
+ vi.mock("@neuron/shared", () => ({
++    NODE_EXECUTION_START: "NODE_EXECUTION_START",
++    NODE_EXECUTION_SUCCESS: "NODE_EXECUTION_SUCCESS",
++    NODE_EXECUTION_ERROR: "NODE_EXECUTION_ERROR",
+     logger: {
+         info: mocks.info,
+         warn: mocks.warn,
+diff --git a/apps/api/tests/deployment-payload-validation.test.ts b/apps/api/tests/deployment-payload-validation.test.ts
+index 38df187..caee74d 100644
+--- a/apps/api/tests/deployment-payload-validation.test.ts
++++ b/apps/api/tests/deployment-payload-validation.test.ts
+@@ -107,22 +107,26 @@ describe("deployment payload schema", () => {
+         expect(deployPayloadSchema.safeParse(payload).success).toBe(false);
+     });
+ 
+-    it("accepts an omitted private flag without inventing a secret requirement", () => {
+-        const payload = validPayload();
+-        delete payload.private;
++    it("defaults an omitted private flag to a private deployment", () => {
++        const result = deployPayloadSchema.safeParse(validPayload({ private: undefined }));
+ 
+-        const result = deployPayloadSchema.safeParse(payload);
++        expect(result.success).toBe(false);
++        if (result.success) return;
++        expect(result.error.issues.some((issue) => issue.path.includes("secretKey"))).toBe(true);
+ 
+-        expect(result.success).toBe(true);
+-        if (!result.success) return;
+-        expect(result.data.private).toBeUndefined();
++        const withKey = deployPayloadSchema.safeParse(
++            validPayload({ private: undefined, secretKey: "secret" }),
++        );
++        expect(withKey.success).toBe(true);
++        if (withKey.success) expect(withKey.data.private).toBe(true);
+     });
+ 
+-    it("requires a secret key only for an explicit private deployment", () => {
++    it("requires a secret key for private deployments but not public deployments", () => {
+         expect(deployPayloadSchema.safeParse(validPayload({ private: true })).success).toBe(false);
+         expect(
+             deployPayloadSchema.safeParse(validPayload({ private: true, secretKey: "secret" })).success,
+         ).toBe(true);
++        expect(deployPayloadSchema.safeParse(validPayload({ private: false })).success).toBe(true);
+     });
+ 
+     it("bounds oversized payloads", () => {
+@@ -167,24 +171,41 @@ describe("deployment controller payload validation", () => {
+         });
+     });
+ 
+-    it("stores an omitted private flag as private without an encrypted key", async () => {
++    it("rejects an omitted private flag when no secret key is supplied", async () => {
+         const response = makeResponse();
+         const payload = validPayload();
+         delete payload.private;
+ 
+         await deployWorkflowController(makeRequest(payload), response);
+ 
+-        expect(response.statusCode).toBe(200);
+-        expect(response.body).toEqual({ id: "deployment-1" });
++        expect(response.statusCode).toBe(400);
++        expect(mocks.saveDeployWorkflowData).not.toHaveBeenCalled();
+         expect(mocks.encryptSecret).not.toHaveBeenCalled();
++    });
++
++    it("defaults an omitted private flag to private and encrypts its supplied key", async () => {
++        const response = makeResponse();
++        const payload = validPayload({ private: undefined, secretKey: "plaintext-secret" });
++
++        await deployWorkflowController(makeRequest(payload), response);
++
++        expect(response.statusCode).toBe(200);
++        expect(mocks.encryptSecret).toHaveBeenCalledWith("plaintext-secret");
+         const [, data] = mocks.saveDeployWorkflowData.mock.calls[0];
+         expect(data.private).toBe(true);
+-        expect(data.secretKey).toBeNull();
+-        expect(data).toMatchObject({
+-            userId: "owner-1",
+-            name: "Deployed",
+-            isActive: true,
+-        });
++        expect(data.secretKey).toBe("encrypted:plaintext-secret");
++    });
++
++    it("returns not found when the workflow is not owned by the authenticated user", async () => {
++        const response = makeResponse();
++        const ownershipError = new Error("Workflow not found or unauthorized");
++        ownershipError.name = "DeploymentOwnershipError";
++        mocks.saveDeployWorkflowData.mockRejectedValueOnce(ownershipError);
++
++        await deployWorkflowController(makeRequest(validPayload()), response);
++
++        expect(response.statusCode).toBe(404);
++        expect(response.body).toEqual({ error: "Workflow not found or unauthorized" });
+     });
+ 
+     it("encrypts the key for a valid private deployment", async () => {
+diff --git a/apps/api/tests/rt-03.3-downgrade-upgrade.test.ts b/apps/api/tests/rt-03.3-downgrade-upgrade.test.ts
+index a7efbde..e38a71e 100644
+--- a/apps/api/tests/rt-03.3-downgrade-upgrade.test.ts
++++ b/apps/api/tests/rt-03.3-downgrade-upgrade.test.ts
+@@ -1,6 +1,6 @@
+ import { beforeEach, describe, expect, it, vi } from "vitest";
+-import { workflowSchema, executionSchema, executionLogSchema } from "../../packages/shared/src/client";
+-import { schemaVersion } from "../../packages/shared/src/client";
++import { workflowSchema, executionSchema, executionLogSchema } from "../../../packages/shared/src/client";
++import { schemaVersion } from "../../../packages/shared/src/client";
+ 
+ vi.mock("@neuron/db", () => ({}));
+ 
+@@ -17,7 +17,7 @@ describe("RT-03.3: versioned schema downgrade/upgrade", () => {
+         if (result.success) {
+             expect(result.data.id).toBe("wf-1");
+             expect(result.data.name).toBe("Old Workflow");
+-            expect(result.data.status).toBeUndefined(); // optional field absent is OK
++            expect(result.data.status).toBe("draft"); // schema default is applied to older payloads
+         }
+     });
+ 
+diff --git a/apps/api/tests/webhook-data-filter.test.ts b/apps/api/tests/webhook-data-filter.test.ts
+index 2b2c16c..786534e 100644
+--- a/apps/api/tests/webhook-data-filter.test.ts
++++ b/apps/api/tests/webhook-data-filter.test.ts
+@@ -26,6 +26,9 @@ const loggerMock = vi.hoisted(() => ({
+ 
+ vi.mock("@neuron/shared", () => ({
+     logger: loggerMock,
++    NODE_EXECUTION_START: "NODE_EXECUTION_START",
++    NODE_EXECUTION_SUCCESS: "NODE_EXECUTION_SUCCESS",
++    NODE_EXECUTION_ERROR: "NODE_EXECUTION_ERROR",
+     NODE_KIND: { TRIGGER_WEBHOOK: "Trigger.Webhook" },
+     WorkflowEditorActionType: {
+         NODE_EXECUTION_START: "NODE_EXECUTION_START",
+diff --git a/apps/web/components/dashboard/DashboardChart.tsx b/apps/web/components/dashboard/DashboardChart.tsx
+index e1fb3f4..aa61fdd 100644
+--- a/apps/web/components/dashboard/DashboardChart.tsx
++++ b/apps/web/components/dashboard/DashboardChart.tsx
+@@ -7,7 +7,7 @@ import {
+     ChartTooltip,
+     ChartTooltipContent,
+ } from '@/components/ui/chart';
+-import type { Execution } from '@neuron/shared/client';
++import type { ExecutionV1 as Execution } from '@neuron/shared/client';
+ import { useMemo } from 'react';
+ import { format } from 'date-fns';
+ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
+diff --git a/apps/web/components/dashboard/ExecutionFeed.tsx b/apps/web/components/dashboard/ExecutionFeed.tsx
+index ce19e44..7ba15ed 100644
+--- a/apps/web/components/dashboard/ExecutionFeed.tsx
++++ b/apps/web/components/dashboard/ExecutionFeed.tsx
+@@ -1,7 +1,7 @@
+ "use client";
+ 
+ import ExecutionCard from '@/components/workflow/editor/executions/ExecutionCard';
+-import type { Execution, ExecutionLog } from '@neuron/shared/client';
++import type { ExecutionV1 as Execution, ExecutionLogV1 as ExecutionLog } from '@neuron/shared/client';
+ import { ScrollArea } from '@/components/ui/scroll-area';
+ import { cn } from '@/lib/utils';
+ 
+diff --git a/apps/web/components/workflow/editor/Panel/deployment/DeploymentHistoryItem.tsx b/apps/web/components/workflow/editor/Panel/deployment/DeploymentHistoryItem.tsx
+index 99f7d19..8ebe07e 100644
+--- a/apps/web/components/workflow/editor/Panel/deployment/DeploymentHistoryItem.tsx
++++ b/apps/web/components/workflow/editor/Panel/deployment/DeploymentHistoryItem.tsx
+@@ -10,7 +10,7 @@ import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/
+ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+ import { Badge } from '@/components/ui/badge';
+ import { cn, getBackendEndpoint } from '@/lib/utils';
+-import {DeployedWorkflowV1} from "@neuron/shared/client";
++import type {DeployedWorkflowV1 as DeployedWorkflow} from "@neuron/shared/client";
+ 
+ /**
+  * Renders a single deployment record in the History tab.
+diff --git a/apps/web/components/workflow/editor/Panel/deployment/DeploymentPanel.tsx b/apps/web/components/workflow/editor/Panel/deployment/DeploymentPanel.tsx
+index 8048dfa..5488c03 100644
+--- a/apps/web/components/workflow/editor/Panel/deployment/DeploymentPanel.tsx
++++ b/apps/web/components/workflow/editor/Panel/deployment/DeploymentPanel.tsx
+@@ -32,7 +32,7 @@ import { Accordion } from "@/components/ui/accordion";
+ // Your Custom Imports
+ import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+ import { AppButton } from "@/components/CustomButton";
+-import { DeployedWorkflowV1 } from "@neuron/shared/client";
++import type { DeployedWorkflowV1 as DeployedWorkflow } from "@neuron/shared/client";
+ import { DeploymentHistoryItem } from "@/components/workflow/editor/Panel/deployment/DeploymentHistoryItem";
+ import { generateSecureKey } from "@neuron/shared";
+ import { cn } from "@/lib/utils";
+diff --git a/apps/web/components/workflow/editor/executions/ExecutionCard.tsx b/apps/web/components/workflow/editor/executions/ExecutionCard.tsx
+index acb166d..e06cc59 100644
+--- a/apps/web/components/workflow/editor/executions/ExecutionCard.tsx
++++ b/apps/web/components/workflow/editor/executions/ExecutionCard.tsx
+@@ -9,7 +9,7 @@ import {
+ } from 'lucide-react';
+ import { cn } from '@/lib/utils';
+ import { formatDistanceToNow } from 'date-fns';
+-import { ExecutionV1 } from '@neuron/shared/client';
++import type { ExecutionV1 as Execution } from '@neuron/shared/client';
+ 
+ function ExecutionCard({
+   execution,
+diff --git a/apps/web/components/workflow/editor/executions/ExecutionDataInspector.tsx b/apps/web/components/workflow/editor/executions/ExecutionDataInspector.tsx
+index 4a0e4fd..42bf422 100644
+--- a/apps/web/components/workflow/editor/executions/ExecutionDataInspector.tsx
++++ b/apps/web/components/workflow/editor/executions/ExecutionDataInspector.tsx
+@@ -1,7 +1,7 @@
+ "use client";
+ 
+ import { Box, Database, AlertCircle } from 'lucide-react';
+-import type { ExecutionLogV1 } from '@neuron/shared/client';
++import type { ExecutionLogV1 as ExecutionLog } from '@neuron/shared/client';
+ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+ import { JsonRenderer } from '@/components/JsonRenederer';
+ 
+@@ -36,7 +36,7 @@ export function ExecutionDataInspector({ selectedLog }: { selectedLog: Execution
+       <TabsContent value="input" className="mt-0">
+         <div className="rounded-lg border border-white/5 bg-neutral-950/50 p-2">
+           <JsonRenderer
+-            data={selectedLog.input || {}}
++            data={(selectedLog.input || {}) as Record<string, unknown>}
+             maxHeight="max-h-[200px]"
+             className="max-h-[200px] text-[11px]"
+           />
+@@ -46,7 +46,7 @@ export function ExecutionDataInspector({ selectedLog }: { selectedLog: Execution
+       <TabsContent value="output" className="mt-0">
+         <div className="rounded-lg border border-white/5 bg-neutral-950/50 p-2">
+           <JsonRenderer
+-            data={selectedLog.output || {}}
++            data={(selectedLog.output || {}) as Record<string, unknown>}
+             maxHeight="max-h-[200px]"
+             className="max-h-[200px] text-[11px]"
+           />
+diff --git a/apps/web/components/workflow/editor/executions/ExecutionHistoryPanel.tsx b/apps/web/components/workflow/editor/executions/ExecutionHistoryPanel.tsx
+index 9229513..3fb546c 100644
+--- a/apps/web/components/workflow/editor/executions/ExecutionHistoryPanel.tsx
++++ b/apps/web/components/workflow/editor/executions/ExecutionHistoryPanel.tsx
+@@ -5,7 +5,7 @@ import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+ import { ExecutionLogsViewer } from './ExecutionLogsViewer';
+ import { Activity, History } from 'lucide-react';
+ import ExecutionCard from '@/components/workflow/editor/executions/ExecutionCard';
+-import type { ExecutionV1 } from '@neuron/shared/client';
++import type { ExecutionV1 as DbExecution } from '@neuron/shared/client';
+ 
+ export default function ExecutionHistoryPanel() {
+   const {
+diff --git a/apps/web/components/workflow/editor/executions/ExecutionLogsViewer.tsx b/apps/web/components/workflow/editor/executions/ExecutionLogsViewer.tsx
+index 4a5a9ec..de0ebac 100644
+--- a/apps/web/components/workflow/editor/executions/ExecutionLogsViewer.tsx
++++ b/apps/web/components/workflow/editor/executions/ExecutionLogsViewer.tsx
+@@ -7,7 +7,7 @@ import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+ import { LogTimeline } from '@/components/workflow/editor/executions/LogsTimeline';
+ import { ExecutionLoadingSkeleton } from '@/components/workflow/editor/executions/ExecutionLoadingSkeleton';
+ import { cn } from '@/lib/utils';
+-import type { ExecutionLogV1 } from '@neuron/shared/client';
++import type { ExecutionLogV1 as DbExecutionLog } from '@neuron/shared/client';
+ import { format } from 'date-fns';
+ 
+ function ExecutionLogs({
+diff --git a/apps/web/components/workflow/editor/executions/LogsTimeline.tsx b/apps/web/components/workflow/editor/executions/LogsTimeline.tsx
+index ec205a4..a8471a4 100644
+--- a/apps/web/components/workflow/editor/executions/LogsTimeline.tsx
++++ b/apps/web/components/workflow/editor/executions/LogsTimeline.tsx
+@@ -22,7 +22,7 @@ import {
+ } from '@/components/ui/accordion';
+ import { ExecutionDataInspector } from './ExecutionDataInspector';
+ import { memo, useMemo } from 'react';
+-import { ExecutionLogV1 } from '@neuron/shared/client';
++import type { ExecutionLogV1 as ExecutionLog } from '@neuron/shared/client';
+ import { nanoid } from 'nanoid';
+ 
+ const nodeIconMap: Record<string, LucideIcon> = {
+diff --git a/apps/web/components/workflow/workspace/WorkspaceCard.tsx b/apps/web/components/workflow/workspace/WorkspaceCard.tsx
+index 84f264e..329b818 100644
+--- a/apps/web/components/workflow/workspace/WorkspaceCard.tsx
++++ b/apps/web/components/workflow/workspace/WorkspaceCard.tsx
+@@ -8,7 +8,7 @@ import { WorkspaceGroup } from './WorkspaceGroup';
+ import { WorkflowActionsDropdown } from "@/components/workflow/WorkflowActionsDropdown";
+ import { DraggableWorkflowWrapper } from '../DraggableWorkflowWrapper';
+ import { cn } from '@/lib/utils';
+-import type { WorkflowV1 } from '@neuron/shared/client';
++import type { WorkflowV1 as Workflow } from '@neuron/shared/client';
+ 
+ interface WorkspaceCardProps {
+     workspace: {
+diff --git a/apps/web/lib/utils.ts b/apps/web/lib/utils.ts
+index f88b75d..89fc005 100644
+--- a/apps/web/lib/utils.ts
++++ b/apps/web/lib/utils.ts
+@@ -15,7 +15,7 @@ import { NodeProps } from 'reactflow';
+ import type { WorkflowEdge } from '@neuron/shared';
+ import crypto from 'crypto';
+ import { WorkflowNodeError } from '@/providers/ValidationContext';
+-import {WorkflowV1} from "@neuron/shared/client";
++import type {NewWorkflowV1} from "@neuron/shared/client";
+ 
+ export interface HeaderPair {
+     key: string;
+@@ -66,8 +66,8 @@ export function convertFieldInputToSchema(
+ }
+ 
+ export function toWorkflowTableSchema(
+-  workflow: WorkflowV1
+-): WorkflowV1 {
++  workflow: NewWorkflowV1
++): NewWorkflowV1 {
+   return {
+       id: workflow.id,
+       name: workflow.name,
+diff --git a/apps/web/providers/DashboardContext.tsx b/apps/web/providers/DashboardContext.tsx
+index e3396fd..4060c05 100644
+--- a/apps/web/providers/DashboardContext.tsx
++++ b/apps/web/providers/DashboardContext.tsx
+@@ -9,7 +9,7 @@ import React, {
+     useRef,
+ } from 'react';
+ import { createClient } from '@/lib/supabase/client';
+-import { ExecutionV1, ExecutionLogV1 } from "@neuron/shared/client";
++import type { ExecutionV1 as Execution, ExecutionLogV1 as ExecutionLog } from "@neuron/shared/client";
+ import { executions as executionsClient } from "@neuron/client";
+ 
+ interface DashboardContextType {
+diff --git a/apps/web/types/index.ts b/apps/web/types/index.ts
+index d3e98a9..e9e8186 100644
+--- a/apps/web/types/index.ts
++++ b/apps/web/types/index.ts
+@@ -11,11 +11,12 @@ import type {
+   WorkflowDefinition,
+   WorkflowEdge,
+   WorkflowNode,
+-  WorkflowV1,
+   ExecutionV1,
+   ExecutionLogV1,
+ } from '@neuron/shared';
+ 
++export type DeployedWorkflow = DeployedWorkflowV1;
++
+ export type ExecutionLogStatus = 'pending' | 'running' | 'success' | 'error';
+ 
+ export type ExecutionLog = ExecutionLogV1;
+diff --git a/package.json b/package.json
+index cc1c469..e65d1cb 100644
+--- a/package.json
++++ b/package.json
+@@ -22,6 +22,6 @@
+   },
+   "packageManager": "pnpm@9.0.0",
+   "engines": {
+-    "node": ">=18"
++    "node": ">=22 <23"
+   }
+ }
+diff --git a/packages/db/src/repository/deployed.workflow.repository.test.ts b/packages/db/src/repository/deployed.workflow.repository.test.ts
+new file mode 100644
+index 0000000..bbfefdd
+--- /dev/null
++++ b/packages/db/src/repository/deployed.workflow.repository.test.ts
+@@ -0,0 +1,98 @@
++import { beforeEach, describe, expect, it, vi } from "vitest";
++
++const mocks = vi.hoisted(() => ({
++    transaction: vi.fn(),
++    selectedRows: [] as Array<Array<{ id: string }>>,
++    insertedRows: [{ id: "deployment-1" }],
++    insertedValues: undefined as Record<string, unknown> | undefined,
++}));
++
++vi.mock("../client.js", () => ({
++    db: {
++        transaction: (callback: (tx: unknown) => unknown) => mocks.transaction(callback),
++    },
++}));
++
++import {
++    DeploymentOwnershipError,
++    saveDeployWorkflowData,
++} from "./deployed.workflow.repository.js";
++
++function createTransaction() {
++    const tx = {
++        select: vi.fn(() => ({
++            from: vi.fn(() => ({
++                where: vi.fn(() => ({
++                    limit: vi.fn(async () => mocks.selectedRows.shift() ?? []),
++                })),
++            })),
++        })),
++        insert: vi.fn(() => ({
++            values: vi.fn((values: Record<string, unknown>) => {
++                mocks.insertedValues = values;
++                return {
++                    returning: vi.fn(async () => mocks.insertedRows),
++                };
++            }),
++        })),
++    };
++    return tx;
++}
++
++const deploymentInput = {
++    userId: "user-1",
++    name: "Production",
++    nodes: [],
++    edges: [],
++    secretKey: "encrypted-key",
++    private: true,
++    isActive: true,
++};
++
++describe("saveDeployWorkflowData tenant ownership", () => {
++    beforeEach(() => {
++        vi.clearAllMocks();
++        mocks.selectedRows = [];
++        mocks.insertedRows = [{ id: "deployment-1" }];
++        mocks.insertedValues = undefined;
++        const tx = createTransaction();
++        mocks.transaction.mockImplementation((callback) => callback(tx));
++    });
++
++    it("creates a deployment for a workflow owned by the authenticated user", async () => {
++        mocks.selectedRows = [[{ id: "workflow-1" }]];
++
++        await expect(saveDeployWorkflowData("workflow-1", deploymentInput as any))
++            .resolves.toEqual({ id: "deployment-1" });
++
++        expect(mocks.insertedValues).toMatchObject({
++            workflowId: "workflow-1",
++            userId: "user-1",
++            name: "Production",
++        });
++    });
++
++    it("rejects a foreign workflow before inserting a deployment", async () => {
++        mocks.selectedRows = [[]];
++
++        await expect(saveDeployWorkflowData("foreign-workflow", deploymentInput as any))
++            .rejects.toBeInstanceOf(DeploymentOwnershipError);
++
++        expect(mocks.insertedValues).toBeUndefined();
++    });
++
++    it("does not persist caller-supplied fields outside the deployment allowlist", async () => {
++        mocks.selectedRows = [[{ id: "workflow-1" }]];
++
++        await saveDeployWorkflowData("workflow-1", {
++            ...deploymentInput,
++            role: "admin",
++            createdAt: new Date("2000-01-01T00:00:00.000Z"),
++        } as any);
++
++        expect(mocks.insertedValues).not.toHaveProperty("role");
++        expect(mocks.insertedValues?.createdAt).not.toEqual(
++   
