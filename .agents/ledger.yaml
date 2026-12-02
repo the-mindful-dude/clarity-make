@@ -1689,7 +1689,7 @@ tasks:
       - "217 ESLint warnings remain, primarily unused declarations and React hook dependency warnings; they are not suppressed."
       - "No live database integration or pre-existing cross-tenant workspace data audit was performed."
       - "Node 24 was not validated; the current native isolated-vm dependency failed to build in the attempted Node 24 environment."
-    commit: e12ac8d8ec373a1cb1d1808a658df46bc18b34a7
+    commit: 1fc924f7e618084c64837e414afd315146fc8cf6
 
   - id: T-318
     objective: "Enforce tenant ownership at execution, execution-log, and deployment persistence boundaries; correct private deployment defaulting and avoid cross-tenant reads of historical mismatched records."
@@ -1743,4 +1743,4 @@ tasks:
       - "No live database integration was run; transaction behavior is covered by repository unit tests with mocked Drizzle transaction builders."
       - "Existing mismatched execution, log, or deployment rows are filtered from affected reads/mutations but have not been audited or migrated."
       - "The DB schema does not yet enforce composite tenant ownership constraints at the database level."
-    commit: pending
+    commit: 1fc924f7e618084c64837e414afd315146fc8cf6
