@@ -758,3 +758,8 @@ The Vercel project was configured to use Node 22.x, matching the repository engi
 The frontend package graph also had a missing workspace edge: packages/nodes imports @neuron/node-delay/server but did not declare @neuron/node-delay as a dependency. The dependency is now declared in packages/nodes/package.json and pnpm-lock.yaml, so Turbo builds node-delay before nodes in filtered builds.
 
 **Local verification:** pnpm install --frozen-lockfile passed; pnpm run build --filter=frontend passed with 19/19 tasks, including @neuron/node-delay and @neuron/nodes. The full repository build previously passed with 22/22 tasks. The Vercel preview is READY: https://clarity-2prbjgo62-muhammad-ahmads-projects-1f75370b.vercel.app. It built with Node 22, frozen-lockfile install, and the frontend Turbo filter; Next.js compiled and generated 13/13 static pages.
+
+
+## CI clean-checkout build ordering (T-320)
+
+The clean GitHub Actions checkout exposed that package consumers require generated workspace declaration outputs before typechecking. CI now builds the workspace packages first, then runs typecheck, lint, and tests. The build step uses the same non-production placeholder configuration used by local/preview builds. GitHub Actions run 46940790603 completed successfully after this ordering change.

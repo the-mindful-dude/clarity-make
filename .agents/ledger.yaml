@@ -1780,3 +1780,35 @@ tasks:
       - "The Node version and install/build commands are Vercel project-level settings rather than fully represented in repository configuration."
       - "This preview validates the frontend deployment target; it does not replace the full repository test/typecheck suite or live database integration."
     commit: fad1c979da9fe6e94966f0f58d9bde1033e27116
+
+  - id: T-320
+    objective: "Make CI validate a clean checkout by generating workspace package outputs before typechecking consumers."
+    owner: coder
+    reviewer: reviewer
+    signoff: [architect]
+    dependencies: [T-317, T-319]
+    scope:
+      - ".github/workflows/ci.yml"
+      - "TODO.md"
+    acceptance:
+      - "CI builds workspace packages before running typecheck."
+      - "CI still runs lint and the full test suite after typechecking."
+      - "Build-only environment values remain non-production placeholders."
+      - "GitHub Actions completes successfully on the pull request branch."
+    verification:
+      - "GitHub Actions run 46940790603"
+      - "pnpm build"
+      - "pnpm check-types"
+      - "pnpm lint"
+      - "pnpm test"
+    status: completed
+    lease: null
+    evidence:
+      - "A clean-checkout run initially failed because @neuron/shared and @neuron/auth declaration outputs were not built before typecheck."
+      - "CI workflow reordered to build workspace packages before typecheck; lint and tests remain after typecheck."
+      - "GitHub Actions run 46940790603 on commit 0bd17ee08a965d99a5f1bd6b5f5bf512e63217d3 completed with conclusion success."
+    reports: []
+    open_risks:
+      - "217 existing lint warnings remain; lint exits with zero errors."
+      - "Live database integration remains untested."
+    commit: 0bd17ee08a965d99a5f1bd6b5f5bf512e63217d3
