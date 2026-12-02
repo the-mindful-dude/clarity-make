@@ -1744,3 +1744,39 @@ tasks:
       - "Existing mismatched execution, log, or deployment rows are filtered from affected reads/mutations but have not been audited or migrated."
       - "The DB schema does not yet enforce composite tenant ownership constraints at the database level."
     commit: 1fc924f7e618084c64837e414afd315146fc8cf6
+
+  - id: T-319
+    objective: "Align the Vercel project runtime/install/build configuration with the supported Node 22 workspace and declare missing workspace dependencies required by filtered Turbo builds."
+    owner: coder
+    reviewer: reviewer
+    signoff: [architect]
+    dependencies: [T-317]
+    scope:
+      - "packages/nodes/package.json"
+      - "pnpm-lock.yaml"
+      - "TODO.md"
+      - "Vercel project settings: Node 22.x, frozen install with development dependencies, explicit frontend build command"
+    acceptance:
+      - "Vercel uses Node 22.x to match the repository engine range and isolated-vm native support."
+      - "Vercel installs with pnpm install --frozen-lockfile --prod=false."
+      - "Vercel build command does not run a second production-only install."
+      - "Turbo filtered frontend builds include @neuron/node-delay before @neuron/nodes."
+      - "Vercel frontend preview reaches READY."
+    verification:
+      - "pnpm install --frozen-lockfile"
+      - "pnpm run build --filter=frontend"
+      - "Vercel preview deployment dpl_65Ww4QPSvThntVWAE1tXk28nQeHM"
+    status: completed
+    lease: null
+    evidence:
+      - "Vercel Node.js version changed from 26.x to 22.x; isolated-vm installation now succeeds."
+      - "Install command uses frozen lockfile and --prod=false, retaining root dev tooling such as dotenv."
+      - "Build command explicitly runs cd ../.. && pnpm run build --filter=frontend, avoiding the second install that removed dotenv."
+      - "packages/nodes now declares @neuron/node-delay as a workspace dependency; pnpm-lock.yaml records the link."
+      - "Local filtered frontend build passed with 19/19 Turbo tasks, including node-delay and nodes."
+      - "Vercel deployment dpl_65Ww4QPSvThntVWAE1tXk28nQeHM reached READY; Next.js compiled and generated 13/13 static pages."
+    reports: []
+    open_risks:
+      - "The Node version and install/build commands are Vercel project-level settings rather than fully represented in repository configuration."
+      - "This preview validates the frontend deployment target; it does not replace the full repository test/typecheck suite or live database integration."
+    commit: fad1c979da9fe6e94966f0f58d9bde1033e27116

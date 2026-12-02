@@ -757,4 +757,4 @@ The Vercel project was configured to use Node 22.x, matching the repository engi
 
 The frontend package graph also had a missing workspace edge: packages/nodes imports @neuron/node-delay/server but did not declare @neuron/node-delay as a dependency. The dependency is now declared in packages/nodes/package.json and pnpm-lock.yaml, so Turbo builds node-delay before nodes in filtered builds.
 
-**Local verification:** pnpm install --frozen-lockfile passed; pnpm run build --filter=frontend passed with 19/19 tasks, including @neuron/node-delay and @neuron/nodes. The full repository build previously passed with 22/22 tasks. The new Vercel preview is pending confirmation.
+**Local verification:** pnpm install --frozen-lockfile passed; pnpm run build --filter=frontend passed with 19/19 tasks, including @neuron/node-delay and @neuron/nodes. The full repository build previously passed with 22/22 tasks. The Vercel preview is READY: https://clarity-2prbjgo62-muhammad-ahmads-projects-1f75370b.vercel.app. It built with Node 22, frozen-lockfile install, and the frontend Turbo filter; Next.js compiled and generated 13/13 static pages.
