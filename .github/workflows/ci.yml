@@ -31,16 +31,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Type check
-        run: pnpm check-types
-
-      - name: Lint
-        run: pnpm lint
-
-      - name: Test
-        run: pnpm test
-
-      - name: Build
+      - name: Build workspace packages
+        # Generate package declaration outputs before typechecking workspace consumers.
         # CI placeholders satisfy build-time configuration only; no production credentials are used.
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
@@ -51,3 +43,12 @@ jobs:
           DATABASE_URL: postgres://ci:ci@localhost:5432/clarity
           ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef
         run: pnpm build
+
+      - name: Type check
+        run: pnpm check-types
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Test
+        run: pnpm test
