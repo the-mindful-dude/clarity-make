@@ -4,8 +4,6 @@ const fakes = vi.hoisted(() => ({
     executors: {} as Record<string, (ctx: any) => Promise<{success: boolean; output: any}>>,
 }));
 
-vi.mock("@neuron/nodes/server", () => ({nodeExecutors: fakes.executors}));
-
 import {Runtime} from "../../../packages/runtime/src/execution/runtime";
 
 function config(extra: Record<string, any> = {}) {
@@ -25,7 +23,7 @@ describe("Runtime with injected ports", () => {
     });
 
     it("rejects duplicate and prototype-sensitive node IDs before execution", async () => {
-        const makeRuntime = (id: string, duplicate = false) => new Runtime({
+        const makeRuntime = (id: string, duplicate = false) => new Runtime({ executors: fakes.executors as any,
             workflowId: "wf-invalid-graph",
             userId: "u-1",
             executionId: "ex-invalid-graph",
