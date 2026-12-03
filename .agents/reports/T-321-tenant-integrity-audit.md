@@ -13,7 +13,7 @@ Continue the post-T-320 persistence review without assuming access to a producti
    - `executions.workflow_version_id` references a version, but does not enforce that the version belongs to the execution's workflow.
    - `execution_logs` independently references execution, workflow, and user, without enforcing that all three belong together.
    - `deployed_workflows` independently references workflow and user, without enforcing owner equality.
-2. Global-variable keys are not unique per workflow. The current repository uses transactional delete-then-insert replacement, but concurrent saves can still race and duplicate keys are not prevented by the schema.
+2. Global-variable keys are not unique per workflow. The repository used transactional delete-then-insert replacement, but concurrent saves could interleave and duplicate keys were not rejected by the application.
 3. Execution repository list, update, metrics, and delete paths were inconsistent: several checked only `executions.user_id`, not the owning workflow. These paths now also require an owning workflow row with the same user. Workflow-scoped listing and updates additionally constrain the supplied workflow ID.
 4. `updateExecutionLog` previously accepted an omitted user ID and then updated by log ID alone. The unscoped path is removed; updates now require the authenticated user and verify the log's execution/workflow/owner tuple; callers may additionally supply the workflow ID for an exact match. The runtime logger persists this scoped update before broadcasting realtime events.
 
@@ -26,6 +26,7 @@ Continue the post-T-320 persistence review without assuming access to a producti
 - Checks include workspace owner references, workflow/workspace owner mismatch, execution/workflow owner mismatch, execution/workflow-version mismatch, execution-log tuple mismatch, deployment/workflow owner mismatch, and duplicate global-variable keys.
 - Tightened execution repository ownership predicates for workflow-scoped lists, updates, deletes, metrics, and recent-execution lists.
 - Removed unscoped execution-log updates and reordered runtime log completion to persist/authorize before realtime broadcast.
+- Serialized global-variable replacement with a transaction-scoped advisory lock keyed by workflow ID, and reject duplicate keys in a save request before deleting persisted rows. Added focused repository tests for lock ordering, duplicate rejection, and clearing all variables.
 
 ## Verification and limitations
 
@@ -33,3 +34,4 @@ Continue the post-T-320 persistence review without assuming access to a producti
 - No `DATABASE_URL` or disposable PostgreSQL instance was available in this session; the audit was not run against a database.
 - No schema migration or data repair was applied. Composite constraints require audit results and a remediation plan first.
 - CI must validate the repository changes before this task is marked complete.
+- The advisory lock prevents concurrent application saves from racing; a database unique constraint remains deferred until existing duplicate-key findings are reviewed.
