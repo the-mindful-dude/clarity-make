@@ -131,7 +131,7 @@ export default function NodeConfigPanel() {
                                 </div>
                                 <div>
                                     <DialogTitle className="text-sm font-bold tracking-tight text-white">
-                                        {selectedNode?.data?.meta?.name || selectedNode?.type}
+                                        {(selectedNode.data.meta as { name?: string } | undefined)?.name || selectedNode.type}
                                     </DialogTitle>
                                     <p className="text-[11px] text-neutral-500 mt-0.5">Advanced Configurations</p>
                                 </div>
