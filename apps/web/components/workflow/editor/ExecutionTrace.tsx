@@ -20,7 +20,8 @@ import {
 } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button';
 import { JsonRenderer } from '@/components/JsonRenederer';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+import { useStore } from 'zustand';
+import { runtimeStore } from '@/stores/workflow/runtimeStore';
 import { cn } from '@/lib/utils';
 
 interface ExecutionTraceProps {
@@ -32,11 +33,8 @@ export default function ExecutionTrace({
   className,
   nodeNames = {},
 }: ExecutionTraceProps) {
-  const {
-    editorState: {
-      runtime: { nodeOutputs, nodeErrors },
-    },
-  } = useWorkflowEditor();
+  const nodeOutputs = useStore(runtimeStore, (state) => state.nodeOutputs);
+  const nodeErrors = useStore(runtimeStore, (state) => state.nodeErrors);
   const [openStates, setOpenStates] = useState<Record<string, boolean>>({});
 
   if (!nodeOutputs && !nodeErrors) return;
