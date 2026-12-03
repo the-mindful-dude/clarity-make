@@ -1955,10 +1955,10 @@ tasks:
       - "WorkflowCard main action is a labeled button with visible focus ring; secondary actions are focus reachable"
       - "Shared Input uses a visible focus ring and min-h-11 touch target"
       - "Regression coverage added to apps/web/tests/theme-contract.test.tsx"
-      - "CI validation pending"
+      - "CI run 47194620362 passed boundary check, workspace build, type-check, lint, and tests for commit 5c847f8"
     reports: [".agents/reports/T-322.md"]
     open_risks: ["UI/UX designer sign-off remains outstanding"]
-    commit: 72e7ec5e1c9548c87066f92945e527cdaa277fc4
+    commit: 5c847f84100b49f8f5c289da63c5355cfeb9c537
 
   - id: T-323
     objective: "Remove fabricated dashboard telemetry and derive summaries only from API metrics and recent executions."
