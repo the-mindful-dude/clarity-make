@@ -8,8 +8,8 @@
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types --continue",
     "test": "vitest run",
-    "start:api": "dotenv -e .env -- pnpm --filter backend start",
-    "start:web": "dotenv -e .env -- pnpm --filter frontend start",
+    "start:api": "dotenv -e .env -- turbo run start --filter=backend",
+    "start:web": "dotenv -e .env -- turbo run start --filter=frontend",
     "start": "dotenv -e .env -- turbo run start",
     "check-boundaries": "bash scripts/check-module-boundaries.sh"
   },
