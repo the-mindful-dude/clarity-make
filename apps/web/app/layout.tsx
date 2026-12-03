@@ -39,7 +39,7 @@ export default function RootLayout({
             suppressHydrationWarning
         >
         <body
-            id={'hide-scrollbar'}
+            data-scrollbar="hidden"
             // Combined all font variables here so they are available to all child components
             className={`${geistSans.className} no-scrollbar antialiased`}
         >
