@@ -29,6 +29,8 @@ export default function NodeTemplatePanel() {
     );
     const selectedHandle = useStore(uiStore, (state) => state.selectedHandle);
     const selectNode = useStore(uiStore, (state) => state.selectNode);
+    const setSelectedHandle = useStore(uiStore, (state) => state.setSelectedHandle);
+    const closePanel = useStore(uiStore, (state) => state.closePanel);
 
     const activeNodeTypes = useMemo(() =>
             Object.values(graph.nodes)?.map((n) => n?.type),
@@ -96,7 +98,11 @@ export default function NodeTemplatePanel() {
                                       () => crypto.randomUUID(),
                                       selectedHandle
                                   );
-                                  if (inserted) selectNode(null);
+                                  if (inserted) {
+                                      selectNode(null);
+                                      setSelectedHandle(null);
+                                      closePanel('node-library');
+                                  }
                               }}
                             />
                         ))}
