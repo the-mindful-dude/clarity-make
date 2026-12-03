@@ -50,17 +50,19 @@ export async function updateExecutionLog(
     id: string,
     data: Partial<NewExecutionLog>,
     userId: string,
-    workflowId: string,
+    workflowId?: string,
 ) {
+    const conditions = [
+        eq(executionLogs.id, id),
+        eq(executionLogs.userId, userId),
+        executionLogOwnerMatches(userId),
+    ];
+    if (workflowId) conditions.push(eq(executionLogs.workflowId, workflowId));
+
     const [updated] = await db
         .update(executionLogs)
         .set(data)
-        .where(and(
-            eq(executionLogs.id, id),
-            eq(executionLogs.userId, userId),
-            eq(executionLogs.workflowId, workflowId),
-            executionLogOwnerMatches(userId),
-        ))
+        .where(and(...conditions))
         .returning();
 
     return updated;
