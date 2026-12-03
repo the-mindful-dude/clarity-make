@@ -692,6 +692,7 @@ tasks:
       - "Removed forced dark class from root layout; next-themes system default now controls the semantic :root/.dark token sets"
       - "Mounted ModeToggle in dashboard shell, landing navigation (desktop/mobile), and workflow editor top menu"
       - "Added semantic success and warning OKLCH tokens for both themes; migrated status indicators to semantic tokens"
+      - "Added computed WCAG AA contrast tests for foreground, muted foreground, primary foreground, success, warning, and destructive text pairs in both themes; adjusted light success/warning tokens to pass"
       - "Migrated Dashboard, MetricGrid, DashboardChart, WorkflowCard, and AuthForm away from raw hex/standard palette utilities"
       - "Migrated workflow/workspace action menus, ViewIndicator, IdentityHeadline, and SystemElasticityView to semantic theme tokens"
       - "Removed fabricated percentage trend claims from MetricGrid; metrics now display values derived from the supplied metrics payload"
@@ -707,7 +708,7 @@ tasks:
       - "T-203 inventory still records 27 raw-hex files and about 1,420 standard color utility usages; full migration remains incomplete"
       - "Both-theme contrast checks and visual design review remain outstanding"
       - "UI/UX designer sign-off remains outstanding"
-    commit: 5c847f84100b49f8f5c289da63c5355cfeb9c537
+    commit: 33005f2bd14cc871ab5d8d4170a3df45baf91254
 
   - id: T-136
     objective: "Fix backend build by externalizing isolated-vm native addon."
