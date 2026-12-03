@@ -41,7 +41,7 @@ export default function RootLayout({
         <body
             id={'hide-scrollbar'}
             // Combined all font variables here so they are available to all child components
-            className={`${geistSans.className} no-scrollbar dark antialiased`}
+            className={`${geistSans.className} no-scrollbar antialiased`}
         >
         <Providers>{children}</Providers>
         <Toaster />
