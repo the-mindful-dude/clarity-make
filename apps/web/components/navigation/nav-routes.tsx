@@ -1,6 +1,6 @@
 'use client';
 
-import { LucideIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -30,17 +30,15 @@ export function NavRoutes({
       <SidebarGroupLabel>Routes</SidebarGroupLabel>
       <SidebarMenu>
         {routes.map((item) => {
-          const isActive = path === item.href;
+          const isActive = path === item.href || (item.href !== '/dashboard' && path.startsWith(`${item.href}/`));
 
           return (
             <SidebarMenuItem key={item.href}>
               <SidebarMenuButton
                 onClick={() => router.push(item.href)}
-                // logic: active state uses your neutral-800,
-                // text color shifts to purple-400 when active to match your theme
                 className={cn(
-                  'transition-colors',
-                  isActive && 'text-primary! bg-neutral-700 font-medium'
+                  'transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar',
+                  isActive && 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
                 )}
                 tooltip={item.name}
               >
@@ -48,7 +46,7 @@ export function NavRoutes({
                   <item.icon
                     className={cn(
                       'h-4 w-4',
-                      isActive ? 'text-primary!' : 'text-neutral-400'
+                      isActive ? 'text-sidebar-accent-foreground' : 'text-muted-foreground'
                     )}
                   />
                 )}
