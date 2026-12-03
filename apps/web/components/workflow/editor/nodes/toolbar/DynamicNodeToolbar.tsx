@@ -11,8 +11,9 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
-import { WorkflowEditorActionType } from '@/constants';
+import { useStore } from 'zustand';
+import { graphStore } from '@/stores/workflow/graphStore';
+import { runtimeStore } from '@/stores/workflow/runtimeStore';
 import { NodePreview, type OutputPreviewConfig } from '@/components/workflow/editor/nodes/NodePreview';
 import type { NodeExecutionStatus } from '@neuron/shared';
 
@@ -31,23 +32,15 @@ export function DynamicNodeToolbar({
   isVisible,
   onSettingsClick,
 }: JaguarNodeToolbarProps) {
-  const { workflowEditorDispatch, editorState } = useWorkflowEditor();
+  const status = useStore(runtimeStore, (state) =>
+    state.nodeStatus[nodeId] ?? state.nodeErrors?.[nodeId] ?? 'idle'
+  );
+  const output = useStore(runtimeStore, (state) =>
+    state.nodeOutputs?.[nodeId] || state.nodeErrors?.[nodeId]
+  );
+  const deleteNode = useStore(graphStore, (state) => state.deleteNode);
 
-    const status =
-        editorState.runtime?.nodeStatus?.[nodeId] ??
-        editorState.runtime?.nodeErrors?.[nodeId] ??
-        'idle';
-
-  const output =
-    editorState.runtime.nodeOutputs?.[nodeId] ||
-    editorState.runtime.nodeErrors?.[nodeId];
-
-  const handleDelete = () => {
-    workflowEditorDispatch({
-      type: WorkflowEditorActionType.DELETE_NODE,
-      id: nodeId,
-    });
-  };
+  const handleDelete = () => deleteNode(nodeId);
 
   const handleDuplicate = () => {
     // workflowEditorDispatch({
