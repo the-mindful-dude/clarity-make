@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/breadcrumb';
 import { cn } from '@/lib/utils';
 import { usePathname } from 'next/navigation';
+import { ModeToggle } from '@/components/ModeToggle';
 
 export function ShellHeader() {
     const pathname = usePathname();
@@ -68,6 +69,7 @@ export function ShellHeader() {
 
                 {/* Right side utility - keep it minimal */}
                 <div className="flex items-center gap-4">
+                    <ModeToggle />
                     {/*<div className="hidden h-1.5 w-1.5 rounded-full bg-emerald-500/50 md:block" />*/}
           {/*          <span className="hidden text-[9px] font-bold tracking-[0.2em] text-neutral-600 uppercase md:block">*/}
           {/*  Verified Environment*/}
