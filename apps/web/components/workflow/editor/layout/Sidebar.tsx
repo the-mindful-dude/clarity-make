@@ -1,6 +1,6 @@
 'use client';
 
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { useStore } from 'zustand';
 import { uiStore } from '@/stores/workflow/uiStore';
 import type { PanelPosition } from '@/constants/editor-panel';
