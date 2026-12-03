@@ -33,5 +33,6 @@ Continue the post-T-320 persistence review without assuming access to a producti
 - GitHub source review was performed against branch head `474a131dc00c08267ce0eba7281a87db8dacda0e`.
 - No `DATABASE_URL` or disposable PostgreSQL instance was available in this session; the audit was not run against a database.
 - No schema migration or data repair was applied. Composite constraints require audit results and a remediation plan first.
-- CI must validate the repository changes before this task is marked complete.
+- GitHub Actions run [#47088746294](https://github.com/the-mindful-dude/clarity-make/actions/runs/47088746294) passed build, typecheck, lint, and tests on code commit `917e3f09821151482ce6e2fabadeed08d88b5009`; 54 test files and 336 tests passed.
+- The audit was not run because no database credentials or disposable PostgreSQL instance were available. This is an explicit outstanding operational verification, not a claimed pass.
 - The advisory lock prevents concurrent application saves from racing; a database unique constraint remains deferred until existing duplicate-key findings are reviewed.
