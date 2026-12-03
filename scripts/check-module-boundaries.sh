@@ -36,6 +36,22 @@ fail_on_match "runtime must not depend on the database package" \
 fail_on_match "runtime must receive executors rather than importing the node package" \
   "from ['\"]@neuron/nodes|import\\(['\"]@neuron/nodes" packages/runtime
 
+fail_on_match "API must not retain legacy engine imports" \
+  "node\\.registry|resolveTemplate|resolveNextNodes|executeNodeRuntime|@/engine/execution" \
+  apps/api/src apps/api/tests
+
+for legacy_path in \
+  apps/api/src/engine/node.registry.ts \
+  apps/api/src/engine/resolveTemplate.ts \
+  apps/api/src/engine/runtime/node.runtime.ts \
+  apps/api/src/engine/runtime/branching.ts \
+  apps/api/src/engine/execution.ts; do
+  if [[ -e "$legacy_path" ]]; then
+    echo "Legacy API engine file must be removed: $legacy_path" >&2
+    exit 1
+  fi
+done
+
 if grep -q "'@neuron/nodes'" packages/runtime/package.json; then
   echo "@neuron/runtime must not declare @neuron/nodes as a dependency." >&2
   exit 1
