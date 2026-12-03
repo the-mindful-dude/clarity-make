@@ -54,21 +54,21 @@ export function SystemElasticityView() {
 
             {/* Centered Header */}
             <header className="text-center mb-6 md:mb-10 shrink-0">
-                <h1 className="text-2xl md:text-4xl font-bold text-silver-gradient mb-2 tracking-tight">Runtime Elasticity</h1>
-                <p className="text-neutral-500 text-xs md:text-sm max-w-2xl mx-auto">
-                    Self-healing control loops and continuous state reconciliation metrics. The system autonomously monitors adaptive thresholds in real-time, dynamically aligning physical execution with the deterministic desired configuration without manual intervention.
+                <h1 className="text-2xl md:text-4xl font-bold text-silver-gradient mb-2 tracking-tight">Runtime Elasticity Demo</h1>
+                <p className="text-muted-foreground text-xs md:text-sm max-w-2xl mx-auto">
+                    Interactive client-side simulation of adaptive thresholds and state reconciliation. Load values and event entries are synthetic and do not represent live infrastructure telemetry.
                 </p>
             </header>
 
             {/* Main Dashboard - Stacks tightly on mobile, spreads on desktop  */}
             <div className="flex w-full flex-col md:flex-row gap-4 md:gap-6 min-h-0 items-center justify-center">
 
-                {/* Left: State Alignment */}
+                {/* Left: Simulated state alignment */}
                 <motion.div
                     whileHover={{ scale: 1.02 }}
-                    className="w-full md:w-1/3 flex flex-col rounded-2xl border border-white/10 bg-neutral-900/40 p-4 md:p-6 backdrop-blur-md cursor-default"
+                    className="w-full md:w-1/3 flex flex-col rounded-2xl border border-border bg-card/80 p-4 md:p-6 backdrop-blur-md cursor-default"
                 >
-                    <h2 className="text-xs font-semibold text-white/40 mb-4 uppercase tracking-wider">State Alignment</h2>
+                    <h2 className="text-xs font-semibold text-muted-foreground mb-4 uppercase tracking-wider">Simulated state alignment</h2>
                     <div className="space-y-3 md:space-y-4">
                         <StateIndicator label="Configuration" status="Synchronized" active={!isReconciling} />
                         <StateIndicator label="Orchestration" status={isReconciling ? "Syncing..." : "Converged"} active={!isReconciling} />
@@ -79,30 +79,30 @@ export function SystemElasticityView() {
                 {/* Center: Adaptive Heuristics & Controls */}
                 <motion.div
                     whileHover={{ scale: 1.02 }}
-                    className="w-full md:w-1/3 flex flex-col items-center justify-center rounded-2xl border border-white/10 bg-neutral-900/60 p-4 md:p-8 backdrop-blur-md shadow-xl cursor-default relative overflow-hidden"
+                    className="w-full md:w-1/3 flex flex-col items-center justify-center rounded-2xl border border-border bg-card p-4 md:p-8 backdrop-blur-md shadow-xl cursor-default relative overflow-hidden"
                 >
-                    <h2 className="text-xs font-semibold text-white/40 mb-4 uppercase tracking-wider hidden md:block">Adaptive Thresholds</h2>
+                    <h2 className="text-xs font-semibold text-muted-foreground mb-4 uppercase tracking-wider hidden md:block">Adaptive thresholds (demo)</h2>
 
                     {/* Gauge - Hidden on very small screens to save vertical space */}
-                    <div className="hidden sm:flex relative w-32 h-32 md:w-40 md:h-40 rounded-full items-center justify-center mb-4 md:mb-6">
+                    <div className="relative mb-4 hidden h-32 w-32 items-center justify-center rounded-full sm:flex md:mb-6 md:h-40 md:w-40" role="meter" aria-label="Simulated runtime load" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(load)}>
                         <svg className="absolute inset-0 w-full h-full -rotate-90 drop-shadow-lg">
-                            <circle cx="50%" cy="50%" r="42%" fill="none" stroke="currentColor" strokeWidth="6" className="text-white/5" />
+                            <circle cx="50%" cy="50%" r="42%" fill="none" stroke="currentColor" strokeWidth="6" className="text-muted-foreground/10" />
                             <motion.circle
-                                cx="50%" cy="50%" r="42%" fill="none" stroke={isReconciling ? "#3b82f6" : "#ffffff"} strokeWidth="6"
+                                cx="50%" cy="50%" r="42%" fill="none" stroke={isReconciling ? "var(--signal)" : "var(--foreground)"} strokeWidth="6"
                                 strokeDasharray="264" // Approximate circumference for 42% radius
                                 animate={{
                                     strokeDashoffset: 264 - (264 * load) / 100,
-                                    stroke: isReconciling ? "#3b82f6" : load > 80 ? "#ef4444" : "#ffffff"
+                                    stroke: isReconciling ? "var(--signal)" : load > 80 ? "var(--destructive)" : "var(--foreground)"
                                 }}
                                 transition={{ type: "spring", stiffness: 60, damping: 15 }}
                                 strokeLinecap="round"
                             />
                         </svg>
                         <div className="absolute text-center flex flex-col items-center">
-                            <motion.span className="text-2xl md:text-3xl font-bold text-white tabular-nums">
+                            <motion.span className="text-2xl md:text-3xl font-bold text-foreground tabular-nums">
                                 {Math.round(load)}%
                             </motion.span>
-                            <p className="text-[10px] text-neutral-500 uppercase font-mono tracking-widest mt-1">Load</p>
+                            <p className="mt-1 text-xs font-mono uppercase tracking-widest text-muted-foreground">Simulated load</p>
                         </div>
                     </div>
 
@@ -112,16 +112,19 @@ export function SystemElasticityView() {
                         whileTap={{ scale: 0.95 }}
                         onClick={handleForceReconcile}
                         disabled={isReconciling}
-                        className={`flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl text-xs font-bold uppercase tracking-wide transition-colors border ${
+                        type="button"
+                        aria-busy={isReconciling}
+                        aria-label="Run simulated reconciliation"
+                        className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
                             isReconciling
-                                ? 'bg-blue-500/10 border-blue-500/30 text-blue-400'
-                                : 'bg-white text-black border-white hover:bg-neutral-200'
+                                ? 'bg-primary/10 border-primary/30 text-primary'
+                                : 'bg-primary text-primary-foreground border-white hover:bg-accent'
                         }`}
                     >
                         {isReconciling ? (
                             <><RefreshCw size={14} className="animate-spin" /> Reconciling...</>
                         ) : (
-                            <><Zap size={14} /> Force Loop</>
+                            <><Zap size={14} /> Run reconciliation demo</>
                         )}
                     </motion.button>
                 </motion.div>
@@ -129,9 +132,9 @@ export function SystemElasticityView() {
                 {/* Right: Reconciliation Log */}
                 <motion.div
                     whileHover={{ scale: 1.02 }}
-                    className="w-full md:w-1/3 flex flex-col rounded-2xl border border-white/5 bg-black/20 p-4 md:p-6 cursor-default"
+                    className="w-full md:w-1/3 flex flex-col rounded-2xl border border-border bg-card/80 p-4 md:p-6 cursor-default"
                 >
-                    <h2 className="text-xs font-semibold text-white/40 mb-4 uppercase tracking-wider">Event Log</h2>
+                    <h2 className="text-xs font-semibold text-muted-foreground mb-4 uppercase tracking-wider">Demo event log</h2>
                     <div className="flex flex-col gap-2">
                         <AnimatePresence mode="popLayout">
                             {logs.map((log) => (
@@ -142,14 +145,14 @@ export function SystemElasticityView() {
                                     animate={{ opacity: 1, y: 0, scale: 1 }}
                                     exit={{ opacity: 0, scale: 0.9 }}
                                     transition={{ type: 'spring', stiffness: 200, damping: 20 }}
-                                    className="flex items-center justify-between p-2.5 rounded-lg bg-white/[0.03] border border-white/5"
+                                    className="flex items-center justify-between p-2.5 rounded-lg bg-muted/30 border border-border"
                                 >
                                     <div className="flex items-center gap-2.5 truncate pr-2">
-                                        <GitCommit size={14} className="text-neutral-500 shrink-0" />
-                                        <span className="text-xs text-neutral-300 truncate">{log.event}</span>
+                                        <GitCommit size={14} className="text-muted-foreground shrink-0" />
+                                        <span className="text-xs text-foreground truncate">{log.event}</span>
                                     </div>
-                                    <div className={`px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider shrink-0 ${
-                                        log.status === 'success' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-amber-500/10 text-amber-500'
+                                    <div className={`px-1.5 py-0.5 rounded text-xs font-bold tracking-wider shrink-0 ${
+                                        log.status === 'success' ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'
                                     }`}>
                                         {log.time}
                                     </div>
@@ -167,13 +170,13 @@ export function SystemElasticityView() {
 function StateIndicator({ label, status, active }: { label: string, status: string, active: boolean }) {
     return (
         <div className="flex items-center justify-between group">
-            <span className="text-xs md:text-sm text-neutral-400 group-hover:text-neutral-300 transition-colors">{label}</span>
+            <span className="text-xs md:text-sm text-muted-foreground group-hover:text-foreground transition-colors">{label}</span>
             <div className="flex items-center gap-2">
-                <span className="text-[10px] md:text-xs font-mono text-white/70">{status}</span>
+                <span className="text-xs md:text-xs font-mono text-foreground/70">{status}</span>
                 {active ? (
-                    <CheckCircle2 size={14} className="text-white" />
+                    <CheckCircle2 size={14} className="text-foreground" />
                 ) : (
-                    <RefreshCw size={14} className="text-blue-400 animate-spin" />
+                    <RefreshCw size={14} className="text-primary animate-spin" />
                 )}
             </div>
         </div>
