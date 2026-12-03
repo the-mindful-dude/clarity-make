@@ -7,7 +7,7 @@ fail_on_match() {
   shift 2
 
   local matches
-  matches="$(grep -R -n -E --include='*.ts' --include='*.tsx' "$pattern" "$@" || true)"
+  matches="$(grep -R -n -E --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.next --include='*.ts' --include='*.tsx' "$pattern" "$@" || true)"
   if [[ -n "$matches" ]]; then
     printf '%s\n' "$matches" >&2
     echo "Module boundary violation: $description" >&2
