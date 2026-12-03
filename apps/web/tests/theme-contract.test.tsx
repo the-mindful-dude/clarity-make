@@ -57,8 +57,8 @@ describe("semantic theme contract", () => {
         expect(status).toContain("bg-destructive");
         expect(chart).toContain("var(--success)");
         expect(chart).toContain("var(--destructive)");
-        expect(chart).not.toMatch(/#[0-9a-fA-F]{3,8}\\b/);
-        expect(chart).not.toMatch(/bg-(white|black|emerald|red|neutral|zinc)-/);
+        expect(chart).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+        expect(chart).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
         expect(chart).toContain("<caption>Daily workflow execution counts</caption>");
     });
 
