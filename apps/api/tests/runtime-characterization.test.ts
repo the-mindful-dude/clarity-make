@@ -23,7 +23,7 @@ describe("Runtime with injected ports", () => {
     });
 
     it("rejects duplicate and prototype-sensitive node IDs before execution", async () => {
-        const makeRuntime = (id: string, duplicate = false) => new Runtime({ executors: fakes.executors as any,
+        const makeRuntime = (id: string, duplicate = false) => new Runtime({ executors: fakes.executors as any, executors: fakes.executors as any,
             workflowId: "wf-invalid-graph",
             userId: "u-1",
             executionId: "ex-invalid-graph",
@@ -54,7 +54,7 @@ describe("Runtime with injected ports", () => {
         const vault = {resolve: vi.fn(async (_key: string) => "s3cret")};
         const sink = {emit: vi.fn(async (event: any) => void seen.push(event))};
 
-        const runtime = new Runtime({
+        const runtime = new Runtime({ executors: fakes.executors as any,
             workflowId: "wf-1",
             userId: "u-1",
             executionId: "ex-1",
@@ -92,7 +92,7 @@ describe("Runtime with injected ports", () => {
         });
 
         const sink = {emit: vi.fn(async (_event: any) => {})};
-        const runtime = new Runtime({
+        const runtime = new Runtime({ executors: fakes.executors as any,
             workflowId: "wf-1",
             userId: "u-1",
             executionId: "ex-1",
@@ -122,7 +122,7 @@ describe("Runtime with injected ports", () => {
         };
 
         const seen: any[] = [];
-        const runtime = new Runtime({
+        const runtime = new Runtime({ executors: fakes.executors as any,
             workflowId: "wf-1",
             userId: "u-1",
             executionId: "ex-1",
@@ -155,7 +155,7 @@ describe("Runtime failure recovery paths", () => {
 
         const seen: any[] = [];
         const sink = {emit: vi.fn(async (event: any) => void seen.push(event))};
-        const runtime = new Runtime({
+        const runtime = new Runtime({ executors: fakes.executors as any,
             workflowId: "wf-fallback-invalid",
             userId: "u-1",
             executionId: "ex-fallback-invalid",
@@ -196,7 +196,7 @@ describe("Runtime failure recovery paths", () => {
             output: {recovered: true}
         });
 
-        const runtime = new Runtime({
+        const runtime = new Runtime({ executors: fakes.executors as any,
             workflowId: "wf-fallback",
             userId: "u-1",
             executionId: "ex-fallback",
@@ -239,7 +239,7 @@ describe("Runtime failure recovery paths", () => {
             output: {recovered: "edge"}
         });
 
-        const runtime = new Runtime({
+        const runtime = new Runtime({ executors: fakes.executors as any,
             workflowId: "wf-error-edge",
             userId: "u-1",
             executionId: "ex-error-edge",
@@ -293,7 +293,7 @@ describe("Runtime saga compensation", () => {
             return {success: true, output: {compensated: true}};
         };
 
-        const runtime = new Runtime({
+        const runtime = new Runtime({ executors: fakes.executors as any,
             workflowId: "wf-saga",
             userId: "u-1",
             executionId: "ex-saga",
@@ -362,7 +362,7 @@ describe("Runtime saga compensation", () => {
             return {success: true, output: null};
         };
 
-        const runtime = new Runtime({
+        const runtime = new Runtime({ executors: fakes.executors as any,
             workflowId: "wf-saga-failure",
             userId: "u-1",
             executionId: "ex-saga-failure",
@@ -429,7 +429,7 @@ describe("Runtime saga cancellation", () => {
         };
 
         const controller = new AbortController();
-        const runtime = new Runtime({
+        const runtime = new Runtime({ executors: fakes.executors as any,
             workflowId: "wf-saga-abort",
             userId: "u-1",
             executionId: "ex-saga-abort",
@@ -493,7 +493,7 @@ describe("Runtime timeout compensation safety", () => {
             return {success: true, output: {compensated: true}};
         };
 
-        const runtime = new Runtime({
+        const runtime = new Runtime({ executors: fakes.executors as any,
             workflowId: "wf-timeout-saga",
             userId: "u-1",
             executionId: "ex-timeout-saga",
