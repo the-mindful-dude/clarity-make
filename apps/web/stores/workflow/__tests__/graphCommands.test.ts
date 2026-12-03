@@ -36,7 +36,6 @@ describe('insertTemplateNode', () => {
       target: 'node-new',
       sourceHandle: 'output',
       targetHandle: 'node-new',
-      type: 'default',
     });
   });
 
