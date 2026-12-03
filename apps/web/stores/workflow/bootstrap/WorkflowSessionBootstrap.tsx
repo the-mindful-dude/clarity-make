@@ -18,13 +18,10 @@ import {
 import { workflowCommands } from '../commands/workflowCommandApi';
 import { createRealtimeStoreDispatchers } from '../commands/realtimeDispatch';
 import { createGraphSyncTimers } from '../commands/workflowSync';
-import { WorkflowSessionContext } from './WorkflowSessionContext';
 
 /**
  * Composition-only component. It wires realtime, the Dexie draft observer and
- * the initial cloud load, then renders children. The module-bound command
- * instance is exposed to the temporary context shim through
- * `WorkflowSessionContext` (TODO T-124: remove with the shim).
+ * the initial cloud load, then renders children. Commands are available from the module-level command API.
  */
 export interface WorkflowSessionBootstrapProps {
   workflowId: string;
@@ -44,7 +41,6 @@ export function WorkflowSessionBootstrap({
     () => createWorkflowDraftAdapter(draftTable ?? db.drafts),
     [draftTable]
   );
-  const sessionValue = useMemo(() => ({ commands: workflowCommands }), []);
   const dispatchers = useMemo(() => createRealtimeStoreDispatchers(), []);
   const realtime = useMemo(
     () => realtimeClient ?? (createClient() as unknown as RealtimeClientLike),
@@ -101,9 +97,5 @@ export function WorkflowSessionBootstrap({
         return () => autosave.cancel();
     }, [workflowId, hasUnsyncedDraft, timers]);
 
-  return (
-    <WorkflowSessionContext.Provider value={sessionValue}>
-      {children}
-    </WorkflowSessionContext.Provider>
-  );
+  return <>{children}</>;
 }
