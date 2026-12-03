@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
-import { motion, AnimatePresence, Variants, Transition } from 'framer-motion'
+import { motion, AnimatePresence, type Variants, type Transition } from 'motion/react'
 import { Cloud, BrainCircuit, Database, MessageSquare, ShieldCheck, Activity } from 'lucide-react'
 
 const INTEGRATIONS = [
