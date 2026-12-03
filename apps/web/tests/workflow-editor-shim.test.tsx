@@ -138,6 +138,18 @@ describe('temporary workflow editor shim', () => {
     );
   });
 
+  it('keeps the node config panel independent of the legacy editor context', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'apps/web/components/workflow/editor/Panel/NodeConfigPanel.tsx'),
+      'utf8'
+    );
+
+    expect(source).not.toContain('useWorkflowEditor');
+    expect(source).toContain("import { nodeCatalog } from \"@neuron/nodes/client\";");
+    expect(source).toContain('useStore(graphStore');
+    expect(source).toContain('useStore(uiStore');
+  });
+
   it('keeps one ReactFlow provider and uses store-owned template insertion', () => {
     const page = readFileSync(
       resolve(process.cwd(), 'apps/web/app/(editor)/editor/[workflowId]/page.tsx'),
