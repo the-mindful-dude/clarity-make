@@ -7,7 +7,7 @@ import { ExecutionFeed } from '@/components/dashboard/ExecutionFeed';
 import { MetricGrid } from '@/components/dashboard/MetricGrid';
 import { LogTimeline } from '@/components/workflow/editor/executions/LogsTimeline';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Activity, ShieldCheck, Cpu, Globe, Info } from 'lucide-react';
+import { Activity, Cpu, Globe, Info } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import DashboardSkeleton from "@/components/dashboard/DashboardLoadingSkeleton";
 
