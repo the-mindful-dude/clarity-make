@@ -2002,7 +2002,7 @@ tasks:
       - "Replaced unsupported AES-256 connection claim with accurate GitHub OAuth redirect copy"
       - "Sign-in handler now invokes the implemented GitHub action and resets loading in finally"
       - "Regression test asserts provider accuracy and absence of inert links/security claims"
-      - "CI validation pending"
+      - "CI run 47197185776 passed boundary check, workspace build, type-check, lint, and tests for commit 775a939"
     reports: [".agents/reports/T-324.md"]
     open_risks: ["UI/UX designer sign-off remains outstanding", "Google OAuth, registration, and legal-document pages are not implemented"]
     commit: 775a9393e22dc4c9a0aa0444163ac43ee2a8605c
