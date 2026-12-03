@@ -6,9 +6,11 @@ import { Card, CardContent } from '@/components/ui/card';
 import { ContextMenuItem } from '@/components/ui/context-menu';
 import { NodeHandle } from './NodeHandle';
 
-import { cn, getNodeStatusStyles, nodePropsToReactflowNode } from '@/lib/utils';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
-import { WorkflowEditorActionType } from '@/constants';
+import { cn, getNodeStatusStyles } from '@/lib/utils';
+import { useStore } from 'zustand';
+import { graphStore } from '@/stores/workflow/graphStore';
+import { runtimeStore } from '@/stores/workflow/runtimeStore';
+import { uiStore } from '@/stores/workflow/uiStore';
 import { ContextMenuWrapper } from '@/components/workflow/editor/ContextMenuWrapper';
 import { NodeStatusIndicator } from '@/components/workflow/editor/nodes/NodeStatusIndicator';
 import { DynamicNodeToolbar } from '@/components/workflow/editor/nodes/toolbar/DynamicNodeToolbar';
@@ -17,27 +19,20 @@ import {ExecutionHandlesRenderer} from "@/components/workflow/editor/nodes/Execu
 export default function TriggerNode(node: NodeProps) {
   const { id, selected, data } = node;
 
-  const {
-    editorState,
-    workflowEditorDispatch,
-    setSheetOpen,
-    setSelectedNode,
-  } = useWorkflowEditor();
-
-  const status = editorState.runtime?.nodeStatus?.[id] ?? 'idle';
+  const status = useStore(runtimeStore, (state) => state.nodeStatus[id] ?? 'idle');
+  const deleteNode = useStore(graphStore, (state) => state.deleteNode);
+  const selectNode = useStore(uiStore, (state) => state.selectNode);
+  const setActivePanel = useStore(uiStore, (state) => state.setActivePanel);
   const statusClass = getNodeStatusStyles(status);
 
   const handleMenuClick = (action: string) => {
     switch (action) {
       case 'delete':
-        workflowEditorDispatch({
-          type: WorkflowEditorActionType.DELETE_NODE,
-          id,
-        });
+        deleteNode(id);
         break;
       case 'edit':
-        setSelectedNode(nodePropsToReactflowNode(node));
-        setSheetOpen(true);
+        selectNode(id);
+        setActivePanel('node-config', 'right');
         break;
     }
   };
@@ -61,8 +56,8 @@ export default function TriggerNode(node: NodeProps) {
             config={data}
             isVisible={selected}
             onSettingsClick={() => {
-              setSelectedNode(nodePropsToReactflowNode(node));
-              setSheetOpen(true);
+              selectNode(id);
+              setActivePanel('node-config', 'right');
             }}
           />
 
