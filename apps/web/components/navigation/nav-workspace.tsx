@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { Folder, MoreHorizontal, Layers } from 'lucide-react';
 import {
     SidebarGroup,
@@ -31,7 +32,7 @@ export function NavWorkspaces() {
                 <SidebarMenu>
                     {[...Array(3)].map((_, i) => (
                         <SidebarMenuItem key={i} className="px-2 py-1">
-                            <Skeleton className="h-8 w-full bg-white/5 rounded-md" />
+                            <Skeleton className="h-8 w-full bg-muted rounded-md" />
                         </SidebarMenuItem>
                     ))}
                 </SidebarMenu>
@@ -41,29 +42,29 @@ export function NavWorkspaces() {
 
     return (
         <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-            <SidebarGroupLabel className="text-neutral-500 font-bold tracking-widest uppercase text-[10px]">
+            <SidebarGroupLabel className="text-muted-foreground font-bold tracking-widest uppercase text-xs">
                 Recent Workspaces
             </SidebarGroupLabel>
             <SidebarMenu>
                 {workspaceList.map((workspace) => (
                     <SidebarMenuItem key={workspace.id} className="group/item">
                         <SidebarMenuButton asChild>
-                            <a href={`/dashboard/workflows/${workspace.id}`} className="flex items-center justify-between">
+                            <Link href={`/dashboard/workflows/${workspace.id}`} className="flex items-center justify-between" aria-label={`Open workspace ${workspace.name}`}>
                                 <div className="flex items-center gap-2">
-                                    <Layers className="h-4 w-4 text-neutral-400 group-hover/item:text-white transition-colors" />
-                                    <span className="truncate max-w-[80%]! font-medium text-neutral-300 group-hover/item:text-white">
+                                    <Layers className="h-4 w-4 text-muted-foreground group-hover/item:text-foreground transition-colors" />
+                                    <span className="truncate max-w-[80%]! font-medium text-foreground group-hover/item:text-foreground">
                     {workspace.name}
                   </span>
                                 </div>
                                 {/* Counter for workflows */}
-                                <span className="mr-8 text-[10px] font-bold text-neutral-600 group-hover/item:text-neutral-400 transition-colors">
+                                <span className="mr-8 text-xs font-bold text-muted-foreground group-hover/item:text-foreground transition-colors">
                   {Object.keys(workspace.workflows || {}).length}
                 </span>
-                            </a>
+                            </Link>
                         </SidebarMenuButton>
 
                         {/* Custom Workspace Actions */}
-                        <div className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover/item:opacity-100 transition-opacity">
+                        <div className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover/item:opacity-100 group-focus-within/item:opacity-100">
                             <WorkspaceActionsDropdown
                                 workspaceId={workspace.id}
                                 workspaceName={workspace.name}
@@ -73,15 +74,15 @@ export function NavWorkspaces() {
                 ))}
 
                 {workspaceList.length === 0 && (
-                    <div className="px-4 py-2 text-[12px] text-neutral-600 italic">
+                    <div className="px-4 py-2 text-xs text-muted-foreground italic">
                         No active workspaces
                     </div>
                 )}
 
                 <SidebarMenuItem>
-                    <SidebarMenuButton className="text-neutral-500 hover:text-white transition-colors">
+                    <SidebarMenuButton className="text-muted-foreground hover:text-foreground transition-colors">
                         <MoreHorizontal className="h-4 w-4" />
-                        <span className="text-[12px]">View all workspaces</span>
+                        <span className="text-xs">View all workspaces</span>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
             </SidebarMenu>
