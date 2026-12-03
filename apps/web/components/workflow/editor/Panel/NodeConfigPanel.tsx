@@ -2,6 +2,10 @@
 
 import React, { useMemo, useEffect, useRef, useCallback, useState } from "react";
 import { useWorkflowEditor } from "@/hooks/workflow/useWorkflowEditor";
+import { useStore } from "zustand";
+import { graphStore } from "@/stores/workflow/graphStore";
+import { uiStore } from "@/stores/workflow/uiStore";
+import { selectSelectedNodeView } from "@/stores/workflow/selectors";
 import { NodeConfigRenderer } from "@/components/workflow/editor/config/renderer/NodeConfigRenderer";
 import { Cpu, Hash, Settings2, Maximize2, Sparkles } from "lucide-react";
 import { headerObjectToArray } from "@/lib/utils";
@@ -21,10 +25,17 @@ export default function NodeConfigPanel() {
     const [config, setConfig] = useState<Record<string, unknown> | null>(null);
     const [isExpanded, setIsExpanded] = useState(false); // Track dialog state
 
-    const { workflowEditorDispatch, editorState, nodeCatalog, selectedNode } = useWorkflowEditor();
+    const { nodeCatalog } = useWorkflowEditor();
+    const graph = useStore(graphStore, (state) => state.graph);
+    const selectedNodeId = useStore(uiStore, (state) => state.selectedNodeId);
+    const updateNode = useStore(graphStore, (state) => state.updateNode);
+    const selectedNode = useMemo(
+        () => selectSelectedNodeView(graph, selectedNodeId),
+        [graph, selectedNodeId]
+    );
     const editingIdRef = useRef<string | null>(null);
 
-    const currentNode = editorState.graph.nodes[selectedNode?.id];
+    const currentNode = selectedNode ? graph.nodes[selectedNode.id] : undefined;
     const currentConfigRef = useRef(currentNode?.config);
 
     useEffect(() => {
@@ -49,12 +60,8 @@ export default function NodeConfigPanel() {
         const nodeId = editingIdRef.current || selectedNode?.id;
         if (!nodeId) return;
         setConfig(newConfig);
-        workflowEditorDispatch({
-            type: WorkflowEditorActionType.UPDATE_NODE,
-            id: nodeId,
-            payload: newConfig
-        });
-    }, [workflowEditorDispatch, selectedNode?.id]);
+        updateNode(nodeId, newConfig);
+    }, [updateNode, selectedNode?.id]);
 
     const { values, updateValue, setValues } = useNodeConfigState({
         initialValues: selectedNode?.data || {},
@@ -65,14 +72,10 @@ export default function NodeConfigPanel() {
 
     useEffect(() => {
         if (!config || !selectedNode?.id || editingIdRef.current !== selectedNode.id) return;
-        workflowEditorDispatch({
-            type: WorkflowEditorActionType.UPDATE_NODE,
-            id: selectedNode.id,
-            payload: config
-        });
+        updateNode(selectedNode.id, config);
         const timer = setTimeout(() => { resetConfig(); }, 100);
         return () => clearTimeout(timer);
-    }, [selectedNode?.id, selectedNode, config, workflowEditorDispatch]);
+    }, [selectedNode?.id, selectedNode, config, updateNode]);
 
     useEffect(() => {
         const selectedId = selectedNode?.id;
