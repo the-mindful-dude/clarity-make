@@ -1826,6 +1826,8 @@ tasks:
       - "packages/db/src/repository/execution.repository.ts"
       - "packages/db/src/repository/execution.logs.repository.ts"
       - "apps/api/src/engine/services/executionLogger.ts"
+      - "packages/db/src/repository/global.variables.repository.ts"
+      - "packages/db/src/repository/global.variables.repository.test.ts"
       - ".agents/reports/T-321-tenant-integrity-audit.md"
       - "TODO.md"
     acceptance:
@@ -1845,6 +1847,7 @@ tasks:
       - "Added package command and usage documentation."
       - "Execution repository ownership predicates now validate the linked workflow for scoped reads and mutations."
       - "Execution-log updates require userId, validate the execution/workflow/owner tuple, optionally constrain workflowId, and persist authorization before realtime broadcast."
+      - "Global-variable saves take a workflow-keyed transaction advisory lock before replacement and reject duplicate keys before delete; focused repository tests cover ordering and rejection."
       - "No database credentials or disposable PostgreSQL instance were available; audit and live DB integration remain unverified."
     reports: [".agents/reports/T-321-tenant-integrity-audit.md"]
     open_risks:
