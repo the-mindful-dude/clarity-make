@@ -1812,3 +1812,40 @@ tasks:
       - "217 existing lint warnings remain; lint exits with zero errors."
       - "Live database integration remains untested."
     commit: 0bd17ee08a965d99a5f1bd6b5f5bf512e63217d3
+
+  - id: T-321
+    objective: "Audit tenant relationship integrity, add a strictly read-only database audit, and close remaining execution repository ownership gaps."
+    owner: coordinator
+    reviewer: reviewer
+    signoff: [architect]
+    dependencies: [T-320]
+    scope:
+      - "packages/db/scripts/audit-tenant-integrity.mjs"
+      - "packages/db/scripts/README.md"
+      - "packages/db/package.json"
+      - "packages/db/src/repository/execution.repository.ts"
+      - ".agents/reports/T-321-tenant-integrity-audit.md"
+      - "TODO.md"
+    acceptance:
+      - "Audit runs in a PostgreSQL READ ONLY transaction and never repairs rows."
+      - "Audit covers tenant and parent relationship mismatches plus duplicate global-variable keys."
+      - "Execution list, update, delete, and metrics paths enforce workflow ownership."
+      - "No schema constraints or data repairs are applied before reviewing actual audit results."
+      - "CI validates the branch changes."
+    verification:
+      - "pnpm --filter @neuron/db db:audit-tenant-integrity (requires DATABASE_URL; not run)"
+      - "GitHub Actions CI on branch head"
+    status: in_progress
+    lease: null
+    evidence:
+      - "Read Drizzle schemas and both existing SQL migrations; identified independently constrained tenant/parent columns."
+      - "Added read-only audit for workspace owner references, workflow/workspace, execution/workflow, execution/version, log tuple, deployment/workflow, and duplicate variable-key findings."
+      - "Added package command and usage documentation."
+      - "Execution repository ownership predicates now validate the linked workflow for scoped reads and mutations."
+      - "No database credentials or disposable PostgreSQL instance were available; audit and live DB integration remain unverified."
+    reports: [".agents/reports/T-321-tenant-integrity-audit.md"]
+    open_risks:
+      - "Actual legacy mismatch counts are unknown until the audit runs against the target database."
+      - "Composite FK constraints and global-variable uniqueness must wait for audit results and a remediation plan."
+      - "The audit script and repository changes require CI validation."
+    commit: null
