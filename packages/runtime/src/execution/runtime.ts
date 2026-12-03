@@ -79,7 +79,15 @@ export class Execution {
     }
 
     initialize(graph: RuntimeGraphNode[], edges: RuntimeGraphEdge[]): void {
+        const nodeIds = new Set<string>();
         for (const node of graph) {
+            if (nodeIds.has(node.id)) {
+                throw new Error(`Duplicate node ID '${node.id}' in workflow graph`);
+            }
+            if (node.id === "__proto__" || node.id === "constructor" || node.id === "prototype") {
+                throw new Error(`Reserved node ID '${node.id}' in workflow graph`);
+            }
+            nodeIds.add(node.id);
             this.nodeMap[node.id] = node;
             const compensationNodeId = (node.config as BaseNodeConfig)?.executionConfig?.compensationNodeId;
             if (compensationNodeId !== undefined) this.compensationNodeIds.add(compensationNodeId);
