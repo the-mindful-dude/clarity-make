@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Calendar, ChevronRight, FileText } from 'lucide-react';
 import { useWorkflow } from '@/hooks/workflow/useWorkflow';
 import { cn } from '@/lib/utils';
