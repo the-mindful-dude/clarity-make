@@ -89,6 +89,30 @@ describe("semantic theme contract", () => {
         expect(auth).toContain("Clarity Make");
     });
 
+    it("keeps sidebar navigation tied to real application routes and workspaces", () => {
+        const sidebar = read("apps/web/components/navigation/app-sidebar.tsx");
+        const routes = read("apps/web/components/navigation/nav-routes.tsx");
+        const workspaces = read("apps/web/components/navigation/nav-workspace.tsx");
+
+        expect(sidebar).toContain("Clarity Make");
+        expect(sidebar).not.toContain("Acme Corp.");
+        expect(sidebar).not.toContain("Evil Corp.");
+        expect(sidebar).not.toContain("NavMain");
+        expect(sidebar).not.toContain("TeamSwitcher");
+        expect(sidebar).not.toContain("url: '#'");
+        expect(routes).toContain("hasMoreSpecificMatch");
+        expect(routes).toContain("focus-visible:ring-2");
+        expect(workspaces).toContain('Link href="/dashboard/workflows"');
+        expect(workspaces).toContain("group-focus-within/item:opacity-100");
+    });
+
+    it("gives form inputs a visible focus ring and minimum touch target", () => {
+        const input = read("apps/web/components/ui/input.tsx");
+        expect(input).toContain("min-h-11");
+        expect(input).toContain("focus-visible:ring-2");
+        expect(input).toContain("focus-visible:ring-ring");
+    });
+
     it("uses unique scrollbar data attributes rather than duplicate DOM ids", () => {
         const layout = read("apps/web/app/layout.tsx");
         const sidebar = read("apps/web/components/ui/sidebar.tsx");
