@@ -1959,3 +1959,25 @@ tasks:
     reports: [".agents/reports/T-322.md"]
     open_risks: ["UI/UX designer sign-off remains outstanding"]
     commit: 72e7ec5e1c9548c87066f92945e527cdaa277fc4
+
+  - id: T-323
+    objective: "Remove fabricated dashboard telemetry and derive summaries only from API metrics and recent executions."
+    owner: coder
+    reviewer: reviewer
+    signoff: [ui-ux-designer]
+    dependencies: [T-133, T-203]
+    acceptance: ["no fabricated operator/region/CPU figures", "dashboard percentages derive from API metrics", "running count clearly scoped to recent records", "metric parsing handles invalid/non-finite values", "semantic colors and regression tests"]
+    verification: ["theme-contract.test.tsx", "pnpm test", "pnpm check-types", "pnpm lint", "pnpm build", "UI/UX review"]
+    status: in_progress
+    lease: null
+    evidence:
+      - "Removed fixed operator count, geographic distribution percentages, and 2.4 vCPU claim"
+      - "Execution outcome shares derive from API total/success/failed metrics; remaining count is labeled pending/in flight"
+      - "Running count derives from running statuses in the latest recent-execution records and is labeled with that scope"
+      - "Header reports actual recent execution count and the configured 30-second refresh interval"
+      - "Metric values are finite-checked and percentage outputs clamped to 0–100"
+      - "Regression test rejects the former placeholder values and asserts API-derived dashboard behavior"
+      - "CI validation pending"
+    reports: [".agents/reports/T-323.md"]
+    open_risks: ["UI/UX designer sign-off remains outstanding"]
+    commit: 95e25e91266f2b4ef3d697cb034dbeb2b6f515ea
