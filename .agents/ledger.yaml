@@ -626,7 +626,7 @@ tasks:
     dependencies: [T-112, T-124]
     acceptance: ["importer grep clean", "one implementation each", "build green"]
     verification: ["importer scan", "pnpm check-boundaries", "pnpm build", "pnpm test", "pnpm check-types", "pnpm lint"]
-    status: in_progress
+    status: done
     lease: null
     evidence:
       - "Deleted unused API node.registry, decision/LLM registry adapters, commented node.runtime and resolveTemplate implementations, and duplicate API branching helper"
@@ -634,11 +634,12 @@ tasks:
       - "API composition root now injects @neuron/nodes/server nodeExecutors into ExecuteWorkflowUseCase and Runtime"
       - "@neuron/runtime NodeRunner now requires NodeExecutorRegistry; Runtime passes the injected registry to both normal and compensation execution"
       - "Removed @neuron/nodes from @neuron/runtime dependencies; added it as a direct apps/api dependency and synchronized pnpm-lock.yaml"
-      - "Updated API controller mocks and runtime characterization tests for explicit executor injection"
-      - "CI validation pending for latest executor-injection tranche"
+      - "Updated API controller mocks, webhook sanitization coverage, runtime characterization, and active node executor redaction tests for the new composition contract"
+      - "Respond-node no longer logs full config through console; it emits only structured, non-sensitive metadata"
+      - "CI run 47107364734 passed boundary check, workspace build, type-check, lint, and tests for commit bede58c"
     reports: [".agents/reports/T-130.md"]
-    open_risks: ["CI may expose additional Runtime construction sites or executor contract mismatches"]
-    commit: c3d212b9532980fdc0eebb0c4fbcbb177521020
+    open_risks: []
+    commit: bede58cfc4cbac80279cbe2e2c882c5b07e75a00
 
   - id: T-131
     objective: "Decouple web from @neuron/db."
