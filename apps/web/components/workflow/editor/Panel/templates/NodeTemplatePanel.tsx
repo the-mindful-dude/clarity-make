@@ -7,18 +7,29 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { NodeTemplateCard } from './NodeTemplateCard';
 import { SINGLETON_NODE_TYPES } from '@/constants';
 import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
-import { NodeType } from '@neuron/shared';
+import { useStore } from 'zustand';
+import type { Node } from 'reactflow';
+import { graphStore } from '@/stores/workflow/graphStore';
+import { uiStore } from '@/stores/workflow/uiStore';
+import { selectSelectedNodeView } from '@/stores/workflow/selectors';
+import type { NodeType } from '@neuron/shared';
 
 const CATEGORIES = ['All', 'Trigger', 'Network', 'AI', 'Logic', 'Utility', 'Integration'];
 
 export default function NodeTemplatePanel() {
     const [search, setSearch] = useState('');
     const [activeCategory, setActiveCategory] = useState('All');
-    const { editorState, nodeCatalog, selectedNode, handleSelectTemplate } = useWorkflowEditor();
+    const { nodeCatalog, handleSelectTemplate } = useWorkflowEditor();
+    const graph = useStore(graphStore, (state) => state.graph);
+    const selectedNodeId = useStore(uiStore, (state) => state.selectedNodeId);
+    const selectedNode = useMemo(
+        () => selectSelectedNodeView(graph, selectedNodeId),
+        [graph, selectedNodeId]
+    );
 
     const activeNodeTypes = useMemo(() =>
-            Object.values(editorState.graph.nodes)?.map((n) => n?.type),
-        [editorState.graph.nodes]);
+            Object.values(graph.nodes)?.map((n) => n?.type),
+        [graph.nodes]);
 
     const filteredNodes = useMemo(() => {
         if (!nodeCatalog) return [];
@@ -72,7 +83,7 @@ export default function NodeTemplatePanel() {
                             <NodeTemplateCard
                                 key={node?.template?.key}
                                 node={node}
-                                onSelect={() => handleSelectTemplate(node, selectedNode)}
+                                onSelect={() => handleSelectTemplate(node, selectedNode as Node | undefined)}
                             />
                         ))}
                     </div>
