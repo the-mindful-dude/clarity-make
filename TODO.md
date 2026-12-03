@@ -418,7 +418,7 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - **Priority:** P1. **Depends:** DS-01. **Owner:** coder. **Reviewer:** reviewer. **Sign-off:** ui-ux-designer.
 - **Evidence:** `[T-203:21]` no `error.tsx`, `loading.tsx`, or `not-found.tsx` under `apps/web/app/**`; `[T-203:39]` create-next-app metadata at `app/layout.tsx:25-28`.
 - [ ] DS-06.1 `[FEATURE]` Add route error, loading, and not-found boundaries with actionable copy and retry/navigation actions.
-- [ ] DS-06.2 `[COPY/LAYOUT]` Replace placeholder metadata with product metadata.
+- [x] DS-06.2 `[COPY/LAYOUT]` Replace create-next-app title/description with Clarity Make product metadata.
 - [ ] DS-06.3 `[RESOURCE]` Keep boundary transitions reduced-motion aware (DS-03.2).
 - **Validation:** `pnpm build`, focused web route tests, `pnpm lint`.
 
