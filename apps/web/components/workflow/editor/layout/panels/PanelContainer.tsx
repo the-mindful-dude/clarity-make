@@ -1,6 +1,6 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { useStore } from 'zustand';
 import { uiStore } from '@/stores/workflow/uiStore';
 import { getPanelById } from '@/constants/panel-registry';
