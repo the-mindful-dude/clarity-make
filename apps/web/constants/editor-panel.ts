@@ -161,4 +161,5 @@ export const PANEL_IDS: PanelId[] = [
     'deploy',
     'workflow-inspector',
     'execution-history',
+    'graph-navigator',
 ];
