@@ -10,11 +10,12 @@ import {
     getNodeColor,
     getNodeStatusStyles,
     getNodeValidationStyles,
-    nodePropsToReactflowNode,
 } from '@/lib/utils';
 import { Cpu } from 'lucide-react';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
-import { WorkflowEditorActionType } from '@/constants';
+import { useStore } from 'zustand';
+import { graphStore } from '@/stores/workflow/graphStore';
+import { runtimeStore } from '@/stores/workflow/runtimeStore';
+import { uiStore } from '@/stores/workflow/uiStore';
 import { ContextMenuWrapper } from '@/components/workflow/editor/ContextMenuWrapper';
 import { NodeStatusIndicator } from '@/components/workflow/editor/nodes/NodeStatusIndicator';
 import { DecisionNodeHandlesRenderer } from '@/components/workflow/editor/nodes/DecisionNodeHandlesRenderer';
@@ -27,8 +28,11 @@ import {ExecutionHandlesRenderer} from "@/components/workflow/editor/nodes/Execu
 export default function DynamicNode(node: NodeProps) {
     const { id, selected, data, type } = node;
 
-    const { editorState, workflowEditorDispatch, setSheetOpen, setSelectedNode } =
-        useWorkflowEditor();
+    const nodeStatus = useStore(runtimeStore, (state) => state.nodeStatus[id]);
+    const nodeErrorStatus = useStore(runtimeStore, (state) => state.nodeErrors?.[id]);
+    const deleteNode = useStore(graphStore, (state) => state.deleteNode);
+    const selectNode = useStore(uiStore, (state) => state.selectNode);
+    const setActivePanel = useStore(uiStore, (state) => state.setActivePanel);
     const { getNodeErrors } = useValidation();
 
     const shouldUseExecutionHandles =
@@ -45,24 +49,18 @@ export default function DynamicNode(node: NodeProps) {
     );
 
     const color = getNodeColor(type);
-    const status =
-        editorState.runtime?.nodeStatus?.[id] ??
-        editorState.runtime?.nodeErrors?.[id] ??
-        'idle';
+    const status = nodeStatus ?? nodeErrorStatus ?? 'idle';
     const statusClass = getNodeStatusStyles(status as NodeExecutionStatus);
 
     const handleMenuClick = (action: string) => {
         switch (action) {
             case 'delete':
-                workflowEditorDispatch({
-                    type: WorkflowEditorActionType.DELETE_NODE,
-                    id,
-                });
+                deleteNode(id);
                 break;
 
             case 'edit':
-                setSelectedNode(nodePropsToReactflowNode(node));
-                setSheetOpen(true);
+                selectNode(id);
+                setActivePanel('node-config', 'right');
                 break;
         }
     };
@@ -98,8 +96,8 @@ export default function DynamicNode(node: NodeProps) {
                         config={node.data}
                         isVisible={selected}
                         onSettingsClick={() => {
-                            setSelectedNode(nodePropsToReactflowNode(node));
-                            setSheetOpen(true);
+                            selectNode(id);
+                            setActivePanel('node-config', 'right');
                         }}
                     />
 
