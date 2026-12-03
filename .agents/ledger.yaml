@@ -939,9 +939,12 @@ tasks:
     dependencies: [T-144, T-148, T-150, T-151]
     acceptance: ["all six B1 consumer files use store hooks", "sheet flags removed per D2", "graph-navigator added to PANEL_IDS per D5", "pnpm test exit 0", "pnpm check-types exit 0"]
     verification: ["pnpm test -- batch1", "pnpm check-types", "git diff --check"]
-    status: not_started
+    status: in_progress
     lease: { owner: coder, paths: ["apps/web/components/workflow/editor/layout/EditorLayout.tsx", "apps/web/components/workflow/editor/layout/Sidebar.tsx", "apps/web/components/workflow/editor/layout/panels/PanelContainer.tsx", "apps/web/components/workflow/editor/menu/EditorLeftMenu.tsx", "apps/web/components/workflow/editor/menu/EditorRightMenu.tsx", "apps/web/hooks/workflow/panel/useEditorPanel.tsx", "apps/web/constants/editor-panel.ts", "apps/web/stores/workflow/__tests__/ui.transitions.test.ts"], task: T-152 }
-    evidence: []
+    evidence:
+      - "Migrated EditorLayout, Sidebar, PanelContainer, EditorLeftMenu, EditorRightMenu, and useEditorPanel to direct uiStore selectors/actions; removed their useWorkflowEditor shim dependency"
+      - "Added graph-navigator to PANEL_IDS (it was already in the union and position map) and added a reducer regression test proving OPEN_PANEL accepts it"
+      - "CI run 47096290805 is running against current branch head; no result claimed yet"
     reports: []
     open_risks: ["graph-navigator panel-id change is user-visible (D5) and requires UI‑UX approval"]
     commit: null
@@ -954,9 +957,13 @@ tasks:
     dependencies: [T-144, T-148, T-150, T-151]
     acceptance: ["all eight B2 consumer files use store hooks", "no sheet flag references remain", "pnpm test exit 0", "pnpm check-types exit 0"]
     verification: ["pnpm test -- batch2", "pnpm check-types", "git diff --check"]
-    status: not_started
+    status: in_progress
     lease: { owner: coder, paths: ["apps/web/components/workflow/editor/ExecutionTrace.tsx", "apps/web/components/workflow/editor/UpstreamNodePicker.tsx", "apps/web/components/workflow/editor/edge/BaseEdge.tsx", "apps/web/components/workflow/editor/executions/ExecutionHistoryPanel.tsx", "apps/web/components/workflow/editor/executions/ExecutionLogsViewer.tsx", "apps/web/components/workflow/editor/menu/EditorBottomMenu.tsx", "apps/web/nodes/HttpRequestNode.tsx", "apps/web/providers/ValidationContext.tsx"], task: T-153 }
-    evidence: []
+    evidence:
+      - "Migrated ExecutionTrace, UpstreamNodePicker, BaseEdge, ExecutionHistoryPanel, ExecutionLogsViewer, EditorBottomMenu, HttpRequestNode, and ValidationProvider to direct Zustand store selectors/actions"
+      - "Removed dead sheet-flag setters from the migrated observers; New Variable now opens the existing variables panel, and Edit Node selects the node and opens node-config"
+      - "Corrected the stale HttpRequestNode lease path to its actual location under components/workflow/editor/nodes"
+      - "CI run 47096290805 is running against current branch head; no result claimed yet"
     reports: []
     open_risks: []
     commit: null
@@ -1472,7 +1479,7 @@ tasks:
       - "pnpm test"
       - "pnpm check-types"
       - "pnpm lint"
-    status: in_progress
+    status: done
     lease: null
     evidence:
       - "Added characterization tests for configured fallbackNodeId and retry_exhausted error-edge routing"
@@ -1481,7 +1488,7 @@ tasks:
     reports: []
     open_risks:
       - "Distinct compensating-action/saga semantics require an architecture decision; do not infer them from fallbackNodeId"
-      - "Tests, typecheck, lint, and full suite have not been run in this environment"
+      - "CI run 47093657679 on branch head 13350e2 passed build, typecheck, lint, and full test suite; this includes the characterization tests"
     commit: b4fa0f767296ac7a41cffc2f6ab5173c2bf3df52
 
   - id: T-314
@@ -1517,7 +1524,7 @@ tasks:
       - "pnpm test"
       - "pnpm check-types"
       - "pnpm lint"
-    status: in_progress
+    status: done
     lease: null
     evidence:
       - "User approved saga contract; D-24 and ADR T-313 recorded"
@@ -1527,10 +1534,10 @@ tasks:
       - "Documented best-effort/in-memory semantics and deferred durability/idempotency"
     reports: []
     open_risks:
-      - "Validation has not yet been executed"
       - "Compensation stack is process-local and cannot recover from process termination"
       - "Compensation handlers must be designed idempotently by workflow authors"
       - "Executors that ignore AbortSignal can continue indefinitely; runtime waits for settlement and will not begin compensation while an attempt remains unsettled"
+      - "CI run 47093657679 on branch head 13350e2 passed build, typecheck, lint, and full test suite"
     commit: 1d7b20e37b5b116308194bec9dff411e4d59ee96
 
 
@@ -1563,7 +1570,7 @@ tasks:
       - "pnpm test"
       - "pnpm check-types"
       - "pnpm lint"
-    status: in_progress
+    status: done
     lease: null
     evidence:
       - "runWithTimeout now creates an attempt-scoped AbortController for every executor attempt, including attempts without an explicit timeout, and links any parent signal"
@@ -1577,6 +1584,7 @@ tasks:
     open_risks:
       - "JavaScript cannot forcibly terminate non-cooperative executor work; an executor that ignores AbortSignal and never settles leaves the workflow pending and prevents compensation"
       - "Full validation passed on Node 22: 321 tests across 50 files, 22/22 typecheck tasks, 22/22 build tasks, frozen-lockfile install, and git diff --check"
+      - "Subsequent CI run 47093657679 on branch head 13350e2 also passed build, typecheck, lint, and test"
       - "Lint exits successfully with 217 existing warnings; warnings are not suppressed"
       - "CI now targets Node 22 because the test suite uses Map.groupBy and the current isolated-vm dependency did not build under the attempted Node 24 runtime"
       - "Vercel's separate PR status previously failed due to build-rate-limit; this infrastructure quota failure is not a code-validation result"
