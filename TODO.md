@@ -400,8 +400,8 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 #### Batch DS-04 — Sidebar unification, focus/keyboard, duplicate IDs
 - **Priority:** P1. **Depends:** FE-07. **Owner:** ui-ux-designer. **Reviewer:** reviewer. **Sign-off:** ui-ux-designer.
 - **Evidence:** `[T-203:15] components/sidebar/Sidebar.tsx:1-200` unused demo scaffold, `app-sidebar.tsx:66-138,162-178,190-196` mock teams/projects/dead `#`/hardcoded `isActive`; `[T-203:16] nav-routes.tsx:37-38`, `WorkflowCard.tsx:26-31,36,41,46-72,97-106`, `ui/input.tsx:12`, `nav-workspace.tsx:66`; `[T-203:17] app/layout.tsx:42`, `ui/sidebar.tsx:172,187,382,454`, `ui/json-viewer.tsx:483,689,745,911,933`, `globals.css:256-266`.
-- [ ] DS-04.1 `[CORRECTION]` Keep one sidebar implementation; remove demo scaffold and mock teams/projects.
-- [ ] DS-04.2 `[COPY/LAYOUT]` Replace dead `#` nav and hardcoded active state; provide visible focus rings and keyboard operation for cards, inputs, and workspace menu.
+- [x] DS-04.1 `[CORRECTION]` Remove the unused sidebar demo scaffold and mock teams/projects; the app sidebar now contains the Clarity Make brand and real application routes.
+- [x] DS-04.2 `[COPY/LAYOUT]` Remove placeholder `#` sidebar links and fixed active state; use nested-aware route matching, visible focus rings, semantic WorkflowCard buttons, keyboard-reachable workspace actions, and a 44px-minimum shared input target.
 - [x] DS-04.3 `[DEFECT]` Replace duplicate scrollbar IDs with a data attribute and CSS attribute selector; WorkflowCard actions now reveal on keyboard focus and the main card action is a semantic button.
 - [ ] DS-04.4 `[COPY/LAYOUT]` Meet 44px touch targets on interactive controls.
 - **Validation:** keyboard/a11y review, `git grep -n "hide-scrollbar" -- apps/web`, `pnpm lint`, `pnpm test`.
