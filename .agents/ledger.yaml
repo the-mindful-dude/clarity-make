@@ -958,7 +958,7 @@ tasks:
     acceptance: ["all eight B2 consumer files use store hooks", "no sheet flag references remain", "pnpm test exit 0", "pnpm check-types exit 0"]
     verification: ["pnpm test -- batch2", "pnpm check-types", "git diff --check"]
     status: in_progress
-    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/ExecutionTrace.tsx", "apps/web/components/workflow/editor/UpstreamNodePicker.tsx", "apps/web/components/workflow/editor/edge/BaseEdge.tsx", "apps/web/components/workflow/editor/executions/ExecutionHistoryPanel.tsx", "apps/web/components/workflow/editor/executions/ExecutionLogsViewer.tsx", "apps/web/components/workflow/editor/menu/EditorBottomMenu.tsx", "apps/web/nodes/HttpRequestNode.tsx", "apps/web/providers/ValidationContext.tsx"], task: T-153 }
+    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/ExecutionTrace.tsx", "apps/web/components/workflow/editor/UpstreamNodePicker.tsx", "apps/web/components/workflow/editor/edge/BaseEdge.tsx", "apps/web/components/workflow/editor/executions/ExecutionHistoryPanel.tsx", "apps/web/components/workflow/editor/executions/ExecutionLogsViewer.tsx", "apps/web/components/workflow/editor/menu/EditorBottomMenu.tsx", "apps/web/components/workflow/editor/nodes/HttpRequestNode.tsx", "apps/web/providers/ValidationContext.tsx"], task: T-153 }
     evidence:
       - "Migrated ExecutionTrace, UpstreamNodePicker, BaseEdge, ExecutionHistoryPanel, ExecutionLogsViewer, EditorBottomMenu, HttpRequestNode, and ValidationProvider to direct Zustand store selectors/actions"
       - "Removed dead sheet-flag setters from the migrated observers; New Variable now opens the existing variables panel, and Edit Node selects the node and opens node-config"
@@ -974,10 +974,10 @@ tasks:
     reviewer: reviewer
     signoff: []
     dependencies: [T-144, T-148, T-150, T-151]
-    acceptance: ["all three B3 panel files import selectSelectedNodeView", "no direct selectedNode object reads", "pnpm test exit 0", "pnpm check-types exit 0"]
+    acceptance: ["NodeConfigPanel and NodeTemplatePanel derive selection through selectSelectedNodeView", "GlobalVariableSheet reads and writes globalVariables through graphStore", "no direct selectedNode object reads remain in B3 panels", "selector regression tests, pnpm test, and pnpm check-types pass"]
     verification: ["pnpm test -- batch3", "pnpm check-types", "git diff --check"]
     status: not_started
-    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/GlobalVariableSheet.tsx", "apps/web/components/workflow/editor/NodeConfigPanel.tsx", "apps/web/components/workflow/editor/templates/NodeTemplatePanel.tsx", "apps/web/components/workflow/editor/menu/__tests__/EditorLeftMenu.test.tsx"], task: T-154 }
+    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/Panel/GlobalVariableSheet.tsx", "apps/web/components/workflow/editor/Panel/NodeConfigPanel.tsx", "apps/web/components/workflow/editor/Panel/templates/NodeTemplatePanel.tsx", "apps/web/stores/workflow/__tests__/selectors.test.ts"], task: T-154 }
     evidence: []
     reports: []
     open_risks: []
