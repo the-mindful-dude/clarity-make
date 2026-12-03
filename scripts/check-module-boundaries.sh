@@ -42,6 +42,8 @@ fail_on_match "API must not retain legacy engine imports" \
 
 for legacy_path in \
   apps/api/src/engine/node.registry.ts \
+  apps/api/src/engine/node-registrys/decision.node.ts \
+  apps/api/src/engine/node-registrys/llm.node.ts \
   apps/api/src/engine/resolveTemplate.ts \
   apps/api/src/engine/runtime/node.runtime.ts \
   apps/api/src/engine/runtime/branching.ts \
