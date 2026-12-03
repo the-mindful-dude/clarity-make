@@ -10,7 +10,7 @@ import {NewDeployedWorkflow} from "@neuron/db";
 import {encryptSecret} from "@neuron/shared/server";
 import {logger} from "@neuron/shared";
 import {deployPayloadSchema} from "../schemas/deployment";
-import {executeWorkflow} from "@/engine/execution";
+import {executeWorkflow} from "../composition/executeWorkflow.js";
 import {DeployedExecutionService} from "../application/index.js";
 
 
@@ -209,7 +209,7 @@ export const executeDeployedWorkflowController = async (req: any, res: any) => {
         // The engine wrapper is the single orchestration entry; collaborators
         // are composed there per deployment owner/workflow at execution time.
         const service = new DeployedExecutionService({
-            executeWorkflow: (command) => executeWorkflow(command, command.request),
+            executeWorkflow,
             getDeploymentById,
             createExecution,
             updateExecutionStatus
