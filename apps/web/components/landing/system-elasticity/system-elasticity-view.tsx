@@ -16,9 +16,9 @@ export function SystemElasticityView() {
     const [logs, setLogs] = useState(INITIAL_LOGS)
     const [isReconciling, setIsReconciling] = useState(false)
 
-    // Simulate passive real-time metrics
+    // Simulate passive demo values
     useEffect(() => {
-        if (isReconciling) return // Pause passive simulation during manual override
+        if (isReconciling) return // Pause the demo while a manual reconciliation is running
 
         const interval = setInterval(() => {
             setLoad(prev => Math.min(Math.max(prev + (Math.random() * 8 - 4), 20), 85))
@@ -26,15 +26,15 @@ export function SystemElasticityView() {
         return () => clearInterval(interval)
     }, [isReconciling])
 
-    // Interactive Force Reconciliation
+    // Run the local reconciliation simulation
     const handleForceReconcile = () => {
         if (isReconciling) return
 
         setIsReconciling(true)
-        setLoad(95) // Spike load to simulate work
+        setLoad(95) // Raise the simulated load
 
         setTimeout(() => {
-            setLoad(45) // Return to baseline
+            setLoad(45) // Restore the simulated baseline
             setIsReconciling(false)
 
             const newLog = {
@@ -118,7 +118,7 @@ export function SystemElasticityView() {
                         className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
                             isReconciling
                                 ? 'bg-primary/10 border-primary/30 text-primary'
-                                : 'bg-primary text-primary-foreground border-white hover:bg-accent'
+                                : 'bg-primary text-primary-foreground border-border hover:bg-accent'
                         }`}
                     >
                         {isReconciling ? (
