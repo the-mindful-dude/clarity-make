@@ -1,36 +1,34 @@
 'use client';
 
 import React, { useState, useMemo, useCallback } from 'react';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+import { useStore } from 'zustand';
+import { runtimeStore } from '@/stores/workflow/runtimeStore';
+import { getExecutionLogs } from '@/stores/workflow/commands/workflowCommandApi';
 import { ExecutionLogsViewer } from './ExecutionLogsViewer';
 import { Activity, History } from 'lucide-react';
 import ExecutionCard from '@/components/workflow/editor/executions/ExecutionCard';
 import type { ExecutionV1 as DbExecution } from '@neuron/shared/client';
 
 export default function ExecutionHistoryPanel() {
-  const {
-    runtimeState,
-    getExecutionLogs,
-  } = useWorkflowEditor();
+  const executions = useStore(runtimeStore, (state) => state.executions);
 
   const [selectedExecutionId, setSelectedExecutionId] = useState<string | null>(
     null
   );
 
   const sortedExecutions = useMemo(() => {
-    const record = runtimeState.executions || {};
-    return Object.values(record).sort(
+    return Object.values(executions).sort(
       (a, b) =>
         new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
     );
-  }, [runtimeState.executions]);
+  }, [executions]);
 
   const handleExecutionClick = useCallback(
     async (id: string) => {
       setSelectedExecutionId(id);
       await getExecutionLogs(id);
     },
-    [runtimeState.logs, getExecutionLogs]
+    [getExecutionLogs]
   );
 
   return (
