@@ -25,7 +25,7 @@ vi.mock("@neuron/db", () => ({
     updateExecutionStatus: mocks.updateExecutionStatus,
 }));
 vi.mock("@neuron/auth", () => ({ supabase: { auth: { getUser: vi.fn() } } }));
-vi.mock("@/engine/execution", () => ({ executeWorkflow: mocks.executeWorkflow }));
+vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: mocks.executeWorkflow }));
 vi.mock("@neuron/shared/server", () => ({
     decryptSecret: mocks.decryptSecret,
     encryptSecret: mocks.encryptSecret,
