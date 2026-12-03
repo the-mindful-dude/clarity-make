@@ -393,7 +393,7 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - **Priority:** P1. **Depends:** DS-01, FE-08. **Owner:** ui-ux-designer. **Reviewer:** reviewer. **Sign-off:** ui-ux-designer.
 - **Evidence:** `[T-203:13] app/(auth)/auth/page.tsx:17-58`, `globals.css:204-229`, `Dashboard.tsx:116-127`, `SceneView.tsx:64-72`; `[T-203:26]` 122 fast/aggressive motion usages, 0 reduced-motion references; `context/DESIGN_RULES.md:70-80`.
 - [ ] DS-03.1 `[CORRECTION]` Use `duration-500`/`duration-700` with `cubic-bezier(0.4,0,0.2,1)` where motion communicates state; remove decorative pulse/bounce.
-- [ ] DS-03.2 `[RESOURCE]` Add `prefers-reduced-motion` support across animated surfaces; assert with `git grep -n "prefers-reduced-motion" -- apps/web`.
+- [x] DS-03.2 `[RESOURCE]` Add `prefers-reduced-motion` support across animated surfaces; CSS disables non-essential animation/transition durations and MotionConfig respects the OS preference for JS-driven motion. Regression coverage added.
 - [ ] DS-03.3 `[COPY/LAYOUT]` Verify landing scene transitions and CTA states end-to-end (FE-08.1).
 - **Validation:** reduced-motion grep, focused web tests, visual sign-off.
 
@@ -402,7 +402,7 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - **Evidence:** `[T-203:15] components/sidebar/Sidebar.tsx:1-200` unused demo scaffold, `app-sidebar.tsx:66-138,162-178,190-196` mock teams/projects/dead `#`/hardcoded `isActive`; `[T-203:16] nav-routes.tsx:37-38`, `WorkflowCard.tsx:26-31,36,41,46-72,97-106`, `ui/input.tsx:12`, `nav-workspace.tsx:66`; `[T-203:17] app/layout.tsx:42`, `ui/sidebar.tsx:172,187,382,454`, `ui/json-viewer.tsx:483,689,745,911,933`, `globals.css:256-266`.
 - [ ] DS-04.1 `[CORRECTION]` Keep one sidebar implementation; remove demo scaffold and mock teams/projects.
 - [ ] DS-04.2 `[COPY/LAYOUT]` Replace dead `#` nav and hardcoded active state; provide visible focus rings and keyboard operation for cards, inputs, and workspace menu.
-- [ ] DS-04.3 `[DEFECT]` Remove duplicate `id="hide-scrollbar"` DOM ids; replace hover-only actions with keyboard-reachable controls.
+- [x] DS-04.3 `[DEFECT]` Replace duplicate scrollbar IDs with a data attribute and CSS attribute selector; WorkflowCard actions now reveal on keyboard focus and the main card action is a semantic button.
 - [ ] DS-04.4 `[COPY/LAYOUT]` Meet 44px touch targets on interactive controls.
 - **Validation:** keyboard/a11y review, `git grep -n "hide-scrollbar" -- apps/web`, `pnpm lint`, `pnpm test`.
 
@@ -410,8 +410,8 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - **Priority:** P2. **Depends:** DS-01. **Owner:** ui-ux-designer. **Reviewer:** reviewer. **Sign-off:** ui-ux-designer.
 - **Evidence:** `[T-203:9]` 227 sub-12px text usages; `[T-203:14] shell-header.tsx:24-58`, `DashboardChart.tsx:16-18,52,80-135`, `status-indicator.tsx:16-23,54-69`; `[T-203:19] DashboardChart.tsx:16-18,52,72,148,152` raw hex, 800px min width, 9px legend, no sr-only table; `context/DESIGN_RULES.md:62-66`.
 - [ ] DS-05.1 `[COPY/LAYOUT]` Raise sub-12px text to a readable scale; use Geist Sans/Inter headings and Geist Mono for data/logs.
-- [ ] DS-05.2 `[CORRECTION]` Use semantic chart tokens (no raw hex); remove fixed 800px min width and 9px legend.
-- [ ] DS-05.3 `[CORRECTION]` Add accessible sr-only data tables for charts; low-chroma semantic signals only.
+- [x] DS-05.2 `[CORRECTION]` DashboardChart now uses semantic foreground/success/destructive/border tokens, a 480px responsive minimum, and a 12px legend.
+- [x] DS-05.3 `[CORRECTION]` DashboardChart exposes an accessible screen-reader-only table of daily totals, successes, and failures; chart signals use semantic low-chroma tokens.
 - **Validation:** `git grep -n -E "text-\[(9|10|11)px\]" -- apps/web` → 0, a11y review, `pnpm lint`.
 
 #### Batch DS-06 — Route boundaries and metadata
