@@ -375,9 +375,9 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 #### Batch DS-01 — Semantic token foundation and light theme
 - **Priority:** P1. **Depends:** FE-01 (shared UI); coordinate with FE-07/DS-04. **Owner:** ui-ux-designer. **Reviewer:** reviewer. **Sign-off:** ui-ux-designer.
 - **Evidence:** `[T-203:12] apps/web/app/layout.tsx:44` hardcodes `dark`, `app/Provider.tsx:11-16` uses `defaultTheme="system"`, `components/ModeToggle.tsx:15` never imported, `globals.css:5` descendant-scoped dark variant; `[T-203:14] globals.css:90-92,190-201,232-234,236-249,252-254,273-278,297-403`; `[T-203:24]` 27 raw-hex files; `[T-203:25]` 1,420 standard color utilities; `[T-203:39]` duplicate `@apply`, duplicate `.text-silver-gradient`, dead `tailwind.config.ts`.
-- [ ] DS-01.1 `[CORRECTION]` Make semantic OKLCH tokens authoritative (dark + complete light theme); wire the existing `ModeToggle` and remove the hardcoded `dark` class (D-13).
+- [x] DS-01.1 `[CORRECTION]` Make semantic OKLCH tokens authoritative (dark + complete light theme); wire the existing `ModeToggle` in the app, landing and editor shells and remove the hardcoded `dark` class (D-13).
 - [ ] DS-01.2 `[CORRECTION]` Eliminate raw hex and standard color utilities in scope; no solid color blocks where the glow protocol applies.
-- [ ] DS-01.3 `[CORRECTION]` Remove duplicated `@apply`, duplicate gradient class, and dead Tailwind config.
+- [x] DS-01.3 `[CORRECTION]` Remove duplicated `@apply`, duplicate gradient class, and dead Tailwind v3 config; move the plugin and custom animation into Tailwind v4 CSS directives.
 - [ ] DS-01.4 `[VERIFY]` Both themes pass contrast checks and design-token boundary greps in §6.
 - **Validation:** `git grep` token checks from §6, focused web style tests, `pnpm lint`, `pnpm build`.
 
