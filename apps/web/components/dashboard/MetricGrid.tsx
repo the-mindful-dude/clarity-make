@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { ArrowUpRight, ArrowDownRight, Activity, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Activity, CheckCircle2, AlertCircle } from 'lucide-react';
 
 interface MetricData {
     total?: number;
@@ -8,37 +8,61 @@ interface MetricData {
 }
 
 function isMetricData(value: unknown): value is MetricData {
-    return typeof value === 'object' && value !== null;
+    if (typeof value !== 'object' || value === null) return false;
+
+    const candidate = value as Record<string, unknown>;
+    return ['total', 'success', 'failed'].every(
+        (key) => candidate[key] === undefined || typeof candidate[key] === 'number'
+    );
 }
 
 export function MetricGrid({ metrics }: { metrics: unknown }) {
     const data = isMetricData(metrics) ? metrics : undefined;
+    const total = data?.total ?? 0;
+    const successRate = total > 0 ? ((data?.success ?? 0) / total) * 100 : 0;
+
     const items = [
-        { label: "Throughput", value: data?.total ?? 0, icon: Activity, trend: "+12%", color: "text-white" },
-        { label: "Success Rate", value: `${(((data?.success ?? 0) / (data?.total ?? 0)) * 100 || 0).toFixed(1)}%`, icon: CheckCircle2, trend: "+0.2%", color: "text-emerald-500" },
-        { label: "Exceptions", value: data?.failed ?? 0, icon: AlertCircle, trend: "-4%", color: "text-red-500" }
+        {
+            label: 'Total executions',
+            value: total,
+            icon: Activity,
+            color: 'text-foreground',
+            iconColor: 'text-muted-foreground',
+        },
+        {
+            label: 'Success rate',
+            value: `${successRate.toFixed(1)}%`,
+            icon: CheckCircle2,
+            color: 'text-success',
+            iconColor: 'text-success',
+        },
+        {
+            label: 'Exceptions',
+            value: data?.failed ?? 0,
+            icon: AlertCircle,
+            color: 'text-destructive',
+            iconColor: 'text-destructive',
+        },
     ];
 
     return (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {items.map((item, i) => (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((item) => (
                 <motion.div
                     key={item.label}
                     whileHover={{ y: -2 }}
-                    className="group relative overflow-hidden rounded-2xl border border-white/5 bg-[#0A0A0A] p-5 transition-all hover:border-white/10"
+                    className="group relative overflow-hidden rounded-2xl border border-border bg-card p-5 transition-colors hover:border-ring"
                 >
                     <div className="flex items-start justify-between">
-                        <div className="rounded-lg bg-white/5 p-2 text-neutral-400 group-hover:text-white transition-colors">
-                            <item.icon size={18} />
-                        </div>
-                        <div className={`flex items-center gap-1 text-[10px] font-bold ${item.trend.startsWith('+') ? 'text-emerald-500' : 'text-red-500'}`}>
-                            {item.trend}
-                            {item.trend.startsWith('+') ? <ArrowUpRight size={10} /> : <ArrowDownRight size={10} />}
+                        <div className={`rounded-lg bg-muted p-2 ${item.iconColor} transition-colors`}>
+                            <item.icon size={18} aria-hidden="true" />
                         </div>
                     </div>
                     <div className="mt-4">
-                        <h3 className="text-2xl font-light tracking-tight">{item.value}</h3>
-                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-500 mt-1">{item.label}</p>
+                        <h3 className={`text-2xl font-light tracking-tight ${item.color}`}>{item.value}</h3>
+                        <p className="mt-1 text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                            {item.label}
+                        </p>
                     </div>
                 </motion.div>
             ))}
