@@ -427,6 +427,7 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - **Priority:** P1. **Depends:** DS-01, FE-05, FE-06. **Owner:** ui-ux-designer. **Reviewer:** reviewer. **Sign-off:** ui-ux-designer.
 - **Evidence:** `[T-203:20] AuthForm.tsx:56,95,114-115`, `nav-user.tsx:57,90-112`, `NavigationOverlay.tsx:57-89`, `team-switcher.tsx:48,76`, `shell-header.tsx:21,36-59`; `[T-203:35]` breadcrumb UUIDs, sub-44px targets, inert controls; `[T-201:17]` inert landing CTAs.
 - [ ] DS-07.1 `[COPY/LAYOUT]` Rewrite auth/user/menu/navigation microcopy to name the action and outcome; no ambiguous labels.
+- **Progress:** Auth screen now exposes only the implemented GitHub OAuth action, removes dead registration/legal links and unsupported encryption claims, and describes the actual redirect flow (T-324). User/menu/navigation microcopy still needs a complete review.
 - [ ] DS-07.2 `[COPY/LAYOUT]` Replace breadcrumb UUIDs with resource labels; keep full IDs available without clutter.
 - [ ] DS-07.3 `[COPY/LAYOUT]` Polish landing and shell layouts for visual hierarchy, consistent spacing, and responsive states (desktop/tablet/mobile).
 - [ ] DS-07.4 `[VERIFY]` Copy review and screenshots recorded for sign-off; no new inert controls.
