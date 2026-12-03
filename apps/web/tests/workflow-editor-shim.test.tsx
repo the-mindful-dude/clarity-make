@@ -138,6 +138,18 @@ describe('temporary workflow editor shim', () => {
     );
   });
 
+  it('clears canvas selection and closes the template panel after insertion', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'apps/web/components/workflow/editor/Panel/templates/NodeTemplatePanel.tsx'),
+      'utf8'
+    );
+
+    expect(source).toContain('if (inserted) {');
+    expect(source).toContain('selectNode(null);');
+    expect(source).toContain('setSelectedHandle(null);');
+    expect(source).toContain("closePanel('node-library');");
+  });
+
   it('keeps the node config panel independent of the legacy editor context', () => {
     const source = readFileSync(
       resolve(process.cwd(), 'apps/web/components/workflow/editor/Panel/NodeConfigPanel.tsx'),
