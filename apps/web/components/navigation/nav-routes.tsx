@@ -30,7 +30,12 @@ export function NavRoutes({
       <SidebarGroupLabel>Routes</SidebarGroupLabel>
       <SidebarMenu>
         {routes.map((item) => {
-          const isActive = path === item.href || (item.href !== '/dashboard' && path.startsWith(`${item.href}/`));
+          const hasMoreSpecificMatch = routes.some(
+            (route) => route.href.length > item.href.length && (path === route.href || path.startsWith(`${route.href}/`))
+          );
+          const isActive = path === item.href || (
+            item.href !== '/dashboard' && path.startsWith(`${item.href}/`) && !hasMoreSpecificMatch
+          );
 
           return (
             <SidebarMenuItem key={item.href}>
