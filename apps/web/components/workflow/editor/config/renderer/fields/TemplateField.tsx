@@ -4,7 +4,10 @@ import React, { useMemo, memo } from 'react';
 import { TemplateTextarea } from '@/components/workflow/editor/TemplateTextarea';
 import { FieldWrapper } from '../FieldWrapper';
 import { getAvailableUpstreamNodes } from '@/lib/utils';
-import {useWorkflowEditor} from "@/hooks/workflow/useWorkflowEditor";
+import { useStore } from "zustand";
+import { graphStore } from "@/stores/workflow/graphStore";
+import { uiStore } from "@/stores/workflow/uiStore";
+import { selectSelectedNodeView } from "@/stores/workflow/selectors";
 import { TemplateFieldSchema } from "@neuron/shared";
 
 export function TemplateField({ field, values, onChange }: {
@@ -12,7 +15,13 @@ export function TemplateField({ field, values, onChange }: {
     values: Record<string, unknown>;
     onChange: (path: string, value: string) => void;
 }) {
-    const { editorState: { graph: { nodes, edges }}, selectedNode } = useWorkflowEditor();
+    const graph = useStore(graphStore, (state) => state.graph);
+    const selectedNodeId = useStore(uiStore, (state) => state.selectedNodeId);
+    const selectedNode = useMemo(
+        () => selectSelectedNodeView(graph, selectedNodeId),
+        [graph, selectedNodeId]
+    );
+    const { nodes, edges } = graph;
 
     const availableVariables = useMemo(() => {
         if (!selectedNode || !nodes[selectedNode.id]) return [];
