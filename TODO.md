@@ -780,3 +780,5 @@ The audit runs inside a PostgreSQL READ ONLY transaction, has a statement timeou
 Execution repository list, update, delete, metrics, and recent-execution paths now verify that the linked workflow belongs to the requesting user, rather than relying only on the execution row's user_id. Workflow-scoped list and update operations also constrain the workflow ID.
 
 **Outstanding:** run the audit against a disposable/representative PostgreSQL database; review findings; design non-destructive remediation; then add composite constraints and repository tests. CI verification is pending.
+
+An additional execution-log update bypass was closed: updates now require the authenticated user and workflow IDs, verify the linked execution/workflow/owner tuple, and complete persistence authorization before realtime events are broadcast.
