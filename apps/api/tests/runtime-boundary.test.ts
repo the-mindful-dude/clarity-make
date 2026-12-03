@@ -37,6 +37,12 @@ describe("runtime package boundary", () => {
         expect(manifest.dependencies?.["@neuron/nodes"]).toBeUndefined();
     });
 
+    it("binds the node registry only at the API composition root", () => {
+        const composition = read(join(apiDir, "src/composition/executeWorkflow.ts"));
+        expect(composition).toContain('from "@neuron/nodes/server"');
+        expect(composition).toContain("executors: nodeExecutors");
+    });
+
     it("receives the executor registry through its runtime contract", () => {
         const runtimeTypes = read(join(runtimeDir, "src/types/index.ts"));
         const nodeRunner = read(join(runtimeDir, "src/execution/nodeRunner.ts"));
