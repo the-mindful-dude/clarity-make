@@ -383,7 +383,7 @@ export class Runtime {
                     failure
                 };
                 this.eventDispatcher?.dispatch({type: "node.started", nodeId: compensationNode.id});
-                const runner = new NodeRunner();
+                const runner = new NodeRunner(this.executors);
                 const result = await runner.run(compensationNode, resolvedConfig, undefined, compensationContext);
                 if (result.signal !== "success") {
                     throw new Error(result.result.error?.message || ("Compensation failed: " + compensationNode.id));
