@@ -38,6 +38,9 @@ importers:
       '@neuron/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@neuron/nodes':
+        specifier: workspace:*
+        version: link:../../packages/nodes
       '@neuron/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
@@ -487,9 +490,6 @@ importers:
 
   packages/runtime:
     dependencies:
-      '@neuron/nodes':
-        specifier: workspace:*
-        version: link:../nodes
       '@neuron/shared':
         specifier: workspace:*
         version: link:../shared
