@@ -1,7 +1,7 @@
 # Neuron Runtime — Remediation Backlog (TODO)
 
-**Status:** audit-complete; remediation not started for the findings below.
-**Branch / HEAD:** `refactor/module-boundaries-cleanup` / `a4e747035b04805e02c7edd0b7db06383ce80617`.
+**Status:** audit-complete; bounded remediation is underway. See `.agents/ledger.yaml` for task-level status and validation evidence.
+**Branch:** `refactor/module-boundaries-cleanup` (exact current HEAD is recorded by GitHub; task commits are tracked in `.agents/ledger.yaml`).
 **Source of truth:** `.agents/ledger.yaml` holds task state, commits, and approvals. This file is the human-readable audit and remediation backlog required by D-16. It does not replace the ledger.
 **Audit origins:** T-200 (architecture map), T-201 (frontend defects), T-202 (backend/baseline), T-203 (UI/UX), T-204 (foundation/deployment), T-205 (security), T-206 (performance), T-207 (architecture review). Every finding below cites `[T-2xx:report-line] source-path:line`.
 
@@ -14,6 +14,14 @@
 - **Evidence rule:** a citation is the audit's observation at HEAD. Do not treat an audit's inference as observed behavior; where an audit explicitly marked something inferred or unverified, this backlog says so. Browser, load, DB-plan, bundle, and deployment-runtime claims were **not** executed by the read-only audits.
 - **Batch rule:** each batch is one bounded lease, one owner, one reviewer, and a recorded specialist sign-off where marked. Batches sharing files must not run in parallel. Implement only after the named dependencies are done and the required ADR/decision is recorded.
 - **Ordering rule:** security gates first (D-02), then runtime/architecture, frontend state, design system, database, infrastructure, performance, features, final verification. Database and infrastructure work is now in scope (D-09/D-17).
+
+### Current implementation progress (2026-12-03)
+
+- RT-05.2 saga compensation and RT-02.1 timeout/cancellation safety are implemented and validated; CI run [47093657679](https://github.com/the-mindful-dude/clarity-make/actions/runs/47093657679) passed workspace build, type-check, lint, and tests on commit `13350e2`.
+- T-152 migrated the six B1 panel/navigation consumers to Zustand and added a regression test for the graph-navigator panel ID.
+- T-153 migrated the eight B2 observer consumers to Zustand. Its CI run [47096290805](https://github.com/the-mindful-dude/clarity-make/actions/runs/47096290805) is in progress; no validation result is claimed yet.
+- The T-153 ledger lease originally pointed at a nonexistent `apps/web/nodes/HttpRequestNode.tsx`; the actual component is `apps/web/components/workflow/editor/nodes/HttpRequestNode.tsx`, and the ledger scope has been corrected.
+- T-316 remains open pending live database integration and residual tenant-reference verification; repository-level tests do not substitute for those checks.
 
 ---
 
