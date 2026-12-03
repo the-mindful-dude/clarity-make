@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, memo } from 'react';
+import React, { useMemo } from 'react';
 import { TemplateTextarea } from '@/components/workflow/editor/TemplateTextarea';
 import { FieldWrapper } from '../FieldWrapper';
 import { getAvailableUpstreamNodes } from '@/lib/utils';
@@ -8,7 +8,7 @@ import { useStore } from "zustand";
 import { graphStore } from "@/stores/workflow/graphStore";
 import { uiStore } from "@/stores/workflow/uiStore";
 import { selectSelectedNodeView } from "@/stores/workflow/selectors";
-import { TemplateFieldSchema } from "@neuron/shared";
+import type { TemplateFieldSchema } from "@neuron/shared";
 
 export function TemplateField({ field, values, onChange }: {
     field: TemplateFieldSchema;
