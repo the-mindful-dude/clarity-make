@@ -1,6 +1,5 @@
 'use client';
 
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
 import { EditorLeftSidebar, EditorRightSidebar } from './Sidebar';
 import React from "react";
 import {EditorLeftMenu} from "@/components/workflow/editor/menu/EditorLeftMenu";
@@ -11,12 +10,6 @@ export interface EditorLayoutProps {
 }
 
 export function EditorLayout({ children }: EditorLayoutProps) {
-    const { editorUIState } = useWorkflowEditor();
-
-    // Check if panels are active to handle layout spacing
-    const isLeftPanelOpen = !!editorUIState.activeLeftPanel;
-    const isRightPanelOpen = !!editorUIState.activeRightPanel;
-
     return (
         <div className="relative center h-screen w-screen overflow-hidden gap-1.5 p-2! px-1.5! bg-transparent text-white">
             {/* 1. LEFT MENU (Fixed Rail) */}
