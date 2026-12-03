@@ -1,0 +1,33 @@
+# T-321 — Tenant integrity audit and repository boundary review
+
+## Scope
+
+Continue the post-T-320 persistence review without assuming access to a production database. Inspect the Drizzle schema, migration history, and tenant-sensitive repositories. Avoid destructive data repair or unverified schema constraints.
+
+## Findings
+
+1. Several tables persist tenant and parent identifiers independently:
+   - `workspaces.user_id` has no FK to `auth.users.id`.
+   - `workflows.workspace_id` references a workspace, but does not enforce that workspace and workflow have the same owner.
+   - `executions.user_id` and `executions.workflow_id` have independent FKs; the database does not enforce owner equality.
+   - `executions.workflow_version_id` references a version, but does not enforce that the version belongs to the execution's workflow.
+   - `execution_logs` independently references execution, workflow, and user, without enforcing that all three belong together.
+   - `deployed_workflows` independently references workflow and user, without enforcing owner equality.
+2. Global-variable keys are not unique per workflow. The current repository uses transactional delete-then-insert replacement, but concurrent saves can still race and duplicate keys are not prevented by the schema.
+3. Execution repository list, update, metrics, and delete paths were inconsistent: several checked only `executions.user_id`, not the owning workflow. These paths now also require an owning workflow row with the same user. Workflow-scoped listing and updates additionally constrain the supplied workflow ID.
+
+## Changes
+
+- Added `packages/db/scripts/audit-tenant-integrity.mjs`.
+- Added `pnpm --filter @neuron/db db:audit-tenant-integrity`.
+- Added `packages/db/scripts/README.md` with invocation, read-only guarantee, exit codes, and review requirements.
+- Audit runs all checks inside a PostgreSQL `READ ONLY` transaction, sets a 15-second statement timeout, reports a bounded sample and full finding count, and never performs repairs.
+- Checks include workspace owner references, workflow/workspace owner mismatch, execution/workflow owner mismatch, execution/workflow-version mismatch, execution-log tuple mismatch, deployment/workflow owner mismatch, and duplicate global-variable keys.
+- Tightened execution repository ownership predicates for workflow-scoped lists, updates, deletes, metrics, and recent-execution lists.
+
+## Verification and limitations
+
+- GitHub source review was performed against branch head `474a131dc00c08267ce0eba7281a87db8dacda0e`.
+- No `DATABASE_URL` or disposable PostgreSQL instance was available in this session; the audit was not run against a database.
+- No schema migration or data repair was applied. Composite constraints require audit results and a remediation plan first.
+- CI must validate the repository changes before this task is marked complete.
