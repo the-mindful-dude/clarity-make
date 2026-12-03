@@ -2007,3 +2007,25 @@ tasks:
     reports: [".agents/reports/T-324.md"]
     open_risks: ["UI/UX designer sign-off remains outstanding", "Google OAuth, registration, and legal-document pages are not implemented"]
     commit: 775a9393e22dc4c9a0aa0444163ac43ee2a8605c
+
+  - id: T-325
+    objective: "Make landing navigation actions real and accessible; replace opaque dashboard breadcrumb identifiers with resource labels."
+    owner: coder
+    reviewer: reviewer
+    signoff: [ui-ux-designer]
+    dependencies: [T-203, T-133]
+    acceptance: ["Get started links navigate to implemented auth route", "mobile navigation has accessible expanded/controlled state and Escape handling", "navigation controls have visible focus and 44px targets", "UUID/opaque breadcrumb segments use resource labels while full IDs remain available"]
+    verification: ["theme-contract.test.tsx", "pnpm test", "pnpm check-types", "pnpm lint", "pnpm build", "UI/UX review"]
+    status: in_progress
+    lease: null
+    evidence:
+      - "Landing nav brand updated to Clarity Make; desktop/mobile Get started links point to /auth"
+      - "Mobile menu has accessible labels, aria-expanded/controls, active scene state, Escape-to-close, and visible focus"
+      - "Landing nav controls and calls to action use min-h-11 targets"
+      - "Shell breadcrumbs label UUID/long IDs as Workspace, Execution, or Details and preserve the full identifier in title"
+      - "Sidebar trigger and breadcrumb typography updated for accessible target/readability"
+      - "Regression assertions added for routes, keyboard state, and breadcrumb ID behavior"
+      - "CI validation pending"
+    reports: [".agents/reports/T-325.md"]
+    open_risks: ["UI/UX designer sign-off remains outstanding"]
+    commit: 5e21af32365e5f6fc9d94b10aba064159896398f
