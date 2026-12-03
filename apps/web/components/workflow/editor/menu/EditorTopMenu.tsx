@@ -26,12 +26,12 @@ export function EditorTopMenu() {
 
   return (
     <PanelWrapper position="top-center" width="w-auto" className="mt-6">
-      <div className="flex items-center gap-3 rounded-lg max-h-[35px] border border-white/5 bg-neutral-900/50 p-1 shadow-2xl backdrop-blur-xl">
-        <div className="border-r border-white/10 px-4">
-          <p className="text-[8px] font-bold tracking-widest text-neutral-500 uppercase">
+      <div className="flex items-center gap-3 rounded-lg max-h-[35px] border border-border bg-card/80 p-1 shadow-2xl backdrop-blur-xl">
+        <div className="border-r border-border px-4">
+          <p className="text-[8px] font-bold tracking-widest text-muted-foreground uppercase">
             Sequence
           </p>
-          <p className="text-xs font-medium text-white">
+          <p className="text-xs font-medium text-foreground">
             {workflowName || 'Untitled'}
           </p>
         </div>
@@ -41,7 +41,7 @@ export function EditorTopMenu() {
             onClick={handleRunWorkflow}
             disabled={isRunning}
             variant="ghost"
-            className="h-full gap-2 rounded-lg px-4 text-xs font-semibold text-neutral-300 transition-all hover:text-white"
+            className="h-full gap-2 rounded-lg px-4 text-xs font-semibold text-muted-foreground transition-all hover:text-foreground"
           >
             <Play size={12} className={isRunning ? 'animate-pulse' : ''} />
             Execute
@@ -50,7 +50,7 @@ export function EditorTopMenu() {
             disabled={!isValid}
             onClick={() => setDeployDialogOpen(true)}
             className={cn(
-              'h-full gap-2 rounded-xl bg-white px-5 text-xs font-bold tracking-wider text-black uppercase shadow-lg transition-transform hover:bg-neutral-200 active:scale-95',
+              'h-full gap-2 rounded-xl bg-primary px-5 text-xs font-bold tracking-wider text-primary-foreground uppercase shadow-lg transition-transform hover:bg-primary/90 active:scale-95',
               !isValid && 'opacity-50 grayscale'
             )}
           >
