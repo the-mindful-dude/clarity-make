@@ -1,4 +1,4 @@
-import type {IVaultResolver, WorkflowEventSink, WorkflowVariableSource} from "@neuron/shared";
+import type {IVaultResolver, NodeExecutorRegistry, WorkflowEventSink, WorkflowVariableSource} from "@neuron/shared";
 import type {GraphNodeV1, GraphEdgeV1} from "@neuron/shared/client";
 
 /**
@@ -40,6 +40,8 @@ export interface ExecuteWorkflowType {
     userId: string;
     executionId: string;
     graph: GraphDefinition;
+    /** Executor implementations are injected by the application composition root. */
+    executors: NodeExecutorRegistry;
     /** Injected collaborators. Production callers supply the API adapters. */
     vault?: IVaultResolver;
     variables?: WorkflowVariableSource;
