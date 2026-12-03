@@ -976,15 +976,16 @@ tasks:
     dependencies: [T-144, T-148, T-150, T-151]
     acceptance: ["NodeConfigPanel and NodeTemplatePanel derive selection through selectSelectedNodeView", "GlobalVariableSheet reads and writes globalVariables through graphStore", "no direct selectedNode object reads remain in B3 panels", "selector regression tests, pnpm test, and pnpm check-types pass"]
     verification: ["pnpm test -- batch3", "pnpm check-types", "git diff --check"]
-    status: in_progress
+    status: done
     lease: { owner: coder, paths: ["apps/web/components/workflow/editor/Panel/GlobalVariableSheet.tsx", "apps/web/components/workflow/editor/Panel/NodeConfigPanel.tsx", "apps/web/components/workflow/editor/Panel/templates/NodeTemplatePanel.tsx", "apps/web/stores/workflow/__tests__/selectors.test.ts"], task: T-154 }
     evidence:
       - "GlobalVariableSheet now reads and updates globalVariables through graphStore; its debounced update is cancelled on unmount"
       - "NodeConfigPanel and NodeTemplatePanel derive selection through selectSelectedNodeView and no longer read selectedNode from the compatibility context"
       - "Existing selector tests cover the selected-node view shape and unknown/unset selections"
+      - "CI run 47097801615 on commit dc14532 passed workspace build, type-check, lint, and full test suite"
     reports: []
     open_risks: []
-    commit: 4122e4596ecf3f79185c86f54f4e5a32a3c2d76f
+    commit: dc14532e8ced4dabffcef6097803841036be9c2d
 
   - id: T-155
     objective: "Migrate B4 command‑backed actions consumers to the stateless workflow command API per D3."
@@ -994,15 +995,16 @@ tasks:
     dependencies: [T-144, T-148, T-150, T-151]
     acceptance: ["all two B4 consumer files import from workflowCommandApi.ts", "no direct dispatch or useContext(WorkflowEditorContext)", "pnpm test exit 0", "pnpm check-types exit 0"]
     verification: ["pnpm test -- batch4", "pnpm check-types", "git diff --check"]
-    status: in_progress
+    status: done
     lease: { owner: coder, paths: ["apps/web/components/workflow/editor/Panel/deployment/DeploymentPanel.tsx", "apps/web/components/workflow/editor/menu/EditorTopMenu.tsx"], task: T-155 }
     evidence:
       - "DeploymentPanel now reads graph/deployment/session state from Zustand and invokes deploy/delete through workflowCommandApi"
       - "EditorTopMenu now reads workflow/run/dialog state from Zustand and invokes runWorkflow through workflowCommandApi"
       - "Both B4 consumers no longer import useWorkflowEditor"
+      - "CI run 47097801615 on commit dc14532 passed workspace build, type-check, lint, and full test suite"
     reports: []
     open_risks: []
-    commit: a3b886d8d05023f304e7a855ed9c237d6db362d0
+    commit: a30ef4aee030cd3e21ed416d7db2f60fe8d259bc
 
   - id: T-156
     objective: "Migrate B5 canvas/node/selection core, implement D4 (single ReactFlowProvider, remove addNodes/addEdges) and D5 (graph-navigator panel) per ADR, UI‑UX sign‑off."
@@ -1013,7 +1015,7 @@ tasks:
     acceptance: ["duplicate ReactFlowProvider removed, single provider in Provider.tsx", "handleSelectTemplate uses insertTemplateNode helper, no imperative addNodes/addEdges", "graph-navigator added to PANEL_IDS and EditorLeftMenu migrates to uiStore.openPanel", "no sheet flag setters remain in provider", "pnpm test exit 0", "pnpm check-types exit 0", "pnpm lint exit 0", "pnpm build exit 0", "UI/UX reviewer sign‑off recorded"]
     verification: ["pnpm test", "pnpm check-types", "pnpm lint", "pnpm build", "git diff --check", "ui‑ux reviewer approval recorded"]
     status: not_started
-    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/Editor.tsx", "apps/web/components/workflow/editor/Panel/NodesInspector.tsx", "apps/web/components/workflow/editor/config/renderer/fields/KeyValueField.tsx", "apps/web/components/workflow/editor/TemplateField.tsx", "apps/web/components/workflow/editor/nodes/DynamicNode.tsx", "apps/web/components/workflow/editor/nodes/NodeHandle.tsx", "apps/web/components/workflow/editor/nodes/TriggerNode.tsx", "apps/web/components/workflow/editor/nodes/toolbar/DynamicNodeToolbar.tsx", "apps/web/providers/WorkflowEditorProvider.tsx", "apps/web/app/(editor)/editor/[workflowId]/page.tsx", "apps/web/tests/workflow-editor-shim.test.tsx"], task: T-156 }
+    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/Editor.tsx", "apps/web/components/workflow/editor/Panel/NodesInspector.tsx", "apps/web/components/workflow/editor/config/renderer/fields/KeyValueField.tsx", "apps/web/components/workflow/editor/config/renderer/fields/TemplateField.tsx", "apps/web/components/workflow/editor/nodes/DynamicNode.tsx", "apps/web/components/workflow/editor/nodes/NodeHandle.tsx", "apps/web/components/workflow/editor/nodes/TriggerNode.tsx", "apps/web/components/workflow/editor/nodes/toolbar/DynamicNodeToolbar.tsx", "apps/web/providers/WorkflowEditorProvider.tsx", "apps/web/app/(editor)/editor/[workflowId]/page.tsx", "apps/web/tests/workflow-editor-shim.test.tsx"], task: T-156 }
     evidence: []
     reports: []
     open_risks: []
