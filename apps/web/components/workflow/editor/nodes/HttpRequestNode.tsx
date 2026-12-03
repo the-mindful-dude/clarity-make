@@ -5,12 +5,14 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { ContextMenuItem } from '@/components/ui/context-menu';
 import { ContextMenuWrapper } from '@/components/workflow/editor/ContextMenuWrapper';
 import { cn } from '@/lib/utils';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+import { useStore } from 'zustand';
+import { uiStore } from '@/stores/workflow/uiStore';
 
 export default function HttpRequestNode(node: NodeProps) {
   const { id, selected, data } = node;
 
-  const { setOpenConfigSheet } = useWorkflowEditor();
+  const selectNode = useStore(uiStore, (state) => state.selectNode);
+  const openPanel = useStore(uiStore, (state) => state.openPanel);
 
   return (
     <ContextMenuWrapper
@@ -49,7 +51,10 @@ export default function HttpRequestNode(node: NodeProps) {
       {/* These are the items that appear on right-click */}
       <ContextMenuItem
         className="cursor-pointer"
-        onClick={() => setOpenConfigSheet(true)}
+        onClick={() => {
+          selectNode(id);
+          openPanel('node-config');
+        }}
       >
         Edit Node
       </ContextMenuItem>
