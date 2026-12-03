@@ -16,6 +16,8 @@ export class Execution {
     readonly executed = new Set<string>();
     readonly success = new Set<string>();
     readonly failed = new Set<string>();
+    /** Prevent recovery-path errors from emitting a second failure event for the same node. */
+    readonly failureEvents = new Set<string>();
     readonly running = new Set<string>();
     readonly compensationOrder: Array<{nodeId: string; compensationNodeId: string; output: any}> = [];
     compensationRequired = false;
@@ -230,11 +232,14 @@ export class Runtime {
                         name: "NodeExecutionError"
                     };
                 }
-                this.eventDispatcher?.dispatch({
-                    type: "node.failed",
-                    nodeId,
-                    error: result.error?.message
-                });
+                if (!execution.failureEvents.has(nodeId)) {
+                    execution.failureEvents.add(nodeId);
+                    this.eventDispatcher?.dispatch({
+                        type: "node.failed",
+                        nodeId,
+                        error: result.error?.message
+                    });
+                }
             } else {
                 execution.success.add(nodeId);
                 const compensationNodeId = (node.config as BaseNodeConfig)?.executionConfig?.compensationNodeId;
@@ -287,11 +292,14 @@ export class Runtime {
                     execution.failureContext = {message: e?.message || String(e), name: e?.name || "NodeExecutionError"};
                 }
             }
-            this.eventDispatcher?.dispatch({
-                type: "node.failed",
-                nodeId,
-                error: e.message
-            });
+            if (!execution.failureEvents.has(nodeId)) {
+                execution.failureEvents.add(nodeId);
+                this.eventDispatcher?.dispatch({
+                    type: "node.failed",
+                    nodeId,
+                    error: e?.message || String(e)
+                });
+            }
         } finally {
             releaseNodeSlot?.();
             execution.running.delete(nodeId);
