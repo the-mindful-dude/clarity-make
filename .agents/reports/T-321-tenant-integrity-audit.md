@@ -15,6 +15,7 @@ Continue the post-T-320 persistence review without assuming access to a producti
    - `deployed_workflows` independently references workflow and user, without enforcing owner equality.
 2. Global-variable keys are not unique per workflow. The current repository uses transactional delete-then-insert replacement, but concurrent saves can still race and duplicate keys are not prevented by the schema.
 3. Execution repository list, update, metrics, and delete paths were inconsistent: several checked only `executions.user_id`, not the owning workflow. These paths now also require an owning workflow row with the same user. Workflow-scoped listing and updates additionally constrain the supplied workflow ID.
+4. `updateExecutionLog` previously accepted an omitted user ID and then updated by log ID alone. The unscoped path is removed; updates now require both user and workflow IDs and verify the log's execution/workflow/owner tuple. The runtime logger persists this scoped update before broadcasting realtime events.
 
 ## Changes
 
@@ -24,6 +25,7 @@ Continue the post-T-320 persistence review without assuming access to a producti
 - Audit runs all checks inside a PostgreSQL `READ ONLY` transaction, sets a 15-second statement timeout, reports a bounded sample and full finding count, and never performs repairs.
 - Checks include workspace owner references, workflow/workspace owner mismatch, execution/workflow owner mismatch, execution/workflow-version mismatch, execution-log tuple mismatch, deployment/workflow owner mismatch, and duplicate global-variable keys.
 - Tightened execution repository ownership predicates for workflow-scoped lists, updates, deletes, metrics, and recent-execution lists.
+- Removed unscoped execution-log updates and reordered runtime log completion to persist/authorize before realtime broadcast.
 
 ## Verification and limitations
 
