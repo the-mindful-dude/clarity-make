@@ -80,9 +80,11 @@ export function NavWorkspaces() {
                 )}
 
                 <SidebarMenuItem>
-                    <SidebarMenuButton className="text-muted-foreground hover:text-foreground transition-colors">
-                        <MoreHorizontal className="h-4 w-4" />
-                        <span className="text-xs">View all workspaces</span>
+                    <SidebarMenuButton asChild className="text-muted-foreground hover:text-foreground transition-colors">
+                        <Link href="/dashboard/workflows">
+                            <MoreHorizontal className="h-4 w-4" />
+                            <span className="text-xs">View all workspaces</span>
+                        </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
             </SidebarMenu>
