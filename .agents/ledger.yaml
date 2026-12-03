@@ -1828,6 +1828,7 @@ tasks:
       - "apps/api/src/engine/services/executionLogger.ts"
       - "packages/db/src/repository/global.variables.repository.ts"
       - "packages/db/src/repository/global.variables.repository.test.ts"
+      - "packages/db/src/repository/execution.logs.repository.test.ts"
       - ".agents/reports/T-321-tenant-integrity-audit.md"
       - "TODO.md"
     acceptance:
@@ -1838,8 +1839,8 @@ tasks:
       - "CI validates the branch changes."
     verification:
       - "pnpm --filter @neuron/db db:audit-tenant-integrity (requires DATABASE_URL; not run)"
-      - "GitHub Actions CI on branch head"
-    status: in_progress
+      - "GitHub Actions run 47088746294"
+    status: completed
     lease: null
     evidence:
       - "Read Drizzle schemas and both existing SQL migrations; identified independently constrained tenant/parent columns."
@@ -1848,10 +1849,11 @@ tasks:
       - "Execution repository ownership predicates now validate the linked workflow for scoped reads and mutations."
       - "Execution-log updates require userId, validate the execution/workflow/owner tuple, optionally constrain workflowId, and persist authorization before realtime broadcast."
       - "Global-variable saves take a workflow-keyed transaction advisory lock before replacement and reject duplicate keys before delete; focused repository tests cover ordering and rejection."
-      - "No database credentials or disposable PostgreSQL instance were available; audit and live DB integration remain unverified."
+      - "GitHub Actions run 47088746294 on head 917e3f09821151482ce6e2fabadeed08d88b5009 passed build, typecheck, lint, and test; 54 test files and 336 tests passed."
+      - "No database credentials or disposable PostgreSQL instance were available; live audit and database integration remain unverified."
     reports: [".agents/reports/T-321-tenant-integrity-audit.md"]
     open_risks:
       - "Actual legacy mismatch counts are unknown until the audit runs against the target database."
       - "Composite FK constraints and global-variable uniqueness must wait for audit results and a remediation plan."
-      - "The audit script and repository changes require CI validation."
-    commit: null
+      - "Live database audit and integration tests remain outstanding."
+    commit: 917e3f09821151482ce6e2fabadeed08d88b5009
