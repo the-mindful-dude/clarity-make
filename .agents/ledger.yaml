@@ -604,13 +604,19 @@ tasks:
     reviewer: reviewer
     dependencies: [T-123]
     acceptance: ["no editor context symbols", "CI gates pass", "wire contract intact"]
-    verification: ["boundary greps", "pnpm test", "pnpm lint"]
-    status: not_started
+    verification: ["boundary greps", "pnpm test", "pnpm lint", "pnpm check-types", "pnpm build"]
+    status: in_progress
     lease: null
-    evidence: []
-    reports: []
-    open_risks: []
-    commit: null
+    evidence:
+      - "All 27 inventoried T-120 consumers are store/command-backed; exact consumer set is guarded by apps/web/tests/workflow-editor-shim.test.tsx"
+      - "Deleted WorkflowEditorProvider, useWorkflowEditor, legacyContext shim, WorkflowSessionContext, and the unused useWorkflowRealtime hook"
+      - "Editor route now composes one ReactFlowProvider with WorkflowSessionBootstrap and ValidationProvider; command API remains module-owned"
+      - "Replaced shim characterization tests with boundary tests; migrated session regressions to exercise workflowCommandApi directly"
+      - "Added scripts/check-module-boundaries.sh and pnpm check-boundaries; CI executes the boundary gate before build"
+      - "CI validation pending for latest branch commits"
+    reports: [".agents/reports/T-124.md"]
+    open_risks: ["T-156 UI/UX reviewer sign-off remains outstanding"]
+    commit: cd834e41bde53596f2a2cac5ea87878b9eb9540b
 
   - id: T-130
     objective: "Delete dead legacy engine/duplicate implementations."
