@@ -115,12 +115,14 @@ export function insertTemplateNode(
     ? { x: connectingNode.position.x + 350, y: connectingNode.position.y + 250 }
     : { x: 200, y: 300 };
 
-  const node: WorkflowNode = {
+  // Template metadata and defaultConfig are independently typed in the node catalog;
+  // the runtime catalog pairs each NodeType with its matching config schema.
+  const node = {
     id: nodeId,
     type: insert.type,
     position,
     config: insert.template.defaultConfig,
-  };
+  } as WorkflowNode;
 
   const edge: WorkflowEdge | null = connectingNode
     ? {
@@ -129,7 +131,6 @@ export function insertTemplateNode(
         target: nodeId,
         sourceHandle: sourceHandle ?? undefined,
         targetHandle: nodeId,
-        type: 'default',
       }
     : null;
 
