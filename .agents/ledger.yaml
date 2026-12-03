@@ -1978,7 +1978,7 @@ tasks:
       - "Header reports actual recent execution count and the configured 30-second refresh interval"
       - "Metric values are finite-checked and percentage outputs clamped to 0–100"
       - "Regression test rejects the former placeholder values and asserts API-derived dashboard behavior"
-      - "CI validation pending"
+      - "CI run 47195720612 passed boundary check, workspace build, type-check, lint, and tests for commit 95e25e9"
     reports: [".agents/reports/T-323.md"]
     open_risks: ["UI/UX designer sign-off remains outstanding"]
     commit: 95e25e91266f2b4ef3d697cb034dbeb2b6f515ea
