@@ -55,8 +55,8 @@ export function Editor() {
     const rfNodes = view.nodes as Node[];
     const rfEdges = view.edges as Edge[];
 
-    const [graphNodes, setGraphNodes, onNodesChange] = useNodesState([]);
-    const [graphEdges, setGraphEdges, onEdgesChange] = useEdgesState([]);
+    const [graphNodes, setGraphNodes] = useNodesState([]);
+    const [graphEdges, setGraphEdges] = useEdgesState([]);
 
     const nodeTypes = useMemo(() => {
         if (!nodeCatalog) return {};
