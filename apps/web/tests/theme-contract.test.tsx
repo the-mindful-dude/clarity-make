@@ -151,6 +151,25 @@ describe("semantic theme contract", () => {
         expect(userMenu).not.toContain("split('0', 8)");
     });
 
+    it("keeps landing navigation actionable and keyboard accessible", () => {
+        const landingNav = read("apps/web/components/landing/NavigationOverlay.tsx");
+        const shellHeader = read("apps/web/components/navigation/shell-header.tsx");
+
+        expect(landingNav).toContain("CLARITY MAKE");
+        expect(landingNav).toContain('Link');
+        expect(landingNav).toContain('href="/auth"');
+        expect(landingNav).toContain("aria-expanded={isMobileMenuOpen}");
+        expect(landingNav).toContain('aria-controls="landing-mobile-navigation"');
+        expect(landingNav).toContain("aria-pressed={isActive}");
+        expect(landingNav).not.toContain('href="#"');
+        expect(shellHeader).toContain("getBreadcrumbLabel");
+        expect(shellHeader).toContain("return 'Workspace'");
+        expect(shellHeader).toContain("return 'Execution'");
+        expect(shellHeader).toContain("title={label !== segment ? segment : undefined}");
+        expect(shellHeader).toContain("min-h-11 min-w-11");
+        expect(shellHeader).not.toContain("text-[10px]");
+    });
+
     it("gives form inputs a visible focus ring and minimum touch target", () => {
         const input = read("apps/web/components/ui/input.tsx");
         expect(input).toContain("min-h-11");
