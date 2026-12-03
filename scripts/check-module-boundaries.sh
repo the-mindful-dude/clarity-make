@@ -6,7 +6,10 @@ fail_on_match() {
   local pattern="$2"
   shift 2
 
-  if rg -n --glob '*.{ts,tsx}' "$pattern" "$@"; then
+  local matches
+  matches="$(grep -R -n -E --include='*.ts' --include='*.tsx' "$pattern" "$@" || true)"
+  if [[ -n "$matches" ]]; then
+    printf '%s\n' "$matches" >&2
     echo "Module boundary violation: $description" >&2
     exit 1
   fi
@@ -22,7 +25,7 @@ fail_on_match "legacy workflow editor context must not return" \
   "useWorkflowEditor|WorkflowEditorContext|WorkflowEditorProvider|WorkflowSessionContext" \
   apps/web/app apps/web/components apps/web/hooks apps/web/providers apps/web/stores
 
-provider_count="$(rg -o '<ReactFlowProvider\b' apps/web/app --glob '*.tsx' | wc -l | tr -d ' ')"
+provider_count="$(grep -R -o -E --include='*.tsx' '<ReactFlowProvider([[:space:]>])' apps/web/app | wc -l | tr -d ' ')"
 if [[ "$provider_count" != "1" ]]; then
   echo "Expected exactly one ReactFlowProvider owner in apps/web/app; found $provider_count" >&2
   exit 1
