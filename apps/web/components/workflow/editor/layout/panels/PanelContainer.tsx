@@ -1,7 +1,8 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+import { useStore } from 'zustand';
+import { uiStore } from '@/stores/workflow/uiStore';
 import { getPanelById } from '@/constants/panel-registry';
 import type { PanelId } from '@/constants/editor-panel';
 import { X } from 'lucide-react';
@@ -11,7 +12,7 @@ interface PanelContainerProps {
 }
 
 export function PanelContainer({ panelId }: PanelContainerProps) {
-    const { editorUIDispatch } = useWorkflowEditor();
+    const closePanel = useStore(uiStore, (state) => state.closePanel);
     const panel = getPanelById(panelId);
 
     if (!panel) return null;
@@ -20,7 +21,7 @@ export function PanelContainer({ panelId }: PanelContainerProps) {
     const PanelComponent = panel?.component;
 
     const handleClose = () => {
-        editorUIDispatch({ type: 'CLOSE_PANEL', panelId });
+        closePanel(panelId);
     };
 
     return (
