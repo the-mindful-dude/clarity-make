@@ -787,3 +787,11 @@ An additional execution-log update bypass was closed: updates now require the au
 Global-variable replacement is now serialized per workflow with a PostgreSQL transaction-scoped advisory lock. Duplicate keys in a replacement payload are rejected before any delete occurs. Focused tests cover lock-before-delete ordering, duplicate rejection, and empty replacement. A database unique constraint remains deferred until the audit confirms legacy duplicate state.
 
 **CI validation:** GitHub Actions run [#47088746294](https://github.com/the-mindful-dude/clarity-make/actions/runs/47088746294) passed build, typecheck, lint, and test on code commit `917e3f09821151482ce6e2fabadeed08d88b5009`. The suite reported 54 test files and 336 passing tests. The database audit itself remains unrun pending a database connection.
+
+## Runtime input and graph identity hardening (2026-12-03)
+
+The runtime config resolver now drops prototype-sensitive keys (`__proto__`, `constructor`, and `prototype`) while recursively copying user-authored configuration. The unused shallow `validateConfig` helper and its misleading schema-validation comments were removed; the actual resolver remains shape-preserving for ordinary nested objects and arrays. Regression coverage checks nested objects, arrays, ordinary values, and absence of prototype pollution.
+
+Deployment payload validation now rejects duplicate node IDs and prototype-sensitive node IDs before persistence. Runtime graph initialization independently rejects duplicate and reserved IDs so callers that bypass the HTTP deployment schema receive the same protection. API-schema and runtime characterization regressions cover these invalid graph cases.
+
+**Validation status (2026-12-03):** Changes are committed on `refactor/module-boundaries-cleanup`. Focused and full test/typecheck/lint/build commands have not yet been executed against this tranche. GitHub Actions CI run 47093546330 was observed in progress on commit `45dfee5a7a7cf06dc8c968056a4dd1d2c13ffdd1`; its final result must be checked before treating the branch as validated.
