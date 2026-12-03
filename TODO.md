@@ -763,3 +763,20 @@ The frontend package graph also had a missing workspace edge: packages/nodes imp
 ## CI clean-checkout build ordering (T-320)
 
 The clean GitHub Actions checkout exposed that package consumers require generated workspace declaration outputs before typechecking. CI now builds the workspace packages first, then runs typecheck, lint, and tests. The build step uses the same non-production placeholder configuration used by local/preview builds. GitHub Actions run 46940790603 completed successfully after this ordering change.
+
+
+## Tenant-integrity audit and repository hardening (T-321)
+
+Schema review found that parent IDs and tenant IDs are often protected by independent foreign keys rather than tenant-consistent composite constraints. This affects workspace/workflow assignment, execution/workflow ownership, execution/workflow-version pairing, execution-log tuples, and deployment/workflow ownership. Workspace owner IDs also lack a foreign key to `auth.users`. Global-variable keys are not unique per workflow, so concurrent delete-and-reinsert saves can race and duplicate keys are not prevented by the schema.
+
+A read-only audit is now available:
+
+```sh
+pnpm --filter @neuron/db db:audit-tenant-integrity
+```
+
+The audit runs inside a PostgreSQL READ ONLY transaction, has a statement timeout, returns counts and bounded samples, and never repairs data. It checks all of the relationships above and duplicate global-variable keys. It must be run against a real target database before designing or applying tenant-composite constraints. No schema migration or data repair has been applied.
+
+Execution repository list, update, delete, metrics, and recent-execution paths now verify that the linked workflow belongs to the requesting user, rather than relying only on the execution row's user_id. Workflow-scoped list and update operations also constrain the workflow ID.
+
+**Outstanding:** run the audit against a disposable/representative PostgreSQL database; review findings; design non-destructive remediation; then add composite constraints and repository tests. CI verification is pending.
