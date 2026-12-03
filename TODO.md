@@ -404,6 +404,7 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - [x] DS-04.2 `[COPY/LAYOUT]` Remove placeholder `#` sidebar links and fixed active state; use nested-aware route matching, visible focus rings, semantic WorkflowCard buttons, keyboard-reachable workspace actions, and a 44px-minimum shared input target.
 - [x] DS-04.3 `[DEFECT]` Replace duplicate scrollbar IDs with a data attribute and CSS attribute selector; WorkflowCard actions now reveal on keyboard focus and the main card action is a semantic button.
 - [ ] DS-04.4 `[COPY/LAYOUT]` Meet 44px touch targets on interactive controls.
+- **Progress:** Shared inputs, sidebar route/workspace items, and workflow/workspace action triggers and menu items now meet a 44px minimum; remaining interactive controls still need a full inventory.
 - **Validation:** keyboard/a11y review, `git grep -n "hide-scrollbar" -- apps/web`, `pnpm lint`, `pnpm test`.
 
 #### Batch DS-05 — Typography and charts
