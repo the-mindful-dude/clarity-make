@@ -1,5 +1,4 @@
 import {IVaultResolver, logger} from "@neuron/shared";
-import type {GraphNodeV1} from "@neuron/shared/client";
 import {ExecutionError, ExecutionMetrics, NodeExecutionResult} from "../types";
 
 export * from "./executionHelpers";
@@ -25,25 +24,8 @@ function safePathLookup(obj: Record<string, unknown>, path: string) {
 
 
 /**
- * Validates a node config against the v1 versioned schema before resolution.
- * 
- * Replaces the previously unvalidated `config: any` acceptance with a
- * structured Zod validation at the boundary. Invalid configs produce
- * structured Zod errors rather than silent runtime failures.
- */
-function validateConfig(config: unknown): config is GraphNodeV1["config"] {
-    if (config === undefined || config === null) return true;
-    // Minimal validation: ensure it's a plain object with expected shape
-    return typeof config === "object" && !Array.isArray(config);
-}
-
-
-/**
- * Resolves template expressions within a node configuration.
- * 
- * The `config` parameter is now validated against the v1 schema rather than
- * accepted as `any`. Callers must ensure the config matches the expected shape
- * before passing it to this function.
+ * Resolves template expressions within a node configuration. The function
+ * preserves the input shape while dropping prototype-sensitive object keys.
  */
 export async function resolveConfig<T>(
     config: T,
@@ -64,6 +46,9 @@ export async function resolveConfig<T>(
     if (config && typeof config === "object") {
         const result: Record<string, unknown> = {};
         for (const key of Object.keys(config)) {
+            // Config can originate from user-authored workflow JSON. Never copy
+            // prototype-mutating or inherited-behavior keys into runtime objects.
+            if (BLOCKED_KEYS.has(key)) continue;
             result[key] = await resolveConfig((config as Record<string, unknown>)[key], context, options);
         }
         return result as T;
