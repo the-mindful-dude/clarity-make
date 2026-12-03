@@ -693,6 +693,7 @@ tasks:
       - "Mounted ModeToggle in dashboard shell, landing navigation (desktop/mobile), and workflow editor top menu"
       - "Added semantic success and warning OKLCH tokens for both themes; migrated status indicators to semantic tokens"
       - "Migrated Dashboard, MetricGrid, DashboardChart, WorkflowCard, and AuthForm away from raw hex/standard palette utilities"
+      - "Migrated workflow/workspace action menus, ViewIndicator, IdentityHeadline, and SystemElasticityView to semantic theme tokens"
       - "Removed fabricated percentage trend claims from MetricGrid; metrics now display values derived from the supplied metrics payload"
       - "WorkflowCard primary action is a semantic keyboard-operable button with visible focus treatment; action menu is keyboard-focus reachable"
       - "Replaced repeated hide-scrollbar DOM IDs with data-scrollbar attributes and updated CSS selectors"
