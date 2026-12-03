@@ -10,8 +10,9 @@ const LEASED_SOURCES = [
     "src/services/supabase/supabase.services.ts",
     "src/application/internal-execution.service.ts",
     "src/engine/services/executionLogger.ts",
-    "src/engine/node.registry.ts",
-    "src/engine/node-registrys/llm.node.ts",
+    "../../packages/sdk/node-output/src/execution/execution.ts",
+    "../../packages/sdk/node-respond/src/execution/execution.ts",
+    "../../packages/sdk/node-llm/src/execution/execution.ts",
 ];
 const RAW_CONSOLE = /\bconsole\s*\.\s*(?:log|error|warn|info|debug|dir|trace)\s*\(/;
 
@@ -61,8 +62,7 @@ import {
     logNodeExecutionEnd,
     logNodeExecutionStart,
 } from "../src/engine/services/executionLogger";
-import { nodeRegistry } from "../src/engine/node.registry";
-import { llmNodeExecutor } from "../src/engine/node-registrys/llm.node";
+import { nodeExecutors } from "@neuron/nodes/server";
 
 const capturedConsole: string[] = [];
 
@@ -208,140 +208,115 @@ describe("API engine/service console redaction", () => {
         expect(printed()).not.toContain(BEARER_SECRET);
     });
 
-    it("redacts processed output payloads and respond-node configs while preserving their results", async () => {
+    it("keeps active output and respond executors from logging payloads or secrets", async () => {
+        const processed = await nodeExecutors["Utility.Output"]({
+            nodeType: "Utility.Output",
+            config: {
+                template: JSON.stringify({
+                    apiKey: TOKEN_SECRET,
+                    message: "ok",
+                    marker: PAYLOAD_MARKER,
+                }),
+                format: { type: "json", minify: false },
+                delivery: { isPrimary: true },
+                includeMetadata: false,
+                label: "Output",
+            } as any,
+            input: {},
+        });
+
+        const response = await nodeExecutors["Network.Respond"]({
+            nodeType: "Network.Respond",
+            config: {
+                statusCode: 201,
+                body: { ok: true, marker: RESPOND_MARKER },
+                headers: {
+                    Authorization: BEARER_SECRET,
+                    "X-Diagnostic-Marker": RESPOND_MARKER,
+                },
+            } as any,
+            input: {},
+        });
+
         const debugSpy = loggerSpies[3]!;
-
-        const processed = await nodeRegistry.outputNode({
-            node: {
-                id: "output-1",
-                config: {
-                    template: JSON.stringify({
-                        apiKey: TOKEN_SECRET,
-                        message: "ok",
-                        marker: PAYLOAD_MARKER,
-                    }),
-                    format: { type: "json", minify: false },
-                    delivery: {},
-                    includeMetadata: false,
-                    label: "Output",
-                },
-            },
-        });
-
-        const response = await nodeRegistry.respondNode({
-            node: {
-                config: {
-                    statusCode: 201,
-                    body: { ok: true, marker: RESPOND_MARKER },
-                    headers: {
-                        Authorization: BEARER_SECRET,
-                        "X-Diagnostic-Marker": RESPOND_MARKER,
-                    },
-                },
-            },
-            inputs: {},
-        });
-
         restoreConsole();
 
-        expect(processed).toContain("ok");
-        expect(processed).toContain(PAYLOAD_MARKER);
-        expect(response).toMatchObject({
-            __isTerminal: true,
-            status: 201,
-            body: { ok: true, marker: RESPOND_MARKER },
-            headers: { Authorization: BEARER_SECRET, "X-Diagnostic-Marker": RESPOND_MARKER },
+        expect(processed).toMatchObject({
+            success: true,
+            output: { format: "json", isPrimary: true },
         });
-        expect(debugSpy).toHaveBeenCalled();
+        expect((processed.output as any).content).toContain("ok");
+        expect((processed.output as any).content).toContain(PAYLOAD_MARKER);
+        expect(response).toMatchObject({
+            success: true,
+            output: {
+                __isTerminal: true,
+                status: 201,
+                body: { ok: true, marker: RESPOND_MARKER },
+                headers: { Authorization: BEARER_SECRET, "X-Diagnostic-Marker": RESPOND_MARKER },
+            },
+        });
 
-        const outputContext = debugSpy.mock.calls.find(
-            (call) => call[1] === "Output node payload processed",
-        )?.[2] as Record<string, unknown> | undefined;
         const respondContext = debugSpy.mock.calls.find(
             (call) => call[1] === "Respond node config received",
         )?.[2] as Record<string, unknown> | undefined;
-        expect(outputContext).toBeDefined();
-        expect(respondContext).toBeDefined();
-        expect(outputContext).toMatchObject({ nodeId: "output-1", formatType: "json" });
-        expect(respondContext).toMatchObject({ statusCode: 201 });
-        // Pin the bounded contract: debug contexts carry IDs/counts only, never full objects.
-        expect(Object.keys(outputContext!).sort()).toEqual([
-            "formatType", "includeMetadata", "nodeId", "payloadLength",
-        ]);
+        expect(respondContext).toMatchObject({
+            nodeType: "Network.Respond",
+            statusCode: 201,
+            headerCount: 2,
+        });
         expect(Object.keys(respondContext!).sort()).toEqual([
-            "headerCount", "nodeId", "statusCode",
+            "headerCount",
+            "nodeType",
+            "statusCode",
         ]);
-        for (const context of [outputContext!, respondContext!]) {
-            expect(Object.values(context).every((value) =>
-                value === null || value === undefined ||
-                ["string", "number", "boolean"].includes(typeof value),
-            )).toBe(true);
-        }
-        for (const forbidden of ["processedPayload", "template", "nodeConfig", "body", "headers"]) {
-            expect(Object.keys(outputContext!)).not.toContain(forbidden);
-            expect(Object.keys(respondContext!)).not.toContain(forbidden);
-        }
+
         for (const call of debugSpy.mock.calls) {
             expect(JSON.stringify(call)).not.toContain(PAYLOAD_MARKER);
             expect(JSON.stringify(call)).not.toContain(RESPOND_MARKER);
             expect(JSON.stringify(call)).not.toContain(TOKEN_SECRET);
             expect(JSON.stringify(call)).not.toContain(BEARER_SECRET);
         }
-        expect(JSON.stringify(outputContext)).not.toContain(PAYLOAD_MARKER);
-        expect(JSON.stringify(respondContext)).not.toContain(RESPOND_MARKER);
-        expect(JSON.stringify(outputContext)).not.toContain(TOKEN_SECRET);
-        expect(JSON.stringify(respondContext)).not.toContain(BEARER_SECRET);
         expect(printed()).not.toContain(TOKEN_SECRET);
         expect(printed()).not.toContain(BEARER_SECRET);
         expect(printed()).not.toContain(PAYLOAD_MARKER);
         expect(printed()).not.toContain(RESPOND_MARKER);
     });
 
-    it("redacts user-derived LLM output schemas while preserving execution results", async () => {
+    it("keeps active LLM executor results while suppressing user-derived schema logs", async () => {
         fakes.generateText.mockResolvedValue({
             text: "text-result",
             output: { parsed: true },
             usage: { inputTokens: 1, outputTokens: 2, totalTokens: 3 },
             finishReason: "stop",
         });
-        const debugSpy = loggerSpies[3]!;
 
-        const result = await llmNodeExecutor({
-            node: {
-                config: {
-                    model: "test-model",
-                    systemPrompt: "system",
-                    userPrompt: "user",
-                    temperature: 0.2,
-                    apiKey: "sk-test-secret",
-                    jsonMode: true,
-                    outputSchema: `{ note: z.string().describe("${TOKEN_SECRET}"), detail: z.string().describe("${SCHEMA_MARKER}") }`,
-                },
-            },
-        } as any);
+        const result = await nodeExecutors["AI.Llm"]({
+            nodeType: "AI.Llm",
+            config: {
+                model: "test-model",
+                provider: "google",
+                systemPrompt: "system",
+                userPrompt: "user",
+                temperature: 0.2,
+                apiKey: "sk-test-secret",
+                jsonMode: true,
+                outputSchema: `{ note: z.string().describe("${TOKEN_SECRET}"), detail: z.string().describe("${SCHEMA_MARKER}") }`,
+            } as any,
+            input: {},
+        });
 
         restoreConsole();
 
-        expect(result).toMatchObject({ content: { parsed: true }, usage: { totalTokens: 3 } });
-        expect(debugSpy).toHaveBeenCalled();
-
-        const schemaContext = debugSpy.mock.calls.find(
-            (call) => call[1] === "Dynamic output schema parsed",
-        )?.[2] as Record<string, unknown> | undefined;
-        expect(schemaContext).toBeDefined();
-        expect(schemaContext).toMatchObject({ schemaFieldCount: 2 });
-        expect(Object.keys(schemaContext!).sort()).toEqual(["schemaFieldCount"]);
-        expect(Object.values(schemaContext!).every((value) => typeof value === "number")).toBe(true);
-        expect(Object.keys(schemaContext!)).not.toContain("outputSchema");
-        for (const call of debugSpy.mock.calls.filter(
-            (call) => call[1] === "Dynamic output schema parsed",
-        )) {
-            expect(JSON.stringify(call)).not.toContain(TOKEN_SECRET);
-            expect(JSON.stringify(call)).not.toContain(SCHEMA_MARKER);
-        }
-        expect(JSON.stringify(schemaContext)).not.toContain(TOKEN_SECRET);
-        expect(JSON.stringify(schemaContext)).not.toContain(SCHEMA_MARKER);
+        expect(result).toMatchObject({
+            success: true,
+            output: { content: { parsed: true }, usage: { totalTokens: 3 } },
+        });
         expect(printed()).not.toContain(TOKEN_SECRET);
         expect(printed()).not.toContain(SCHEMA_MARKER);
+        for (const spy of loggerSpies) {
+            expect(JSON.stringify(spy.mock.calls)).not.toContain(TOKEN_SECRET);
+            expect(JSON.stringify(spy.mock.calls)).not.toContain(SCHEMA_MARKER);
+        }
     });
 });
