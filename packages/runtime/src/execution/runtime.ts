@@ -16,8 +16,6 @@ export class Execution {
     readonly executed = new Set<string>();
     readonly success = new Set<string>();
     readonly failed = new Set<string>();
-    /** Prevent recovery-path errors from emitting a second failure event for the same node. */
-    readonly failureEvents = new Set<string>();
     readonly running = new Set<string>();
     readonly compensationOrder: Array<{nodeId: string; compensationNodeId: string; output: any}> = [];
     compensationRequired = false;
@@ -191,6 +189,7 @@ export class Runtime {
 
         execution.running.add(nodeId);
         let releaseNodeSlot: (() => void) | undefined;
+        let failureEventEmitted = false;
         try {
             const resolvedConfig = await resolveConfig(
                 node.config,
@@ -232,8 +231,8 @@ export class Runtime {
                         name: "NodeExecutionError"
                     };
                 }
-                if (!execution.failureEvents.has(nodeId)) {
-                    execution.failureEvents.add(nodeId);
+                if (!failureEventEmitted) {
+                    failureEventEmitted = true;
                     this.eventDispatcher?.dispatch({
                         type: "node.failed",
                         nodeId,
@@ -292,8 +291,8 @@ export class Runtime {
                     execution.failureContext = {message: e?.message || String(e), name: e?.name || "NodeExecutionError"};
                 }
             }
-            if (!execution.failureEvents.has(nodeId)) {
-                execution.failureEvents.add(nodeId);
+            if (!failureEventEmitted) {
+                failureEventEmitted = true;
                 this.eventDispatcher?.dispatch({
                     type: "node.failed",
                     nodeId,
