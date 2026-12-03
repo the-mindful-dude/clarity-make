@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, memo } from 'react';
+import React, { useState, useMemo, useEffect, memo } from 'react';
 import {
     Plus,
     Trash2,
@@ -14,22 +14,16 @@ import {
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
-import { WorkflowEditorActionType } from '@/constants';
+import { useStore } from 'zustand';
+import { graphStore } from '@/stores/workflow/graphStore';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import { GlobalVariable } from '@neuron/shared';
+import type { GlobalVariable } from '@neuron/shared';
 import { debounce } from 'lodash';
 
 function GlobalVariables() {
-    const {
-        editorState,
-        workflowEditorDispatch,
-    } = useWorkflowEditor();
-
-    const variables: Record<string, GlobalVariable> = useMemo(() => {
-        return editorState.globalVariables ?? {};
-    }, [editorState.globalVariables]);
+    const variables = useStore(graphStore, (state) => state.globalVariables);
+    const updateGlobalVars = useStore(graphStore, (state) => state.updateGlobalVars);
 
     const [draft, setDraft] = useState({ key: '', value: '' });
     const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -40,13 +34,12 @@ function GlobalVariables() {
     const debouncedDispatch = useMemo(
         () =>
             debounce((newVars: Record<string, GlobalVariable>) => {
-                workflowEditorDispatch({
-                    type: WorkflowEditorActionType.UPDATE_GLOBAL_VARS,
-                    payload: newVars,
-                });
+                updateGlobalVars(newVars);
             }, 500),
-        [workflowEditorDispatch]
+        [updateGlobalVars]
     );
+
+    useEffect(() => () => debouncedDispatch.cancel(), [debouncedDispatch]);
 
     const handleSaveNew = () => {
         if (!draft.key.trim()) return;
@@ -75,10 +68,7 @@ function GlobalVariables() {
         };
         const nextVars = { ...variables, [key]: updatedVariable };
 
-        workflowEditorDispatch({
-            type: WorkflowEditorActionType.UPDATE_GLOBAL_VARS,
-            payload: nextVars,
-        });
+        updateGlobalVars(nextVars);
         setEditingKey(null);
     };
 
