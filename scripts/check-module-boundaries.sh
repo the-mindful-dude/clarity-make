@@ -33,6 +33,14 @@ fail_on_match "web must not depend on the database package" \
 fail_on_match "runtime must not depend on the database package" \
   "from ['\"]@neuron/db|import\\(['\"]@neuron/db" packages/runtime
 
+fail_on_match "runtime must receive executors rather than importing the node package" \
+  "from ['\"]@neuron/nodes|import\\(['\"]@neuron/nodes" packages/runtime
+
+if grep -q "'@neuron/nodes'" packages/runtime/package.json; then
+  echo "@neuron/runtime must not declare @neuron/nodes as a dependency." >&2
+  exit 1
+fi
+
 fail_on_match "legacy workflow editor context must not return" \
   "useWorkflowEditor|WorkflowEditorContext|WorkflowEditorProvider|WorkflowSessionContext" \
   apps/web/app apps/web/components apps/web/hooks apps/web/providers apps/web/stores
