@@ -1014,12 +1014,20 @@ tasks:
     dependencies: [T-144, T-148, T-150, T-151]
     acceptance: ["duplicate ReactFlowProvider removed, single provider in Provider.tsx", "handleSelectTemplate uses insertTemplateNode helper, no imperative addNodes/addEdges", "graph-navigator added to PANEL_IDS and EditorLeftMenu migrates to uiStore.openPanel", "no sheet flag setters remain in provider", "pnpm test exit 0", "pnpm check-types exit 0", "pnpm lint exit 0", "pnpm build exit 0", "UI/UX reviewer sign‑off recorded"]
     verification: ["pnpm test", "pnpm check-types", "pnpm lint", "pnpm build", "git diff --check", "ui‑ux reviewer approval recorded"]
-    status: not_started
-    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/Editor.tsx", "apps/web/components/workflow/editor/Panel/NodesInspector.tsx", "apps/web/components/workflow/editor/config/renderer/fields/KeyValueField.tsx", "apps/web/components/workflow/editor/config/renderer/fields/TemplateField.tsx", "apps/web/components/workflow/editor/nodes/DynamicNode.tsx", "apps/web/components/workflow/editor/nodes/NodeHandle.tsx", "apps/web/components/workflow/editor/nodes/TriggerNode.tsx", "apps/web/components/workflow/editor/nodes/toolbar/DynamicNodeToolbar.tsx", "apps/web/providers/WorkflowEditorProvider.tsx", "apps/web/app/(editor)/editor/[workflowId]/page.tsx", "apps/web/tests/workflow-editor-shim.test.tsx"], task: T-156 }
-    evidence: []
+    status: in_progress
+    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/Editor.tsx", "apps/web/components/workflow/editor/Panel/NodesInspector.tsx", "apps/web/components/workflow/editor/config/renderer/fields/KeyValueField.tsx", "apps/web/components/workflow/editor/config/renderer/fields/TemplateField.tsx", "apps/web/stores/workflow/__tests__/graphCommands.test.ts", "apps/web/components/workflow/editor/nodes/DynamicNode.tsx", "apps/web/components/workflow/editor/nodes/NodeHandle.tsx", "apps/web/components/workflow/editor/nodes/TriggerNode.tsx", "apps/web/components/workflow/editor/nodes/toolbar/DynamicNodeToolbar.tsx", "apps/web/providers/WorkflowEditorProvider.tsx", "apps/web/app/(editor)/editor/[workflowId]/page.tsx", "apps/web/tests/workflow-editor-shim.test.tsx"], task: T-156 }
+    evidence:
+      - "Removed the duplicate ReactFlowProvider from the workflow page; the route-level Provider.tsx remains the single owner"
+      - "Editor now derives canvas nodes/edges from graph, selection, and runtime stores and writes graph changes through store actions"
+      - "WorkflowEditorProvider no longer stores sheet flags or a selected-node object, no longer calls addNodes/addEdges, and uses insertTemplateNode"
+      - "Migrated NodesInspector, KeyValueField, TemplateField, DynamicNode, NodeHandle, TriggerNode, and DynamicNodeToolbar away from useWorkflowEditor"
+      - "Added graphCommands.test.ts coverage for connected insertion, default position, and atomic ID allocation"
+      - "Graph-navigator PANEL_IDS registration, reducer test, and EditorLeftMenu uiStore migration were completed in T-152 (commit fd83de93fcfc16063cdfce1245f0f242c58d756e)"
+      - "Latest code commit: cde4abbab2fa95d762007d8a9abd9c4e21b852c3; CI validation pending"
     reports: []
-    open_risks: []
-    commit: null
+    open_risks:
+      - "UI/UX reviewer sign-off remains outstanding"
+    commit: cde4abbab2fa95d762007d8a9abd9c4e21b852c3
 
   - id: T-200
     objective: "Map architecture, boundaries, data flow, contracts, integration points; propose ownership map."
