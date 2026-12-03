@@ -270,7 +270,7 @@
 }
 
 /* For Chrome, Safari, and Opera */
-#hide-scrollbar::-webkit-scrollbar {
+[data-scrollbar='hidden']::-webkit-scrollbar {
   display: none !important;
 }
 
