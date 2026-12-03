@@ -1,9 +1,12 @@
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+import { useStore } from 'zustand';
+import { graphStore } from '@/stores/workflow/graphStore';
+import { sessionStore } from '@/stores/workflow/sessionStore';
 import { PanelWrapper } from '@/components/workflow/editor/Panel/PanelWrapper';
 import { Spinner } from '@/components/ui/spinner';
 
 export function EditorBottomMenu() {
-  const { rfNodes, isRunning } = useWorkflowEditor();
+  const nodeCount = useStore(graphStore, (state) => Object.keys(state.graph.nodes).length);
+  const isRunning = useStore(sessionStore, (state) => state.isRunning);
 
   return (
     <PanelWrapper position="bottom-left" width="w-auto" className="m-8">
@@ -12,7 +15,7 @@ export function EditorBottomMenu() {
           <div className="bg-primary h-1.5 w-1.5 animate-pulse rounded-full" />
           <span className="text-[10px] font-bold tracking-[0.15em] text-neutral-400 uppercase">
             Active Nodes:{' '}
-            <span className="ml-1 text-white">{rfNodes.length}</span>
+            <span className="ml-1 text-white">{nodeCount}</span>
           </span>
         </div>
 
