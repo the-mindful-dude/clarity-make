@@ -15,7 +15,6 @@
     "check-types": "tsc --noEmit --incremental false"
   },
   "dependencies": {
-    "@neuron/shared": "workspace:*",
-    "@neuron/nodes": "workspace:*"
+    "@neuron/shared": "workspace:*"
   }
 }
