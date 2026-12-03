@@ -131,6 +131,43 @@ describe("Runtime failure recovery paths", () => {
         for (const key of Object.keys(fakes.executors)) delete fakes.executors[key];
     });
 
+    it("does not duplicate a node failure when fallback routing itself throws", async () => {
+        fakes.executors["Trigger.Manual"] = async () => {
+            throw new Error("primary operation failed");
+        };
+
+        const seen: any[] = [];
+        const runtime = new Runtime({
+            workflowId: "wf-fallback-invalid",
+            userId: "u-1",
+            executionId: "ex-fallback-invalid",
+            graph: {
+                nodes: [{
+                    id: "primary",
+                    type: "Trigger.Manual",
+                    config: {
+                        executionConfig: {
+                            timeout: {enabled: true, durationMs: 1000},
+                            errorHandling: {
+                                continueOnError: false,
+                                fallbackNodeId: "missing-fallback"
+                            }
+                        }
+                    }
+                }],
+                edges: []
+            },
+            variables: {getForWorkflow: async () => ({})},
+            events: {emit: vi.fn(async (event: any) => void seen.push(event))}
+        });
+
+        await runtime.execute();
+
+        expect(seen.filter(event => event.type === "node.failed")).toEqual([
+            {type: "node.failed", nodeId: "primary", error: "primary operation failed"}
+        ]);
+    });
+
     it("runs the configured fallback node even when continueOnError is false", async () => {
         fakes.executors["Trigger.Manual"] = async () => {
             throw new Error("primary operation failed");
