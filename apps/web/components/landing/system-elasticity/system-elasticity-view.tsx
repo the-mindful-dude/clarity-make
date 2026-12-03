@@ -1,8 +1,8 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { GitCommit, Cpu, CheckCircle2, Zap, RefreshCw } from 'lucide-react'
+import { GitCommit, CheckCircle2, Zap, RefreshCw } from 'lucide-react'
 
 // Initial state for dynamic logs
 const INITIAL_LOGS = [
