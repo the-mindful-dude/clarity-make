@@ -2022,10 +2022,11 @@ tasks:
       - "Landing nav brand updated to Clarity Make; desktop/mobile Get started links point to /auth"
       - "Mobile menu has accessible labels, aria-expanded/controls, active scene state, Escape-to-close, and visible focus"
       - "Landing nav controls and calls to action use min-h-11 targets"
-      - "Shell breadcrumbs label UUID/long IDs as Workspace, Execution, or Details and preserve the full identifier in title"
+      - "Pure breadcrumb label utility maps known routes, UUIDs, opaque IDs, and short slugs to readable labels; unit tests cover the mapping"
+      - "Shell breadcrumbs preserve the full identifier in title while showing the resource label"
       - "Sidebar trigger and breadcrumb typography updated for accessible target/readability"
       - "Regression assertions added for routes, keyboard state, and breadcrumb ID behavior"
       - "CI validation pending"
     reports: [".agents/reports/T-325.md"]
     open_risks: ["UI/UX designer sign-off remains outstanding"]
-    commit: 5e21af32365e5f6fc9d94b10aba064159896398f
+    commit: 7c3b77b986bebdfc120df4f68240a5796dee03f9
