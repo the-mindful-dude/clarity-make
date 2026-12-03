@@ -40,7 +40,17 @@ export const deployPayloadSchema = z
             });
         }
 
-        const nodeIds = new Set(payload.nodes.map((node) => node.id));
+        const nodeIds = new Set<string>();
+        payload.nodes.forEach((node, index) => {
+            if (nodeIds.has(node.id)) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: ["nodes", index, "id"],
+                    message: "Node IDs must be unique within a workflow graph",
+                });
+            }
+            nodeIds.add(node.id);
+        });
         payload.edges.forEach((edge, index) => {
             if (!nodeIds.has(edge.source) || !nodeIds.has(edge.target)) {
                 ctx.addIssue({
