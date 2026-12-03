@@ -690,17 +690,23 @@ tasks:
     lease: null
     evidence:
       - "Removed forced dark class from root layout; next-themes system default now controls the semantic :root/.dark token sets"
-      - "Mounted ModeToggle in dashboard ShellHeader, landing NavigationOverlay (desktop/mobile), and workflow EditorTopMenu"
-      - "Removed raw hex/rgb colors from globals.css and migrated glass, editor, tooltip, scrollbar and gradient surfaces to semantic OKLCH-backed tokens"
-      - "Removed duplicate @apply declarations and duplicate .text-silver-gradient class"
-      - "Moved @tailwindcss/typography plugin and indeterminate-progress animation into Tailwind v4 CSS directives; deleted obsolete tailwind.config.ts"
-      - "Added theme-contract.test.tsx covering theme provider, toggle placement, semantic CSS, plugin and legacy-config removal"
-      - "ShellHeader and EditorTopMenu now use semantic color utilities"
-      - "Remaining design-system raw color utilities across the wider 27-file inventory and UI/UX sign-off are still open"
-      - "CI validation pending for theme changes"
+      - "Mounted ModeToggle in dashboard shell, landing navigation (desktop/mobile), and workflow editor top menu"
+      - "Added semantic success and warning OKLCH tokens for both themes; migrated status indicators to semantic tokens"
+      - "Migrated Dashboard, MetricGrid, DashboardChart, WorkflowCard, and AuthForm away from raw hex/standard palette utilities"
+      - "Removed fabricated percentage trend claims from MetricGrid; metrics now display values derived from the supplied metrics payload"
+      - "WorkflowCard primary action is a semantic keyboard-operable button with visible focus treatment; action menu is keyboard-focus reachable"
+      - "Replaced repeated hide-scrollbar DOM IDs with data-scrollbar attributes and updated CSS selectors"
+      - "Added prefers-reduced-motion CSS rules and app-wide MotionConfig reducedMotion=user for JS-driven motion"
+      - "DashboardChart now uses semantic colors, a 480px responsive minimum, a 12px legend, and a screen-reader-only data table"
+      - "Updated create-next-app metadata and auth screen branding to Clarity Make"
+      - "Added regression coverage for theme tokens, reduced motion, semantic color surfaces, chart accessibility, and unique scrollbar attributes"
+      - "CI validation pending for expanded theme tranche"
     reports: [".agents/reports/T-133.md"]
-    open_risks: ["Full 27-file color utility migration and visual contrast acceptance require UI/UX reviewer sign-off"]
-    commit: 43090e829a3ccb88a0a14f427e75b3bfda93d51c
+    open_risks:
+      - "T-203 inventory still records 27 raw-hex files and about 1,420 standard color utility usages; full migration remains incomplete"
+      - "Both-theme contrast checks and visual design review remain outstanding"
+      - "UI/UX designer sign-off remains outstanding"
+    commit: 2e11fdf2b715a19bcff5f13476412fcd1a6ccb46
 
   - id: T-136
     objective: "Fix backend build by externalizing isolated-vm native addon."
