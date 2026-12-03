@@ -49,7 +49,7 @@ export default function GraphNavigator() {
                     </div>
                 ) : (
                     <div className="grid gap-1">
-                        {Object.entries(nodes).map(([id, node]) => {
+                        {Object.entries(nodes).map(([, node]) => {
                             const color = getNodeColor(node.type);
                             const status = nodeStatus[node.id] ?? 'idle';
 
