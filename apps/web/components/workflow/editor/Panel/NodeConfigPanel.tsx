@@ -9,7 +9,6 @@ import { selectSelectedNodeView } from "@/stores/workflow/selectors";
 import { NodeConfigRenderer } from "@/components/workflow/editor/config/renderer/NodeConfigRenderer";
 import { Cpu, Hash, Settings2, Maximize2, Sparkles } from "lucide-react";
 import { headerObjectToArray } from "@/lib/utils";
-import { WorkflowEditorActionType } from "@/constants";
 
 // Import your themed Dialog components
 import {
@@ -36,12 +35,6 @@ export default function NodeConfigPanel() {
     const editingIdRef = useRef<string | null>(null);
 
     const currentNode = selectedNode ? graph.nodes[selectedNode.id] : undefined;
-    const currentConfigRef = useRef(currentNode?.config);
-
-    useEffect(() => {
-        currentConfigRef.current = currentNode?.config;
-    }, [currentNode?.config]);
-
     // Reset the pending config when a different node becomes active. Adjusting
     // during render avoids a cascading extra render from an effect.
     const [configNodeId, setConfigNodeId] = useState(selectedNode?.id);
