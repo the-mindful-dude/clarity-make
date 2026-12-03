@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useEffect, useRef, useCallback, useState } from "react";
-import { useWorkflowEditor } from "@/hooks/workflow/useWorkflowEditor";
+import { nodeCatalog } from "@neuron/nodes/client";
 import { useStore } from "zustand";
 import { graphStore } from "@/stores/workflow/graphStore";
 import { uiStore } from "@/stores/workflow/uiStore";
@@ -24,7 +24,6 @@ export default function NodeConfigPanel() {
     const [config, setConfig] = useState<Record<string, unknown> | null>(null);
     const [isExpanded, setIsExpanded] = useState(false); // Track dialog state
 
-    const { nodeCatalog } = useWorkflowEditor();
     const graph = useStore(graphStore, (state) => state.graph);
     const selectedNodeId = useStore(uiStore, (state) => state.selectedNodeId);
     const updateNode = useStore(graphStore, (state) => state.updateNode);
