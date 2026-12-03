@@ -842,10 +842,11 @@ tasks:
       - "Realtime node IDs are bounded to 256 characters; malformed and extra-field events are dropped"
       - "Literal channel/event/type wire strings remain covered by realtime-wire-contract.test.ts"
       - "Focused tests cover CORS, body limits, process handlers, and realtime payload validation"
-      - "Full CI and security reviewer sign-off pending"
+      - "CI run 47195223248 passed boundary check, workspace build, type-check, lint, and tests for commit 0714bc7"
+      - "Security reviewer sign-off remains pending"
     reports: [".agents/reports/T-134.md"]
     open_risks: ["Security reviewer sign-off pending", "Remote Supabase RLS policies and deployed CORS configuration remain unverified"]
-    commit: a4d8543ec504b8290ef2463485c8f9eb37993660
+    commit: 400649582aaadf01404cb7a9bca26f5d01c5b0e8
 
   - id: T-135
     objective: "Full verification, sign-offs, ledger/report/handoff update."
