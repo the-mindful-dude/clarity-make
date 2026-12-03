@@ -12,14 +12,16 @@ function isMetricData(value: unknown): value is MetricData {
 
     const candidate = value as Record<string, unknown>;
     return ['total', 'success', 'failed'].every(
-        (key) => candidate[key] === undefined || typeof candidate[key] === 'number'
+        (key) => candidate[key] === undefined || (typeof candidate[key] === 'number' && Number.isFinite(candidate[key]))
     );
 }
 
 export function MetricGrid({ metrics }: { metrics: unknown }) {
     const data = isMetricData(metrics) ? metrics : undefined;
     const total = data?.total ?? 0;
-    const successRate = total > 0 ? ((data?.success ?? 0) / total) * 100 : 0;
+    const successRate = total > 0
+        ? Math.min(100, Math.max(0, ((data?.success ?? 0) / total) * 100))
+        : 0;
 
     const items = [
         {
