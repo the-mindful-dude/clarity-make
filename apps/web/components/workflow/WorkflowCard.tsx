@@ -33,7 +33,7 @@ export const WorkflowCard = ({
                     workflow={workflow}
                     onDelete={handleDelete}
                     isDeleting={isDeleting}
-                    triggerClassName="h-8 w-8 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    triggerClassName="h-11 w-11 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 />
             </div>
 
