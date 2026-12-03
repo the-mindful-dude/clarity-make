@@ -15,7 +15,7 @@ Continue the post-T-320 persistence review without assuming access to a producti
    - `deployed_workflows` independently references workflow and user, without enforcing owner equality.
 2. Global-variable keys are not unique per workflow. The current repository uses transactional delete-then-insert replacement, but concurrent saves can still race and duplicate keys are not prevented by the schema.
 3. Execution repository list, update, metrics, and delete paths were inconsistent: several checked only `executions.user_id`, not the owning workflow. These paths now also require an owning workflow row with the same user. Workflow-scoped listing and updates additionally constrain the supplied workflow ID.
-4. `updateExecutionLog` previously accepted an omitted user ID and then updated by log ID alone. The unscoped path is removed; updates now require both user and workflow IDs and verify the log's execution/workflow/owner tuple. The runtime logger persists this scoped update before broadcasting realtime events.
+4. `updateExecutionLog` previously accepted an omitted user ID and then updated by log ID alone. The unscoped path is removed; updates now require the authenticated user and verify the log's execution/workflow/owner tuple; callers may additionally supply the workflow ID for an exact match. The runtime logger persists this scoped update before broadcasting realtime events.
 
 ## Changes
 
