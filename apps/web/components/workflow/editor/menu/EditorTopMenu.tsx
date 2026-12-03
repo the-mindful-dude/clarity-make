@@ -26,7 +26,7 @@ export function EditorTopMenu() {
 
   return (
     <PanelWrapper position="top-center" width="w-auto" className="mt-6">
-      <div className="flex items-center gap-3 rounded-lg max-h-[35px] border border-border bg-card/80 p-1 shadow-2xl backdrop-blur-xl">
+      <div className="flex items-center gap-3 rounded-lg min-h-10 border border-border bg-card/80 p-1 shadow-2xl backdrop-blur-xl">
         <div className="border-r border-border px-4">
           <p className="text-[8px] font-bold tracking-widest text-muted-foreground uppercase">
             Sequence
