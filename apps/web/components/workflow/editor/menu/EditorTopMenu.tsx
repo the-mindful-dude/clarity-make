@@ -1,18 +1,27 @@
 import { Play, Rocket } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+import { useCallback } from 'react';
+import { toast } from 'sonner';
+import { useStore } from 'zustand';
+import { graphStore } from '@/stores/workflow/graphStore';
+import { sessionStore } from '@/stores/workflow/sessionStore';
+import { uiStore } from '@/stores/workflow/uiStore';
+import { runWorkflow } from '@/stores/workflow/commands/workflowCommandApi';
 import { PanelWrapper } from '@/components/workflow/editor/Panel/PanelWrapper';
 import { useValidation } from '@/hooks/useValidation';
 import { cn } from '@/lib/utils';
 
 export function EditorTopMenu() {
   const { isValid } = useValidation();
-  const {
-    editorState,
-    handleRunWorkflow,
-    isRunning,
-    setIsDeployWorkflowDialogOpen,
-  } = useWorkflowEditor();
+  const workflowId = useStore(graphStore, (state) => state.workflowId);
+  const workflowName = useStore(graphStore, (state) => state.workflow.name);
+  const isRunning = useStore(sessionStore, (state) => state.isRunning);
+  const setDeployDialogOpen = useStore(uiStore, (state) => state.setDeployDialogOpen);
+  const handleRunWorkflow = useCallback(async () => {
+    toast.message('Running Workflow');
+    const ok = await runWorkflow(workflowId);
+    if (ok) toast.success('Execution complete.');
+  }, [workflowId]);
 
   return (
     <PanelWrapper position="top-center" width="w-auto" className="mt-6">
@@ -22,7 +31,7 @@ export function EditorTopMenu() {
             Sequence
           </p>
           <p className="text-xs font-medium text-white">
-            {editorState.workflow?.name || 'Untitled'}
+            {workflowName || 'Untitled'}
           </p>
         </div>
 
@@ -38,7 +47,7 @@ export function EditorTopMenu() {
           </Button>
           <Button
             disabled={!isValid}
-            onClick={() => setIsDeployWorkflowDialogOpen(true)}
+            onClick={() => setDeployDialogOpen(true)}
             className={cn(
               'h-full gap-2 rounded-xl bg-white px-5 text-xs font-bold tracking-wider text-black uppercase shadow-lg transition-transform hover:bg-neutral-200 active:scale-95',
               !isValid && 'opacity-50 grayscale'
