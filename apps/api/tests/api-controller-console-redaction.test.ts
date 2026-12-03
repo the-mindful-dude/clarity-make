@@ -200,7 +200,7 @@ vi.mock("@neuron/shared", () => ({
     },
 }));
 
-vi.mock("@/engine/execution", () => ({ executeWorkflow: vi.fn() }));
+vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: vi.fn() }));
 vi.mock("../src/application/index.js", () => ({
     InternalExecutionService: class {},
 }));
