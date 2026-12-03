@@ -2026,10 +2026,10 @@ tasks:
       - "Shell breadcrumbs preserve the full identifier in title while showing the resource label"
       - "Sidebar trigger and breadcrumb typography updated for accessible target/readability"
       - "Regression assertions added for routes, keyboard state, and breadcrumb ID behavior"
-      - "CI validation pending"
+      - "CI run 47198810779 passed boundary check, workspace build, type-check, lint, and tests for commit 358aa48"
     reports: [".agents/reports/T-325.md"]
     open_risks: ["UI/UX designer sign-off remains outstanding"]
-    commit: 7c3b77b986bebdfc120df4f68240a5796dee03f9
+    commit: 358aa4848c51a5269d33386512db57837cd3c36f
 
   - id: T-326
     objective: "Migrate landing scene controls to semantic tokens, remove inert hero actions, and disclose simulated runtime telemetry."
