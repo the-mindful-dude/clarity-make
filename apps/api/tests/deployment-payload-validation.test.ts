@@ -99,6 +99,14 @@ describe("deployment payload schema", () => {
         expect(deployPayloadSchema.safeParse(validPayload({ secretKey: 42 })).success).toBe(false);
     });
 
+    it("rejects prototype-sensitive node IDs", () => {
+        for (const id of ["__proto__", "constructor", "prototype"]) {
+            expect(deployPayloadSchema.safeParse(validPayload({
+                nodes: [{id, type: "Trigger.Manual"}]
+            })).success).toBe(false);
+        }
+    });
+
     it("rejects duplicate node IDs before persistence", () => {
         const payload = validPayload({
             nodes: [
