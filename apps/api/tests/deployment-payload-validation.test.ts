@@ -99,6 +99,24 @@ describe("deployment payload schema", () => {
         expect(deployPayloadSchema.safeParse(validPayload({ secretKey: 42 })).success).toBe(false);
     });
 
+    it("rejects duplicate node IDs before persistence", () => {
+        const payload = validPayload({
+            nodes: [
+                {id: "duplicate", type: "Trigger.Manual"},
+                {id: "duplicate", type: "Utility.Output"}
+            ]
+        });
+        const result = deployPayloadSchema.safeParse(payload);
+
+        expect(result.success).toBe(false);
+        if (!result.success) {
+            expect(result.error.issues).toContainEqual(expect.objectContaining({
+                path: ["nodes", 1, "id"],
+                message: "Node IDs must be unique within a workflow graph"
+            }));
+        }
+    });
+
     it("rejects edges that reference nodes absent from the graph", () => {
         const payload = validPayload({
             edges: [{ id: "e1", source: "n1", target: "missing-node" }],
