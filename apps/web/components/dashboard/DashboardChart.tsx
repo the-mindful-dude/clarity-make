@@ -1,6 +1,6 @@
 'use client';
 
-import { Area, AreaChart, CartesianGrid, XAxis, ResponsiveContainer } from 'recharts';
+import { Area, AreaChart, CartesianGrid, XAxis } from 'recharts';
 import {
     ChartConfig,
     ChartContainer,
@@ -39,13 +39,11 @@ export function DashboardChart({ data }: { data: Execution[] }) {
         return Object.values(dailyStats);
     }, [data]);
 
-    /** * Calculate dynamic width:
-     * Each date "column" gets 80px of space to ensure labels never overlap.
-     */
+    /** Keep date labels readable without forcing an oversized chart on mobile. */
     const dynamicWidth = useMemo(() => {
         const minWidth = 480; // Keep the chart legible on narrow viewports
         const calculatedWidth = chartData.length * 72;
-        return Math.max(480, calculatedWidth);
+        return Math.max(minWidth, calculatedWidth);
     }, [chartData]);
 
     return (
@@ -94,7 +92,7 @@ export function DashboardChart({ data }: { data: Execution[] }) {
                                 axisLine={false}
                                 tickMargin={16}
                                 stroke="var(--muted-foreground)"
-                                fontSize={10}
+                                fontSize={12}
                                 fontWeight={500}
                                 interval={0}
                             />
