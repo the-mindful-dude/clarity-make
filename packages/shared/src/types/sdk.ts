@@ -1,5 +1,5 @@
-import {BaseNode, BaseNodeConfig, NodeCategory, NodeType, WorkflowNode} from "./nodes.js";
-import {NodeConfigSchema} from "../config-schema";
+import type {BaseNode, BaseNodeConfig, NodeCategory, NodeType, WorkflowNode} from "./nodes.js";
+import type {NodeConfigSchema} from "../config-schema";
 
 export interface NodeCompensationContext {
     originalNodeId: string;
