@@ -1957,11 +1957,12 @@ tasks:
       - "Shared Input uses a visible focus ring and min-h-11 touch target"
       - "Sidebar routes/workspaces and workflow/workspace action-menu triggers/items use min-h-11 or h-11/w-11 targets and semantic menu colors"
       - "Workflow/workspace action triggers expose accessible labels"
+      - "Account menu links to real settings route, logs out through the auth action, removes inert Notifications item, and derives display identity from user data"
       - "Regression coverage added to apps/web/tests/theme-contract.test.tsx"
       - "CI run 47194620362 passed boundary check, workspace build, type-check, lint, and tests for commit 5c847f8"
     reports: [".agents/reports/T-322.md"]
     open_risks: ["UI/UX designer sign-off remains outstanding"]
-    commit: c67dec4a0db77bbb3d8e80e222aa3ccf37d2fbbc
+    commit: a20b8395dd0784877f9be0e360a91a25c45f5b8c
 
   - id: T-323
     objective: "Remove fabricated dashboard telemetry and derive summaries only from API metrics and recent executions."
