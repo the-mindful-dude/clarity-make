@@ -62,6 +62,18 @@ describe("semantic theme contract", () => {
         expect(chart).toContain("<caption>Daily workflow execution counts</caption>");
     });
 
+    it("derives dashboard summaries from API metrics instead of placeholder telemetry", () => {
+        const dashboard = read("apps/web/components/dashboard/Dashboard.tsx");
+
+        expect(dashboard).toContain("getMetricSnapshot(metrics)");
+        expect(dashboard).toContain("execution.status === 'running'");
+        expect(dashboard).toContain("Auto-refresh · 30s");
+        expect(dashboard).not.toContain("3 Operators Active");
+        expect(dashboard).not.toContain("North America");
+        expect(dashboard).not.toContain("2.4");
+        expect(dashboard).toContain("Percentages are calculated from the execution metrics returned by the API.");
+    });
+
     it("configures Motion to respect the operating system reduced-motion setting", () => {
         const providers = read("apps/web/app/Provider.tsx");
         expect(providers).toContain('<MotionConfig reducedMotion="user">');
