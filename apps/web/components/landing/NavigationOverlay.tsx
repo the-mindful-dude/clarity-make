@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react'
 import {useSceneRuntimeContext} from "@/hooks/landing/useSceneRuntime";
+import { ModeToggle } from '@/components/ModeToggle';
 
 interface NavigationOverlayProps {
     onSceneChange: (index: number) => void
@@ -53,10 +54,13 @@ export function NavigationOverlay({ onSceneChange }: NavigationOverlayProps) {
                     ))}
                 </div>
 
-                {/* CTA Button */}
-                <button className="hidden md:block px-6 py-2 bg-foreground text-background rounded-lg font-semibold text-sm hover:bg-muted-foreground transition-colors">
-                    Get Started
-                </button>
+                {/* Theme and primary action */}
+                <div className="hidden md:flex items-center gap-3">
+                    <ModeToggle />
+                    <button className="px-6 py-2 bg-foreground text-background rounded-lg font-semibold text-sm hover:bg-muted-foreground transition-colors">
+                        Get Started
+                    </button>
+                </div>
 
                 {/* Mobile Menu Button */}
                 <button
@@ -89,6 +93,7 @@ export function NavigationOverlay({ onSceneChange }: NavigationOverlayProps) {
                         <button className="w-full px-4 py-2 bg-foreground text-background rounded-lg font-semibold text-sm hover:bg-muted-foreground transition-colors mt-2">
                             Get Started
                         </button>
+                        <div className="flex justify-end"><ModeToggle /></div>
                     </div>
                 </div>
             )}
