@@ -114,6 +114,7 @@ describe("semantic theme contract", () => {
         const workflowActions = read("apps/web/components/workflow/WorkflowActionsDropdown.tsx");
         const workflowCard = read("apps/web/components/workflow/WorkflowCard.tsx");
         const workspaceActions = read("apps/web/components/workflow/workspace/WorkspaceActionDropdown.tsx");
+        const userMenu = read("apps/web/components/navigation/nav-user.tsx");
 
         expect(sidebar).toContain("Clarity Make");
         expect(existsSync(resolve(root, "apps/web/components/sidebar/Sidebar.tsx"))).toBe(false);
@@ -143,6 +144,11 @@ describe("semantic theme contract", () => {
         expect(workspaceActions).toContain("min-h-11");
         expect(workflowActions).not.toMatch(/(bg|text|border)-(neutral|slate|white|black|emerald|red|indigo|zinc|green|yellow)-/);
         expect(workspaceActions).not.toMatch(/(bg|text|border)-(neutral|slate|white|black|emerald|red|indigo|zinc|green|yellow)-/);
+        expect(userMenu).toContain('Link href="/dashboard/settings"');
+        expect(userMenu).toContain("onSelect={() => logout?.()}");
+        expect(userMenu).not.toContain("Notifications");
+        expect(userMenu).not.toContain("AppButton");
+        expect(userMenu).not.toContain("split('0', 8)");
     });
 
     it("gives form inputs a visible focus ring and minimum touch target", () => {
