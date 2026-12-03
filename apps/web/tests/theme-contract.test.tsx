@@ -95,6 +95,7 @@ describe("semantic theme contract", () => {
         const workspaces = read("apps/web/components/navigation/nav-workspace.tsx");
 
         expect(sidebar).toContain("Clarity Make");
+        expect(existsSync(resolve(root, "apps/web/components/sidebar/Sidebar.tsx"))).toBe(false);
         expect(sidebar).not.toContain("Acme Corp.");
         expect(sidebar).not.toContain("Evil Corp.");
         expect(sidebar).not.toContain("NavMain");
