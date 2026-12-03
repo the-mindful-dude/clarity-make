@@ -1,11 +1,13 @@
-'use client'
+'use client';
 
-import React, { useState } from 'react'
-import {useSceneRuntimeContext} from "@/hooks/landing/useSceneRuntime";
+import { useState } from 'react';
+import Link from 'next/link';
+import { Menu, X } from 'lucide-react';
+import { useSceneRuntimeContext } from '@/hooks/landing/useSceneRuntime';
 import { ModeToggle } from '@/components/ModeToggle';
 
 interface NavigationOverlayProps {
-    onSceneChange: (index: number) => void
+    onSceneChange: (index: number) => void;
 }
 
 const NAV_ITEMS = [
@@ -13,90 +15,115 @@ const NAV_ITEMS = [
     { label: 'Coordination', index: 1 },
     { label: 'Infrastructure', index: 2 },
     { label: 'System Elasticity', index: 3 },
-]
+];
 
 export function NavigationOverlay({ onSceneChange }: NavigationOverlayProps) {
-    const { runtime } = useSceneRuntimeContext()
-    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+    const { runtime } = useSceneRuntimeContext();
+    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
     const handleNavClick = (index: number) => {
-        onSceneChange(index)
-        setIsMobileMenuOpen(false)
-    }
+        onSceneChange(index);
+        setIsMobileMenuOpen(false);
+    };
 
     return (
-        <nav className="fixed top-0 left-0 right-0 z-50 px-4 md:px-8 py-4 md:py-6">
-            <div className="flex items-center justify-between max-w-7xl mx-auto">
-                {/* Logo */}
-                <div className="shrink-0">
-                    <button
-                        onClick={() => handleNavClick(0)}
-                        className="text-lg md:text-xl font-bold text-foreground hover:text-muted-foreground transition-colors"
-                    >
-                        NEURON
-                    </button>
-                </div>
-
-                {/* Desktop Navigation */}
-                <div className="hidden md:flex items-center gap-8">
-                    {NAV_ITEMS.map((item) => (
-                        <button
-                            key={item.index}
-                            onClick={() => handleNavClick(item.index)}
-                            className={`text-sm transition-colors ${
-                                runtime.current.index === item.index
-                                    ? 'text-foreground font-semibold'
-                                    : 'text-muted-foreground hover:text-foreground'
-                            }`}
-                        >
-                            {item.label}
-                        </button>
-                    ))}
-                </div>
-
-                {/* Theme and primary action */}
-                <div className="hidden md:flex items-center gap-3">
-                    <ModeToggle />
-                    <button className="px-6 py-2 bg-foreground text-background rounded-lg font-semibold text-sm hover:bg-muted-foreground transition-colors">
-                        Get Started
-                    </button>
-                </div>
-
-                {/* Mobile Menu Button */}
+        <nav
+            aria-label="Primary navigation"
+            className="fixed left-0 right-0 top-0 z-50 px-4 py-4 md:px-8 md:py-6"
+            onKeyDown={(event) => {
+                if (event.key === 'Escape') setIsMobileMenuOpen(false);
+            }}
+        >
+            <div className="mx-auto flex max-w-7xl items-center justify-between">
                 <button
-                    onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                    className="md:hidden flex flex-col gap-1.5 p-2"
+                    type="button"
+                    onClick={() => handleNavClick(0)}
+                    aria-label="Clarity Make home scene"
+                    className="min-h-11 shrink-0 rounded-md text-lg font-bold tracking-tight text-foreground transition-colors hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background md:text-xl"
                 >
-                    <div className="w-6 h-0.5 bg-foreground rounded-full"></div>
-                    <div className="w-6 h-0.5 bg-foreground rounded-full"></div>
-                    <div className="w-6 h-0.5 bg-foreground rounded-full"></div>
+                    CLARITY MAKE
                 </button>
-            </div>
 
-            {/* Mobile Menu */}
-            {isMobileMenuOpen && (
-                <div className="md:hidden absolute top-full left-0 right-0 bg-background border-b border-border mt-2">
-                    <div className="flex flex-col gap-4 p-4">
-                        {NAV_ITEMS.map((item) => (
+                <div className="hidden items-center gap-6 md:flex lg:gap-8">
+                    {NAV_ITEMS.map((item) => {
+                        const isActive = runtime.current.index === item.index;
+                        return (
                             <button
                                 key={item.index}
+                                type="button"
                                 onClick={() => handleNavClick(item.index)}
-                                className={`text-left text-sm transition-colors ${
-                                    runtime.current.index === item.index
-                                        ? 'text-foreground font-semibold'
+                                aria-pressed={isActive}
+                                className={`min-h-11 rounded-md px-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+                                    isActive
+                                        ? 'font-semibold text-foreground'
                                         : 'text-muted-foreground hover:text-foreground'
                                 }`}
                             >
                                 {item.label}
                             </button>
-                        ))}
-                        <button className="w-full px-4 py-2 bg-foreground text-background rounded-lg font-semibold text-sm hover:bg-muted-foreground transition-colors mt-2">
-                            Get Started
-                        </button>
-                        <div className="flex justify-end"><ModeToggle /></div>
+                        );
+                    })}
+                </div>
+
+                <div className="hidden items-center gap-3 md:flex">
+                    <ModeToggle />
+                    <Link
+                        href="/auth"
+                        className="inline-flex min-h-11 items-center rounded-lg bg-foreground px-6 py-2 text-sm font-semibold text-background transition-colors hover:bg-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    >
+                        Get started
+                    </Link>
+                </div>
+
+                <button
+                    type="button"
+                    onClick={() => setIsMobileMenuOpen((open) => !open)}
+                    aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                    aria-expanded={isMobileMenuOpen}
+                    aria-controls="landing-mobile-navigation"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background md:hidden"
+                >
+                    {isMobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+                </button>
+            </div>
+
+            {isMobileMenuOpen && (
+                <div
+                    id="landing-mobile-navigation"
+                    className="absolute left-0 right-0 top-full mt-2 border-b border-border bg-background shadow-lg md:hidden"
+                >
+                    <div className="flex flex-col gap-2 p-4">
+                        {NAV_ITEMS.map((item) => {
+                            const isActive = runtime.current.index === item.index;
+                            return (
+                                <button
+                                    key={item.index}
+                                    type="button"
+                                    onClick={() => handleNavClick(item.index)}
+                                    aria-pressed={isActive}
+                                    className={`min-h-11 rounded-md px-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                                        isActive
+                                            ? 'bg-accent font-semibold text-accent-foreground'
+                                            : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                                    }`}
+                                >
+                                    {item.label}
+                                </button>
+                            );
+                        })}
+                        <Link
+                            href="/auth"
+                            onClick={() => setIsMobileMenuOpen(false)}
+                            className="mt-2 inline-flex min-h-11 items-center justify-center rounded-lg bg-foreground px-4 py-2 text-sm font-semibold text-background transition-colors hover:bg-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                            Get started
+                        </Link>
+                        <div className="flex justify-end pt-2">
+                            <ModeToggle />
+                        </div>
                     </div>
                 </div>
             )}
         </nav>
-    )
+    );
 }
