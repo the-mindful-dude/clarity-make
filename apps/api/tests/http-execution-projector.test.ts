@@ -118,7 +118,7 @@ describe("HTTP execution projector contract through the orchestration entry", ()
             userId: "owner-1",
             graph: GRAPH,
         });
-        expect(mocks.executeWorkflow.mock.calls[0][1]).toBe(request);
+        expect(mocks.executeWorkflow.mock.calls[0][0].request).toBe(request);
         expect(response.statusCode).toBe(201);
         expect(response.headers).toEqual({ "x-neuron-test": "frozen" });
         expect(response.body).toEqual({ terminal: true });
@@ -186,7 +186,7 @@ describe("HTTP execution projector contract through the orchestration entry", ()
             userId: "owner-1",
             graph: GRAPH,
         });
-        expect(mocks.executeWorkflow.mock.calls[0][1]).toBe(request);
+        expect(mocks.executeWorkflow.mock.calls[0][0].request).toBe(request);
     });
 });
 
