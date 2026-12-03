@@ -101,8 +101,8 @@
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
   --signal: oklch(0.72 0.14 205);
-  --success: oklch(0.55 0.14 155);
-  --warning: oklch(0.65 0.14 75);
+  --success: oklch(0.52 0.14 155);
+  --warning: oklch(0.54 0.13 75);
 }
 
 .dark {
