@@ -13,6 +13,8 @@ import {
 import { cn } from '@/lib/utils';
 import { useStore } from 'zustand';
 import { runtimeStore } from '@/stores/workflow/runtimeStore';
+import { graphStore } from '@/stores/workflow/graphStore';
+import { uiStore } from '@/stores/workflow/uiStore';
 import { NodePreview, type OutputPreviewConfig } from '@/components/workflow/editor/nodes/NodePreview';
 import type { NodeExecutionStatus } from '@neuron/shared';
 
@@ -37,11 +39,24 @@ export function DynamicNodeToolbar({
   const output = useStore(runtimeStore, (state) =>
     state.nodeOutputs?.[nodeId] || state.nodeErrors?.[nodeId]
   );
+  const sourceNode = useStore(graphStore, (state) => state.graph.nodes[nodeId]);
+  const addNode = useStore(graphStore, (state) => state.addNode);
+  const selectNode = useStore(uiStore, (state) => state.selectNode);
+  const setActivePanel = useStore(uiStore, (state) => state.setActivePanel);
   const handleDuplicate = () => {
-    // workflowEditorDispatch({
-    //     type: WorkflowEditorActionType.DUPLICATE_NODE,
-    //     id: nodeId
-    // });
+    if (!sourceNode) return;
+    const duplicateId = crypto.randomUUID();
+    addNode({
+      ...sourceNode,
+      id: duplicateId,
+      position: {
+        x: sourceNode.position.x + 40,
+        y: sourceNode.position.y + 40,
+      },
+      config: structuredClone(sourceNode.config),
+    });
+    selectNode(duplicateId);
+    setActivePanel('node-config', 'right');
   };
 
   return (
