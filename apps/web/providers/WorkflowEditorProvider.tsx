@@ -3,18 +3,15 @@
 /**
  * TEMPORARY COMPATIBILITY SHIM — DELETE IN T-124.
  *
- * The 27 editor consumers still call `useWorkflowEditor()`, which reads
- * `WorkflowEditorContext`. This file keeps that context and its public type
- * intact but sources every live value from the Zustand stores/commands wired by
- * `WorkflowSessionBootstrap`. No consumer is migrated here (T-123 owns that).
- * When the last consumer is migrated, delete this file and the hook.
+ * Remaining legacy editor consumers still call `useWorkflowEditor()`. This
+ * compatibility layer sources live values from Zustand stores and commands;
+ * it remains until the final shim-removal task (T-124).
  */
 import React, {
   createContext,
   useCallback,
   useContext,
   useMemo,
-  useState,
 } from 'react';
 import type { Edge, Node } from 'reactflow';
 import { useReactFlow } from 'reactflow';
@@ -25,11 +22,9 @@ import { nodeCatalog } from '@neuron/nodes/client';
 import type {
   NodeDefinition,
   NodeType,
-  WorkflowEdge,
   WorkflowNode,
 } from '@neuron/shared';
 import type { EditorUIAction, EditorUIState } from '../constants/editor-panel';
-import { toReactFlowNode } from '../lib/utils';
 import type { RuntimeAction, WorkflowEditorAction } from '../types';
 import { graphStore } from '../stores/workflow/graphStore';
 import { runtimeStore } from '../stores/workflow/runtimeStore';
@@ -40,6 +35,7 @@ import {
   WorkflowSessionContext,
   type WorkflowCommands,
 } from '../stores/workflow/bootstrap/WorkflowSessionContext';
+import { insertTemplateNode } from '../stores/workflow/commands/graphCommands';
 import {
   createLegacyDispatchers,
   deriveLegacyReactFlowView,
@@ -74,18 +70,6 @@ export type WorkflowEditorContextType = {
   runtimeDispatch: (action: RuntimeAction) => void;
   editorUIState: EditorUIState;
   editorUIDispatch: (action: EditorUIAction) => void;
-  selectedNode: Node | null | undefined;
-  setSelectedNode: (selectedNode: Node | null | undefined) => void;
-  isSheetOpen: boolean;
-  setIsSheetOpen: (isSheetOpen: boolean) => void;
-  openConfigSheet: boolean;
-  setOpenConfigSheet: (openConfigSheet: boolean) => void;
-  sheetOpen: boolean;
-  setSheetOpen: (sheetOpen: boolean) => void;
-  isGlobalVariableSheetOpen: boolean;
-  setIsGlobalVariableSheetOpen: (isGlobalVariableSheetOpen: boolean) => void;
-  isEditorPanelOpen: boolean;
-  setIsEditorPanelOpen: (isEditorPanelOpen: boolean) => void;
   isDeployWorkflowDialogOpen: boolean;
   setIsDeployWorkflowDialogOpen: (isDeployWorkflowDialogOpen: boolean) => void;
   isWorkflowLoading: boolean;
@@ -95,10 +79,6 @@ export type WorkflowEditorContextType = {
   retryCount: number;
   isRunning: boolean;
   isDeploying: boolean;
-  isExecutionsSheetOpen: boolean;
-  setIsExecutionsSheetOpen: (vlue: boolean) => void;
-  isWorkflowInspectorOpen: boolean;
-  setIsWorkflowInspectorOpen: (vlue: boolean) => void;
   handleSelectTemplate: (template: NodeDefinition, node?: Node) => void;
   saveWorkflowGraph: () => void;
   handleRunWorkflow: () => void;
@@ -138,7 +118,7 @@ export function WorkflowEditorProvider({
     );
   }
   const commands: WorkflowCommands = session.commands;
-  const { fitView, addNodes, addEdges } = useReactFlow();
+  const { fitView } = useReactFlow();
 
   // Stable store actions (Zustand creates them once) are selected individually.
   const graphDispatch = useStore(graphStore, (state) => state.dispatch);
@@ -191,19 +171,6 @@ export function WorkflowEditorProvider({
     [graphDispatch, runtimeDispatchAction, uiDispatch]
   );
 
-  // Legacy object-valued/selection flags stay local until T-123/T-124.
-  const [selectedNode, setSelectedNodeState] = useState<
-    Node | null | undefined
-  >();
-  const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const [openConfigSheet, setOpenConfigSheet] = useState(false);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [isGlobalVariableSheetOpen, setIsGlobalVariableSheetOpen] =
-    useState(false);
-  const [isEditorPanelOpen, setIsEditorPanelOpen] = useState(false);
-  const [isExecutionsSheetOpen, setIsExecutionsSheetOpen] = useState(false);
-  const [isWorkflowInspectorOpen, setIsWorkflowInspectorOpen] = useState(false);
-
   const editorState = useMemo(
     () => toLegacyEditorState(graphSlice, runtimeSlice),
     [graphSlice, runtimeSlice]
@@ -212,14 +179,6 @@ export function WorkflowEditorProvider({
   const view = useMemo(
     () => deriveLegacyReactFlowView(graphSlice.graph, selectedNodeId, runtimeSlice.activeEdges),
     [graphSlice.graph, selectedNodeId, runtimeSlice.activeEdges]
-  );
-
-  const setSelectedNode = useCallback(
-    (node: Node | null | undefined) => {
-      setSelectedNodeState(node);
-      selectNodeAction(node?.id ?? null);
-    },
-    [selectNodeAction]
   );
 
   const setLogs = useCallback(
@@ -248,37 +207,20 @@ export function WorkflowEditorProvider({
 
   const handleSelectTemplate = useCallback(
     (template: NodeDefinition, connectingNode?: Node) => {
-      const newNodeId = crypto.randomUUID();
-      const position = connectingNode
-        ? {
-            x: connectingNode.position.x + 350,
-            y: connectingNode.position.y + 250,
-          }
-        : { x: 200, y: 300 };
+      const inserted = insertTemplateNode(
+        { addNode: addNodeAction, addEdge: addEdgeAction },
+        {
+          type: template.type as NodeType,
+          template: { defaultConfig: template.template.defaultConfig },
+        },
+        connectingNode
+          ? { id: connectingNode.id, position: connectingNode.position }
+          : undefined,
+        () => crypto.randomUUID(),
+        selectedHandle
+      );
+      if (!inserted) return;
 
-      const newNode: WorkflowNode = {
-        id: newNodeId,
-        type: template.type as NodeType,
-        position,
-        config: template.template.defaultConfig,
-      };
-      addNodeAction(newNode);
-      addNodes(toReactFlowNode(newNode));
-
-      if (connectingNode) {
-        const newEdge = {
-          id: crypto.randomUUID(),
-          source: connectingNode.id,
-          target: newNodeId,
-          sourceHandle: selectedHandle,
-          targetHandle: newNodeId ?? null,
-          type: 'default',
-        };
-        addEdgeAction(newEdge as WorkflowEdge);
-        addEdges(newEdge);
-      }
-
-      setSelectedNodeState(null);
       selectNodeAction(null);
       setSelectedHandleAction(null);
       closePanelAction('node-library');
@@ -286,8 +228,6 @@ export function WorkflowEditorProvider({
     [
       addNodeAction,
       addEdgeAction,
-      addNodes,
-      addEdges,
       selectedHandle,
       selectNodeAction,
       setSelectedHandleAction,
@@ -342,18 +282,6 @@ export function WorkflowEditorProvider({
     editorUIDispatch: dispatchers.editorUIDispatch as (
       action: EditorUIAction
     ) => void,
-    selectedNode,
-    setSelectedNode,
-    isSheetOpen,
-    setIsSheetOpen,
-    openConfigSheet,
-    setOpenConfigSheet,
-    sheetOpen,
-    setSheetOpen,
-    isGlobalVariableSheetOpen,
-    setIsGlobalVariableSheetOpen,
-    isEditorPanelOpen,
-    setIsEditorPanelOpen,
     isDeployWorkflowDialogOpen,
     setIsDeployWorkflowDialogOpen: setDeployDialogOpen,
     isWorkflowLoading: sessionFlags.isWorkflowLoading,
@@ -363,10 +291,6 @@ export function WorkflowEditorProvider({
     retryCount: sessionFlags.retryCount,
     isRunning: sessionFlags.isRunning,
     isDeploying: sessionFlags.isDeploying,
-    isExecutionsSheetOpen,
-    setIsExecutionsSheetOpen,
-    isWorkflowInspectorOpen,
-    setIsWorkflowInspectorOpen,
     handleSelectTemplate,
     saveWorkflowGraph,
     handleRunWorkflow,
