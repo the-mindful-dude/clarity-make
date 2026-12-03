@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { editorUIReducer } from '../../../constants/editor-panel';
+import { editorUIReducer, PANEL_IDS } from '../../../constants/editor-panel';
 import {
   closeAll,
   closePanel,
@@ -59,6 +59,12 @@ describe('ui transitions', () => {
     expect(state.activeLeftPanel).toBeNull();
     expect(state.activeRightPanel).toBeNull();
     expect(resetUI()).toEqual(createInitialUIState());
+  });
+
+  it('recognizes graph navigator as a registered left-panel ID', () => {
+    expect(PANEL_IDS).toContain('graph-navigator');
+    const next = uiReducer(createInitialUIState(), { type: 'OPEN_PANEL', panelId: 'graph-navigator' });
+    expect(next.activeLeftPanel).toBe('graph-navigator');
   });
 
   it('ui reducer ignores unknown actions', () => {
