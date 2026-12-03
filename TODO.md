@@ -377,6 +377,7 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - **Evidence:** `[T-203:12] apps/web/app/layout.tsx:44` hardcodes `dark`, `app/Provider.tsx:11-16` uses `defaultTheme="system"`, `components/ModeToggle.tsx:15` never imported, `globals.css:5` descendant-scoped dark variant; `[T-203:14] globals.css:90-92,190-201,232-234,236-249,252-254,273-278,297-403`; `[T-203:24]` 27 raw-hex files; `[T-203:25]` 1,420 standard color utilities; `[T-203:39]` duplicate `@apply`, duplicate `.text-silver-gradient`, dead `tailwind.config.ts`.
 - [x] DS-01.1 `[CORRECTION]` Make semantic OKLCH tokens authoritative (dark + complete light theme); wire the existing `ModeToggle` in the app, landing and editor shells and remove the hardcoded `dark` class (D-13).
 - [ ] DS-01.2 `[CORRECTION]` Eliminate raw hex and standard color utilities in scope; no solid color blocks where the glow protocol applies.
+- **Progress:** Migrated dashboard, chart, status, workflow-card, auth, navigation menus, landing scene indicator, identity hero, and runtime demo to semantic theme tokens. The full T-203 inventory (27 raw-hex files / ~1,420 utility usages) remains incomplete.
 - [x] DS-01.3 `[CORRECTION]` Remove duplicated `@apply`, duplicate gradient class, and dead Tailwind v3 config; move the plugin and custom animation into Tailwind v4 CSS directives.
 - [ ] DS-01.4 `[VERIFY]` Both themes pass contrast checks and design-token boundary greps in §6.
 - **Validation:** `git grep` token checks from §6, focused web style tests, `pnpm lint`, `pnpm build`.
@@ -404,13 +405,14 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - [x] DS-04.2 `[COPY/LAYOUT]` Remove placeholder `#` sidebar links and fixed active state; use nested-aware route matching, visible focus rings, semantic WorkflowCard buttons, keyboard-reachable workspace actions, and a 44px-minimum shared input target.
 - [x] DS-04.3 `[DEFECT]` Replace duplicate scrollbar IDs with a data attribute and CSS attribute selector; WorkflowCard actions now reveal on keyboard focus and the main card action is a semantic button.
 - [ ] DS-04.4 `[COPY/LAYOUT]` Meet 44px touch targets on interactive controls.
-- **Progress:** Shared inputs, sidebar route/workspace items, and workflow/workspace action triggers and menu items now meet a 44px minimum; remaining interactive controls still need a full inventory.
+- **Progress:** Shared inputs, sidebar route/workspace items, workflow/workspace action triggers and menu items, landing navigation/scene controls, and shell sidebar trigger now meet a 44px minimum; remaining interactive controls still need a full inventory.
 - **Validation:** keyboard/a11y review, `git grep -n "hide-scrollbar" -- apps/web`, `pnpm lint`, `pnpm test`.
 
 #### Batch DS-05 — Typography and charts
 - **Priority:** P2. **Depends:** DS-01. **Owner:** ui-ux-designer. **Reviewer:** reviewer. **Sign-off:** ui-ux-designer.
 - **Evidence:** `[T-203:9]` 227 sub-12px text usages; `[T-203:14] shell-header.tsx:24-58`, `DashboardChart.tsx:16-18,52,80-135`, `status-indicator.tsx:16-23,54-69`; `[T-203:19] DashboardChart.tsx:16-18,52,72,148,152` raw hex, 800px min width, 9px legend, no sr-only table; `context/DESIGN_RULES.md:62-66`.
 - [ ] DS-05.1 `[COPY/LAYOUT]` Raise sub-12px text to a readable scale; use Geist Sans/Inter headings and Geist Mono for data/logs.
+- **Progress:** Dashboard chart/legend, status indicators, workflow cards, sidebar/navigation, auth, and migrated landing controls now use 12px minimum text; the original 227-file/usage audit still needs a full scan and remaining migration.
 - [x] DS-05.2 `[CORRECTION]` DashboardChart now uses semantic foreground/success/destructive/border tokens, a 480px responsive minimum, and a 12px legend.
 - [x] DS-05.3 `[CORRECTION]` DashboardChart exposes an accessible screen-reader-only table of daily totals, successes, and failures; chart signals use semantic low-chroma tokens.
 - **Validation:** `git grep -n -E "text-\[(9|10|11)px\]" -- apps/web` → 0, a11y review, `pnpm lint`.
