@@ -84,10 +84,7 @@ export async function getExecutionsByUser(userId: string) {
         with: {
             workflow: true,
             logs: {
-                where: and(
-                    eq(executionLogs.userId, userId),
-                    sql`${executionLogs.workflowId} = ${executions.workflowId}`,
-                ),
+                where: eq(executionLogs.userId, userId),
             },
         },
         orderBy: (exec: { startedAt: any; }, {desc}: any) => [desc(exec.startedAt)],
