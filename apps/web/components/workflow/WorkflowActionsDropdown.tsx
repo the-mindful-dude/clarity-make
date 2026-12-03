@@ -35,29 +35,30 @@ export const WorkflowActionsDropdown = ({
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button
+                    aria-label={`Actions for ${workflow.name || "workflow"}`}
                     variant="ghost"
                     size="icon"
                     onClick={(e) => e.stopPropagation()}
                     className={triggerClassName}
                 >
-                    <MoreVertical className="h-3.5 w-3.5 font-bold" />
+                    <MoreVertical className="size-4 font-bold" />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56 border-white/5 bg-neutral-900 text-neutral-200">
+            <DropdownMenuContent align="end" className="w-56 border-border bg-popover text-popover-foreground">
                 {/* --- Move to Workspace Submenu --- */}
                 <DropdownMenuSub>
-                    <DropdownMenuSubTrigger className="flex gap-2 text-[12px] focus:bg-neutral-800">
+                    <DropdownMenuSubTrigger className="flex min-h-11 gap-2 text-xs focus:bg-accent focus:text-accent-foreground">
                         <FolderInput className="h-3.5 w-3.5 text-neutral-400" />
                         <span>Move to Workspace</span>
                     </DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent className="border-white/5 bg-neutral-900 min-w-[180px]">
+                    <DropdownMenuSubContent className="min-w-[180px] border-border bg-popover text-popover-foreground">
                         <DropdownMenuItem
-                            className="text-[12px] focus:bg-neutral-800"
+                            className="min-h-11 text-xs focus:bg-accent focus:text-accent-foreground"
                             onClick={() => assignWorkflow(workflow.id, null, workflow)}
                         >
                             General (No Workspace)
                         </DropdownMenuItem>
-                        <DropdownMenuSeparator className="bg-white/5" />
+                        <DropdownMenuSeparator className="bg-border" />
                         {Object.values(workspaces).map((ws) => (
                             <DropdownMenuItem
                                 key={ws.id}
@@ -80,7 +81,7 @@ export const WorkflowActionsDropdown = ({
                         e.preventDefault();
                         onDelete();
                     }}
-                    className="flex gap-2 text-[12px] text-red-400 focus:bg-red-400/10 focus:text-red-400"
+                    className="flex min-h-11 gap-2 text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
                 >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>Delete Workflow</span>
