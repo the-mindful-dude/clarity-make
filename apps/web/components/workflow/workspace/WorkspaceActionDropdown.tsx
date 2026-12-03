@@ -56,7 +56,7 @@ export const WorkspaceActionsDropdown = ({
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
-                    className="flex gap-2 text-[12px] focus:bg-neutral-800 focus:text-white"
+                    className="flex min-h-11 gap-2 text-xs focus:bg-accent focus:text-accent-foreground"
                     onClick={(e) => {
                         e.stopPropagation();
                         onEdit?.();
