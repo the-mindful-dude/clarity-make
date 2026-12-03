@@ -784,3 +784,5 @@ Execution repository list, update, delete, metrics, and recent-execution paths n
 An additional execution-log update bypass was closed: updates now require the authenticated user and workflow IDs, verify the linked execution/workflow/owner tuple, and complete persistence authorization before realtime events are broadcast.
 
 Global-variable replacement is now serialized per workflow with a PostgreSQL transaction-scoped advisory lock. Duplicate keys in a replacement payload are rejected before any delete occurs. Focused tests cover lock-before-delete ordering, duplicate rejection, and empty replacement. A database unique constraint remains deferred until the audit confirms legacy duplicate state.
+
+**CI validation:** GitHub Actions run [#47088746294](https://github.com/the-mindful-dude/clarity-make/actions/runs/47088746294) passed build, typecheck, lint, and test on code commit `917e3f09821151482ce6e2fabadeed08d88b5009`. The suite reported 54 test files and 336 passing tests. The database audit itself remains unrun pending a database connection.
