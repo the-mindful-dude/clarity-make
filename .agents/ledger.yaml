@@ -1023,11 +1023,15 @@ tasks:
       - "Migrated NodesInspector, KeyValueField, TemplateField, DynamicNode, NodeHandle, TriggerNode, and DynamicNodeToolbar away from useWorkflowEditor"
       - "Added graphCommands.test.ts coverage for connected insertion, default position, and atomic ID allocation"
       - "Graph-navigator PANEL_IDS registration, reducer test, and EditorLeftMenu uiStore migration were completed in T-152 (commit fd83de93fcfc16063cdfce1245f0f242c58d756e)"
-      - "Latest code commit: cde4abbab2fa95d762007d8a9abd9c4e21b852c3; CI validation pending"
+      - "Editor drag-and-drop now resolves catalog templates and inserts graph nodes through insertTemplateNode; node drops onto another node create a connecting edge"
+      - "NodeTemplatePanel now inserts via graphStore and insertTemplateNode without useWorkflowEditor"
+      - "DynamicNodeToolbar duplicate action now clones node config, offsets position, and selects the duplicate"
+      - "Commit 86e0c78b78f58611caadc7a6296785edd0213fea passed build, type-check, lint, and tests in CI run 47100309078; subsequent drag-and-drop and template-panel changes are still validating"
+      - "Latest implementation commit: 2b4d5aa42e4a1b255bd27ebf2cb0d66ba55e6a9b"
     reports: []
     open_risks:
       - "UI/UX reviewer sign-off remains outstanding"
-    commit: cde4abbab2fa95d762007d8a9abd9c4e21b852c3
+    commit: 2b4d5aa42e4a1b255bd27ebf2cb0d66ba55e6a9b
 
   - id: T-200
     objective: "Map architecture, boundaries, data flow, contracts, integration points; propose ownership map."
