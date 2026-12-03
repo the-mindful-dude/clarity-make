@@ -99,6 +99,12 @@ describe("semantic theme contract", () => {
         expect(card).toContain('<button');
         expect(card).toContain('aria-label={`Open workflow');
         expect(auth).toContain("Clarity Make");
+        expect(auth).toContain("signInWithGithub");
+        expect(auth).not.toContain('href="#"');
+        expect(auth).not.toContain("Continue with Google");
+        expect(auth).not.toContain("AES-256 Encrypted Connection");
+        expect(auth).not.toContain("Privacy Policy");
+        expect(auth).toContain("GitHub is the currently supported sign-in provider.");
     });
 
     it("keeps sidebar navigation tied to real application routes and workspaces", () => {
