@@ -157,10 +157,10 @@ describe("semantic theme contract", () => {
         const elasticity = read("apps/web/components/landing/system-elasticity/system-elasticity-view.tsx");
 
         for (const source of [indicator, headline, elasticity]) {
-            expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\\b/);
-            expect(source).not.toMatch(/rgba?\\(/);
+            expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+            expect(source).not.toMatch(/rgba?\(/);
             expect(source).not.toMatch(/(bg|text|border)-(neutral|slate|white|black|emerald|red|indigo|zinc|green|yellow)-/);
-            expect(source).not.toMatch(/text-\\[(9|10|11)px\\]/);
+            expect(source).not.toMatch(/text-\[(9|10|11)px\]/);
         }
 
         expect(indicator).toContain("aria-pressed={isActive}");
