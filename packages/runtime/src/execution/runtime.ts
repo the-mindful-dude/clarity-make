@@ -3,7 +3,8 @@ import {
     createContextEntry,
     ExecutionSignal,
     logger,
-    NodeType
+    NodeType,
+    NodeExecutorRegistry
 } from "@neuron/shared";
 import type {IVaultResolver, WorkflowVariableSource} from "@neuron/shared";
 import {NodeRunner} from "./nodeRunner";
@@ -130,6 +131,7 @@ export class Runtime {
     private readonly variables?: WorkflowVariableSource;
     private readonly eventDispatcher?: WorkflowEventDispatcher;
     private readonly signal?: AbortSignal;
+    private readonly executors: NodeExecutorRegistry;
 
     constructor(params: ExecuteWorkflowType) {
         this.workflowId = params.workflowId;
@@ -141,6 +143,7 @@ export class Runtime {
         this.variables = params.variables;
         this.eventDispatcher = params.events ? new WorkflowEventDispatcher(params.events) : undefined;
         this.signal = params.signal;
+        this.executors = params.executors;
     }
 
     public async execute(): Promise<{
@@ -212,7 +215,7 @@ export class Runtime {
 
             releaseNodeSlot = await execution.acquireNodeSlot(this.signal);
             this.eventDispatcher?.dispatch({ type: "node.started", nodeId });
-            const runner = new NodeRunner();
+            const runner = new NodeRunner(this.executors);
             const { result, signal } = await runner.run(node, resolvedConfig, this.signal);
             releaseNodeSlot();
             releaseNodeSlot = undefined;
