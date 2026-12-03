@@ -5,6 +5,14 @@ import { sql } from "drizzle-orm";
 import {workflowRuntimeBroadcast} from "../realtime/workflowBroadcast.js";
 import {RuntimeActionType} from "@neuron/shared";
 
+function executionWorkflowOwnerMatches(userId: string) {
+    return sql`exists (
+        select 1 from ${workflows}
+        where ${workflows.id} = ${executions.workflowId}
+          and ${workflows.userId} = ${userId}
+    )`;
+}
+
 type CreateExecutionInput = {
     workflowId: string;
     workflowVersionId?: string;
@@ -71,16 +79,15 @@ export async function getExecutionsByUser(userId: string) {
     return await db.query.executions.findMany({
         where: and(
             eq(executions.userId, userId),
-            sql`exists (
-                select 1 from ${workflows}
-                where ${workflows.id} = ${executions.workflowId}
-                  and ${workflows.userId} = ${userId}
-            )`,
+            executionWorkflowOwnerMatches(userId),
         ),
         with: {
             workflow: true,
             logs: {
-                where: eq(executionLogs.userId, userId),
+                where: and(
+                    eq(executionLogs.userId, userId),
+                    sql`${executionLogs.workflowId} = ${executions.workflowId}`,
+                ),
             },
         },
         orderBy: (exec: { startedAt: any; }, {desc}: any) => [desc(exec.startedAt)],
@@ -92,7 +99,8 @@ export async function getExecutionsByWorkflow(userId: string, workflowId: string
     return await db.query.executions.findMany({
         where: and(
             eq(executions.userId, userId),
-            eq(executions.workflowId, workflowId)
+            eq(executions.workflowId, workflowId),
+            executionWorkflowOwnerMatches(userId),
         ),
         limit,
         orderBy: (exec: { startedAt: any; }, {desc}: any) => [desc(exec.startedAt)],
@@ -105,11 +113,7 @@ export async function getExecutionById(userId: string, executionId: string) {
         where: and(
             eq(executions.id, executionId),
             eq(executions.userId, userId),
-            sql`exists (
-                select 1 from ${workflows}
-                where ${workflows.id} = ${executions.workflowId}
-                  and ${workflows.userId} = ${userId}
-            )`,
+            executionWorkflowOwnerMatches(userId),
         ),
         with: {
             workflow: true,
@@ -135,6 +139,13 @@ export async function updateExecutionStatus(params: {
         ? workflowRuntimeBroadcast(workflowId)
         : undefined;
 
+    const ownershipConditions = [
+        eq(executions.id, params.executionId),
+        eq(executions.userId, params.userId),
+        executionWorkflowOwnerMatches(params.userId),
+    ];
+    if (workflowId) ownershipConditions.push(eq(executions.workflowId, workflowId));
+
     const [updated] = await db
         .update(executions)
         .set({
@@ -142,12 +153,7 @@ export async function updateExecutionStatus(params: {
             finishedAt: params.finishedAt,
             result: params.result,
         })
-        .where(
-            and(
-                eq(executions.id, params.executionId),
-                eq(executions.userId, params.userId)
-            )
-        )
+        .where(and(...ownershipConditions))
         .returning();
 
     if (!updated) {
@@ -175,7 +181,8 @@ export async function deleteExecution(userId: string, executionId: string) {
         .where(
             and(
                 eq(executions.id, executionId),
-                eq(executions.userId, userId)
+                eq(executions.userId, userId),
+                executionWorkflowOwnerMatches(userId),
             )
         )
         .returning();
@@ -190,7 +197,8 @@ export async function deleteExecutionsByWorkflow(userId: string, workflowId: str
         .where(
             and(
                 eq(executions.userId, userId),
-                eq(executions.workflowId, workflowId)
+                eq(executions.workflowId, workflowId),
+                executionWorkflowOwnerMatches(userId),
             )
         );
 }
@@ -205,7 +213,10 @@ export async function getExecutionMetrics(userId: string) {
             running: sql<number>`count(*) filter (where status = 'running')`,
         })
         .from(executions)
-        .where(eq(executions.userId, userId));
+        .where(and(
+            eq(executions.userId, userId),
+            executionWorkflowOwnerMatches(userId),
+        ));
 
     return metrics;
 }
@@ -213,7 +224,10 @@ export async function getExecutionMetrics(userId: string) {
 
 export async function getRecentExecutions(userId: string, limit = 20) {
     return await db.query.executions.findMany({
-        where: eq(executions.userId, userId),
+        where: and(
+            eq(executions.userId, userId),
+            executionWorkflowOwnerMatches(userId),
+        ),
         orderBy: (exec: { startedAt: any; }, {desc}: any) => [desc(exec.startedAt)],
         limit,
     });
