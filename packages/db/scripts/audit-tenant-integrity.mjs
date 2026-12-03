@@ -9,8 +9,11 @@
  * It reports counts and a bounded sample of offending identifiers. A non-zero
  * exit code means findings exist; it does not attempt to repair them.
  */
-import "dotenv/config";
+import dotenv from "dotenv";
+import { fileURLToPath } from "node:url";
 import postgres from "postgres";
+
+dotenv.config({ path: fileURLToPath(new URL("../../../.env", import.meta.url)) });
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
