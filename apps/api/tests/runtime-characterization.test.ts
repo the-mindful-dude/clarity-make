@@ -23,7 +23,7 @@ describe("Runtime with injected ports", () => {
     });
 
     it("rejects duplicate and prototype-sensitive node IDs before execution", async () => {
-        const makeRuntime = (id: string, duplicate = false) => new Runtime({ executors: fakes.executors as any, executors: fakes.executors as any,
+        const makeRuntime = (id: string, duplicate = false) => new Runtime({ executors: fakes.executors as any,
             workflowId: "wf-invalid-graph",
             userId: "u-1",
             executionId: "ex-invalid-graph",
