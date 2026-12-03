@@ -829,13 +829,23 @@ tasks:
     reviewer: security
     dependencies: [T-107, T-111]
     acceptance: ["explicit CORS allowlist", "fail-fast/degraded mode", "payload validation tests", "wire strings unchanged"]
-    verification: ["pnpm test", "config inspection"]
-    status: not_started
+    verification: ["pnpm test", "pnpm check-types", "pnpm lint", "pnpm build", "security review"]
+    status: in_progress
     lease: null
-    evidence: []
-    reports: []
-    open_risks: ["remote Supabase RLS policies unknown"]
-    commit: null
+    evidence:
+      - "CORS uses exact-match CORS_ALLOWED_ORIGINS allowlist and fails closed when missing/empty"
+      - "JSON body size is bounded; only entity.too.large is mapped to a structured 413"
+      - "Authenticated execution limiter is separate from public execution quotas"
+      - "Global HTTP error handler uses ErrorRequestHandler and logs bounded name/status/message only"
+      - "Unhandled promise rejections and uncaught exceptions now flush stderr and exit non-zero"
+      - "Realtime sink validates strict domain and wire unions before opening a Supabase channel"
+      - "Realtime node IDs are bounded to 256 characters; malformed and extra-field events are dropped"
+      - "Literal channel/event/type wire strings remain covered by realtime-wire-contract.test.ts"
+      - "Focused tests cover CORS, body limits, process handlers, and realtime payload validation"
+      - "Full CI and security reviewer sign-off pending"
+    reports: [".agents/reports/T-134.md"]
+    open_risks: ["Security reviewer sign-off pending", "Remote Supabase RLS policies and deployed CORS configuration remain unverified"]
+    commit: a4d8543ec504b8290ef2463485c8f9eb37993660
 
   - id: T-135
     objective: "Full verification, sign-offs, ledger/report/handoff update."
