@@ -976,12 +976,15 @@ tasks:
     dependencies: [T-144, T-148, T-150, T-151]
     acceptance: ["NodeConfigPanel and NodeTemplatePanel derive selection through selectSelectedNodeView", "GlobalVariableSheet reads and writes globalVariables through graphStore", "no direct selectedNode object reads remain in B3 panels", "selector regression tests, pnpm test, and pnpm check-types pass"]
     verification: ["pnpm test -- batch3", "pnpm check-types", "git diff --check"]
-    status: not_started
+    status: in_progress
     lease: { owner: coder, paths: ["apps/web/components/workflow/editor/Panel/GlobalVariableSheet.tsx", "apps/web/components/workflow/editor/Panel/NodeConfigPanel.tsx", "apps/web/components/workflow/editor/Panel/templates/NodeTemplatePanel.tsx", "apps/web/stores/workflow/__tests__/selectors.test.ts"], task: T-154 }
-    evidence: []
+    evidence:
+      - "GlobalVariableSheet now reads and updates globalVariables through graphStore; its debounced update is cancelled on unmount"
+      - "NodeConfigPanel and NodeTemplatePanel derive selection through selectSelectedNodeView and no longer read selectedNode from the compatibility context"
+      - "Existing selector tests cover the selected-node view shape and unknown/unset selections"
     reports: []
     open_risks: []
-    commit: null
+    commit: 4122e4596ecf3f79185c86f54f4e5a32a3c2d76f
 
   - id: T-155
     objective: "Migrate B4 command‑backed actions consumers to the stateless workflow command API per D3."
@@ -991,12 +994,15 @@ tasks:
     dependencies: [T-144, T-148, T-150, T-151]
     acceptance: ["all two B4 consumer files import from workflowCommandApi.ts", "no direct dispatch or useContext(WorkflowEditorContext)", "pnpm test exit 0", "pnpm check-types exit 0"]
     verification: ["pnpm test -- batch4", "pnpm check-types", "git diff --check"]
-    status: not_started
-    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/DeploymentPanel.tsx", "apps/web/components/workflow/editor/menu/EditorTopMenu.tsx"], task: T-155 }
-    evidence: []
+    status: in_progress
+    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/Panel/deployment/DeploymentPanel.tsx", "apps/web/components/workflow/editor/menu/EditorTopMenu.tsx"], task: T-155 }
+    evidence:
+      - "DeploymentPanel now reads graph/deployment/session state from Zustand and invokes deploy/delete through workflowCommandApi"
+      - "EditorTopMenu now reads workflow/run/dialog state from Zustand and invokes runWorkflow through workflowCommandApi"
+      - "Both B4 consumers no longer import useWorkflowEditor"
     reports: []
     open_risks: []
-    commit: null
+    commit: a3b886d8d05023f304e7a855ed9c237d6db362d0
 
   - id: T-156
     objective: "Migrate B5 canvas/node/selection core, implement D4 (single ReactFlowProvider, remove addNodes/addEdges) and D5 (graph-navigator panel) per ADR, UI‑UX sign‑off."
