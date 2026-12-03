@@ -1984,3 +1984,24 @@ tasks:
     reports: [".agents/reports/T-323.md"]
     open_risks: ["UI/UX designer sign-off remains outstanding"]
     commit: 95e25e91266f2b4ef3d697cb034dbeb2b6f515ea
+
+  - id: T-324
+    objective: "Remove inert and misleading authentication UI controls; align visible sign-in options with implemented OAuth behavior."
+    owner: coder
+    reviewer: reviewer
+    signoff: [ui-ux-designer]
+    dependencies: [T-203, T-133]
+    acceptance: ["only implemented providers are actionable", "no dead # links", "no unsupported security claims", "loading state is reset after auth action", "copy names actual product and workflow use"]
+    verification: ["theme-contract.test.tsx", "pnpm test", "pnpm check-types", "pnpm lint", "pnpm build", "UI/UX review"]
+    status: in_progress
+    lease: null
+    evidence:
+      - "Removed Google sign-in button because the server action only implements GitHub OAuth"
+      - "Removed dead registration, Terms, and Privacy Policy anchors without configured destinations"
+      - "Replaced unsupported AES-256 connection claim with accurate GitHub OAuth redirect copy"
+      - "Sign-in handler now invokes the implemented GitHub action and resets loading in finally"
+      - "Regression test asserts provider accuracy and absence of inert links/security claims"
+      - "CI validation pending"
+    reports: [".agents/reports/T-324.md"]
+    open_risks: ["UI/UX designer sign-off remains outstanding", "Google OAuth, registration, and legal-document pages are not implemented"]
+    commit: 775a9393e22dc4c9a0aa0444163ac43ee2a8605c
