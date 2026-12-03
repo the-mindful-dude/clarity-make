@@ -70,6 +70,14 @@ describe('workflow editor module boundaries', () => {
     expect(source('apps/web/stores/workflow/bootstrap/index.ts')).not.toContain('WorkflowSessionContext');
   });
 
+  it('uses one animation package and one React Flow package', () => {
+    const manifest = JSON.parse(source('apps/web/package.json'));
+    expect(manifest.dependencies).not.toHaveProperty('framer-motion');
+    expect(manifest.dependencies).not.toHaveProperty('@xyflow/react');
+    expect(manifest.dependencies).toHaveProperty('motion');
+    expect(manifest.dependencies).toHaveProperty('reactflow');
+  });
+
   it('keeps template insertion selection cleanup in the node library', () => {
     const panel = source('apps/web/components/workflow/editor/Panel/templates/NodeTemplatePanel.tsx');
     expect(panel).toContain('if (inserted) {');
