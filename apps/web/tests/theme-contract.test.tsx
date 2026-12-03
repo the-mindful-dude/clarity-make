@@ -62,6 +62,33 @@ describe("semantic theme contract", () => {
         expect(chart).toContain("<caption>Daily workflow execution counts</caption>");
     });
 
+    it("configures Motion to respect the operating system reduced-motion setting", () => {
+        const providers = read("apps/web/app/Provider.tsx");
+        expect(providers).toContain('<MotionConfig reducedMotion="user">');
+    });
+
+    it("keeps primary dashboard and workflow surfaces on semantic tokens", () => {
+        const dashboard = read("apps/web/components/dashboard/Dashboard.tsx");
+        const metrics = read("apps/web/components/dashboard/MetricGrid.tsx");
+        const card = read("apps/web/components/workflow/WorkflowCard.tsx");
+        const auth = read("apps/web/components/auth/AuthForm.tsx");
+
+        for (const source of [dashboard, metrics, card, auth]) {
+            expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\\b/);
+            expect(source).not.toMatch(/rgba?\\(/);
+            expect(source).not.toMatch(/(bg|text|border)-(neutral|slate|white|black|emerald|red|indigo|zinc|green|yellow)-/);
+        }
+
+        expect(metrics).not.toContain("+12%");
+        expect(metrics).not.toContain("+0.2%");
+        expect(metrics).not.toContain("-4%");
+        expect(metrics).toContain("text-success");
+        expect(metrics).toContain("text-destructive");
+        expect(card).toContain('<button');
+        expect(card).toContain('aria-label={`Open workflow');
+        expect(auth).toContain("Clarity Make");
+    });
+
     it("uses unique scrollbar data attributes rather than duplicate DOM ids", () => {
         const layout = read("apps/web/app/layout.tsx");
         const sidebar = read("apps/web/components/ui/sidebar.tsx");
