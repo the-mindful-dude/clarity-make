@@ -19,7 +19,7 @@ const read = (file: string) => readFileSync(file, "utf8");
 
 describe("runtime package boundary", () => {
     it("imports nothing from @neuron/db", () => {
-        const offenders = files.filter(file => /from\s+["']@neuron\/nodes(?:\/server)?["']/.test(read(file)));
+        const offenders = files.filter(file => /from\s+["']@neuron\/db["']/.test(read(file)));
         expect(offenders).toEqual([]);
     });
 
@@ -30,7 +30,7 @@ describe("runtime package boundary", () => {
     });
 
     it("does not import or depend on the concrete node package", () => {
-        const offenders = files.filter(file => /from\\s+["']@neuron\\/nodes(?:\\/server)?["']/.test(read(file)));
+        const offenders = files.filter(file => /from\s+["']@neuron\/nodes(?:\/server)?["']/.test(read(file)));
         expect(offenders).toEqual([]);
 
         const manifest = JSON.parse(read(join(runtimeDir, "package.json")));
