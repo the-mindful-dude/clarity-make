@@ -30,7 +30,10 @@ import { Input } from "@/components/ui/input";
 import { Accordion } from "@/components/ui/accordion";
 
 // Your Custom Imports
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+import { useStore } from 'zustand';
+import { graphStore } from '@/stores/workflow/graphStore';
+import { sessionStore } from '@/stores/workflow/sessionStore';
+import { deployWorkflow, deleteDeployment } from '@/stores/workflow/commands/workflowCommandApi';
 import { AppButton } from "@/components/CustomButton";
 import type { DeployedWorkflowV1 as DeployedWorkflow } from "@neuron/shared/client";
 import { DeploymentHistoryItem } from "@/components/workflow/editor/Panel/deployment/DeploymentHistoryItem";
@@ -47,7 +50,10 @@ export function DeploymentPanel({
     onOpenChange: (open: boolean) => void;
     workflowName: string;
 }) {
-    const { editorState, deployWorkflow, deleteDeployment, isDeploying } = useWorkflowEditor();
+    const workflowId = useStore(graphStore, (state) => state.workflowId);
+    const graph = useStore(graphStore, (state) => state.graph);
+    const deployments = useStore(graphStore, (state) => state.deployment);
+    const isDeploying = useStore(sessionStore, (state) => state.isDeploying);
     const [isPrivate, setIsPrivate] = useState(true);
     const [secretKey, setSecretKey] = useState<string | null>(null);
     const [showKey, setShowKey] = useState(false);
@@ -58,7 +64,7 @@ export function DeploymentPanel({
         setShowKey(true);
     };
 
-    const deploymentsArray = Object.values(editorState.deployment || {}) ?? [];
+    const deploymentsArray = Object.values(deployments || {});
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -173,7 +179,7 @@ export function DeploymentPanel({
                                             </div>
                                             <div className="space-y-3 h-full">
                                                 <SummaryItem label="Workflow" value={workflowName || "Untitled"} />
-                                                <SummaryItem label="Nodes" value={Object.keys(editorState.graph.nodes)?.length || 0} />
+                                                <SummaryItem label="Nodes" value={Object.keys(graph.nodes).length} />
                                                 <SummaryItem label="Mode" value={isPrivate ? "Private" : "Public"} />
                                             </div>
                                             <AppButton
@@ -181,7 +187,7 @@ export function DeploymentPanel({
                                                 label="Deploy Production"
                                                 loading={isDeploying}
                                                 disabled={isDeploying || (isPrivate && !secretKey)}
-                                                onClick={() => deployWorkflow({ secretKey, private: isPrivate })}
+                                                onClick={() => void deployWorkflow(workflowId, { secretKey: secretKey ?? '', private: isPrivate })}
                                                 className="w-full h-12 mt-4 bg-white text-black font-black uppercase tracking-[0.2em] text-[10px] rounded-xl hover:scale-[1.02] transition-transform"
                                             />
                                         </div>
@@ -207,7 +213,7 @@ export function DeploymentPanel({
                                                 <DeploymentHistoryItem
                                                     key={deployment.id}
                                                     deployment={deployment}
-                                                    onDelete={deleteDeployment}
+                                                    onDelete={() => void deleteDeployment(workflowId)}
                                                 />
                                             ))}
                                         </Accordion>
