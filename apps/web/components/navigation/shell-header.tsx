@@ -22,14 +22,14 @@ export function ShellHeader() {
     const pathSegments = pathname.split('/').filter(Boolean);
 
     return (
-        <header className="sticky top-0 z-40 flex h-15 shrink-0 items-center gap-2 border-b border-neutral-800/50 bg-[#030303]/80 backdrop-blur-md px-4 transition-all">
+        <header className="sticky top-0 z-40 flex h-15 shrink-0 items-center gap-2 border-b border-border bg-background/80 backdrop-blur-md px-4 transition-all">
             <div className="flex w-full items-center justify-between">
                 <div className="flex items-center gap-3">
-                    <SidebarTrigger className="h-8 w-8 text-neutral-400 hover:bg-neutral-800 hover:text-white" />
+                    <SidebarTrigger className="h-8 w-8 text-muted-foreground hover:bg-accent hover:text-accent-foreground" />
 
                     <Separator
                         orientation="vertical"
-                        className="h-4 bg-neutral-800"
+                        className="h-4 bg-border"
                     />
 
                     <Breadcrumb>
@@ -43,20 +43,20 @@ export function ShellHeader() {
                                     <React.Fragment key={href}>
                                         <BreadcrumbItem>
                                             {isLast ? (
-                                                <BreadcrumbPage className="text-sm font-bold tracking-wider text-neutral-100">
+                                                <BreadcrumbPage className="text-sm font-bold tracking-wider text-foreground">
                                                     {label}
                                                 </BreadcrumbPage>
                                             ) : (
                                                 <BreadcrumbLink
                                                     href={href}
-                                                    className="text-sm font-medium tracking-wider text-neutral-500 transition-colors hover:text-neutral-300"
+                                                    className="text-sm font-medium tracking-wider text-muted-foreground transition-colors hover:text-foreground"
                                                 >
                                                     {label}
                                                 </BreadcrumbLink>
                                             )}
                                         </BreadcrumbItem>
                                         {!isLast && (
-                                            <BreadcrumbSeparator className="text-neutral-700">
+                                            <BreadcrumbSeparator className="text-muted-foreground">
                                                 <span className="text-[10px]">/</span>
                                             </BreadcrumbSeparator>
                                         )}
@@ -70,10 +70,7 @@ export function ShellHeader() {
                 {/* Right side utility - keep it minimal */}
                 <div className="flex items-center gap-4">
                     <ModeToggle />
-                    {/*<div className="hidden h-1.5 w-1.5 rounded-full bg-emerald-500/50 md:block" />*/}
-          {/*          <span className="hidden text-[9px] font-bold tracking-[0.2em] text-neutral-600 uppercase md:block">*/}
-          {/*  Verified Environment*/}
-          {/*</span>*/}
+
                 </div>
             </div>
         </header>
