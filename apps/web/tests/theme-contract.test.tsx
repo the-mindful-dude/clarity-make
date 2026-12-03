@@ -151,6 +151,29 @@ describe("semantic theme contract", () => {
         expect(userMenu).not.toContain("split('0', 8)");
     });
 
+    it("uses semantic colors and accessible controls in landing scene surfaces", () => {
+        const indicator = read("apps/web/components/landing/ViewIndicator.tsx");
+        const headline = read("apps/web/components/landing/identity/identity-headline.tsx");
+        const elasticity = read("apps/web/components/landing/system-elasticity/system-elasticity-view.tsx");
+
+        for (const source of [indicator, headline, elasticity]) {
+            expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\\b/);
+            expect(source).not.toMatch(/rgba?\\(/);
+            expect(source).not.toMatch(/(bg|text|border)-(neutral|slate|white|black|emerald|red|indigo|zinc|green|yellow)-/);
+            expect(source).not.toMatch(/text-\\[(9|10|11)px\\]/);
+        }
+
+        expect(indicator).toContain("aria-pressed={isActive}");
+        expect(indicator).toContain("min-h-11 min-w-11");
+        expect(headline).toContain('href="/auth"');
+        expect(headline).toContain("Documentation coming soon");
+        expect(headline).not.toContain('href="#"');
+        expect(headline).not.toContain("disabled={true}");
+        expect(elasticity).toContain("do not represent live infrastructure telemetry");
+        expect(elasticity).toContain('role="meter"');
+        expect(elasticity).toContain("Run reconciliation demo");
+    });
+
     it("keeps landing navigation actionable and keyboard accessible", () => {
         const landingNav = read("apps/web/components/landing/NavigationOverlay.tsx");
         const shellHeader = read("apps/web/components/navigation/shell-header.tsx");
