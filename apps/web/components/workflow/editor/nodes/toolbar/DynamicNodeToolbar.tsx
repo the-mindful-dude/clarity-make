@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { NodeToolbar, Position } from 'reactflow';
-import { Trash2, Copy, Play, Settings, MoreHorizontal } from 'lucide-react';
+import { Copy, Settings, MoreHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Tooltip,
@@ -12,7 +12,6 @@ import {
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { useStore } from 'zustand';
-import { graphStore } from '@/stores/workflow/graphStore';
 import { runtimeStore } from '@/stores/workflow/runtimeStore';
 import { NodePreview, type OutputPreviewConfig } from '@/components/workflow/editor/nodes/NodePreview';
 import type { NodeExecutionStatus } from '@neuron/shared';
@@ -38,10 +37,6 @@ export function DynamicNodeToolbar({
   const output = useStore(runtimeStore, (state) =>
     state.nodeOutputs?.[nodeId] || state.nodeErrors?.[nodeId]
   );
-  const deleteNode = useStore(graphStore, (state) => state.deleteNode);
-
-  const handleDelete = () => deleteNode(nodeId);
-
   const handleDuplicate = () => {
     // workflowEditorDispatch({
     //     type: WorkflowEditorActionType.DUPLICATE_NODE,
