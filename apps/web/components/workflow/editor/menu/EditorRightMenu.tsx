@@ -1,5 +1,6 @@
 import { Activity, Database, History, Variable } from 'lucide-react';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+import { useStore } from 'zustand';
+import { uiStore } from '@/stores/workflow/uiStore';
 import { PanelWrapper } from '@/components/workflow/editor/Panel/PanelWrapper';
 import { TooltipButton } from '@/components/workflow/ToolTipButton';
 import { useValidation } from '@/hooks/useValidation';
@@ -7,15 +8,13 @@ import { useMemo } from 'react';
 import type { EditorUIAction } from '@/constants/editor-panel';
 
 export function EditorRightMenu() {
-  const {
-    editorUIDispatch,
-  } = useWorkflowEditor();
+  const openPanel = useStore(uiStore, (state) => state.openPanel);
 
   const { isValid, errors } = useValidation();
   const errorCount = useMemo(() => Object.keys(errors).length, [errors]);
 
   const handleOpenPanel = (panelId: 'variables' | 'execution-history' | 'workflow-inspector') => {
-    editorUIDispatch({ type: 'OPEN_PANEL', panelId });
+    openPanel(panelId);
   };
 
   return (
