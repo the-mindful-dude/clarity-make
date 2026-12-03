@@ -35,7 +35,7 @@ export default function Dashboard() {
     const snapshot = getMetricSnapshot(metrics);
     const inFlight = Math.max(snapshot.total - snapshot.success - snapshot.failed, 0);
     const percentage = (count: number) => snapshot.total > 0
-        ? Math.round((count / snapshot.total) * 100)
+        ? Math.min(100, Math.max(0, Math.round((count / snapshot.total) * 100)))
         : 0;
     const runningRecent = executions.filter((execution) => execution.status === 'running').length;
 
