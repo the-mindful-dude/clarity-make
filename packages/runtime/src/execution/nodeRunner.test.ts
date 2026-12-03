@@ -1,8 +1,8 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
-
-const executors: Record<string, (ctx: any) => Promise<any>> = {};
-
+import type {NodeExecutorRegistry} from "@neuron/shared";
 import {NodeRunner} from "./nodeRunner";
+
+const executors: NodeExecutorRegistry = {};
 
 function node(config: Record<string, any>) {
     return {
@@ -35,8 +35,8 @@ describe("NodeRunner cancellation and timeout", () => {
     });
 
     it("does not classify an executor-thrown timeout message as a deadline expiry", async () => {
-        fakes.executors["Trigger.Manual"] = async () => { throw new Error("Execution timeout"); };
-        const result = await new NodeRunner().run(
+        executors["Trigger.Manual"] = async () => { throw new Error("Execution timeout"); };
+        const result = await new NodeRunner(executors).run(
             node({executionConfig: {timeout: {enabled: false}}}),
             {}
         );
@@ -49,13 +49,13 @@ describe("NodeRunner cancellation and timeout", () => {
         let observedSignal: AbortSignal | undefined;
         let markStarted!: () => void;
         const started = new Promise<void>(resolve => { markStarted = resolve; });
-        fakes.executors["Trigger.Manual"] = async ({signal}: any) => new Promise((_, reject) => {
+        executors["Trigger.Manual"] = async ({signal}: any) => new Promise((_, reject) => {
             observedSignal = signal;
             markStarted();
             signal.addEventListener("abort", () => reject(signal.reason), {once: true});
         });
 
-        const execution = new NodeRunner().run(
+        const execution = new NodeRunner(executors).run(
             node({executionConfig: {timeout: {enabled: false}}}),
             {},
             parent.signal
@@ -75,9 +75,9 @@ describe("NodeRunner cancellation and timeout", () => {
             markStarted();
             throw new Error("transient failure");
         });
-        fakes.executors["Trigger.Manual"] = executor;
+        executors["Trigger.Manual"] = executor;
 
-        const execution = new NodeRunner().run(
+        const execution = new NodeRunner(executors).run(
             node({executionConfig: {
                 timeout: {enabled: false},
                 retry: {enabled: true, maxAttempts: 3, delayMs: 1_000, strategy: "fixed"}
