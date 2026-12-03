@@ -10,6 +10,7 @@ import { runWorkflow } from '@/stores/workflow/commands/workflowCommandApi';
 import { PanelWrapper } from '@/components/workflow/editor/Panel/PanelWrapper';
 import { useValidation } from '@/hooks/useValidation';
 import { cn } from '@/lib/utils';
+import { ModeToggle } from '@/components/ModeToggle';
 
 export function EditorTopMenu() {
   const { isValid } = useValidation();
@@ -56,6 +57,7 @@ export function EditorTopMenu() {
             <Rocket size={12} />
             {isValid ? 'Deploy' : 'Fix Errors to Deploy'}
           </Button>
+          <ModeToggle />
         </div>
       </div>
     </PanelWrapper>
