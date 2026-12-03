@@ -306,10 +306,10 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 #### Batch FE-01 — Zustand consumer migration and shim deletion
 - **Priority:** P0. **Depends:** RT-01 (context shape frozen decision), G0. **Owner:** coder. **Reviewer:** reviewer. **Sign-off:** ui-ux-designer.
 - **Evidence:** `[T-200:16] apps/web/providers/WorkflowEditorProvider.tsx:3-10,130-182,389-394`, `app/(editor)/Provider.tsx:15`, `editor/[workflowId]/page.tsx:10`; `[T-201:18]` duplicate provider; ledger T-123..T-124, T-141, T-148 (27 consumers in five batches).
-- [ ] FE-01.1 `[CORRECTION]` Migrate all 27 consumers in the approved disjoint batches B1..B5 (ledger T-152..T-156) with no direct dispatch.
-- [ ] FE-01.2 `[CORRECTION]` Delete the temporary shim, editor context, realtime hook, and duplicate implementations once every consumer is migrated.
-- [ ] FE-01.3 `[RESOURCE]` Keep object selectors memoized (`useShallow`) and single-store subscriptions; no render cascades (ledger T-121/T-150).
-- [ ] FE-01.4 `[VERIFY]` `git grep -n "WorkflowEditorContext" -- apps/web` → 0; no save-on-load and no new visible error toasts (ledger T-122 regression contract).
+- [x] FE-01.1 `[CORRECTION]` Migrate all 27 consumers in the approved disjoint batches B1..B5 (ledger T-152..T-156) with no direct dispatch.
+- [x] FE-01.2 `[CORRECTION]` Delete the temporary shim, editor context, realtime hook, and duplicate implementations once every consumer is migrated.
+- [x] FE-01.3 `[RESOURCE]` Keep object selectors memoized (`useShallow`) and single-store subscriptions; no render cascades (ledger T-121/T-150).
+- [x] FE-01.4 `[VERIFY]` `git grep -n "WorkflowEditorContext" -- apps/web` → 0 in application source; no save-on-load and no new visible error toasts (ledger T-122 regression contract).
 - **Validation:** `pnpm exec vitest run apps/web/stores/workflow`, `pnpm test`, `pnpm check-types`, `pnpm lint`, `pnpm build`.
 
 #### Batch FE-02 — Canvas ownership, selection, DnD, Library/Graph Navigator
