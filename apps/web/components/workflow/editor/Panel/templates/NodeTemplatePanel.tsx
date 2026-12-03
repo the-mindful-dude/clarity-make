@@ -6,9 +6,9 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { NodeTemplateCard } from './NodeTemplateCard';
 import { SINGLETON_NODE_TYPES } from '@/constants';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
 import { useStore } from 'zustand';
-import type { Node } from 'reactflow';
+import { nodeCatalog } from '@neuron/nodes/client';
+import { insertTemplateNode } from '@/stores/workflow/commands/graphCommands';
 import { graphStore } from '@/stores/workflow/graphStore';
 import { uiStore } from '@/stores/workflow/uiStore';
 import { selectSelectedNodeView } from '@/stores/workflow/selectors';
@@ -19,13 +19,16 @@ const CATEGORIES = ['All', 'Trigger', 'Network', 'AI', 'Logic', 'Utility', 'Inte
 export default function NodeTemplatePanel() {
     const [search, setSearch] = useState('');
     const [activeCategory, setActiveCategory] = useState('All');
-    const { nodeCatalog, handleSelectTemplate } = useWorkflowEditor();
     const graph = useStore(graphStore, (state) => state.graph);
+    const addNode = useStore(graphStore, (state) => state.addNode);
+    const addEdge = useStore(graphStore, (state) => state.addEdge);
     const selectedNodeId = useStore(uiStore, (state) => state.selectedNodeId);
     const selectedNode = useMemo(
         () => selectSelectedNodeView(graph, selectedNodeId),
         [graph, selectedNodeId]
     );
+    const selectedHandle = useStore(uiStore, (state) => state.selectedHandle);
+    const selectNode = useStore(uiStore, (state) => state.selectNode);
 
     const activeNodeTypes = useMemo(() =>
             Object.values(graph.nodes)?.map((n) => n?.type),
@@ -83,7 +86,18 @@ export default function NodeTemplatePanel() {
                             <NodeTemplateCard
                                 key={node?.template?.key}
                                 node={node}
-                                onSelect={() => handleSelectTemplate(node, selectedNode as Node | undefined)}
+                                onSelect={() => {
+                                  const inserted = insertTemplateNode(
+                                      { addNode, addEdge },
+                                      node,
+                                      selectedNode
+                                          ? { id: selectedNode.id, position: selectedNode.position }
+                                          : undefined,
+                                      () => crypto.randomUUID(),
+                                      selectedHandle
+                                  );
+                                  if (inserted) selectNode(null);
+                              }}
                             />
                         ))}
                     </div>
