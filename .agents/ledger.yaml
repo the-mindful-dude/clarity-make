@@ -1824,6 +1824,8 @@ tasks:
       - "packages/db/scripts/README.md"
       - "packages/db/package.json"
       - "packages/db/src/repository/execution.repository.ts"
+      - "packages/db/src/repository/execution.logs.repository.ts"
+      - "apps/api/src/engine/services/executionLogger.ts"
       - ".agents/reports/T-321-tenant-integrity-audit.md"
       - "TODO.md"
     acceptance:
@@ -1842,6 +1844,7 @@ tasks:
       - "Added read-only audit for workspace owner references, workflow/workspace, execution/workflow, execution/version, log tuple, deployment/workflow, and duplicate variable-key findings."
       - "Added package command and usage documentation."
       - "Execution repository ownership predicates now validate the linked workflow for scoped reads and mutations."
+      - "Execution-log updates now require userId and workflowId, validate the execution/workflow/owner tuple, and persist authorization before realtime broadcast."
       - "No database credentials or disposable PostgreSQL instance were available; audit and live DB integration remain unverified."
     reports: [".agents/reports/T-321-tenant-integrity-audit.md"]
     open_risks:
