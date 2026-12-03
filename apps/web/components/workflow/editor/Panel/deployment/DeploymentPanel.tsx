@@ -40,6 +40,7 @@ import { DeploymentHistoryItem } from "@/components/workflow/editor/Panel/deploy
 import { generateSecureKey } from "@neuron/shared";
 import { cn } from "@/lib/utils";
 import {Button} from "@/components/ui/button";
+import { toast } from "sonner";
 
 export function DeploymentPanel({
                                     isOpen,
@@ -57,6 +58,16 @@ export function DeploymentPanel({
     const [isPrivate, setIsPrivate] = useState(true);
     const [secretKey, setSecretKey] = useState<string | null>(null);
     const [showKey, setShowKey] = useState(false);
+
+    const handleDeploy = async () => {
+        const ok = await deployWorkflow(workflowId, { secretKey: secretKey ?? '', private: isPrivate });
+        if (ok) toast.success('Workflow deployed.');
+    };
+
+    const handleDeleteDeployment = async (_deploymentId: string) => {
+        const ok = await deleteDeployment(workflowId);
+        if (ok) toast.success('Deployment terminated.');
+    };
 
     const generateKey = () => {
         const key = generateSecureKey();
@@ -187,7 +198,7 @@ export function DeploymentPanel({
                                                 label="Deploy Production"
                                                 loading={isDeploying}
                                                 disabled={isDeploying || (isPrivate && !secretKey)}
-                                                onClick={() => void deployWorkflow(workflowId, { secretKey: secretKey ?? '', private: isPrivate })}
+                                                onClick={() => void handleDeploy()}
                                                 className="w-full h-12 mt-4 bg-white text-black font-black uppercase tracking-[0.2em] text-[10px] rounded-xl hover:scale-[1.02] transition-transform"
                                             />
                                         </div>
@@ -213,7 +224,7 @@ export function DeploymentPanel({
                                                 <DeploymentHistoryItem
                                                     key={deployment.id}
                                                     deployment={deployment}
-                                                    onDelete={() => void deleteDeployment(workflowId)}
+                                                    onDelete={handleDeleteDeployment}
                                                 />
                                             ))}
                                         </Accordion>
