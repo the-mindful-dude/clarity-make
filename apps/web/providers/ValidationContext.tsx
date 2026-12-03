@@ -3,7 +3,8 @@
 import { createContext, useCallback, useMemo } from 'react';
 import { NodeMetaType, ValidationError } from '@neuron/shared';
 import { nodeRegistry } from '@/registry/nodeRegistry';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+import { useStore } from 'zustand';
+import { graphStore } from '@/stores/workflow/graphStore';
 import { debounce } from 'lodash';
 
 export interface WorkflowNodeError extends NodeMetaType {
@@ -27,11 +28,7 @@ export const ValidationProvider = ({
 }: {
   children: React.ReactNode;
 }) => {
-  const {
-    editorState: {
-      graph: { nodes: graphNodes },
-    },
-  } = useWorkflowEditor();
+  const graphNodes = useStore(graphStore, (state) => state.graph.nodes);
 
   // Memoize the array conversion of nodes
   const nodes = useMemo(() => Object.values(graphNodes), [graphNodes]);
