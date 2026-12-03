@@ -782,3 +782,5 @@ Execution repository list, update, delete, metrics, and recent-execution paths n
 **Outstanding:** run the audit against a disposable/representative PostgreSQL database; review findings; design non-destructive remediation; then add composite constraints and repository tests. CI verification is pending.
 
 An additional execution-log update bypass was closed: updates now require the authenticated user and workflow IDs, verify the linked execution/workflow/owner tuple, and complete persistence authorization before realtime events are broadcast.
+
+Global-variable replacement is now serialized per workflow with a PostgreSQL transaction-scoped advisory lock. Duplicate keys in a replacement payload are rejected before any delete occurs. Focused tests cover lock-before-delete ordering, duplicate rejection, and empty replacement. A database unique constraint remains deferred until the audit confirms legacy duplicate state.
