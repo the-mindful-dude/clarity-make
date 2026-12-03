@@ -7,16 +7,41 @@ import { ExecutionFeed } from '@/components/dashboard/ExecutionFeed';
 import { MetricGrid } from '@/components/dashboard/MetricGrid';
 import { LogTimeline } from '@/components/workflow/editor/executions/LogsTimeline';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Activity, Cpu, Globe, Info } from 'lucide-react';
+import { Activity, Cpu, Info } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import DashboardSkeleton from "@/components/dashboard/DashboardLoadingSkeleton";
+import DashboardSkeleton from '@/components/dashboard/DashboardLoadingSkeleton';
+
+interface DashboardMetricSnapshot {
+    total: number;
+    success: number;
+    failed: number;
+}
+
+function getMetricSnapshot(metrics: unknown): DashboardMetricSnapshot {
+    if (typeof metrics !== 'object' || metrics === null) {
+        return { total: 0, success: 0, failed: 0 };
+    }
+
+    const values = metrics as Record<string, unknown>;
+    return {
+        total: typeof values.total === 'number' && Number.isFinite(values.total) ? values.total : 0,
+        success: typeof values.success === 'number' && Number.isFinite(values.success) ? values.success : 0,
+        failed: typeof values.failed === 'number' && Number.isFinite(values.failed) ? values.failed : 0,
+    };
+}
 
 export default function Dashboard() {
-    const { metrics, executions, loading, getExecutionLogs, isLogsLoading, logs, currentExecId } = useDashboard();
+    const { metrics, executions, loading, getExecutionLogs, logs, currentExecId } = useDashboard();
+    const snapshot = getMetricSnapshot(metrics);
+    const inFlight = Math.max(snapshot.total - snapshot.success - snapshot.failed, 0);
+    const percentage = (count: number) => snapshot.total > 0
+        ? Math.round((count / snapshot.total) * 100)
+        : 0;
+    const runningRecent = executions.filter((execution) => execution.status === 'running').length;
 
     const containerVars = {
         initial: { opacity: 0, y: 10 },
-        animate: { opacity: 1, y: 0, transition: { staggerChildren: 0.1 } }
+        animate: { opacity: 1, y: 0, transition: { staggerChildren: 0.1 } },
     };
 
     if (loading) {
@@ -28,83 +53,88 @@ export default function Dashboard() {
             variants={containerVars}
             initial="initial"
             animate="animate"
-            className="min-h-screen bg-background p-4 lg:p-8 font-sans text-foreground"
+            className="min-h-screen bg-background p-4 font-sans text-foreground lg:p-8"
         >
-            {/* 1. Global Status Bar */}
-            <header className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border pb-6">
+            <header className="mb-8 flex flex-col justify-between gap-4 border-b border-border pb-6 md:flex-row md:items-center">
                 <div>
                     <h1 className="text-xl font-medium tracking-tight">System Overview</h1>
-                    <p className="text-sm text-muted-foreground">Global engine performance and distribution telemetry.</p>
+                    <p className="text-sm text-muted-foreground">
+                        Overview of your workflow execution activity.
+                    </p>
                 </div>
 
                 <div className="flex items-center gap-3">
-                    <div className="flex -space-x-2">
-                        {[1, 2, 3].map((i) => (
-                            <div key={i} className="h-6 w-6 rounded-full border-2 border-border bg-muted" />
-                        ))}
-                    </div>
-                    <span className="text-xs font-medium text-muted-foreground">3 Operators Active</span>
-                    <div className="h-4 w-[1px] bg-white/10 mx-2" />
-                    <div className="flex items-center gap-2 rounded-full bg-success/10 px-3 py-1 border border-success/20">
-                        <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" />
-                        <span className="text-xs font-bold text-success uppercase tracking-wider">Engine Nominal</span>
+                    <span className="text-xs font-medium text-muted-foreground">
+                        {executions.length} recent executions
+                    </span>
+                    <div className="mx-2 h-4 w-px bg-border" aria-hidden="true" />
+                    <div className="flex items-center gap-2 rounded-full border border-success/20 bg-success/10 px-3 py-1">
+                        <Activity className="size-3 text-success" aria-hidden="true" />
+                        <span className="text-xs font-semibold text-success">Auto-refresh · 30s</span>
                     </div>
                 </div>
             </header>
 
-            {/* 2. Intelligence Layer: Metric Ribbon */}
             <MetricGrid metrics={metrics} />
 
-            {/* 3. Primary Workspace */}
             <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
-
-                {/* Main Analytics Block */}
-                <div className="lg:col-span-8 space-y-6">
-                    <section className="rounded-3xl border border-border bg-card p-1 overflow-hidden">
+                <div className="space-y-6 lg:col-span-8">
+                    <section className="overflow-hidden rounded-3xl border border-border bg-card p-1">
                         <DashboardChart data={executions || []} />
                     </section>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {/* System Distribution Card */}
-                        <div className="rounded-2xl border border-border bg-card p-6">
-                            <div className="flex items-center justify-between mb-4">
-                                <span className="text-xs font-bold text-muted-foreground uppercase tracking-[0.2em]">Node Distribution</span>
-                                <Globe size={14} className="text-muted-foreground" />
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <section className="rounded-2xl border border-border bg-card p-6">
+                            <div className="mb-4 flex items-center justify-between">
+                                <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                                    Execution outcomes
+                                </h2>
+                                <Activity className="size-4 text-muted-foreground" aria-hidden="true" />
                             </div>
-                            <div className="space-y-3">
-                                <DistributionBar label="North America" value={65} color="bg-primary" />
-                                <DistributionBar label="Europe" value={22} color="bg-muted-foreground" />
-                                <DistributionBar label="Asia Pacific" value={13} color="bg-muted" />
+                            <div className="space-y-4">
+                                <DistributionBar label="Successful" value={percentage(snapshot.success)} color="bg-success" />
+                                <DistributionBar label="Failed" value={percentage(snapshot.failed)} color="bg-destructive" />
+                                <DistributionBar label="Pending / in flight" value={percentage(inFlight)} color="bg-muted-foreground" />
                             </div>
-                        </div>
+                            <p className="mt-4 text-xs text-muted-foreground">
+                                Percentages are calculated from the execution metrics returned by the API.
+                            </p>
+                        </section>
 
-                        {/* Resources Popover Info */}
-                        <div className="rounded-2xl border border-border bg-card p-6 relative overflow-hidden group">
+                        <section className="group relative overflow-hidden rounded-2xl border border-border bg-card p-6">
                             <div className="flex items-center justify-between">
-                                <Cpu size={20} className="text-primary" />
+                                <Cpu className="size-5 text-primary" aria-hidden="true" />
                                 <Popover>
-                                    <PopoverTrigger><Info size={14} className="text-muted-foreground hover:text-foreground transition-colors" /></PopoverTrigger>
-                                    <PopoverContent className="bg-popover border-border text-xs text-muted-foreground w-64">
-                                        Resource allocation is scaled dynamically based on concurrent workflow demands.
+                                    <PopoverTrigger aria-label="About running executions">
+                                        <Info className="size-4 text-muted-foreground transition-colors hover:text-foreground" />
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-64 border-border bg-popover text-xs text-popover-foreground">
+                                        This count reflects running executions in the latest records returned by the dashboard API. It is not a measure of infrastructure CPU utilization.
                                     </PopoverContent>
                                 </Popover>
                             </div>
                             <div className="mt-4">
-                                <span className="text-3xl font-light">2.4<span className="text-sm text-muted-foreground ml-1">vCPU</span></span>
-                                <p className="text-xs text-muted-foreground mt-1 uppercase tracking-widest">Average Instance Load</p>
+                                <p className="text-3xl font-light tabular-nums">{runningRecent}</p>
+                                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                                    Running in recent feed
+                                </p>
+                                <p className="mt-2 text-xs text-muted-foreground">
+                                    Based on {executions.length} recent execution records.
+                                </p>
                             </div>
-                        </div>
+                        </section>
                     </div>
                 </div>
 
-                {/* Right Rail: Activity Stream */}
-                <aside className="lg:col-span-4 space-y-4">
+                <aside className="space-y-4 lg:col-span-4">
                     <div className="flex items-center justify-between px-2">
-                        <h2 className="text-xs font-bold tracking-[0.2em] text-muted-foreground uppercase">Live Operations</h2>
-                        <Activity size={12} className="text-primary animate-pulse" />
+                        <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                            Recent executions
+                        </h2>
+                        <Activity className="size-4 text-primary" aria-hidden="true" />
                     </div>
 
-                    <div className="rounded-3xl border border-border bg-card h-[700px] overflow-hidden flex flex-col">
+                    <div className="flex h-[700px] flex-col overflow-hidden rounded-3xl border border-border bg-card">
                         <ExecutionFeed
                             executions={executions}
                             onClick={getExecutionLogs}
@@ -134,14 +164,21 @@ export default function Dashboard() {
     );
 }
 
-function DistributionBar({ label, value, color }: { label: string, value: number, color: string }) {
+function DistributionBar({ label, value, color }: { label: string; value: number; color: string }) {
     return (
-        <div className="space-y-1">
+        <div className="space-y-2">
             <div className="flex justify-between text-xs font-medium">
                 <span className="text-muted-foreground">{label}</span>
-                <span className="text-foreground">{value}%</span>
+                <span className="tabular-nums text-foreground">{value}%</span>
             </div>
-            <div className="h-1 w-full bg-muted rounded-full overflow-hidden">
+            <div
+                className="h-2 w-full overflow-hidden rounded-full bg-muted"
+                role="progressbar"
+                aria-label={`${label} share`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={value}
+            >
                 <motion.div
                     initial={{ width: 0 }}
                     animate={{ width: `${value}%` }}
