@@ -685,13 +685,22 @@ tasks:
     reviewer: reviewer
     dependencies: [T-124]
     acceptance: ["zero raw-color violations in scope", "design checklist passes"]
-    verification: ["targeted grep", "visual check"]
-    status: not_started
+    verification: ["theme contract tests", "raw-color scan", "pnpm build", "pnpm lint", "visual/contrast review"]
+    status: in_progress
     lease: null
-    evidence: []
-    reports: []
-    open_risks: []
-    commit: null
+    evidence:
+      - "Removed forced dark class from root layout; next-themes system default now controls the semantic :root/.dark token sets"
+      - "Mounted ModeToggle in dashboard ShellHeader, landing NavigationOverlay (desktop/mobile), and workflow EditorTopMenu"
+      - "Removed raw hex/rgb colors from globals.css and migrated glass, editor, tooltip, scrollbar and gradient surfaces to semantic OKLCH-backed tokens"
+      - "Removed duplicate @apply declarations and duplicate .text-silver-gradient class"
+      - "Moved @tailwindcss/typography plugin and indeterminate-progress animation into Tailwind v4 CSS directives; deleted obsolete tailwind.config.ts"
+      - "Added theme-contract.test.tsx covering theme provider, toggle placement, semantic CSS, plugin and legacy-config removal"
+      - "ShellHeader and EditorTopMenu now use semantic color utilities"
+      - "Remaining design-system raw color utilities across the wider 27-file inventory and UI/UX sign-off are still open"
+      - "CI validation pending for theme changes"
+    reports: [".agents/reports/T-133.md"]
+    open_risks: ["Full 27-file color utility migration and visual contrast acceptance require UI/UX reviewer sign-off"]
+    commit: 43090e829a3ccb88a0a14f427e75b3bfda93d51c
 
   - id: T-136
     objective: "Fix backend build by externalizing isolated-vm native addon."
