@@ -10,7 +10,8 @@
     "test": "vitest run",
     "start:api": "dotenv -e .env -- pnpm --filter backend start",
     "start:web": "dotenv -e .env -- pnpm --filter frontend start",
-    "start": "dotenv -e .env -- turbo run start"
+    "start": "dotenv -e .env -- turbo run start",
+    "check-boundaries": "bash scripts/check-module-boundaries.sh"
   },
   "devDependencies": {
     "dotenv-cli": "^11.0.0",
