@@ -54,7 +54,7 @@ for legacy_path in \
   fi
 done
 
-if grep -q "'@neuron/nodes'" packages/runtime/package.json; then
+if grep -q '"@neuron/nodes"' packages/runtime/package.json; then
   echo "@neuron/runtime must not declare @neuron/nodes as a dependency." >&2
   exit 1
 fi
@@ -64,12 +64,12 @@ fail_on_match "legacy workflow editor context must not return" \
   apps/web/app apps/web/components apps/web/hooks apps/web/providers apps/web/stores
 
 fail_on_match "web must use motion/react rather than framer-motion" \
-  "from ['\\\"]framer-motion['\\\"]" apps/web
+  "from ['"]framer-motion['"]" apps/web
 
 fail_on_match "web must use one React Flow package" \
-  "from ['\\\"]@xyflow/react['\\\"]" apps/web
+  "from ['"]@xyflow/react['"]" apps/web
 
-if grep -Eq "'(framer-motion|@xyflow/react)'[[:space:]]*:" apps/web/package.json; then
+if grep -Eq '"(framer-motion|@xyflow/react)"[[:space:]]*:' apps/web/package.json; then
   echo "Remove duplicate framer-motion/@xyflow/react dependencies from apps/web." >&2
   exit 1
 fi
