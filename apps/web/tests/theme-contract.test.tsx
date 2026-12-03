@@ -74,8 +74,8 @@ describe("semantic theme contract", () => {
         const auth = read("apps/web/components/auth/AuthForm.tsx");
 
         for (const source of [dashboard, metrics, card, auth]) {
-            expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\\b/);
-            expect(source).not.toMatch(/rgba?\\(/);
+            expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+            expect(source).not.toMatch(/rgba?\(/);
             expect(source).not.toMatch(/(bg|text|border)-(neutral|slate|white|black|emerald|red|indigo|zinc|green|yellow)-/);
         }
 
