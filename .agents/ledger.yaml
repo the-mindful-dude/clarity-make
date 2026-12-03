@@ -665,7 +665,7 @@ tasks:
     dependencies: [T-101]
     acceptance: ["one library per family", "scripts resolve to emitted files"]
     verification: ["pnpm check-boundaries", "pnpm build", "pnpm test", "manifest inspection"]
-    status: in_progress
+    status: done
     lease: null
     evidence:
       - "Scanned all 276 web TS/TSX/JSX files: reactflow is the only React Flow import family; @xyflow/react had no source imports"
@@ -674,10 +674,10 @@ tasks:
       - "Updated start:api and start:web to use Turbo start tasks, which depend on app builds and transitive workspace dependency builds"
       - "Added workspace start-script contract tests for emitted API, Next, and @neuron/nodes entrypoints"
       - "Added CI gates preventing reintroduction of duplicate motion/flow imports and dependencies"
-      - "CI validation pending"
+      - "CI run 47110822738 passed dependency installation, boundary check, workspace build, type-check, lint, and tests for commit 3747445"
     reports: [".agents/reports/T-132.md"]
-    open_risks: ["The final build must confirm motion/react API compatibility across all migrated components"]
-    commit: 0cbbfa4ccd43b8e3946ce21742598d7b6c625bc2
+    open_risks: []
+    commit: 3747445a038fb1c0817bf811d3b1a918dcf8301f
 
   - id: T-133
     objective: "Apply semantic OKLCH design tokens."
