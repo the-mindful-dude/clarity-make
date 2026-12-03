@@ -10,7 +10,7 @@ import {NewDeployedWorkflow} from "@neuron/db";
 import {encryptSecret} from "@neuron/shared/server";
 import {logger} from "@neuron/shared";
 import {deployPayloadSchema} from "../schemas/deployment";
-import {executeWorkflow} from "../composition/executeWorkflow.js";
+import {executeWorkflow} from "@/composition/executeWorkflow";
 import {DeployedExecutionService} from "../application/index.js";
 
 
