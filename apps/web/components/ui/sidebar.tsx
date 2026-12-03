@@ -169,7 +169,7 @@ function Sidebar({
     return (
       <div
         data-slot="sidebar"
-        id={'hide-scrollbar'}
+        data-scrollbar="hidden"
         className={cn(
           'bg-sidebar/50 text-sidebar-foreground flex h-full w-(--sidebar-width) flex-col',
           className
@@ -184,7 +184,7 @@ function Sidebar({
   if (isMobile) {
     return (
       <Sheet
-        id={'hide-scrollbar'}
+        data-scrollbar="hidden"
         open={openMobile}
         onOpenChange={setOpenMobile}
         {...props}
@@ -379,7 +379,7 @@ function SidebarContent({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="sidebar-content"
       data-sidebar="content"
-      id={'hide-scrollbar'}
+      data-scrollbar="hidden"
       className={cn(
         'flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-hidden',
         className
@@ -451,7 +451,7 @@ function SidebarGroupContent({
   return (
     <div
       data-slot="sidebar-group-content"
-      id={'hide-scrollbar'}
+      data-scrollbar="hidden"
       data-sidebar="group-content"
       className={cn('w-full text-sm', className)}
       {...props}
