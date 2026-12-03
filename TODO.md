@@ -645,6 +645,7 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - [ ] FT-05.1 `[FEATURE]` Add deployment version history with visible version identifiers and rollback action backed by approved semantics.
 - [ ] FT-05.2 `[FEATURE]` Add trace/log inspection surfaces backed by real execution data with accessible tables (DS-05.3).
 - [ ] FT-05.3 `[VERIFY]` No mock data in production views (FE-07.1).
+- **Progress:** Removed placeholder dashboard operator/region/CPU telemetry and mock sidebar teams/projects; dashboard summaries now use API metrics and recent execution records (T-322/T-323). A full production-view mock-data scan is still required.
 - **Validation:** focused web suites, `pnpm test`, `pnpm check-types`, `pnpm lint`.
 
 #### Batch FT-06 — Additional first-class feature opportunities (D-14)
