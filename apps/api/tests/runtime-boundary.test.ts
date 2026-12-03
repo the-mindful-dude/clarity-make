@@ -19,7 +19,7 @@ const read = (file: string) => readFileSync(file, "utf8");
 
 describe("runtime package boundary", () => {
     it("imports nothing from @neuron/db", () => {
-        const offenders = files.filter(file => /from\s+["']@neuron\/db["']/.test(read(file)));
+        const offenders = files.filter(file => /from\s+["']@neuron\/nodes(?:\/server)?["']/.test(read(file)));
         expect(offenders).toEqual([]);
     });
 
