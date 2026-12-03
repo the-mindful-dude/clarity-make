@@ -4,7 +4,10 @@ const MAX_NODES = 500;
 const MAX_EDGES = 2_000;
 
 const nodeSchema = z.looseObject({
-    id: z.string().min(1),
+    id: z.string().min(1).refine(
+        (id) => !["__proto__", "constructor", "prototype"].includes(id),
+        {message: "Node ID is reserved"},
+    ),
     type: z.string().min(1),
     config: z.record(z.string(), z.unknown()).optional(),
 });
