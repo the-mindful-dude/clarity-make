@@ -120,7 +120,6 @@ export function Editor() {
                 target: connection.target,
                 sourceHandle: connection.sourceHandle ?? undefined,
                 targetHandle: connection.targetHandle ?? undefined,
-                type: 'default',
             };
             setGraphEdges((edges) => addEdge(newEdge as Edge, edges));
             debouncedAddEdge(newEdge);
