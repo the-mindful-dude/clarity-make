@@ -4,15 +4,27 @@ const mocks = vi.hoisted(() => ({
     transaction: vi.fn(),
     selectedRows: [] as Array<Array<{ id: string }>>,
     insertedRows: [{ id: "log-1" }],
+    updatedRows: [{ id: "log-1" }],
+    updateWhere: vi.fn(),
 }));
 
 vi.mock("../client.js", () => ({
     db: {
         transaction: (callback: (tx: unknown) => unknown) => mocks.transaction(callback),
+        update: () => ({
+            set: () => ({
+                where: (condition: unknown) => {
+                    mocks.updateWhere(condition);
+                    return {
+                        returning: async () => mocks.updatedRows,
+                    };
+                },
+            }),
+        }),
     },
 }));
 
-import { createExecutionLog } from "./execution.logs.repository.js";
+import { createExecutionLog, updateExecutionLog } from "./execution.logs.repository.js";
 
 function createTransaction() {
     const tx = {
@@ -52,6 +64,8 @@ describe("createExecutionLog tenant ownership", () => {
         vi.clearAllMocks();
         mocks.selectedRows = [];
         mocks.insertedRows = [{ id: "log-1" }];
+        mocks.updatedRows = [{ id: "log-1" }];
+        mocks.updateWhere.mockReset();
         const tx = createTransaction();
         mocks.transaction.mockImplementation((callback) => callback(tx));
     });
@@ -69,5 +83,35 @@ describe("createExecutionLog tenant ownership", () => {
         await expect(createExecutionLog(validLog)).rejects.toThrow(
             "Execution not found or unauthorized",
         );
+    });
+});
+
+
+describe("updateExecutionLog tenant ownership", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mocks.updatedRows = [{ id: "log-1" }];
+    });
+
+    it("requires user and workflow context when updating a log", async () => {
+        await expect(updateExecutionLog(
+            "log-1",
+            { status: "success" },
+            "user-1",
+            "workflow-1",
+        )).resolves.toEqual({ id: "log-1" });
+
+        expect(mocks.updateWhere).toHaveBeenCalledOnce();
+    });
+
+    it("returns no row when the scoped log tuple does not match", async () => {
+        mocks.updatedRows = [];
+
+        await expect(updateExecutionLog(
+            "log-1",
+            { status: "success" },
+            "user-1",
+            "workflow-1",
+        )).resolves.toBeUndefined();
     });
 });
