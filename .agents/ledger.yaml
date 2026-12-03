@@ -1939,7 +1939,7 @@ tasks:
     lease: null
     evidence:
       - "Replaced hard-coded teams, projects, Playground/Models/Documentation placeholders, and fixed active state with actual Clarity Make routes"
-      - "Removed unused apps/web/components/sidebar/Sidebar.tsx demo scaffold"
+      - "Removed unused components/sidebar/Sidebar.tsx, navigation/nav-main.tsx, navigation/nav-projects.tsx, and navigation/team-switcher.tsx demo components after verifying no other source references"
       - "Nested route matching avoids simultaneously activating parent and child settings links"
       - "Workspace list uses real links; View all workspaces navigates to /dashboard/workflows; action menu appears on keyboard focus"
       - "WorkflowCard main action is a labeled button with visible focus ring; secondary actions are focus reachable"
@@ -1948,4 +1948,4 @@ tasks:
       - "CI validation pending"
     reports: [".agents/reports/T-322.md"]
     open_risks: ["UI/UX designer sign-off remains outstanding"]
-    commit: c09bddc0a3dc35529e9f0ad06ee083bb48c9e86e
+    commit: 72e7ec5e1c9548c87066f92945e527cdaa277fc4
