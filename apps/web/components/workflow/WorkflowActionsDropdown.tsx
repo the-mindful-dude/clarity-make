@@ -48,7 +48,7 @@ export const WorkflowActionsDropdown = ({
                 {/* --- Move to Workspace Submenu --- */}
                 <DropdownMenuSub>
                     <DropdownMenuSubTrigger className="flex min-h-11 gap-2 text-xs focus:bg-accent focus:text-accent-foreground">
-                        <FolderInput className="h-3.5 w-3.5 text-neutral-400" />
+                        <FolderInput className="size-4 text-muted-foreground" />
                         <span>Move to Workspace</span>
                     </DropdownMenuSubTrigger>
                     <DropdownMenuSubContent className="min-w-[180px] border-border bg-popover text-popover-foreground">
@@ -62,7 +62,7 @@ export const WorkflowActionsDropdown = ({
                         {Object.values(workspaces).map((ws) => (
                             <DropdownMenuItem
                                 key={ws.id}
-                                className="text-[12px] focus:bg-neutral-800"
+                                className="min-h-11 text-xs focus:bg-accent focus:text-accent-foreground"
                                 onClick={() => assignWorkflow(workflow.id, ws.id, workflow)}
                             >
                                 {ws.name}
