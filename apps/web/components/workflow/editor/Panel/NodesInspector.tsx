@@ -1,10 +1,13 @@
 'use client';
 
 import React from 'react';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
-import { cn, getNodeColor, toReactFlowNode } from '@/lib/utils';
+import { useStore } from 'zustand';
+import { graphStore } from '@/stores/workflow/graphStore';
+import { runtimeStore } from '@/stores/workflow/runtimeStore';
+import { uiStore } from '@/stores/workflow/uiStore';
+import { cn, getNodeColor } from '@/lib/utils';
 import { Cpu, Zap, Bug, ChevronRight, Layers } from 'lucide-react';
-import { WorkflowNode } from '@neuron/shared';
+import type { WorkflowNode } from '@neuron/shared';
 import { useReactFlow } from 'reactflow';
 
 const ICON_MAP: Record<string, React.ReactNode> = {
@@ -14,32 +17,17 @@ const ICON_MAP: Record<string, React.ReactNode> = {
 };
 
 export default function GraphNavigator() {
-    const { setNodes } = useReactFlow();
-    const {
-        editorState,
-        setSelectedNode,
-        editorUIDispatch,
-        fitNode,
-    } = useWorkflowEditor();
-
-    const nodes = editorState.graph.nodes;
+    const { setNodes, fitView } = useReactFlow();
+    const nodes = useStore(graphStore, (state) => state.graph.nodes);
+    const nodeStatus = useStore(runtimeStore, (state) => state.nodeStatus);
+    const selectNode = useStore(uiStore, (state) => state.selectNode);
+    const setActivePanel = useStore(uiStore, (state) => state.setActivePanel);
 
     const handleNodeClick = (node: WorkflowNode) => {
-        const rfNode = toReactFlowNode(node);
-
-        // Select the node in React Flow
-        setNodes((nds) =>
-            nds.map((nd) => ({ ...nd, selected: nd.id === rfNode.id }))
-        );
-
-        // Center the view on the node
-        fitNode(node);
-
-        // Set as selected in our global state
-        setSelectedNode(rfNode);
-
-        // Automatically open the config panel on the right when clicking a layer
-        editorUIDispatch({ type: 'OPEN_PANEL', panelId: 'node-config' });
+        setNodes((nds) => nds.map((nd) => ({ ...nd, selected: nd.id === node.id })));
+        fitView({ nodes: [{ id: node.id }], duration: 800, padding: 0.05, maxZoom: 1.1 });
+        selectNode(node.id);
+        setActivePanel('node-config', 'right');
     };
 
     return (
@@ -63,7 +51,7 @@ export default function GraphNavigator() {
                     <div className="grid gap-1">
                         {Object.entries(nodes).map(([id, node]) => {
                             const color = getNodeColor(node.type);
-                            const status = editorState.runtime?.nodeStatus?.[node.id] ?? 'idle';
+                            const status = nodeStatus[node.id] ?? 'idle';
 
                             return (
                                 <button
