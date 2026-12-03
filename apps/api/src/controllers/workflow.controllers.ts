@@ -10,7 +10,7 @@ import {
 import {getGlobalVariables, saveGlobalVariables} from "@neuron/db";
 import {createExecution, getExecutionsByWorkflow, updateExecutionStatus} from "@neuron/db";
 import {AuthRequest} from "./execution.controller";
-import {executeWorkflow} from "@/engine/execution";
+import {executeWorkflow} from "../composition/executeWorkflow.js";
 import {InternalExecutionService} from "../application/index.js";
 
 // POST /api/workflows
@@ -347,7 +347,7 @@ export const executeWorkflowController = async (req: AuthRequest, res: Response)
     // Same orchestration entry as deployed execution; the projector below owns
     // the 202 response while completion is projected by the service.
     const service = new InternalExecutionService({
-        executeWorkflow: (command) => executeWorkflow(command, command.request),
+        executeWorkflow,
         createExecution,
         updateExecutionStatus
     });
