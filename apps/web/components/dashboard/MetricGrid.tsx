@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { ArrowUpRight, ArrowDownRight, Activity, CheckCircle2, AlertCircle } from 'lucide-react';
 
 interface MetricData {
