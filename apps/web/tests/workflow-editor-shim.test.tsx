@@ -153,9 +153,9 @@ describe('temporary workflow editor shim', () => {
     );
 
     expect(page).not.toContain('ReactFlowProvider');
-    expect(routeProvider.match(/<ReactFlowProvider\\b/g)).toHaveLength(1);
+    expect(routeProvider.match(/<ReactFlowProvider\b/g)).toHaveLength(1);
     expect(editorProvider).toContain('insertTemplateNode');
-    expect(editorProvider).not.toMatch(/\\baddNodes\\b|\\baddEdges\\b/);
+    expect(editorProvider).not.toMatch(/\baddNodes\b|\baddEdges\b/);
     expect(editorProvider).not.toMatch(
       /setIsSheetOpen|setOpenConfigSheet|setSheetOpen|setIsGlobalVariableSheetOpen|setIsEditorPanelOpen|setIsExecutionsSheetOpen|setIsWorkflowInspectorOpen/
     );
