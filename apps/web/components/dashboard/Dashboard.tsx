@@ -1,6 +1,6 @@
 'use client';
 
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { useDashboard } from '@/hooks/dashboard/useDashboard';
 import { DashboardChart } from '@/components/dashboard/DashboardChart';
 import { ExecutionFeed } from '@/components/dashboard/ExecutionFeed';
