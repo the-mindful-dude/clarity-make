@@ -1926,3 +1926,26 @@ tasks:
       - "Composite FK constraints and global-variable uniqueness must wait for audit results and a remediation plan."
       - "Live database audit and integration tests remain outstanding."
     commit: 917e3f09821151482ce6e2fabadeed08d88b5009
+
+  - id: T-322
+    objective: "Remove dashboard sidebar demo navigation and improve keyboard accessibility for primary navigation, workspace actions, workflow cards, and inputs."
+    owner: coder
+    reviewer: reviewer
+    signoff: [ui-ux-designer]
+    dependencies: [T-203, T-124]
+    acceptance: ["no mock teams/projects or placeholder sidebar links", "one sidebar implementation", "nested route active state is deterministic", "keyboard focus reaches primary and secondary actions", "inputs have visible focus treatment and minimum 44px target"]
+    verification: ["theme-contract.test.tsx", "pnpm check-boundaries", "pnpm test", "pnpm lint", "pnpm check-types", "pnpm build", "UI/UX review"]
+    status: in_progress
+    lease: null
+    evidence:
+      - "Replaced hard-coded teams, projects, Playground/Models/Documentation placeholders, and fixed active state with actual Clarity Make routes"
+      - "Removed unused apps/web/components/sidebar/Sidebar.tsx demo scaffold"
+      - "Nested route matching avoids simultaneously activating parent and child settings links"
+      - "Workspace list uses real links; View all workspaces navigates to /dashboard/workflows; action menu appears on keyboard focus"
+      - "WorkflowCard main action is a labeled button with visible focus ring; secondary actions are focus reachable"
+      - "Shared Input uses a visible focus ring and min-h-11 touch target"
+      - "Regression coverage added to apps/web/tests/theme-contract.test.tsx"
+      - "CI validation pending"
+    reports: [".agents/reports/T-322.md"]
+    open_risks: ["UI/UX designer sign-off remains outstanding"]
+    commit: c09bddc0a3dc35529e9f0ad06ee083bb48c9e86e
