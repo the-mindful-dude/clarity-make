@@ -1,8 +1,8 @@
 'use client';
 
 import { motion, AnimatePresence } from 'framer-motion';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
-import { getPanelById } from '@/constants/panel-registry';
+import { useStore } from 'zustand';
+import { uiStore } from '@/stores/workflow/uiStore';
 import type { PanelPosition } from '@/constants/editor-panel';
 import { cn } from '@/lib/utils';
 import { PanelContainer } from "./panels/PanelContainer";
@@ -16,11 +16,9 @@ const LEFT_SIDEBAR_WIDTH = 280;
 const RIGHT_SIDEBAR_WIDTH = 360;
 
 export function EditorSidebar({ position, className }: SidebarProps) {
-    const { editorUIState } = useWorkflowEditor();
-
-    const activePanelId = position === 'left'
-        ? editorUIState.activeLeftPanel
-        : editorUIState.activeRightPanel;
+    const activeLeftPanel = useStore(uiStore, (state) => state.activeLeftPanel);
+    const activeRightPanel = useStore(uiStore, (state) => state.activeRightPanel);
+    const activePanelId = position === 'left' ? activeLeftPanel : activeRightPanel;
 
     const isOpen = !!activePanelId;
     const width = position === 'left' ? LEFT_SIDEBAR_WIDTH : RIGHT_SIDEBAR_WIDTH;
