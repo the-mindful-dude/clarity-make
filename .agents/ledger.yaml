@@ -700,13 +700,13 @@ tasks:
       - "DashboardChart now uses semantic colors, a 480px responsive minimum, a 12px legend, and a screen-reader-only data table"
       - "Updated create-next-app metadata and auth screen branding to Clarity Make"
       - "Added regression coverage for theme tokens, reduced motion, semantic color surfaces, chart accessibility, and unique scrollbar attributes"
-      - "CI validation pending for expanded theme tranche"
+      - "CI run 47194620362 passed boundary check, workspace build, type-check, lint, and tests for commit 5c847f8"
     reports: [".agents/reports/T-133.md"]
     open_risks:
       - "T-203 inventory still records 27 raw-hex files and about 1,420 standard color utility usages; full migration remains incomplete"
       - "Both-theme contrast checks and visual design review remain outstanding"
       - "UI/UX designer sign-off remains outstanding"
-    commit: 2e11fdf2b715a19bcff5f13476412fcd1a6ccb46
+    commit: 5c847f84100b49f8f5c289da63c5355cfeb9c537
 
   - id: T-136
     objective: "Fix backend build by externalizing isolated-vm native addon."
