@@ -137,6 +137,7 @@ describe("Runtime failure recovery paths", () => {
         };
 
         const seen: any[] = [];
+        const sink = {emit: vi.fn(async (event: any) => void seen.push(event))};
         const runtime = new Runtime({
             workflowId: "wf-fallback-invalid",
             userId: "u-1",
@@ -158,10 +159,11 @@ describe("Runtime failure recovery paths", () => {
                 edges: []
             },
             variables: {getForWorkflow: async () => ({})},
-            events: {emit: vi.fn(async (event: any) => void seen.push(event))}
+            events: sink
         });
 
         await runtime.execute();
+        await vi.waitFor(() => expect(sink.emit).toHaveBeenCalledTimes(2));
 
         expect(seen.filter(event => event.type === "node.failed")).toEqual([
             {type: "node.failed", nodeId: "primary", error: "primary operation failed"}
