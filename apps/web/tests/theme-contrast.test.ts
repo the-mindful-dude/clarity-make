@@ -61,14 +61,17 @@ function relativeLuminance(rgb: [number, number, number]): number {
             : ((value + 0.055) / 1.055) ** 2.4
     );
 
-    const [red, green, blue] = rgb.map(linearize);
+    const red = linearize(rgb[0]);
+    const green = linearize(rgb[1]);
+    const blue = linearize(rgb[2]);
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
 function contrastRatio(foreground: Oklch, background: Oklch): number {
     const first = relativeLuminance(oklchToSrgb(foreground));
     const second = relativeLuminance(oklchToSrgb(background));
-    const [lighter, darker] = [first, second].sort((a, b) => b - a);
+    const lighter = Math.max(first, second);
+    const darker = Math.min(first, second);
     return (lighter + 0.05) / (darker + 0.05);
 }
 
