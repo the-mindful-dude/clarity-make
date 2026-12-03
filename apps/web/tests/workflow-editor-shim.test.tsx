@@ -138,6 +138,29 @@ describe('temporary workflow editor shim', () => {
     );
   });
 
+  it('keeps one ReactFlow provider and uses store-owned template insertion', () => {
+    const page = readFileSync(
+      resolve(process.cwd(), 'apps/web/app/(editor)/editor/[workflowId]/page.tsx'),
+      'utf8'
+    );
+    const routeProvider = readFileSync(
+      resolve(process.cwd(), 'apps/web/app/(editor)/Provider.tsx'),
+      'utf8'
+    );
+    const editorProvider = readFileSync(
+      resolve(process.cwd(), 'apps/web/providers/WorkflowEditorProvider.tsx'),
+      'utf8'
+    );
+
+    expect(page).not.toContain('ReactFlowProvider');
+    expect(routeProvider.match(/<ReactFlowProvider\\b/g)).toHaveLength(1);
+    expect(editorProvider).toContain('insertTemplateNode');
+    expect(editorProvider).not.toMatch(/\\baddNodes\\b|\\baddEdges\\b/);
+    expect(editorProvider).not.toMatch(
+      /setIsSheetOpen|setOpenConfigSheet|setSheetOpen|setIsGlobalVariableSheetOpen|setIsEditorPanelOpen|setIsExecutionsSheetOpen|setIsWorkflowInspectorOpen/
+    );
+  });
+
   it('exposes a working legacy deploy-dialog setter', () => {
     const value = renderShim();
     expect(value.isDeployWorkflowDialogOpen).toBe(false);
