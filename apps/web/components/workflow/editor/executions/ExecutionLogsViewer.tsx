@@ -3,7 +3,9 @@
 import { memo, useMemo } from 'react';
 import { Activity, ArrowLeft, Calendar, Timer, Hash, CheckCircle2, XCircle, Loader2 } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+import { useStore } from 'zustand';
+import { runtimeStore } from '@/stores/workflow/runtimeStore';
+import { sessionStore } from '@/stores/workflow/sessionStore';
 import { LogTimeline } from '@/components/workflow/editor/executions/LogsTimeline';
 import { ExecutionLoadingSkeleton } from '@/components/workflow/editor/executions/ExecutionLoadingSkeleton';
 import { cn } from '@/lib/utils';
@@ -17,13 +19,9 @@ function ExecutionLogs({
   executionId: string;
   onBack: () => void;
 }) {
-  const { workflowEditorDispatch, runtimeState, isLogsLoading } =
-    useWorkflowEditor();
-
-  const execution = useMemo(
-    () => runtimeState.executions[executionId],
-    [runtimeState.executions, workflowEditorDispatch]
-  );
+  const execution = useStore(runtimeStore, (state) => state.executions[executionId]);
+  const logs = useStore(runtimeStore, (state) => state.logs);
+  const isLogsLoading = useStore(sessionStore, (state) => state.isLogsLoading);
 
   const isSuccess = execution?.status === 'success';
   const StatusIcon =
@@ -103,7 +101,7 @@ function ExecutionLogs({
       <div className="flex-1 overflow-hidden">
         <ScrollArea className="h-full">
           <div className="pb-4">
-            <LogTimeline logs={runtimeState.logs as unknown as Record<string, DbExecutionLog>} />
+            <LogTimeline logs={logs as unknown as Record<string, DbExecutionLog>} />
           </div>
         </ScrollArea>
       </div>
