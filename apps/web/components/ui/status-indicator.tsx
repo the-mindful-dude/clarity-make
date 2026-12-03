@@ -13,14 +13,14 @@ interface StatusIndicatorProps {
 const getStateColors = (state: StatusIndicatorProps['state']) => {
   switch (state) {
     case 'active':
-      return { dot: 'bg-green-500', ping: 'bg-green-300' };
+      return { dot: 'bg-success', ping: 'bg-success/60' };
     case 'down':
-      return { dot: 'bg-red-500', ping: 'bg-red-300' };
+      return { dot: 'bg-destructive', ping: 'bg-destructive/60' };
     case 'fixing':
-      return { dot: 'bg-yellow-500', ping: 'bg-yellow-300' };
+      return { dot: 'bg-warning', ping: 'bg-warning/60' };
     case 'idle':
     default:
-      return { dot: 'bg-slate-700', ping: 'bg-slate-400' };
+      return { dot: 'bg-muted-foreground', ping: 'bg-muted-foreground/60' };
   }
 };
 
@@ -71,7 +71,7 @@ const StatusIndicator: React.FC<StatusIndicatorProps> = ({
       {label && (
         <p
           className={cn(
-            'text-sm text-slate-700 dark:text-slate-300',
+            'text-sm text-muted-foreground',
             labelClassName
           )}
         >
