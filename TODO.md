@@ -262,7 +262,7 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - **Evidence:** `[T-207:16] apps/api/src/engine/node.registry.ts:12-49`, `branching.ts:8`, commented `node.runtime.ts:1-65`, `resolveTemplate.ts:1-98`; `[T-207:17] nodeRunner.ts:1,11`, `packages/nodes/src/server/index.ts:15-29`, `client/index.ts:31-35`; `[T-202:40]` duplicate node.failed emits; ledger T-130/T-112 residuals.
 - [x] RT-04.1 `[DEFECT]` Inject the executor registry through the API composition root; runtime no longer imports the concrete node package.
 - [x] RT-04.2 `[CORRECTION]` Delete unused legacy API registry, transform/config resolver, node runtime, and branching duplicates after importer scan; keep the active application use-case as the sole orchestration implementation.
-- [ ] RT-04.3 `[VERIFY]` CI boundary/import scan and `pnpm build` prove no dangling importer.
+- [x] RT-04.3 `[VERIFY]` CI boundary/import scan and `pnpm build` prove no dangling importer; full boundary/build/type-check/lint/test pipeline passed in run 47107364734.
 - **Validation:** `git grep -n "node.registry\|resolveTemplate" -- apps packages`, `pnpm build`, `pnpm test`, `pnpm check-types`, `pnpm lint`.
 
 #### Batch RT-05 — Bounded async execution and compensating actions
