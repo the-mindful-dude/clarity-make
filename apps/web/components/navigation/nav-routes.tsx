@@ -42,7 +42,7 @@ export function NavRoutes({
               <SidebarMenuButton
                 onClick={() => router.push(item.href)}
                 className={cn(
-                  'transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar',
+                  'min-h-11 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar',
                   isActive && 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
                 )}
                 tooltip={item.name}
