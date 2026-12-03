@@ -39,18 +39,19 @@ export const WorkspaceActionsDropdown = ({
                 <Button
                     variant="ghost"
                     size="icon"
-                    className="h-7 w-7 rounded-md text-neutral-500 hover:text-white transition-colors"
+                    aria-label={`Actions for workspace ${workspaceName}`}
+                    className="h-11 w-11 rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                     onClick={(e) => e.stopPropagation()}
                 >
-                    <MoreVertical className="h-3.5 w-3.5 text-neutral-500 hover:text-white" />
+                    <MoreVertical className="size-4" />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48 border-white/5 bg-neutral-900 text-neutral-200">
+            <DropdownMenuContent align="end" className="w-48 border-border bg-popover text-popover-foreground">
                 <DropdownMenuItem
-                    className="flex gap-2 text-[12px] focus:bg-neutral-800 focus:text-white"
+                    className="flex min-h-11 gap-2 text-xs focus:bg-accent focus:text-accent-foreground"
                     onClick={() => router.push(`/dashboard/workflows/${workspaceId}`)}
                 >
-                    <ExternalLink className="h-3.5 w-3.5 text-neutral-400" />
+                    <ExternalLink className="size-4 text-muted-foreground" />
                     <span>Open Workspace</span>
                 </DropdownMenuItem>
 
@@ -61,17 +62,17 @@ export const WorkspaceActionsDropdown = ({
                         onEdit?.();
                     }}
                 >
-                    <Edit3 className="h-3.5 w-3.5 text-neutral-400" />
+                    <Edit3 className="size-4 text-muted-foreground" />
                     <span>Edit Details</span>
                 </DropdownMenuItem>
 
-                <DropdownMenuSeparator className="bg-white/5" />
+                <DropdownMenuSeparator className="bg-border" />
 
                 <DropdownMenuItem
-                    className="flex gap-2 text-[12px] text-red-400 focus:bg-red-400/10 focus:text-red-400"
+                    className="flex min-h-11 gap-2 text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
                     onClick={handleDelete}
                 >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="size-4" />
                     <span>Delete Workspace</span>
                 </DropdownMenuItem>
             </DropdownMenuContent>
