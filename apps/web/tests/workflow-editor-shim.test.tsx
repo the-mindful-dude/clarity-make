@@ -58,6 +58,7 @@ describe('workflow editor module boundaries', () => {
     for (const path of [
       'apps/web/providers/WorkflowEditorProvider.tsx',
       'apps/web/hooks/workflow/useWorkflowEditor.tsx',
+      'apps/web/hooks/workflow/useWorkflowRealtime.tsx',
       'apps/web/stores/workflow/shim/legacyContext.ts',
       'apps/web/stores/workflow/shim/index.ts',
       'apps/web/stores/workflow/bootstrap/WorkflowSessionContext.ts',
