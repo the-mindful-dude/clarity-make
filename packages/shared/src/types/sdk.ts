@@ -40,3 +40,5 @@ export interface NodeDefinition<TConfig = any> {
 
     schema: NodeConfigSchema;
 }
+/** Runtime executor implementations supplied by the application composition root. */
+export type NodeExecutorRegistry = Partial<Record<NodeType, NodeExecutor>>;
