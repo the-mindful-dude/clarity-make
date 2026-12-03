@@ -234,6 +234,7 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - **Evidence:** `[T-206:12] packages/runtime/src/utils/executionHelpers.ts:5-16` (`timeoutMs = 1`, never cleared), `executionPolicy.ts:13-14`, `nodeRunner.ts:41-49,62-70`; `[T-207:14] packages/runtime/src/execution/runtime.ts:21-34,90-91,140-145,166-170,218-226`; `[T-207:14] Date.now()` at `runtime.ts:151` vs `performance.now()` at `packages/shared/src/utils/telemetry.ts:19-20`; `[T-200:35] Logic.Delay → conditionNodeExecutor` at `packages/nodes/src/server/index.ts:29`.
 - [ ] RT-02.1 `[DEFECT]` Remove the 1 ms default; make policy absence explicit; clear timers and cancel underlying work on timeout (`T-206:23` observed rejection at 11.73/2.09/1.34 ms with `underlyingFinished=false`).
 - [ ] RT-02.2 `[DEFECT]` Emit `node.failed` exactly once per failure; preserve payloads and retry schedule.
+  - Implementation progress (2026-12-03): added per-execution failure-event deduplication so an error during fallback/error-route traversal cannot emit a second `node.failed` for the original node; added a runtime characterization regression test for an invalid fallback reference. CI/test execution remains pending for this change.
 - [ ] RT-02.3 `[CORRECTION]` Use one clock for duration telemetry; keep wire payload shape unchanged.
 - [ ] RT-02.4 `[CORRECTION]` Map `Logic.Delay` to the delay executor; add registry test.
 - [ ] RT-02.5 `[CORRECTION]` Remove misleading raw console logs from the runtime loop (`runtime.ts:213-215`).
