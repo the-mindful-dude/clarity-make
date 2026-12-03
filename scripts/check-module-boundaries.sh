@@ -15,6 +15,17 @@ fail_on_match() {
   fi
 }
 
+# Prove the matcher rejects a forbidden import before trusting it on the tree.
+fixture="$(mktemp)"
+trap 'rm -f "$fixture"' EXIT
+printf "import { db } from '@neuron/db';\\n" > "$fixture"
+if ( fail_on_match "negative-fixture self-test" "from ['\\\"]@neuron/db" "$fixture" ) >/dev/null 2>&1; then
+  echo "Boundary checker failed to reject a deliberately forbidden import." >&2
+  exit 1
+fi
+rm -f "$fixture"
+trap - EXIT
+
 fail_on_match "web must not depend on the database package" \
   "from ['\"]@neuron/db|import\\(['\"]@neuron/db" apps/web
 
