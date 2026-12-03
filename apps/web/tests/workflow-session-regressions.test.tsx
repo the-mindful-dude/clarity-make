@@ -302,7 +302,7 @@ describe('T-122 composition regressions', () => {
 });
 
 describe('D3 module command API', () => {
-  it('exports the single bound module command instance directly', async () => { 
+  it('exports the single bound module command instance directly', () => {
     expect(loadGraph).toBe(workflowCommands.loadGraph);
     expect(saveGraph).toBe(workflowCommands.saveGraph);
     expect(runWorkflow).toBe(workflowCommands.runWorkflow);
@@ -311,7 +311,6 @@ describe('D3 module command API', () => {
     expect(getExecutionLogs).toBe(workflowCommands.getExecutionLogs);
 
     expect(workflowCommands).toBeDefined();
-    expect(loadGraph).toBe(workflowCommands.loadGraph);
   });
 
   it('logs exported loadGraph and getExecutionLogs failures without toasts', async () => {
