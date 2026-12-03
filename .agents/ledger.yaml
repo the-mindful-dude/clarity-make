@@ -2047,7 +2047,8 @@ tasks:
       - "SystemElasticityView explicitly labels values/logs as a client-side simulation, not live telemetry"
       - "SystemElasticityView meter and action controls have accessible semantics; palette migrated to semantic tokens"
       - "Theme-contract regression assertions cover raw colors, small typography, scene controls, auth CTA, and simulation disclosure"
-      - "CI validation pending"
+      - "CI run 47199326477 passed boundary check, workspace build, type-check, lint, and tests for commit 4a036a0"
+      - "Subsequent import-only cleanup is under revalidation"
     reports: [".agents/reports/T-326.md"]
     open_risks: ["UI/UX designer sign-off remains outstanding", "live telemetry and documentation route are not implemented"]
     commit: 4a036a0da7529c2feecda96c595b22048deabe15
