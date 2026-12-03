@@ -21,6 +21,7 @@ import 'reactflow/dist/style.css';
 import { nodeCatalog } from '@neuron/nodes/client';
 import { graphStore, runtimeStore, sessionStore, uiStore } from '@/stores/workflow';
 import { deriveReactFlowView } from '@/stores/workflow/selectors';
+import { insertTemplateNode } from '@/stores/workflow/commands/graphCommands';
 import { EmptyGraphMenu } from '@/components/workflow/editor/EmptyGraphContextMenu';
 import DynamicNode from '@/components/workflow/editor/nodes/DynamicNode';
 import { EditorLoader } from '@/components/workflow/editor/EditorLoader';
@@ -47,6 +48,7 @@ export function Editor() {
     const selectNode = useStore(uiStore, (state) => state.selectNode);
     const setActivePanel = useStore(uiStore, (state) => state.setActivePanel);
     const setDeployDialogOpen = useStore(uiStore, (state) => state.setDeployDialogOpen);
+    const addGraphNode = useStore(graphStore, (state) => state.addNode);
 
     const view = useMemo(
         () => deriveReactFlowView(graph, selectedNodeId, activeEdges),
@@ -161,8 +163,24 @@ export function Editor() {
     );
 
     const handleDnd = useCallback(
-        (_templateId: string, _targetId: string, _nodeTemplate: Record<string, unknown> | undefined) => {},
-        []
+        (templateId: string, targetId: string | null, dragData: Record<string, unknown> | undefined) => {
+            const templateNode = nodeCatalog?.find(
+                (candidate) => candidate.template.key === templateId
+            );
+            if (!templateNode || !dragData?.template) return;
+
+            const targetNode = targetId ? graph.nodes[targetId] : undefined;
+            const inserted = insertTemplateNode(
+                { addNode: addGraphNode, addEdge: addGraphEdge },
+                templateNode,
+                targetNode
+                    ? { id: targetNode.id, position: targetNode.position }
+                    : undefined,
+                () => crypto.randomUUID()
+            );
+            if (inserted) selectNode(null);
+        },
+        [addGraphNode, addGraphEdge, graph.nodes, selectNode]
     );
 
     return (
