@@ -380,6 +380,7 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - **Progress:** Migrated dashboard, chart, status, workflow-card, auth, navigation menus, landing scene indicator, identity hero, and runtime demo to semantic theme tokens. The full T-203 inventory (27 raw-hex files / ~1,420 utility usages) remains incomplete.
 - [x] DS-01.3 `[CORRECTION]` Remove duplicated `@apply`, duplicate gradient class, and dead Tailwind v3 config; move the plugin and custom animation into Tailwind v4 CSS directives.
 - [ ] DS-01.4 `[VERIFY]` Both themes pass contrast checks and design-token boundary greps in §6.
+- **Progress:** Added computed WCAG AA contrast tests for foreground, muted foreground, primary foreground, success, warning, and destructive text pairs in both light/dark themes; adjusted light success/warning OKLCH values. Full token boundary grep and visual design review remain.
 - **Validation:** `git grep` token checks from §6, focused web style tests, `pnpm lint`, `pnpm build`.
 
 #### Batch DS-02 — Geometry, radius, borders, spacing
