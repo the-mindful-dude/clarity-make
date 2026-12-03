@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { executeWorkflow } from "../src/engine/execution";
+import { ExecuteWorkflowUseCase } from "../src/application/execute-workflow.use-case";
 
 const runtimeCapture = vi.hoisted(() => ({
     constructorArgs: [] as any[],
@@ -26,21 +26,7 @@ const loggerMock = vi.hoisted(() => ({
 
 vi.mock("@neuron/shared", () => ({
     logger: loggerMock,
-    NODE_EXECUTION_START: "NODE_EXECUTION_START",
-    NODE_EXECUTION_SUCCESS: "NODE_EXECUTION_SUCCESS",
-    NODE_EXECUTION_ERROR: "NODE_EXECUTION_ERROR",
     NODE_KIND: { TRIGGER_WEBHOOK: "Trigger.Webhook" },
-    WorkflowEditorActionType: {
-        NODE_EXECUTION_START: "NODE_EXECUTION_START",
-        NODE_EXECUTION_SUCCESS: "NODE_EXECUTION_SUCCESS",
-        NODE_EXECUTION_ERROR: "NODE_EXECUTION_ERROR",
-    },
-}));
-
-vi.mock("@neuron/db", () => ({
-    VaultService: class {},
-    getGlobalVariables: vi.fn(async () => []),
-    workflowBroadcast: () => ({ dispatch: vi.fn(async () => {}) }),
 }));
 
 const BODY_SECRET = "body-secret-value";
@@ -74,6 +60,17 @@ function request(): any {
     };
 }
 
+function executeWorkflow(command: any, requestData?: any) {
+    return new ExecuteWorkflowUseCase({
+        collaborators: {
+            vault: { resolve: async () => undefined },
+            variables: { getForWorkflow: async () => ({}) },
+            events: { emit: async () => undefined },
+        } as any,
+        executors: {},
+    }).execute({ ...command, request: requestData });
+}
+
 beforeEach(() => {
     vi.clearAllMocks();
     runtimeCapture.constructorArgs.length = 0;
@@ -84,7 +81,7 @@ describe("webhookData credential filtering", () => {
         const graph = graphWithTrigger();
 
         await executeWorkflow(
-            { executionId: "exec-1", workflowId: "workflow-1", graph, userId: "owner-1" } as any,
+            { executionId: "exec-1", workflowId: "workflow-1", graph, userId: "owner-1" },
             request(),
         );
 
@@ -102,7 +99,7 @@ describe("webhookData credential filtering", () => {
                 workflowId: "workflow-1",
                 graph: graphWithTrigger(),
                 userId: "owner-1",
-            } as any,
+            },
             request(),
         );
 
@@ -122,7 +119,7 @@ describe("webhookData credential filtering", () => {
             workflowId: "workflow-1",
             graph,
             userId: "owner-1",
-        } as any);
+        });
 
         expect(runtimeCapture.constructorArgs[0].graph.nodes[0].config.webhookData).toEqual({
             body: {},
@@ -138,24 +135,25 @@ describe("webhookData credential filtering", () => {
         };
 
         await executeWorkflow(
-            { executionId: "exec-1", workflowId: "workflow-1", graph, userId: "owner-1" } as any,
+            { executionId: "exec-1", workflowId: "workflow-1", graph, userId: "owner-1" },
             request(),
         );
 
         expect(runtimeCapture.constructorArgs[0].graph.nodes[0].config).toEqual({});
     });
 
-    it("injects the three default collaborators into Runtime construction", async () => {
+    it("passes the injected collaborators and executor registry into Runtime construction", async () => {
         await executeWorkflow({
             executionId: "exec-1",
             workflowId: "workflow-1",
             graph: graphWithTrigger(),
             userId: "owner-1",
-        } as any);
+        });
 
         const params = runtimeCapture.constructorArgs[0];
         expect(typeof params.vault.resolve).toBe("function");
         expect(typeof params.variables.getForWorkflow).toBe("function");
         expect(typeof params.events.emit).toBe("function");
+        expect(params.executors).toEqual({});
     });
 });
