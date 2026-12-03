@@ -96,6 +96,13 @@ describe("semantic theme contract", () => {
 
         expect(sidebar).toContain("Clarity Make");
         expect(existsSync(resolve(root, "apps/web/components/sidebar/Sidebar.tsx"))).toBe(false);
+        for (const unusedDemo of [
+            "apps/web/components/navigation/nav-main.tsx",
+            "apps/web/components/navigation/nav-projects.tsx",
+            "apps/web/components/navigation/team-switcher.tsx",
+        ]) {
+            expect(existsSync(resolve(root, unusedDemo))).toBe(false);
+        }
         expect(sidebar).not.toContain("Acme Corp.");
         expect(sidebar).not.toContain("Evil Corp.");
         expect(sidebar).not.toContain("NavMain");
