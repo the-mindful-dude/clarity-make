@@ -16,7 +16,7 @@ import { runtimeStore } from '@/stores/workflow/runtimeStore';
 import { graphStore } from '@/stores/workflow/graphStore';
 import { uiStore } from '@/stores/workflow/uiStore';
 import { NodePreview, type OutputPreviewConfig } from '@/components/workflow/editor/nodes/NodePreview';
-import type { NodeExecutionStatus } from '@neuron/shared';
+import type { NodeExecutionStatus, WorkflowNode } from '@neuron/shared';
 
 interface JaguarNodeToolbarProps {
   nodeId: string;
@@ -46,7 +46,7 @@ export function DynamicNodeToolbar({
   const handleDuplicate = () => {
     if (!sourceNode) return;
     const duplicateId = crypto.randomUUID();
-    addNode({
+    const duplicate = {
       ...sourceNode,
       id: duplicateId,
       position: {
@@ -54,7 +54,8 @@ export function DynamicNodeToolbar({
         y: sourceNode.position.y + 40,
       },
       config: structuredClone(sourceNode.config),
-    });
+    } as WorkflowNode;
+    addNode(duplicate);
     selectNode(duplicateId);
     setActivePanel('node-config', 'right');
   };
