@@ -1944,7 +1944,7 @@ tasks:
     reviewer: reviewer
     signoff: [ui-ux-designer]
     dependencies: [T-203, T-124]
-    acceptance: ["no mock teams/projects or placeholder sidebar links", "one sidebar implementation", "nested route active state is deterministic", "keyboard focus reaches primary and secondary actions", "inputs have visible focus treatment and minimum 44px target"]
+    acceptance: ["no mock teams/projects or placeholder sidebar links", "one sidebar implementation", "nested route active state is deterministic", "keyboard focus reaches primary and secondary actions", "inputs, navigation items, and action-menu controls have visible focus treatment and minimum 44px targets"]
     verification: ["theme-contract.test.tsx", "pnpm check-boundaries", "pnpm test", "pnpm lint", "pnpm check-types", "pnpm build", "UI/UX review"]
     status: in_progress
     lease: null
@@ -1955,11 +1955,13 @@ tasks:
       - "Workspace list uses real links; View all workspaces navigates to /dashboard/workflows; action menu appears on keyboard focus"
       - "WorkflowCard main action is a labeled button with visible focus ring; secondary actions are focus reachable"
       - "Shared Input uses a visible focus ring and min-h-11 touch target"
+      - "Sidebar routes/workspaces and workflow/workspace action-menu triggers/items use min-h-11 or h-11/w-11 targets and semantic menu colors"
+      - "Workflow/workspace action triggers expose accessible labels"
       - "Regression coverage added to apps/web/tests/theme-contract.test.tsx"
       - "CI run 47194620362 passed boundary check, workspace build, type-check, lint, and tests for commit 5c847f8"
     reports: [".agents/reports/T-322.md"]
     open_risks: ["UI/UX designer sign-off remains outstanding"]
-    commit: 5c847f84100b49f8f5c289da63c5355cfeb9c537
+    commit: c67dec4a0db77bbb3d8e80e222aa3ccf37d2fbbc
 
   - id: T-323
     objective: "Remove fabricated dashboard telemetry and derive summaries only from API metrics and recent executions."
