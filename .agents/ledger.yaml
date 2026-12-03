@@ -646,13 +646,16 @@ tasks:
     reviewer: architect
     dependencies: [T-124, T-110]
     acceptance: ["zero web->db imports", "CI gate enforces"]
-    verification: ["boundary grep", "pnpm check-types"]
-    status: not_started
+    verification: ["pnpm check-boundaries", "pnpm check-types"]
+    status: done
     lease: null
-    evidence: []
-    reports: []
+    evidence:
+      - "The new boundary gate scans all apps/web TypeScript and TSX sources and rejects @neuron/db imports"
+      - "CI boundary step passed for T-130 commit 8be4407; type-check also passed on that commit"
+      - "CI run 47107364734 passed the boundary gate again after API composition-root changes"
+    reports: [".agents/reports/T-131.md"]
     open_risks: []
-    commit: null
+    commit: 5324adfad3b6a2d99b9b4a356cf8108a2f1ffafd
 
   - id: T-132
     objective: "Deduplicate animation/flow deps; fix start scripts."
