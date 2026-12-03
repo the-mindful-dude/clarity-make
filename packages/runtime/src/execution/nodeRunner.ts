@@ -1,15 +1,10 @@
-import { nodeExecutors } from "@neuron/nodes/server";
-import {BaseNodeConfig, logger, NodeCompensationContext, NodeExecutor, NodeType} from "@neuron/shared";
+import {BaseNodeConfig, logger, NodeCompensationContext, NodeExecutorRegistry, NodeType} from "@neuron/shared";
 import { createExecutionResult, normalizeExecutionPolicy, delay, runWithTimeout, ExecutionTimeoutError } from "../utils";
 import { ExecutionSignal } from "@neuron/shared";
 import type { RuntimeGraphNode } from "../types";
 
 export class NodeRunner {
-    private readonly registry: Record<NodeType, NodeExecutor>;
-
-    constructor() {
-        this.registry = nodeExecutors;
-    }
+    constructor(private readonly registry: NodeExecutorRegistry) {}
 
     public async run(
         node: RuntimeGraphNode,
