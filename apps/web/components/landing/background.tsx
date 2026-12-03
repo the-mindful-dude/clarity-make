@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useMemo } from 'react'
-import { motion, useSpring } from 'framer-motion'
+import { motion, useSpring } from 'motion/react'
 import Image from 'next/image'
 import neuronBackground from "@/assets/neuron-background.png";
 import {useSceneRuntimeContext} from "@/hooks/landing/useSceneRuntime";
