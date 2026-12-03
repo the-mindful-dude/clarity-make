@@ -18,8 +18,8 @@
 ### Current implementation progress (2026-12-03)
 
 - RT-05.2 saga compensation and RT-02.1 timeout/cancellation safety are implemented and validated; CI run [47093657679](https://github.com/the-mindful-dude/clarity-make/actions/runs/47093657679) passed workspace build, type-check, lint, and tests on commit `13350e2`.
-- T-152 migrated the six B1 panel/navigation consumers to Zustand and added a regression test for the graph-navigator panel ID.
-- T-153 migrated the eight B2 observer consumers to Zustand. Its CI run [47096290805](https://github.com/the-mindful-dude/clarity-make/actions/runs/47096290805) is in progress; no validation result is claimed yet.
+- T-152 migrated the six B1 panel/navigation consumers to Zustand and added a regression test for the graph-navigator panel ID; build, type-check, lint, and tests passed in CI. UI/UX sign-off remains outstanding.
+- T-153 migrated the eight B2 observer consumers to Zustand. Its CI run [47096507248](https://github.com/the-mindful-dude/clarity-make/actions/runs/47096507248) passed workspace build, type-check, lint, and full test suite on commit `ed44d27`.
 - The T-153 ledger lease originally pointed at a nonexistent `apps/web/nodes/HttpRequestNode.tsx`; the actual component is `apps/web/components/workflow/editor/nodes/HttpRequestNode.tsx`, and the ledger scope has been corrected.
 - T-316 remains open pending live database integration and residual tenant-reference verification; repository-level tests do not substitute for those checks.
 
