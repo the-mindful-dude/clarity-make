@@ -163,8 +163,7 @@ describe("semantic theme contract", () => {
         expect(landingNav).toContain("aria-pressed={isActive}");
         expect(landingNav).not.toContain('href="#"');
         expect(shellHeader).toContain("getBreadcrumbLabel");
-        expect(shellHeader).toContain("return 'Workspace'");
-        expect(shellHeader).toContain("return 'Execution'");
+        expect(shellHeader).toContain("lib/navigation/breadcrumbs");
         expect(shellHeader).toContain("title={label !== segment ? segment : undefined}");
         expect(shellHeader).toContain("min-h-11 min-w-11");
         expect(shellHeader).not.toContain("text-[10px]");
