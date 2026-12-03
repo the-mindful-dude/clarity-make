@@ -26,7 +26,9 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useVault } from '@/hooks/useVault';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+import { useStore } from 'zustand';
+import { graphStore } from '@/stores/workflow/graphStore';
+import { uiStore } from '@/stores/workflow/uiStore';
 
 const nodeIcons: Record<string, React.ReactNode> = {
   trigger: <Zap className="h-3 w-3 text-amber-500" />,
@@ -47,10 +49,8 @@ export function UpstreamNodePicker({
   className?: string;
 }) {
   const { secrets, isLoading: isSecretLoading } = useVault();
-  const {
-    editorState: { globalVariables },
-    setIsGlobalVariableSheetOpen,
-  } = useWorkflowEditor();
+  const globalVariables = useStore(graphStore, (state) => state.globalVariables);
+  const openPanel = useStore(uiStore, (state) => state.openPanel);
 
   return (
     <Command
@@ -70,7 +70,7 @@ export function UpstreamNodePicker({
         </span>
         <div className="flex gap-1">
           <button
-            onClick={() => setIsGlobalVariableSheetOpen(true)}
+            onClick={() => openPanel('variables')}
             className="rounded-md p-1 text-neutral-500 transition-colors hover:bg-neutral-800 hover:text-white"
             title="New Variable"
           >
