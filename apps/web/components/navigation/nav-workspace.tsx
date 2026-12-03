@@ -49,7 +49,7 @@ export function NavWorkspaces() {
                 {workspaceList.map((workspace) => (
                     <SidebarMenuItem key={workspace.id} className="group/item">
                         <SidebarMenuButton asChild>
-                            <Link href={`/dashboard/workflows/${workspace.id}`} className="flex items-center justify-between" aria-label={`Open workspace ${workspace.name}`}>
+                            <Link href={`/dashboard/workflows/${workspace.id}`} className="flex min-h-11 items-center justify-between" aria-label={`Open workspace ${workspace.name}`}>
                                 <div className="flex items-center gap-2">
                                     <Layers className="h-4 w-4 text-muted-foreground group-hover/item:text-foreground transition-colors" />
                                     <span className="truncate max-w-[80%]! font-medium text-foreground group-hover/item:text-foreground">
@@ -80,7 +80,7 @@ export function NavWorkspaces() {
                 )}
 
                 <SidebarMenuItem>
-                    <SidebarMenuButton asChild className="text-muted-foreground hover:text-foreground transition-colors">
+                    <SidebarMenuButton asChild className="min-h-11 text-muted-foreground hover:text-foreground transition-colors">
                         <Link href="/dashboard/workflows">
                             <MoreHorizontal className="h-4 w-4" />
                             <span className="text-xs">View all workspaces</span>
