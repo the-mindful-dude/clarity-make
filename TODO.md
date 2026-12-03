@@ -211,7 +211,7 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - **Priority:** P0. **Depends:** none. **Owner:** foundation. **Reviewer:** reviewer. **Sign-off:** security.
 - **Evidence:** `[T-205:19] deploy.workflow.controller.ts:18,75,86,97,109,128,138,150,156,186,210`, `execution.controller.ts:67,77`, `vault.controllers.ts:15,32,56,80`; `[T-205:19] apps/api/src/index.ts:68-76` continues after `uncaughtException`; `[T-204:17] packages/shared/src/utils/logger.ts:66-99`.
 - [x] SC-07.1 `[DEFECT]` Route all raw `console.*` in API controllers through the redacting logger; keep benign diagnostic fields (ledger T-105a).
-- [x] SC-07.2 `[DEFECT]` Fail fast on `uncaughtException` (exit non-zero for orchestrator restart) and avoid logging raw rejection reasons/promises.
+- [x] SC-07.2 `[DEFECT]` Fail fast on `uncaughtException` and `unhandledRejection` (flush fatal logs, then exit non-zero); never log raw rejection reasons/promises.
 - [x] SC-07.3 `[CORRECTION]` Make the global error handler typed and structured (`apps/api/src/index.ts:48-57`).
 - **Validation:** redaction suites, `pnpm test`, `pnpm check-types`, `pnpm lint`.
 
@@ -220,7 +220,7 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - **Evidence:** `[T-200:39]` arbitrary strings forwarded without schema; `[T-201:25] apps/web/stores/workflow/adapters/workflowRealtime.ts:13-16,50-67`; boundary confirmed at `[T-145] WorkflowRealtimeEventSink.emit`; `[T-202:41]` untyped global handler/swallowed events.
 - [x] SC-08.1 `[DEFECT]` Validate payloads at `WorkflowRealtimeEventSink.emit`; drop malformed events without emitting.
 - [x] SC-08.2 `[CORRECTION]` Preserve literal channel/event strings (`workflow_<id>`, `workflow_action`, `NODE_EXECUTION_START/SUCCESS/ERROR`) per ledger T-111.
-- [x] SC-08.3 `[VERIFY]` Negative cases added to `apps/api/tests/realtime-wire-contract.test.ts` prove no wire send for malformed input.
+- [x] SC-08.3 `[VERIFY]` Negative cases cover malformed/extra-field events and oversized node IDs, proving no wire send or channel creation.
 - **Validation:** `pnpm exec vitest run apps/api/tests/realtime-wire-contract.test.ts`, `pnpm test`, `pnpm check-types`, `pnpm lint`.
 
 #### Gate G0 — Security re-review
