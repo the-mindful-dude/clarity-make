@@ -28,26 +28,26 @@ export default function Dashboard() {
             variants={containerVars}
             initial="initial"
             animate="animate"
-            className="min-h-screen bg-[#050505] p-4 lg:p-8 font-sans text-white"
+            className="min-h-screen bg-background p-4 lg:p-8 font-sans text-foreground"
         >
             {/* 1. Global Status Bar */}
-            <header className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/5 pb-6">
+            <header className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border pb-6">
                 <div>
                     <h1 className="text-xl font-medium tracking-tight">System Overview</h1>
-                    <p className="text-sm text-neutral-500">Global engine performance and distribution telemetry.</p>
+                    <p className="text-sm text-muted-foreground">Global engine performance and distribution telemetry.</p>
                 </div>
 
                 <div className="flex items-center gap-3">
                     <div className="flex -space-x-2">
                         {[1, 2, 3].map((i) => (
-                            <div key={i} className="h-6 w-6 rounded-full border-2 border-black bg-neutral-800" />
+                            <div key={i} className="h-6 w-6 rounded-full border-2 border-border bg-muted" />
                         ))}
                     </div>
-                    <span className="text-[11px] font-medium text-neutral-400">3 Operators Active</span>
+                    <span className="text-xs font-medium text-muted-foreground">3 Operators Active</span>
                     <div className="h-4 w-[1px] bg-white/10 mx-2" />
-                    <div className="flex items-center gap-2 rounded-full bg-emerald-500/10 px-3 py-1 border border-emerald-500/20">
-                        <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-                        <span className="text-[10px] font-bold text-emerald-500 uppercase tracking-wider">Engine Nominal</span>
+                    <div className="flex items-center gap-2 rounded-full bg-success/10 px-3 py-1 border border-success/20">
+                        <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" />
+                        <span className="text-xs font-bold text-success uppercase tracking-wider">Engine Nominal</span>
                     </div>
                 </div>
             </header>
@@ -60,38 +60,38 @@ export default function Dashboard() {
 
                 {/* Main Analytics Block */}
                 <div className="lg:col-span-8 space-y-6">
-                    <section className="rounded-3xl border border-white/5 bg-[#0A0A0A] p-1 overflow-hidden">
+                    <section className="rounded-3xl border border-border bg-card p-1 overflow-hidden">
                         <DashboardChart data={executions || []} />
                     </section>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {/* System Distribution Card */}
-                        <div className="rounded-2xl border border-white/5 bg-[#0A0A0A] p-6">
+                        <div className="rounded-2xl border border-border bg-card p-6">
                             <div className="flex items-center justify-between mb-4">
-                                <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-[0.2em]">Node Distribution</span>
-                                <Globe size={14} className="text-neutral-600" />
+                                <span className="text-xs font-bold text-muted-foreground uppercase tracking-[0.2em]">Node Distribution</span>
+                                <Globe size={14} className="text-muted-foreground" />
                             </div>
                             <div className="space-y-3">
                                 <DistributionBar label="North America" value={65} color="bg-primary" />
-                                <DistributionBar label="Europe" value={22} color="bg-neutral-500" />
-                                <DistributionBar label="Asia Pacific" value={13} color="bg-neutral-800" />
+                                <DistributionBar label="Europe" value={22} color="bg-muted-foreground" />
+                                <DistributionBar label="Asia Pacific" value={13} color="bg-muted" />
                             </div>
                         </div>
 
                         {/* Resources Popover Info */}
-                        <div className="rounded-2xl border border-white/5 bg-[#0A0A0A] p-6 relative overflow-hidden group">
+                        <div className="rounded-2xl border border-border bg-card p-6 relative overflow-hidden group">
                             <div className="flex items-center justify-between">
                                 <Cpu size={20} className="text-primary" />
                                 <Popover>
-                                    <PopoverTrigger><Info size={14} className="text-neutral-600 hover:text-white transition-colors" /></PopoverTrigger>
-                                    <PopoverContent className="bg-neutral-900 border-white/10 text-xs text-neutral-400 w-64">
+                                    <PopoverTrigger><Info size={14} className="text-muted-foreground hover:text-foreground transition-colors" /></PopoverTrigger>
+                                    <PopoverContent className="bg-popover border-border text-xs text-muted-foreground w-64">
                                         Resource allocation is scaled dynamically based on concurrent workflow demands.
                                     </PopoverContent>
                                 </Popover>
                             </div>
                             <div className="mt-4">
-                                <span className="text-3xl font-light">2.4<span className="text-sm text-neutral-500 ml-1">vCPU</span></span>
-                                <p className="text-[10px] text-neutral-500 mt-1 uppercase tracking-widest">Average Instance Load</p>
+                                <span className="text-3xl font-light">2.4<span className="text-sm text-muted-foreground ml-1">vCPU</span></span>
+                                <p className="text-xs text-muted-foreground mt-1 uppercase tracking-widest">Average Instance Load</p>
                             </div>
                         </div>
                     </div>
@@ -100,11 +100,11 @@ export default function Dashboard() {
                 {/* Right Rail: Activity Stream */}
                 <aside className="lg:col-span-4 space-y-4">
                     <div className="flex items-center justify-between px-2">
-                        <h2 className="text-[10px] font-bold tracking-[0.2em] text-neutral-500 uppercase">Live Operations</h2>
+                        <h2 className="text-xs font-bold tracking-[0.2em] text-muted-foreground uppercase">Live Operations</h2>
                         <Activity size={12} className="text-primary animate-pulse" />
                     </div>
 
-                    <div className="rounded-3xl border border-white/5 bg-[#0A0A0A] h-[700px] overflow-hidden flex flex-col">
+                    <div className="rounded-3xl border border-border bg-card h-[700px] overflow-hidden flex flex-col">
                         <ExecutionFeed
                             executions={executions}
                             onClick={getExecutionLogs}
@@ -119,7 +119,7 @@ export default function Dashboard() {
                                     initial={{ height: 0 }}
                                     animate={{ height: '50%' }}
                                     exit={{ height: 0 }}
-                                    className="border-t border-white/10 bg-black/40 backdrop-blur-md"
+                                    className="border-t border-border bg-background/70 backdrop-blur-md"
                                 >
                                     <ScrollArea className="h-full p-4">
                                         <LogTimeline logs={logs} title="Process Verbose" />
@@ -137,11 +137,11 @@ export default function Dashboard() {
 function DistributionBar({ label, value, color }: { label: string, value: number, color: string }) {
     return (
         <div className="space-y-1">
-            <div className="flex justify-between text-[10px] font-medium">
-                <span className="text-neutral-400">{label}</span>
-                <span className="text-neutral-200">{value}%</span>
+            <div className="flex justify-between text-xs font-medium">
+                <span className="text-muted-foreground">{label}</span>
+                <span className="text-foreground">{value}%</span>
             </div>
-            <div className="h-1 w-full bg-white/5 rounded-full overflow-hidden">
+            <div className="h-1 w-full bg-muted rounded-full overflow-hidden">
                 <motion.div
                     initial={{ width: 0 }}
                     animate={{ width: `${value}%` }}
