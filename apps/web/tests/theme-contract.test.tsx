@@ -105,6 +105,8 @@ describe("semantic theme contract", () => {
         const sidebar = read("apps/web/components/navigation/app-sidebar.tsx");
         const routes = read("apps/web/components/navigation/nav-routes.tsx");
         const workspaces = read("apps/web/components/navigation/nav-workspace.tsx");
+        const workflowActions = read("apps/web/components/workflow/WorkflowActionsDropdown.tsx");
+        const workspaceActions = read("apps/web/components/workflow/workspace/WorkspaceActionDropdown.tsx");
 
         expect(sidebar).toContain("Clarity Make");
         expect(existsSync(resolve(root, "apps/web/components/sidebar/Sidebar.tsx"))).toBe(false);
@@ -124,6 +126,12 @@ describe("semantic theme contract", () => {
         expect(routes).toContain("focus-visible:ring-2");
         expect(workspaces).toContain('Link href="/dashboard/workflows"');
         expect(workspaces).toContain("group-focus-within/item:opacity-100");
+        expect(routes).toContain("min-h-11");
+        expect(workspaces).toContain("min-h-11");
+        expect(workflowActions).toContain("h-11 w-11");
+        expect(workflowActions).toContain("Actions for");
+        expect(workspaceActions).toContain("h-11 w-11");
+        expect(workspaceActions).toContain("Actions for workspace");
     });
 
     it("gives form inputs a visible focus ring and minimum touch target", () => {
