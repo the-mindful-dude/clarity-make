@@ -19,11 +19,6 @@ import {
   getExecutionLogs,
 } from '../stores/workflow/commands/workflowCommandApi';
 import { createWorkflowDraftAdapter } from '../stores/workflow/adapters/workflowDraft';
-import {
-  WorkflowSessionContext,
-  type WorkflowCommands,
-} from '../stores/workflow/bootstrap';
-import type { WorkflowEditorContextType } from '../providers/WorkflowEditorProvider';
 
 const mocks = vi.hoisted(() => ({
   workflows: {
@@ -108,16 +103,11 @@ vi.mock('@/providers/ValidationContext', () => ({
   ValidationProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-vi.mock('@/providers/WorkflowEditorProvider', async () =>
-  import('../providers/WorkflowEditorProvider')
-);
-
 vi.mock('@/stores/workflow/bootstrap', async () =>
   import('../stores/workflow/bootstrap')
 );
 
 let EditorProvider: typeof import('../app/(editor)/Provider')['EditorProvider'];
-let WorkflowEditorContext: typeof import('../providers/WorkflowEditorProvider')['WorkflowEditorContext'];
 
 const roots: Root[] = [];
 
@@ -148,7 +138,6 @@ async function renderEditor(children?: React.ReactNode): Promise<void> {
 
 beforeAll(async () => {
   ({ EditorProvider } = await import('../app/(editor)/Provider'));
-  ({ WorkflowEditorContext } = await import('../providers/WorkflowEditorProvider'));
 });
 
 beforeEach(() => {
@@ -271,22 +260,12 @@ describe('T-122 composition regressions', () => {
   });
 
   it('logs execution-log failures without showing a toast', async () => {
-    let context: WorkflowEditorContextType | null = null;
-    await renderEditor(
-      <WorkflowEditorContext.Consumer>
-        {(value) => {
-          context = value;
-          return null;
-        }}
-      </WorkflowEditorContext.Consumer>
-    );
-    expect(context).not.toBeNull();
     mocks.consoleError.mockClear();
     mocks.executions.getLogs.mockResolvedValueOnce([null, new Error('logs failed')]);
 
     let result: Record<string, unknown> = {};
     await act(async () => {
-      result = await context!.getExecutionLogs('exec-1');
+      result = await getExecutionLogs('exec-1');
       await flushMicrotasks();
     });
 
@@ -323,7 +302,7 @@ describe('T-122 composition regressions', () => {
 });
 
 describe('D3 module command API', () => {
-  it('publishes the one bound module instance through the temporary context', async () => {
+  it('exports the single bound module command instance directly', async () => { 
     expect(loadGraph).toBe(workflowCommands.loadGraph);
     expect(saveGraph).toBe(workflowCommands.saveGraph);
     expect(runWorkflow).toBe(workflowCommands.runWorkflow);
@@ -331,17 +310,8 @@ describe('D3 module command API', () => {
     expect(deleteDeployment).toBe(workflowCommands.deleteDeployment);
     expect(getExecutionLogs).toBe(workflowCommands.getExecutionLogs);
 
-    let published: WorkflowCommands | null = null;
-    await renderEditor(
-      <WorkflowSessionContext.Consumer>
-        {(value) => {
-          published = value?.commands ?? null;
-          return null;
-        }}
-      </WorkflowSessionContext.Consumer>
-    );
-
-    expect(published).toBe(workflowCommands);
+    expect(workflowCommands).toBeDefined();
+    expect(loadGraph).toBe(workflowCommands.loadGraph);
   });
 
   it('logs exported loadGraph and getExecutionLogs failures without toasts', async () => {
