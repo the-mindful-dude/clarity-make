@@ -1959,7 +1959,8 @@ tasks:
       - "Workflow/workspace action triggers expose accessible labels"
       - "Account menu links to real settings route, logs out through the auth action, removes inert Notifications item, and derives display identity from user data"
       - "Regression coverage added to apps/web/tests/theme-contract.test.tsx"
-      - "CI run 47194620362 passed boundary check, workspace build, type-check, lint, and tests for commit 5c847f8"
+      - "Initial sidebar/accessibility tranche passed CI run 47194620362"
+      - "Expanded 44px menu targets and account menu actions passed all five CI stages in run 47197411141 for commit a20b839"
     reports: [".agents/reports/T-322.md"]
     open_risks: ["UI/UX designer sign-off remains outstanding"]
     commit: a20b8395dd0784877f9be0e360a91a25c45f5b8c
