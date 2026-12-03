@@ -2030,3 +2030,24 @@ tasks:
     reports: [".agents/reports/T-325.md"]
     open_risks: ["UI/UX designer sign-off remains outstanding"]
     commit: 7c3b77b986bebdfc120df4f68240a5796dee03f9
+
+  - id: T-326
+    objective: "Migrate landing scene controls to semantic tokens, remove inert hero actions, and disclose simulated runtime telemetry."
+    owner: coder
+    reviewer: reviewer
+    signoff: [ui-ux-designer]
+    dependencies: [T-133, T-325]
+    acceptance: ["scene indicator uses semantic tokens and keyboard/touch accessible controls", "hero CTA is real and docs control is not inert", "runtime demo is explicitly identified as simulated", "no raw colors or sub-12px text in migrated landing surfaces", "regression coverage"]
+    verification: ["theme-contract.test.tsx", "pnpm test", "pnpm check-types", "pnpm lint", "pnpm build", "UI/UX review"]
+    status: in_progress
+    lease: null
+    evidence:
+      - "ViewIndicator uses semantic colors, 44px scene buttons, visible focus, and aria-pressed state"
+      - "IdentityHeadline uses semantic gradient tokens, links Get started to /auth, and replaces disabled documentation button with status copy"
+      - "SystemElasticityView explicitly labels values/logs as a client-side simulation, not live telemetry"
+      - "SystemElasticityView meter and action controls have accessible semantics; palette migrated to semantic tokens"
+      - "Theme-contract regression assertions cover raw colors, small typography, scene controls, auth CTA, and simulation disclosure"
+      - "CI validation pending"
+    reports: [".agents/reports/T-326.md"]
+    open_risks: ["UI/UX designer sign-off remains outstanding", "live telemetry and documentation route are not implemented"]
+    commit: 4a036a0da7529c2feecda96c595b22048deabe15
