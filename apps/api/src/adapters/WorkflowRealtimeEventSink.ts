@@ -6,7 +6,7 @@ import {RealtimeExecutionProjector} from "../application/projectors/realtime-exe
 
 import {NODE_EXECUTION_START, NODE_EXECUTION_SUCCESS, NODE_EXECUTION_ERROR} from "@neuron/shared";
 
-const nodeIdSchema = z.string().min(1);
+const nodeIdSchema = z.string().min(1).max(256);
 
 /**
  * Boundary schema for events accepted from the runtime. Unknown event types,
