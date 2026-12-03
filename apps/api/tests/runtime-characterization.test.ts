@@ -24,6 +24,25 @@ describe("Runtime with injected ports", () => {
         for (const key of Object.keys(fakes.executors)) delete fakes.executors[key];
     });
 
+    it("rejects duplicate and prototype-sensitive node IDs before execution", async () => {
+        const makeRuntime = (id: string, duplicate = false) => new Runtime({
+            workflowId: "wf-invalid-graph",
+            userId: "u-1",
+            executionId: "ex-invalid-graph",
+            graph: {
+                nodes: [
+                    {id, type: "Trigger.Manual", config: config()},
+                    ...(duplicate ? [{id, type: "Utility.Output", config: config()}] : [])
+                ],
+                edges: []
+            },
+            variables: {getForWorkflow: async () => ({})}
+        });
+
+        await expect(makeRuntime("same-id", true).execute()).rejects.toThrow("Duplicate node ID");
+        await expect(makeRuntime("__proto__").execute()).rejects.toThrow("Reserved node ID");
+    });
+
     it("resolves variables and secrets through the injected ports and emits domain events", async () => {
         const seen: any[] = [];
         fakes.executors["Trigger.Manual"] = async ({config: resolved}: any) => ({
