@@ -947,7 +947,7 @@ tasks:
       - "CI run 47096290805 is running against current branch head; no result claimed yet"
     reports: []
     open_risks: ["graph-navigator panel-id change is user-visible (D5) and requires UI‑UX approval"]
-    commit: null
+    commit: fd83de93fcfc16063cdfce1245f0f242c58d756e
 
   - id: T-153
     objective: "Migrate B2 read‑only observers consumers to Zustand stores per D1-D6."
@@ -966,7 +966,7 @@ tasks:
       - "CI run 47096290805 is running against current branch head; no result claimed yet"
     reports: []
     open_risks: []
-    commit: null
+    commit: ed44d271c60aced95ffc787ac4c224a1b1b3be12
 
   - id: T-154
     objective: "Migrate B3 config/variables panels consumers to Zustand stores per D1-D6, using derived selectedNode view."
@@ -1487,7 +1487,6 @@ tasks:
       - "Confirmed NEURON_ENGINE.md names compensating actions but does not define registration, ordering, input/output, idempotency, or cancellation semantics"
     reports: []
     open_risks:
-      - "Distinct compensating-action/saga semantics require an architecture decision; do not infer them from fallbackNodeId"
       - "CI run 47093657679 on branch head 13350e2 passed build, typecheck, lint, and full test suite; this includes the characterization tests"
     commit: b4fa0f767296ac7a41cffc2f6ab5173c2bf3df52
 
