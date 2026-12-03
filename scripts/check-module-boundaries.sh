@@ -64,10 +64,10 @@ fail_on_match "legacy workflow editor context must not return" \
   apps/web/app apps/web/components apps/web/hooks apps/web/providers apps/web/stores
 
 fail_on_match "web must use motion/react rather than framer-motion" \
-  "from ['"]framer-motion['"]" apps/web
+  "from ['\"]framer-motion['\"]" apps/web
 
 fail_on_match "web must use one React Flow package" \
-  "from ['"]@xyflow/react['"]" apps/web
+  "from ['\"]@xyflow/react['\"]" apps/web
 
 if grep -Eq '"(framer-motion|@xyflow/react)"[[:space:]]*:' apps/web/package.json; then
   echo "Remove duplicate framer-motion/@xyflow/react dependencies from apps/web." >&2
