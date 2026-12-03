@@ -1,6 +1,6 @@
 'use client';
 
-import { EdgeProps } from 'reactflow';
+import type { EdgeProps } from 'reactflow';
 import { useStore } from 'zustand';
 import { runtimeStore } from '@/stores/workflow/runtimeStore';
 
