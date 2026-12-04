@@ -98,3 +98,5 @@ export const WorkspaceCard = React.memo(({
         </div>
     );
 });
+
+WorkspaceCard.displayName = 'WorkspaceCard';
