@@ -93,6 +93,18 @@ function SidebarProvider({
     return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open);
   }, [isMobile, setOpen, setOpenMobile]);
 
+  // Restore the last user-selected state when navigating between route groups.
+  React.useEffect(() => {
+    const savedState = document.cookie
+      .split('; ')
+      .find((cookie) => cookie.startsWith(`${SIDEBAR_COOKIE_NAME}=`))
+      ?.split('=')[1];
+
+    if (savedState === 'true' || savedState === 'false') {
+      _setOpen(savedState === 'true');
+    }
+  }, []);
+
   // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
