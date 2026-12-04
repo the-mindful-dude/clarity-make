@@ -236,6 +236,7 @@ export function Editor() {
             )}
             <WorkflowSettingsDialog
                 workflow={workflowMetadata}
+                snapshot={{ graph, globalVariables: useStore(graphStore, (state) => state.globalVariables) }}
                 open={isWorkflowSettingsDialogOpen}
                 onOpenChange={setWorkflowSettingsDialogOpen}
                 onSaved={(updated) => setWorkflowMetadata({
