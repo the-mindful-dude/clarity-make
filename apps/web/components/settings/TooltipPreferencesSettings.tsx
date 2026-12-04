@@ -2,7 +2,6 @@
 
 import { Info } from 'lucide-react';
 import { useTooltipPreferences, type TooltipPreference } from '@/providers/TooltipPreferencesProvider';
-import { Label } from '@/components/ui/label';
 
 const options: Array<{ value: TooltipPreference; label: string; description: string }> = [
   { value: 'off', label: 'Off', description: 'Hide tooltips throughout the application.' },
