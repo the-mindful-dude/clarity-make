@@ -63,7 +63,7 @@ export const editorActionRegistry = {
     surface: 'panel',
     enabled: true,
     panelId: 'node-library',
-    position: 'right',
+    position: 'left',
   },
   graphNavigator: {
     id: 'graph-navigator',
