@@ -6,6 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { VaultProvider } from '@/providers/VaultProvider';
 import { MotionConfig } from 'motion/react';
+import { TooltipPreferencesProvider } from '@/providers/TooltipPreferencesProvider';
 
 export function Providers({ children }: { children: React.ReactNode }) {
     return (
@@ -18,7 +19,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         >
             <AuthProvider>
                 <VaultProvider>
-                    <TooltipProvider>{children}</TooltipProvider>
+                    <TooltipPreferencesProvider><TooltipProvider>{children}</TooltipProvider></TooltipPreferencesProvider>
                 </VaultProvider>
             </AuthProvider>
         </ThemeProvider>
