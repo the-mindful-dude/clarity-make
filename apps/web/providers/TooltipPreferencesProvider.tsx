@@ -51,6 +51,6 @@ export function useTooltipPreferences() {
   const context = React.useContext(TooltipPreferencesContext);
   return context ?? {
     preference: 'standard' as const,
-    setPreference: (_preference: TooltipPreference) => undefined,
+    setPreference: () => undefined,
   };
 }
