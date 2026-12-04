@@ -29,6 +29,7 @@ import TriggerNode from '@/components/workflow/editor/nodes/TriggerNode';
 import { DndProvider, DroppableZone } from '@neuron/ui';
 import { EditorLayout } from '@/components/workflow/editor/layout/EditorLayout';
 import { EditorTopMenu } from './menu/EditorTopMenu';
+import { EditorBottomMenu } from './menu/EditorBottomMenu';
 import { DeploymentPanel } from '@/components/workflow/editor/Panel/deployment/DeploymentPanel';
 import { WorkflowSettingsDialog } from '@/components/workflow/WorkflowSettingsDialog';
 
@@ -220,6 +221,7 @@ export function Editor() {
                                     size={18}
                                 />
                                 <EditorTopMenu />
+                                <EditorBottomMenu />
                                 {graphNodes.length === 0 && (
                                     <Panel position="top-center" className="container-fit canter top-[40%]!">
                                         <EmptyGraphMenu onAddNode={handleAddNode} />
