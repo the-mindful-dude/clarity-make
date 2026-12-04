@@ -60,6 +60,9 @@ export const createWorkflowController = async (req: AuthRequest, res: Response) 
         if (error instanceof Error && error.message === "Workspace not found or unauthorized") {
             return res.status(404).json({ error: "Workspace not found" });
         }
+        if (error instanceof Error && error.message === "Workflow template not found") {
+            return res.status(404).json({ error: "Workflow template not found" });
+        }
 
         logger.error("WorkflowController", "Create Workflow Error", error);
         return res.status(500).json({ error: "Internal server error" });
