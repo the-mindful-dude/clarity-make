@@ -79,6 +79,9 @@ export async function updateWorkflowTemplateController(req: AuthRequest, res: Re
         if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) {
             return res.status(400).json({ error: "Template name is required" });
         }
+        if (body.description !== undefined && body.description !== null && typeof body.description !== "string") {
+            return res.status(400).json({ error: "Invalid template description" });
+        }
         if (body.isWorkspaceScoped !== undefined && typeof body.isWorkspaceScoped !== "boolean") {
             return res.status(400).json({ error: "Invalid workspace scope setting" });
         }
