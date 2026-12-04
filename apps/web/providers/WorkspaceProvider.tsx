@@ -204,15 +204,21 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
     ) => {
         if (!token) return;
 
-        const previousState = { ...workspaces };
+        const currentWorkspaceId = Object.values(workspaces).find(
+            workspace => Boolean(workspace.workflows[workflowId])
+        )?.id ?? null;
 
+        if (currentWorkspaceId === workspaceId) return;
+
+        const previousState = { ...workspaces };
         setWorkflowInWorkspace(workflowId, workspaceId, workflow);
 
-        const [, error] = await workspaceClient.assignWorkflow({ workflowId, workspaceId }, token);
-
-        if (error) {
+        try {
+            const [, error] = await workspaceClient.assignWorkflow({ workflowId, workspaceId }, token);
+            if (error) throw error;
+        } catch (error) {
             setWorkspaces(previousState);
-            toast.error('Failed to reassign workflow');
+            toast.error(error instanceof Error ? error.message : 'Unable to move project.');
         }
     }, [token, workspaces, setWorkflowInWorkspace]);
 
