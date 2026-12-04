@@ -1,21 +1,21 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { workflows, workflowTemplates } from '@neuron/client';
+import { workflows, workflowTemplates, workspaces as workspaceClient } from '@neuron/client';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Switch } from '@/components/ui/switch';
+import { DialogWrapper } from '@/components/DialogWrapper';
+import { Settings2, Workflow as WorkflowIcon } from 'lucide-react';
+
+interface WorkspaceOption {
+  id: string;
+  name: string;
+}
 
 export interface WorkflowSettingsValue {
   id: string;
@@ -52,32 +52,106 @@ export function WorkflowSettingsDialog({
     workflow.status === 'active' || workflow.status === 'archived' ? workflow.status : 'draft',
   );
   const [isSaving, setIsSaving] = useState(false);
+  const [templateId, setTemplateId] = useState<string | null>(null);
+  const [templateEnabled, setTemplateEnabled] = useState(false);
   const [templateName, setTemplateName] = useState(workflow.name);
+  const [templateDescription, setTemplateDescription] = useState(workflow.description ?? '');
+  const [isWorkspaceScoped, setIsWorkspaceScoped] = useState(false);
+  const [selectedWorkspaceIds, setSelectedWorkspaceIds] = useState<string[]>([]);
+  const [workspaceOptions, setWorkspaceOptions] = useState<WorkspaceOption[]>([]);
+  const [isLoadingTemplateSettings, setIsLoadingTemplateSettings] = useState(false);
   const [isSavingTemplate, setIsSavingTemplate] = useState(false);
 
+  useEffect(() => {
+    if (!open || !session?.access_token) return;
+    let cancelled = false;
+    setName(workflow.name);
+    setDescription(workflow.description ?? '');
+    setStatus(workflow.status === 'active' || workflow.status === 'archived' ? workflow.status : 'draft');
+    setTemplateName(workflow.name);
+    setTemplateDescription(workflow.description ?? '');
+    setIsLoadingTemplateSettings(true);
+
+    void Promise.all([
+      workflowTemplates.list(session.access_token),
+      workspaceClient.list(session.access_token),
+    ]).then(([[templatesResponse, templatesError], [workspaceResponse, workspaceError]]) => {
+      if (cancelled) return;
+      if (templatesError) toast.error('Unable to load project template settings.');
+      const templates = Array.isArray(templatesResponse)
+        ? templatesResponse
+        : templatesResponse && typeof templatesResponse === 'object' && 'data' in templatesResponse
+          ? (templatesResponse as { data?: Array<{
+              id: string; workflowId?: string | null; name: string; description?: string | null;
+              isWorkspaceScoped?: boolean; workspaceIds?: string[];
+            }> }).data ?? []
+          : [];
+      const existing = templates.find((template) => template.workflowId === workflow.id);
+      setTemplateId(existing?.id ?? null);
+      setTemplateEnabled(Boolean(existing));
+      if (existing) {
+        setTemplateName(existing.name);
+        setTemplateDescription(existing.description ?? '');
+        setIsWorkspaceScoped(Boolean(existing.isWorkspaceScoped));
+        setSelectedWorkspaceIds(existing.workspaceIds ?? []);
+      } else {
+        setIsWorkspaceScoped(false);
+        setSelectedWorkspaceIds([]);
+      }
+
+      if (workspaceError) {
+        toast.error('Unable to load workspaces for template scope.');
+      } else {
+        const rawWorkspaces = workspaceResponse && typeof workspaceResponse === 'object' && 'data' in workspaceResponse
+          ? (workspaceResponse as { data?: WorkspaceOption[] }).data
+          : [];
+        setWorkspaceOptions(Array.isArray(rawWorkspaces) ? rawWorkspaces : []);
+      }
+    }).catch(() => {
+      if (!cancelled) toast.error('Unable to load project settings.');
+    }).finally(() => {
+      if (!cancelled) setIsLoadingTemplateSettings(false);
+    });
+    return () => { cancelled = true; };
+  }, [open, session?.access_token, workflow.id, workflow.name, workflow.description, workflow.status]);
+
   const handleSaveTemplate = async () => {
-    const trimmedTemplateName = templateName.trim();
-    if (!trimmedTemplateName || !session?.access_token || isSavingTemplate) return;
+    if (!session?.access_token || isSavingTemplate) return;
+    if (templateEnabled && !templateName.trim()) {
+      toast.error('Enter a name for this template.');
+      return;
+    }
+    if (templateEnabled && isWorkspaceScoped && selectedWorkspaceIds.length === 0) {
+      toast.error('Select at least one workspace for a workspace-scoped template.');
+      return;
+    }
 
     setIsSavingTemplate(true);
     try {
-      const [created, error] = await workflowTemplates.create(
-        {
+      if (!templateEnabled) {
+        if (templateId) {
+          const [, error] = await workflowTemplates.delete(templateId, session.access_token);
+          if (error) throw error;
+        }
+        setTemplateId(null);
+        toast.success('Project template disabled.');
+      } else {
+        const [saved, error] = await workflowTemplates.create({
           workflowId: workflow.id,
-          name: trimmedTemplateName,
-          description: description.trim(),
+          name: templateName.trim(),
+          description: templateDescription.trim(),
           ...(snapshot ? { snapshot } : {}),
-        },
-        session.access_token,
-      );
-      if (error) throw error;
-      if (!created?.id) {
-        throw new Error('The template service returned an invalid response.');
+          isWorkspaceScoped,
+          workspaceIds: isWorkspaceScoped ? selectedWorkspaceIds : [],
+        }, session.access_token);
+        if (error) throw error;
+        if (!saved?.id) throw new Error('The template service returned an invalid response.');
+        setTemplateId(saved.id);
+        toast.success('Project template settings saved.');
       }
-      toast.success('Workflow template saved.');
       onTemplateSaved?.();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Unable to save workflow template.');
+      toast.error(error instanceof Error ? error.message : 'Unable to save project template settings.');
     } finally {
       setIsSavingTemplate(false);
     }
@@ -89,29 +163,23 @@ export function WorkflowSettingsDialog({
 
     setIsSaving(true);
     try {
-      const [updated, error] = await workflows.update(
-        workflow.id,
-        {
-          name: trimmedName,
-          description: description.trim(),
-          status,
-          isActive: status === 'active',
-        },
-        session.access_token,
-      );
+      const [updated, error] = await workflows.update(workflow.id, {
+        name: trimmedName,
+        description: description.trim(),
+        status,
+        isActive: status === 'active',
+      }, session.access_token);
       if (error) throw error;
       if (!updated || typeof updated !== 'object') {
         throw new Error('The workflow service returned an invalid update response.');
       }
-
-      const next = {
+      onSaved?.({
         ...workflow,
         name: trimmedName,
         description: description.trim(),
         status,
         isActive: status === 'active',
-      };
-      onSaved?.(next);
+      });
       toast.success('Project settings saved.');
       onOpenChange(false);
     } catch (error) {
@@ -122,94 +190,139 @@ export function WorkflowSettingsDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto border-border bg-background sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Project settings</DialogTitle>
-          <DialogDescription>
-            Manage this project’s details, lifecycle state, and reusable template.
-            Changes apply wherever this project is opened.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-5 py-2">
+    <DialogWrapper
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={Settings2}
+      title="Project settings"
+      description="Manage project details, lifecycle, and reusable template availability."
+      className="max-w-2xl"
+      contentClassName="max-h-[65dvh]"
+      footerContent={
+        <>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving || isSavingTemplate}>Close</Button>
+          <Button onClick={handleSave} disabled={!name.trim() || isSaving || !session?.access_token}>
+            {isSaving ? 'Saving…' : 'Save project settings'}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-7">
+        <section className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="workflow-settings-name">Project name</Label>
-            <Input
-              id="workflow-settings-name"
-              value={name}
-              maxLength={120}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Name this project"
-              disabled={isSaving}
-            />
+            <Input id="workflow-settings-name" value={name} maxLength={120}
+              onChange={(event) => setName(event.target.value)} placeholder="Name this project" disabled={isSaving} />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="workflow-settings-description">Description</Label>
-            <Textarea
-              id="workflow-settings-description"
-              value={description}
-              maxLength={2000}
-              rows={4}
-              onChange={(event) => setDescription(event.target.value)}
-              placeholder="What does this project do?"
-              disabled={isSaving}
-            />
-          </div>
-          <section className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
-            <div>
-              <h3 className="text-sm font-medium">Make this project a template</h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Save a reusable starting point for new projects. The template service
-                associates the template with this project and captures the current
-                editor snapshot when one is available.
-              </p>
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Input
-                value={templateName}
-                onChange={(event) => setTemplateName(event.target.value)}
-                maxLength={120}
-                placeholder="Template name"
-                aria-label="Template name"
-                disabled={isSavingTemplate}
-              />
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={handleSaveTemplate}
-                disabled={!templateName.trim() || isSavingTemplate || !session?.access_token}
-              >
-                {isSavingTemplate ? 'Saving…' : 'Save as template'}
-              </Button>
-            </div>
-          </section>
           <div className="space-y-2">
             <Label htmlFor="workflow-settings-status">Project status</Label>
-            <select
-              id="workflow-settings-status"
-              value={status}
-              disabled={isSaving}
+            <select id="workflow-settings-status" value={status} disabled={isSaving}
               onChange={(event) => setStatus(event.target.value as typeof status)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
+              className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <option value="draft">Draft</option>
               <option value="active">Active</option>
               <option value="archived">Archived</option>
             </select>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Archived projects remain available but are marked as no longer actively maintained.
-            </p>
           </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving || isSavingTemplate}>
-            Cancel
-          </Button>
-          <Button onClick={handleSave} disabled={!name.trim() || isSaving || !session?.access_token}>
-            {isSaving ? 'Saving…' : 'Save settings'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="workflow-settings-description">Description</Label>
+            <Textarea id="workflow-settings-description" value={description} maxLength={2000} rows={4}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="What does this project do?" disabled={isSaving} />
+          </div>
+        </section>
+
+        <section className="space-y-4 rounded-xl border border-border bg-muted/20 p-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background">
+                <WorkflowIcon className="size-4 text-muted-foreground" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold">Use this project as a template</h3>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Save the current graph and global variables as a reusable starting point for new projects.
+                </p>
+              </div>
+            </div>
+            <Switch checked={templateEnabled} onCheckedChange={setTemplateEnabled}
+              disabled={isLoadingTemplateSettings || isSavingTemplate}
+              aria-label="Make this project a template" />
+          </div>
+
+          {templateEnabled ? (
+            <div className="space-y-4 border-t border-border pt-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="workflow-template-name">Template name</Label>
+                  <Input id="workflow-template-name" value={templateName} maxLength={120}
+                    onChange={(event) => setTemplateName(event.target.value)} disabled={isSavingTemplate}
+                    placeholder="Template name" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="workflow-template-description">Template description</Label>
+                  <Input id="workflow-template-description" value={templateDescription} maxLength={500}
+                    onChange={(event) => setTemplateDescription(event.target.value)} disabled={isSavingTemplate}
+                    placeholder="Describe when to use this template" />
+                </div>
+              </div>
+
+              <div className="flex items-start justify-between gap-4 rounded-lg border border-border bg-background p-3">
+                <div className="space-y-1">
+                  <Label htmlFor="workflow-template-workspace-scope">Limit this template to selected workspaces</Label>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    When enabled, the template is offered only when creating projects in the workspaces selected below.
+                  </p>
+                </div>
+                <Switch id="workflow-template-workspace-scope" checked={isWorkspaceScoped}
+                  onCheckedChange={setIsWorkspaceScoped} disabled={isLoadingTemplateSettings || isSavingTemplate} />
+              </div>
+
+              {isWorkspaceScoped ? (
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-foreground">Available in workspaces</p>
+                  {workspaceOptions.length ? (
+                    <div className="grid max-h-40 gap-2 overflow-y-auto rounded-lg border border-border bg-background p-3 sm:grid-cols-2">
+                      {workspaceOptions.map((workspace) => (
+                        <label key={workspace.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                          <input type="checkbox" checked={selectedWorkspaceIds.includes(workspace.id)}
+                            onChange={(event) => setSelectedWorkspaceIds((current) =>
+                              event.target.checked
+                                ? [...current, workspace.id]
+                                : current.filter((id) => id !== workspace.id)
+                            )} />
+                          <span className="truncate">{workspace.name}</span>
+                        </label>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
+                      Create a workspace before limiting template availability.
+                    </p>
+                  )}
+                  <p className="text-xs text-muted-foreground">{selectedWorkspaceIds.length} workspace(s) selected</p>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">This template remains available across your workspaces.</p>
+              )}
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+            <p className="text-xs text-muted-foreground">
+              {isLoadingTemplateSettings ? 'Loading template settings…' : templateId ? 'This project is currently saved as a template.' : 'This project is not currently a template.'}
+            </p>
+            <Button type="button" variant="secondary" onClick={handleSaveTemplate}
+              disabled={isLoadingTemplateSettings || isSavingTemplate || !session?.access_token ||
+                (templateEnabled && (!templateName.trim() || (isWorkspaceScoped && selectedWorkspaceIds.length === 0)))}>
+              {isSavingTemplate ? 'Saving…' : templateEnabled ? 'Save template settings' : 'Turn off template'}
+            </Button>
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Public templates are not available yet. Templates remain private to your account.
+          </p>
+        </section>
+      </div>
+    </DialogWrapper>
   );
 }
