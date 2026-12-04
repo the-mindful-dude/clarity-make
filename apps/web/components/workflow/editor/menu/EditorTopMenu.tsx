@@ -68,6 +68,7 @@ function EditorTopMenuComponent() {
   const setDeployDialogOpen = useStore(uiStore, (state) => state.setDeployDialogOpen);
   const setWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.setWorkflowSettingsDialogOpen);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 
   const handleRunWorkflow = useCallback(async () => {
     toast.message('Starting workflow execution…');
@@ -87,6 +88,9 @@ function EditorTopMenuComponent() {
   const openSettings = useCallback(() => setWorkflowSettingsDialogOpen(true), [setWorkflowSettingsDialogOpen]);
   const openDeployment = useCallback(() => setDeployDialogOpen(true), [setDeployDialogOpen]);
   const openCommandPalette = useCallback(() => setCommandPaletteOpen(true), []);
+  const openRegisteredMenu = useCallback((menuId: string) => {
+    if (menuId === 'workflow-actions') setMoreMenuOpen(true);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -168,10 +172,23 @@ function EditorTopMenuComponent() {
                 <CommandIcon size={16} />
               </Button>
             </EditorTooltip>
-            <DropdownMenu>
+            <DropdownMenu open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
               <EditorTooltip label="More project actions" description="Open grouped project, canvas, editor, export, and help actions.">
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" aria-label="More project actions" className="size-8">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="More project actions"
+                    className="size-8"
+                    onClick={() => {
+                      if (!moreMenuOpen) {
+                        dispatchEditorAction('moreActions', {
+                          openPanel,
+                          openMenu: openRegisteredMenu,
+                        });
+                      }
+                    }}
+                  >
                     <MoreHorizontal size={16} />
                   </Button>
                 </DropdownMenuTrigger>
