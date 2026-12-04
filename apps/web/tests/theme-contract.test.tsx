@@ -290,6 +290,7 @@ describe("semantic theme contract", () => {
         expect(group).toContain("useDroppable({ id })");
         expect(container).not.toContain("setWorkflowInWorkspace(workflowId");
         expect(container).toContain("await assignWorkflow(workflowId, targetWorkspaceId, sourceWorkflow)");
+        expect(container).toContain("workflows.filter(wf => !assignedWorkflowIds.has(wf.id))");
         expect(group).toContain("border-border bg-card/60");
         expect(skeleton).toContain("bg-card/60");
         expect(skeleton).not.toContain("bg-neutral-800");
