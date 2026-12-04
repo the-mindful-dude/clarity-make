@@ -329,12 +329,8 @@ function EditorTopMenuComponent() {
                     </DropdownMenuSubTrigger>
                   </EditorTooltip>
                   <DropdownMenuSubContent>
-                    <EditorTooltip label="Duplicate project" description="Create a separate project using this graph and its configuration. This action is planned." side="right">
-                      <span className="inline-flex w-full"><DropdownMenuItem disabled>Duplicate project</DropdownMenuItem></span>
-                    </EditorTooltip>
-                    <EditorTooltip label="Copy project link" description="Copy a shareable project URL. Sharing permissions are not implemented yet." side="right">
-                      <span className="inline-flex w-full"><DropdownMenuItem disabled>Copy project link</DropdownMenuItem></span>
-                    </EditorTooltip>
+                    <EditorMenuItem icon={Copy} label="Duplicate project" description="Create an independent copy of this workflow, including nodes, connections, and global variables." onSelect={() => void handleDuplicate()} side="right" />
+                    <EditorMenuItem icon={Copy} label="Copy private project link" description="Copy the current project URL. The recipient must already have permission to access this private project." onSelect={() => void handleCopyPrivateLink()} side="right" />
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSeparator />
@@ -345,18 +341,8 @@ function EditorTopMenuComponent() {
                     Fit graph to view
                   </DropdownMenuItem>
                 </EditorTooltip>
-                <EditorTooltip label="Undo" description="Undo the most recent graph change. Undo history is planned." side="left">
-                  <span className="inline-flex w-full"><DropdownMenuItem disabled>
-                    <Undo2 className="mr-2 size-4" />
-                    Undo
-                  </DropdownMenuItem></span>
-                </EditorTooltip>
-                <EditorTooltip label="Redo" description="Reapply the last undone graph change. Redo history is planned." side="left">
-                  <span className="inline-flex w-full"><DropdownMenuItem disabled>
-                    <Redo2 className="mr-2 size-4" />
-                    Redo
-                  </DropdownMenuItem></span>
-                </EditorTooltip>
+                <EditorMenuItem icon={Undo2} label="Undo" description="Undo the most recent graph or global-variable change." disabled={!canUndo} onSelect={handleUndo} />
+                <EditorMenuItem icon={Redo2} label="Redo" description="Reapply the last change that was undone." disabled={!canRedo} onSelect={handleRedo} />
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Editor tools</DropdownMenuLabel>
                 <EditorTooltip label="Component library" description="Browse available components and add nodes to the workflow." side="left">
@@ -391,30 +377,18 @@ function EditorTopMenuComponent() {
                 </EditorTooltip>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Export and help</DropdownMenuLabel>
-                <EditorTooltip label="Export project" description="Download the workflow definition and configuration as JSON. Export is planned." side="left">
-                  <span className="inline-flex w-full"><DropdownMenuItem disabled>
-                    <Download className="mr-2 size-4" />
-                    Export project
-                  </DropdownMenuItem></span>
-                </EditorTooltip>
-                <EditorTooltip label="Keyboard shortcuts" description="Browse all editor keyboard shortcuts. A dedicated shortcut reference is planned." side="left">
-                  <span className="inline-flex w-full"><DropdownMenuItem disabled>
-                    <Keyboard className="mr-2 size-4" />
-                    Keyboard shortcuts
-                  </DropdownMenuItem></span>
-                </EditorTooltip>
+                <EditorMenuItem icon={Download} label="Export project" description="Download the current graph and global variables as a versioned Clarity Make JSON file." onSelect={handleExport} />
+                <EditorMenuItem icon={Keyboard} label="Keyboard shortcuts" description="Open the editor keyboard shortcut reference." onSelect={() => setHelpOpen(true)} />
                 <EditorTooltip label="Activity" description="Review project changes and recent activity. This feature is planned." side="left">
                   <span className="inline-flex w-full"><DropdownMenuItem disabled>
                     <Activity className="mr-2 size-4" />
                     Activity
                   </DropdownMenuItem></span>
                 </EditorTooltip>
-                <EditorTooltip label="Help and documentation" description="Open editor guidance and workflow documentation. This feature is planned." side="left">
-                  <span className="inline-flex w-full"><DropdownMenuItem disabled>
-                    <HelpCircle className="mr-2 size-4" />
-                    Help and documentation
-                  </DropdownMenuItem></span>
-                </EditorTooltip>
+                <EditorMenuItem icon={HelpCircle} label="Help and documentation" description="Open editor guidance, keyboard shortcuts, and workflow tips." onSelect={() => setHelpOpen(true)} />
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Import</DropdownMenuLabel>
+                <EditorMenuItem icon={FileUp} label="Import workflow" description="Replace the current editor graph and variables with a valid Clarity Make JSON export. Save afterward to persist." onSelect={() => fileInputRef.current?.click()} />
               </DropdownMenuContent>
             </DropdownMenu>
             <EditorTooltip label="Change appearance" description="Choose light, dark, or system appearance.">
@@ -423,6 +397,60 @@ function EditorTopMenuComponent() {
           </div>
         </div>
       </PanelWrapper>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        aria-label="Import workflow JSON file"
+        onChange={(event) => void handleImport(event.target.files?.[0])}
+      />
+
+      <SurfaceSheet
+        open={helpOpen}
+        onOpenChange={setHelpOpen}
+        title="Editor help"
+        description="Quick guidance and keyboard shortcuts for working with workflow projects."
+        icon={BookOpen}
+        className="w-full sm:max-w-lg"
+      >
+        <Tabs defaultValue="shortcuts" className="w-full">
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="shortcuts">Shortcuts</TabsTrigger>
+            <TabsTrigger value="canvas">Canvas</TabsTrigger>
+            <TabsTrigger value="projects">Projects</TabsTrigger>
+          </TabsList>
+          <TabsContent value="shortcuts" className="space-y-3 pt-4">
+            {[
+              ['Open command palette', 'Ctrl / ⌘ + K'],
+              ['Undo', 'Ctrl / ⌘ + Z'],
+              ['Redo', 'Ctrl / ⌘ + Shift + Z'],
+              ['Redo (alternative)', 'Ctrl / ⌘ + Y'],
+            ].map(([label, shortcut]) => (
+              <div key={label} className="flex items-center justify-between gap-4 rounded-lg border border-border px-3 py-2">
+                <span className="text-sm">{label}</span>
+                <kbd className="rounded border border-border bg-muted px-2 py-1 text-xs text-muted-foreground">{shortcut}</kbd>
+              </div>
+            ))}
+          </TabsContent>
+          <TabsContent value="canvas" className="space-y-3 pt-4">
+            <p className="text-sm leading-relaxed text-muted-foreground">Add nodes from the component library, connect compatible handles, and use the graph navigator to jump to a node. Drag nodes to arrange the canvas; changes are tracked in the undo history.</p>
+            <Button variant="outline" className="w-full justify-start" onClick={() => { setHelpOpen(false); openPanel('node-library'); }}>
+              <Blocks className="mr-2 size-4" /> Open component library
+            </Button>
+            <Button variant="outline" className="w-full justify-start" onClick={() => { setHelpOpen(false); openPanel('graph-navigator'); }}>
+              <Layers className="mr-2 size-4" /> Open graph navigator
+            </Button>
+          </TabsContent>
+          <TabsContent value="projects" className="space-y-3 pt-4">
+            <p className="text-sm leading-relaxed text-muted-foreground">Save persists the current graph and global variables. Export downloads a portable JSON snapshot; import replaces the current editor state and marks it unsaved. Duplicate creates a separate private project.</p>
+            <Button variant="outline" className="w-full justify-start" onClick={() => { setHelpOpen(false); openSettings(); }}>
+              <Settings2 className="mr-2 size-4" /> Open project settings
+            </Button>
+          </TabsContent>
+        </Tabs>
+      </SurfaceSheet>
 
       <CommandDialog open={commandPaletteOpen} onOpenChange={setCommandPaletteOpen}>
         <CommandInput placeholder="Search project actions…" />
