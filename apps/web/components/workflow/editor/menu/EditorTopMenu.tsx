@@ -438,7 +438,7 @@ function EditorTopMenuComponent() {
         onOpenChange={setHelpOpen}
         onOpenPanel={openPanel}
         onOpenSettings={openSettings}
-      />Sheet>
+      />
 
       <CommandDialog open={commandPaletteOpen} onOpenChange={setCommandPaletteOpen}>
         <CommandInput placeholder="Search project actions…" />
