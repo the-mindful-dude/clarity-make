@@ -192,11 +192,11 @@ describe("semantic theme contract", () => {
         expect(shellHeader).not.toContain("text-[10px]");
     });
 
-    it("gives form inputs a visible focus ring and minimum touch target", () => {
+    it("gives compact form inputs a visible single-border focus treatment", () => {
         const input = read("apps/web/components/ui/input.tsx");
-        expect(input).toContain("min-h-11");
-        expect(input).toContain("focus-visible:ring-2");
-        expect(input).toContain("focus-visible:ring-ring");
+        expect(input).toContain("min-h-9");
+        expect(input).toContain("focus-visible:border-ring");
+        expect(input).toContain("focus-visible:ring-0");
     });
 
     it("uses unique scrollbar data attributes rather than duplicate DOM ids", () => {
