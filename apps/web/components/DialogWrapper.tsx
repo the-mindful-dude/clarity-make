@@ -14,7 +14,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { X, Sparkles, Settings } from 'lucide-react';
+import { X, Workflow } from 'lucide-react';
 
 interface DialogWrapperProps {
   children?: React.ReactNode;
@@ -46,31 +46,25 @@ export const DialogWrapper = ({
       </DialogTrigger>
       <DialogContent
         className={cn(
-          "max-h-[85dvh] w-[600px] rounded-2xl border border-white/[0.08] bg-[#0A0A0A]/95 backdrop-blur-2xl p-0 overflow-hidden shadow-2xl",
+          'max-h-[85dvh] w-[min(100%-2rem,38rem)] rounded-xl border border-border bg-background p-0 shadow-xl',",
           "[&_[data-state=open]]:animate-in [&_[data-state=open]]:fade-in-95 [&_[data-state=open]]:zoom-in-95",
           "[&_[data-state=closed]]:animate-out [&_[data-state=closed]]:fade-out-95 [&_[data-state=closed]]:zoom-out-95",
           className
         )}
       >
-        {/* Gradient mesh */}
-        <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <div className="absolute top-0 left-1/4 w-96 h-96 bg-purple-500/[0.03] rounded-full blur-[120px] mix-blend-screen" />
-          <div className="absolute bottom-0 right-1/4 w-64 h-64 bg-blue-500/[0.02] rounded-full blur-[100px] mix-blend-screen" />
-        </div>
-
         {/* Header */}
-        <DialogHeader className="relative px-6 py-5 border-b border-white/[0.04]">
+        <DialogHeader className="relative border-b border-border px-6 py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500/20 to-blue-500/20 border border-white/[0.08] shadow-[0_0_20px_-8px_rgba(167,139,250,0.2)]">
-                <Sparkles size={16} className="text-purple-400" />
+              <div className="flex size-9 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground">
+                <Workflow size={16} aria-hidden="true" />
               </div>
               <div>
-                <DialogTitle className="text-[14px] font-semibold text-neutral-200">
+                <DialogTitle className="text-base font-semibold tracking-tight text-foreground">
                   {title}
                 </DialogTitle>
                 {description && (
-                  <DialogDescription className="text-[11px] text-neutral-500 mt-0.5">
+                  <DialogDescription className="mt-1 text-sm leading-relaxed text-muted-foreground">
                     {description}
                   </DialogDescription>
                 )}
@@ -80,7 +74,7 @@ export const DialogWrapper = ({
               <Button
                 variant="ghost"
                 size="sm"
-                className="relative h-8 w-8 rounded-lg text-neutral-500 hover:text-neutral-300 hover:bg-white/[0.04]"
+                className="relative h-9 w-9 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
               >
                 <X size={14} />
               </Button>
@@ -98,10 +92,10 @@ export const DialogWrapper = ({
 
         {/* Footer */}
         {actionButton && (
-          <DialogFooter className="relative flex items-center justify-end gap-3 px-6 py-4 border-t border-white/[0.04] bg-white/[0.02]">
+          <DialogFooter className="relative flex items-center justify-end gap-3 border-t border-border bg-muted/20 px-6 py-4">
             <DialogClose asChild>
-              <Button variant="outline" className="h-9 rounded-lg border-white/[0.06] bg-white/[0.02] text-neutral-400 hover:bg-white/[0.04] hover:text-neutral-300">
-                <span className="text-[11px]">Cancel</span>
+              <Button variant="outline" className="h-9">
+                <span>Cancel</span>
               </Button>
             </DialogClose>
             {actionButton}
