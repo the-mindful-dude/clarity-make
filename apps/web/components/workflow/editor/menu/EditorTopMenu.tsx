@@ -76,6 +76,7 @@ function EditorTopMenuComponent() {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [isDuplicating, setIsDuplicating] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const canUndo = useStore(graphStore, (state) => state.canUndo);
   const canRedo = useStore(graphStore, (state) => state.canRedo);
@@ -179,26 +180,29 @@ function EditorTopMenuComponent() {
   }, []);
 
   const handleDuplicate = useCallback(async () => {
-    if (!session?.access_token || !workflowId) return;
-    const [duplicated, error] = await workflowClient.duplicate(workflowId, session.access_token);
-    if (error) {
-      toast.error(error.message || 'Unable to duplicate project.');
-      return;
+    if (!session?.access_token || !workflowId || isDuplicating) return;
+    setIsDuplicating(true);
+    try {
+      const [duplicated, error] = await workflowClient.duplicate(workflowId, session.access_token);
+      if (error) throw error;
+      if (!duplicated || typeof duplicated !== 'object' || !('id' in duplicated)) {
+        throw new Error('The duplication service returned an invalid project.');
+      }
+      const duplicate = duplicated as import('@neuron/shared/client').WorkflowV1;
+      workflowsDispatcher({
+        type: WorkflowActionType.ADD_WORKFLOW,
+        payload: duplicate,
+      });
+      if (duplicate.workspaceId) {
+        setWorkflowInWorkspace(duplicate.id, duplicate.workspaceId, duplicate);
+      }
+      toast.success('Project duplicated. The copy is available in your project list.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to duplicate project.');
+    } finally {
+      setIsDuplicating(false);
     }
-    if (!duplicated || typeof duplicated !== 'object' || !('id' in duplicated)) {
-      toast.error('The duplication service returned an invalid project.');
-      return;
-    }
-    const duplicate = duplicated as import('@neuron/shared/client').WorkflowV1;
-    workflowsDispatcher({
-      type: WorkflowActionType.ADD_WORKFLOW,
-      payload: duplicate,
-    });
-    if (duplicate.workspaceId) {
-      setWorkflowInWorkspace(duplicate.id, duplicate.workspaceId, duplicate);
-    }
-    toast.success('Project duplicated. The copy is available in your project list.');
-  }, [session, workflowId, workflowsDispatcher, setWorkflowInWorkspace]);
+  }, [session, workflowId, isDuplicating, workflowsDispatcher, setWorkflowInWorkspace]);
 
   const handleCopyPrivateLink = useCallback(async () => {
     try {
@@ -394,7 +398,7 @@ function EditorTopMenuComponent() {
                     </DropdownMenuSubTrigger>
                   </EditorTooltip>
                   <DropdownMenuSubContent>
-                    <EditorMenuItem icon={Copy} label="Duplicate project" description="Create an independent copy of this workflow, including nodes, connections, and global variables." onSelect={() => dispatchAction('duplicateWorkflow')} side="right" />
+                    <EditorMenuItem icon={Copy} label="Duplicate project" description="Create an independent copy of this workflow, including nodes, connections, and global variables." disabled={isDuplicating} onSelect={() => dispatchAction('duplicateWorkflow')} side="right" />
                     <EditorMenuItem icon={Copy} label="Copy private project link" description="Copy the current project URL. The recipient must already have permission to access this private project." onSelect={() => dispatchAction('copyPrivateWorkflowLink')} side="right" />
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
@@ -499,7 +503,7 @@ function EditorTopMenuComponent() {
               </CommandItem>
             </EditorTooltip>
             <EditorTooltip label="Duplicate project" description="Create an independent copy of the graph and global variables." side="right">
-              <CommandItem onSelect={() => { setCommandPaletteOpen(false); dispatchAction('duplicateWorkflow'); }}>
+              <CommandItem disabled={isDuplicating} onSelect={() => { setCommandPaletteOpen(false); dispatchAction('duplicateWorkflow'); }}>
                 <Copy /> Duplicate project
               </CommandItem>
             </EditorTooltip>
