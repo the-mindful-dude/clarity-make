@@ -1,13 +1,44 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+
+interface EditorTooltipProps {
+  label: string;
+  description?: string;
+  children: ReactNode;
+  side?: 'left' | 'right' | 'top' | 'bottom';
+  className?: string;
+}
+
+/** Shared tooltip contract for editor controls and nested menu actions. */
+export function EditorTooltip({
+  label,
+  description,
+  children,
+  side = 'top',
+  className,
+}: EditorTooltipProps) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side={side} align="center" className={cn('max-w-72', className)}>
+        <div className="space-y-1">
+          <p className="text-xs font-medium">{label}</p>
+          {description ? (
+            <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
+          ) : null}
+        </div>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
 interface TooltipButtonProps {
   icon: LucideIcon;
@@ -40,39 +71,17 @@ export function TooltipButton({
   );
 
   return (
-    <TooltipProvider delayDuration={350}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          {disabled ? (
-            <span
-              tabIndex={0}
-              aria-label={label}
-              aria-disabled="true"
-              className={controlClassName}
-            >
-              <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={onClick}
-              aria-label={label}
-              aria-pressed={pressed}
-              className={controlClassName}
-            >
-              <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
-            </button>
-          )}
-        </TooltipTrigger>
-        <TooltipContent side={side} align="center" className="max-w-64">
-          <div className="space-y-1">
-            <p className="text-xs font-medium">{label}</p>
-            {description ? (
-              <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
-            ) : null}
-          </div>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <EditorTooltip label={label} description={description} side={side}>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={label}
+        aria-pressed={pressed}
+        className={controlClassName}
+      >
+        <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
+      </button>
+    </EditorTooltip>
   );
 }
