@@ -3,9 +3,10 @@
 import React, { useMemo, useEffect, useRef, useCallback, useState } from "react";
 import { nodeCatalog } from "@neuron/nodes/client";
 import { useStore } from "zustand";
+import { useShallow } from "zustand/react/shallow";
 import { graphStore } from "@/stores/workflow/graphStore";
 import { uiStore } from "@/stores/workflow/uiStore";
-import { selectSelectedNodeView } from "@/stores/workflow/selectors";
+
 import { NodeConfigRenderer } from "@/components/workflow/editor/config/renderer/NodeConfigRenderer";
 import { Cpu, Hash, Settings2, Maximize2, Sparkles } from "lucide-react";
 import { headerObjectToArray } from "@/lib/utils";
@@ -24,16 +25,33 @@ export default function NodeConfigPanel() {
     const [config, setConfig] = useState<Record<string, unknown> | null>(null);
     const [isExpanded, setIsExpanded] = useState(false); // Track dialog state
 
-    const graph = useStore(graphStore, (state) => state.graph);
     const selectedNodeId = useStore(uiStore, (state) => state.selectedNodeId);
     const updateNode = useStore(graphStore, (state) => state.updateNode);
+    // Subscribe only to the selected node's configuration, not the full graph.
+    // Position changes and edits to other nodes therefore do not invalidate this panel.
+    const selectedNodeParts = useStore(
+        graphStore,
+        useShallow((state) => {
+            const node = selectedNodeId ? state.graph.nodes[selectedNodeId] : null;
+            return node ? [node.id, node.type, node.config] as const : null;
+        }),
+    );
     const selectedNode = useMemo(
-        () => selectSelectedNodeView(graph, selectedNodeId),
-        [graph, selectedNodeId]
+        () => selectedNodeParts
+            ? {
+                id: selectedNodeParts[0],
+                type: selectedNodeParts[1],
+                data: {
+                    ...(selectedNodeParts[2] as unknown as Record<string, unknown>),
+                    label: selectedNodeParts[1],
+                },
+            }
+            : null,
+        [selectedNodeParts],
     );
     const editingIdRef = useRef<string | null>(null);
 
-    const currentNode = selectedNode ? graph.nodes[selectedNode.id] : undefined;
+    const currentNodeConfig = selectedNodeParts?.[2];
     // Reset the pending config when a different node becomes active. Adjusting
     // during render avoids a cascading extra render from an effect.
     const [configNodeId, setConfigNodeId] = useState(selectedNode?.id);
@@ -75,7 +93,7 @@ export default function NodeConfigPanel() {
             editingIdRef.current = null;
             return;
         }
-        if (JSON.stringify(selectedNode?.data) !== JSON.stringify(currentNode?.config)) return;
+        if (JSON.stringify(selectedNode?.data) !== JSON.stringify(currentNodeConfig)) return;
         if (editingIdRef.current !== selectedId) {
             editingIdRef.current = selectedId;
             const data: Record<string, unknown> = { ...selectedNode?.data || {} };
@@ -84,7 +102,7 @@ export default function NodeConfigPanel() {
             }
             setValues(data);
         }
-    }, [selectedNode?.id, selectedNode, setValues, config, currentNode?.config]);
+    }, [selectedNode?.id, selectedNode, setValues, config, currentNodeConfig]);
 
     const nodeDef = useMemo(() =>
             nodeCatalog.find(n => n.type === selectedNode?.type)?.schema,
@@ -94,7 +112,7 @@ export default function NodeConfigPanel() {
         updateValue(path, value);
     }, [updateValue]);
 
-    if (!selectedNode || !nodeDef || !currentNode) {
+    if (!selectedNode || !nodeDef || !currentNodeConfig) {
         return (
             <div className="flex flex-col items-center justify-center h-64 text-neutral-600">
                 <Settings2 className="mb-4 opacity-20" size={32} />
