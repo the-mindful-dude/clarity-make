@@ -390,7 +390,7 @@ describe("semantic theme contract", () => {
         const tooltip = read("apps/web/components/workflow/ToolTipButton.tsx");
         const tooltipPrimitive = read("apps/web/components/ui/tooltip.tsx");
         const settings = read("apps/web/components/settings/TooltipPreferencesSettings.tsx");
-        const page = read("apps/web/app/(root)/dashboard/settings/page.tsx");
+        const page = read("apps/web/app/(root)/dashboard/(settings)/settings/page.tsx");
 
         expect(provider).toContain("'off' | 'standard' | 'verbose'");
         expect(provider).toContain("localStorage");
