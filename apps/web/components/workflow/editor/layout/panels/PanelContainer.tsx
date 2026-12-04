@@ -1,6 +1,6 @@
 'use client';
 
-import { memo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { motion } from 'motion/react';
 import { useStore } from 'zustand';
 import { uiStore } from '@/stores/workflow/uiStore';
@@ -14,16 +14,16 @@ interface PanelContainerProps {
 
 function PanelContainerComponent({ panelId }: PanelContainerProps) {
     const closePanel = useStore(uiStore, (state) => state.closePanel);
-    const panel = getPanelById(panelId);
+    const panel = useMemo(() => getPanelById(panelId), [panelId]);
 
     if (!panel) return null;
 
     const PanelIcon = panel?.icon;
     const PanelComponent = panel?.component;
 
-    const handleClose = () => {
+    const handleClose = useCallback(() => {
         closePanel(panelId);
-    };
+    }, [closePanel, panelId]);
 
     return (
         <motion.div
@@ -60,3 +60,4 @@ function PanelContainerComponent({ panelId }: PanelContainerProps) {
     );
 }
 export const PanelContainer = memo(PanelContainerComponent);
+PanelContainer.displayName = 'PanelContainer';
