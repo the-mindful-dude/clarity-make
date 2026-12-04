@@ -31,7 +31,7 @@ type WorkflowContextType = {
     isWorkflowLoading: boolean;
     workflowErrors: string | null;
     refetch: () => Promise<void>;
-    createWorkflow: () => Promise<void>;
+    createWorkflow: () => Promise<boolean>;
     deleteWorkflow: (id: string) => Promise<void>;
     AddNewWorkflow: (newWorkflow: WorkflowType) => Promise<void>;
 };
@@ -116,14 +116,15 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
         }
     }, [accessToken, setIsWorkflowLoading, workflowsDispatcher, setWorkflowErrors]);
 
-    /** Initializes a new workflow draft in the database */
-    const createWorkflow = async () => {
-        if (!session?.access_token || !user) return;
+    /** Creates a workflow and immediately reconciles the local collection. */
+    const createWorkflow = async (): Promise<boolean> => {
+        const name = newWorkflow.general.name.trim();
+        if (!session?.access_token || !user || !name) return false;
 
         try {
             const data: NewWorkflowType = {
-                name: newWorkflow.general.name,
-                description: newWorkflow.general.description,
+                name,
+                description: newWorkflow.general.description.trim(),
                 userId: user.id,
                 status: 'active',
                 isActive: false,
@@ -135,9 +136,30 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
 
             if (error) throw error;
 
-            console.log('Workflow created:', res);
+            const createdWorkflow = res as WorkflowType | null;
+            if (createdWorkflow?.id) {
+                workflowsDispatcher({
+                    type: WorkflowActionType.ADD_WORKFLOW,
+                    payload: createdWorkflow,
+                });
+            } else {
+                await fetchWorkflows();
+            }
+
+            setNewWorkflow({
+                general: {
+                    name: '',
+                    description: '',
+                    category: '',
+                    template: 'gpt-4o',
+                },
+            });
+            return true;
         } catch (err) {
-            console.error(err instanceof Error ? err.message : String(err));
+            const message = err instanceof Error ? err.message : String(err);
+            setWorkflowErrors(message);
+            console.error('Unable to create workflow:', message);
+            return false;
         }
     };
 
