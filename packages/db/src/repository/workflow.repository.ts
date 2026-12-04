@@ -242,26 +242,97 @@ export interface CreateWorkflowTemplateInput {
     name: string;
     description?: string;
     snapshot: WorkflowTemplateSnapshot;
+    isWorkspaceScoped?: boolean;
+    workspaceIds?: string[];
+}
+
+async function validateTemplateWorkspaces(userId: string, isWorkspaceScoped: boolean, workspaceIds: string[]) {
+    if (!isWorkspaceScoped) return [];
+    const uniqueIds = [...new Set(workspaceIds)];
+    if (uniqueIds.length === 0) throw new Error("Select at least one workspace for a scoped template");
+    const owned = await db.query.workspaces.findMany({
+        columns: { id: true },
+        where: eq(workspaces.userId, userId),
+    });
+    const ownedIds = new Set(owned.map((workspace) => workspace.id));
+    if (uniqueIds.some((id) => !ownedIds.has(id))) {
+        throw new Error("One or more workspaces are not available to this user");
+    }
+    return uniqueIds;
 }
 
 export async function createWorkflowTemplate(input: CreateWorkflowTemplateInput) {
     const workflow = await getWorkflowById(input.workflowId, input.userId);
     if (!workflow) throw new Error("Workflow not found or unauthorized");
-    const [template] = await db.insert(workflowTemplates).values({
+    const isWorkspaceScoped = Boolean(input.isWorkspaceScoped);
+    const workspaceIds = await validateTemplateWorkspaces(input.userId, isWorkspaceScoped, input.workspaceIds ?? []);
+    const existing = await db.query.workflowTemplates.findFirst({
+        where: and(eq(workflowTemplates.workflowId, input.workflowId), eq(workflowTemplates.userId, input.userId)),
+    });
+    const values = {
         userId: input.userId,
+        workflowId: input.workflowId,
         name: input.name.trim(),
         description: input.description?.trim() || null,
+        isWorkspaceScoped,
+        workspaceIds,
         snapshot: input.snapshot,
-    }).returning();
+        updatedAt: new Date(),
+    };
+    if (existing) {
+        const [updated] = await db.update(workflowTemplates)
+            .set(values)
+            .where(and(eq(workflowTemplates.id, existing.id), eq(workflowTemplates.userId, input.userId)))
+            .returning();
+        return updated;
+    }
+    const [template] = await db.insert(workflowTemplates).values(values).returning();
     return template;
+}
+
+export async function updateWorkflowTemplate(input: {
+    userId: string;
+    templateId: string;
+    name?: string;
+    description?: string | null;
+    isWorkspaceScoped?: boolean;
+    workspaceIds?: string[];
+    snapshot?: WorkflowTemplateSnapshot;
+}) {
+    const existing = await db.query.workflowTemplates.findFirst({
+        where: and(eq(workflowTemplates.id, input.templateId), eq(workflowTemplates.userId, input.userId)),
+    });
+    if (!existing) return null;
+    const scoped = input.isWorkspaceScoped ?? existing.isWorkspaceScoped;
+    const ids = input.workspaceIds ?? existing.workspaceIds ?? [];
+    const validatedIds = await validateTemplateWorkspaces(input.userId, scoped, ids);
+    const [updated] = await db.update(workflowTemplates).set({
+        ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+        ...(input.description !== undefined ? { description: input.description?.trim() || null } : {}),
+        isWorkspaceScoped: scoped,
+        workspaceIds: validatedIds,
+        ...(input.snapshot ? { snapshot: input.snapshot } : {}),
+        updatedAt: new Date(),
+    }).where(and(eq(workflowTemplates.id, input.templateId), eq(workflowTemplates.userId, input.userId))).returning();
+    return updated ?? null;
+}
+
+export async function deleteWorkflowTemplate(templateId: string, userId: string) {
+    const [deleted] = await db.delete(workflowTemplates).where(
+        and(eq(workflowTemplates.id, templateId), eq(workflowTemplates.userId, userId)),
+    ).returning({ id: workflowTemplates.id });
+    return Boolean(deleted);
 }
 
 export async function getWorkflowTemplates(userId: string) {
     return db.query.workflowTemplates.findMany({
         columns: {
             id: true,
+            workflowId: true,
             name: true,
             description: true,
+            isWorkspaceScoped: true,
+            workspaceIds: true,
             createdAt: true,
             updatedAt: true,
         },
