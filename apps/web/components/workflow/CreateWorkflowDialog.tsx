@@ -79,6 +79,11 @@ export const CreateWorkflowDialog = ({ workspaceId }: { workspaceId?: string }) 
 
     const handleCreate = async () => {
         if (!isReady || isCreating) return;
+        if (newWorkflow.general.template !== 'blank' && !selectedTemplate) {
+            toast.error('Choose a template available in this workspace, or start from scratch.');
+            handleFieldChange('general.template', 'blank');
+            return;
+        }
         setIsCreating(true);
         setNewWorkflow((previous) => ({
             ...previous,
