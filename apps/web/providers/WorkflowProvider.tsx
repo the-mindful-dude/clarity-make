@@ -32,7 +32,7 @@ type WorkflowContextType = {
     isWorkflowLoading: boolean;
     workflowErrors: string | null;
     refetch: () => Promise<void>;
-    createWorkflow: (workspaceId?: string | null) => Promise<boolean>;
+    createWorkflow: (workspaceId?: string | null) => Promise<WorkflowType | null>;
     deleteWorkflow: (id: string) => Promise<boolean>;
     AddNewWorkflow: (newWorkflow: WorkflowType) => Promise<void>;
 };
@@ -128,9 +128,9 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
     }, [accessToken, setIsWorkflowLoading, workflowsDispatcher, setWorkflowErrors]);
 
     /** Creates a workflow and immediately reconciles the local collection. */
-    const createWorkflow = useCallback(async (workspaceId?: string | null): Promise<boolean> => {
+    const createWorkflow = useCallback(async (workspaceId?: string | null): Promise<WorkflowType | null> => {
         const name = newWorkflow.general.name.trim();
-        if (!session?.access_token || !user || !name) return false;
+        if (!session?.access_token || !user || !name) return null;
 
         try {
             const data: NewWorkflowType = {
@@ -177,12 +177,12 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
                     workspaceId: null,
                 },
             });
-            return true;
+            return createdWorkflow?.id ? createdWorkflow : null;
         } catch (err) {
             const message = err instanceof Error ? err.message : String(err);
             setWorkflowErrors(message);
             toast.error(message || 'Unable to create project.');
-            return false;
+            return null;
         }
     }, [newWorkflow, session, user, workflowsDispatcher, fetchWorkflows, setWorkflowErrors, setNewWorkflow]);
 
