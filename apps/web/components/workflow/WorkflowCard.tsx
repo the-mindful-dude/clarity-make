@@ -1,12 +1,13 @@
 'use client';
 
+import { memo } from 'react';
 import { Calendar, ChevronRight, FileText } from 'lucide-react';
 import { useWorkflow } from '@/hooks/workflow/useWorkflow';
 import { cn } from '@/lib/utils';
 import { WorkflowActionsDropdown } from './WorkflowActionsDropdown';
 import type { WorkflowV1 } from '@neuron/shared/client';
 
-export const WorkflowCard = ({
+export const WorkflowCard = memo(({
     workflow,
     clickAction,
     deleteAction,
@@ -83,10 +84,10 @@ export const WorkflowCard = ({
                 </div>
 
                 <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground">
-                    Open workflow
+                    Open project
                     <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                 </span>
             </button>
         </div>
     );
-};
+});
