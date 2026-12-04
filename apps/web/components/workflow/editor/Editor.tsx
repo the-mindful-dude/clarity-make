@@ -77,11 +77,8 @@ export function Editor() {
     });
 
     useEffect(() => {
-        const timer = setTimeout(() => {
-            setGraphNodes(rfNodes);
-            setGraphEdges(rfEdges);
-        }, 200);
-        return () => clearTimeout(timer);
+        setGraphNodes(rfNodes);
+        setGraphEdges(rfEdges);
     }, [rfNodes, rfEdges, setGraphNodes, setGraphEdges]);
 
     const debouncedUpdatePosition = useMemo(
