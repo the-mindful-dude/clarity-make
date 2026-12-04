@@ -102,13 +102,21 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
 
         try {
             setIsWorkflowLoading(true);
-            const [data, error] = await workflowClient.list(accessToken);
+            const [response, error] = await workflowClient.list(accessToken);
 
             if (error) throw error;
 
+            const data = Array.isArray(response)
+                ? response
+                : (response as { data?: WorkflowType[] } | null)?.data;
+
+            if (!Array.isArray(data)) {
+                throw new Error('The workflow service returned an invalid response.');
+            }
+
             workflowsDispatcher({
                 type: WorkflowActionType.SET_WORKFLOWS,
-                payload: data as unknown as WorkflowType[],
+                payload: data as WorkflowType[],
             });
         } catch (err) {
             setWorkflowErrors(err instanceof Error ? err.message : String(err));
