@@ -1,13 +1,14 @@
 'use client';
 
 import { motion, AnimatePresence } from 'motion/react';
+import Link from 'next/link';
 import { useDashboard } from '@/hooks/dashboard/useDashboard';
 import { DashboardChart } from '@/components/dashboard/DashboardChart';
 import { ExecutionFeed } from '@/components/dashboard/ExecutionFeed';
 import { MetricGrid } from '@/components/dashboard/MetricGrid';
 import { LogTimeline } from '@/components/workflow/editor/executions/LogsTimeline';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Activity, Cpu, Info } from 'lucide-react';
+import { Activity, Cpu, Info, Workflow, ArrowUpRight } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import DashboardSkeleton from '@/components/dashboard/DashboardLoadingSkeleton';
 
@@ -55,7 +56,7 @@ export default function Dashboard() {
             animate="animate"
             className="min-h-screen bg-background p-4 font-sans text-foreground lg:p-8"
         >
-            <header className="mb-8 flex flex-col justify-between gap-4 border-b border-border pb-6 md:flex-row md:items-center">
+            <header className="mb-6 flex flex-col justify-between gap-4 border-b border-border/80 pb-5 md:flex-row md:items-center">
                 <div>
                     <h1 className="text-xl font-medium tracking-tight">System Overview</h1>
                     <p className="text-sm text-muted-foreground">
@@ -77,14 +78,34 @@ export default function Dashboard() {
 
             <MetricGrid metrics={metrics} />
 
-            <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-12">
                 <div className="space-y-6 lg:col-span-8">
-                    <section className="overflow-hidden rounded-3xl border border-border bg-card p-1">
-                        <DashboardChart data={executions || []} />
+                    <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+                        {executions.length > 0 ? (
+                            <DashboardChart data={executions} />
+                        ) : (
+                            <div className="flex min-h-64 flex-col items-center justify-center px-6 py-10 text-center">
+                                <div className="mb-4 flex size-11 items-center justify-center rounded-xl border border-border bg-muted">
+                                    <Activity className="size-5 text-muted-foreground" aria-hidden="true" />
+                                </div>
+                                <h2 className="text-sm font-semibold">No execution activity yet</h2>
+                                <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">
+                                    Execution trends and outcomes will appear here after a workflow has been run.
+                                </p>
+                                <Link
+                                    href="/dashboard/workflows"
+                                    className="mt-4 inline-flex h-8 items-center gap-2 rounded-lg border border-border bg-background px-3 text-xs font-medium transition-colors hover:bg-accent"
+                                >
+                                    <Workflow className="size-3.5" aria-hidden="true" />
+                                    Open workflows
+                                    <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                                </Link>
+                            </div>
+                        )}
                     </section>
 
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                        <section className="rounded-2xl border border-border bg-card p-6">
+                        <section className="rounded-xl border border-border bg-card p-4 shadow-sm">
                             <div className="mb-4 flex items-center justify-between">
                                 <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
                                     Execution outcomes
@@ -101,7 +122,7 @@ export default function Dashboard() {
                             </p>
                         </section>
 
-                        <section className="group relative overflow-hidden rounded-2xl border border-border bg-card p-6">
+                        <section className="group relative overflow-hidden rounded-xl border border-border bg-card p-4 shadow-sm">
                             <div className="flex items-center justify-between">
                                 <Cpu className="size-5 text-primary" aria-hidden="true" />
                                 <Popover>
@@ -134,7 +155,7 @@ export default function Dashboard() {
                         <Activity className="size-4 text-primary" aria-hidden="true" />
                     </div>
 
-                    <div className="flex h-[700px] flex-col overflow-hidden rounded-3xl border border-border bg-card">
+                    <div className="flex h-[min(680px,calc(100dvh-15rem))] min-h-[420px] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
                         <ExecutionFeed
                             executions={executions}
                             onClick={getExecutionLogs}
