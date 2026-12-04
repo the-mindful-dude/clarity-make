@@ -216,10 +216,10 @@ function EditorTopMenuComponent() {
                   </EditorTooltip>
                   <DropdownMenuSubContent>
                     <EditorTooltip label="Duplicate project" description="Create a separate project using this graph and its configuration. This action is planned." side="right">
-                      <DropdownMenuItem disabled>Duplicate project</DropdownMenuItem>
+                      <span className="inline-flex w-full"><DropdownMenuItem disabled>Duplicate project</DropdownMenuItem></span>
                     </EditorTooltip>
                     <EditorTooltip label="Copy project link" description="Copy a shareable project URL. Sharing permissions are not implemented yet." side="right">
-                      <DropdownMenuItem disabled>Copy project link</DropdownMenuItem>
+                      <span className="inline-flex w-full"><DropdownMenuItem disabled>Copy project link</DropdownMenuItem></span>
                     </EditorTooltip>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
@@ -232,16 +232,16 @@ function EditorTopMenuComponent() {
                   </DropdownMenuItem>
                 </EditorTooltip>
                 <EditorTooltip label="Undo" description="Undo the most recent graph change. Undo history is planned." side="left">
-                  <DropdownMenuItem disabled>
+                  <span className="inline-flex w-full"><DropdownMenuItem disabled>
                     <Undo2 className="mr-2 size-4" />
                     Undo
-                  </DropdownMenuItem>
+                  </DropdownMenuItem></span>
                 </EditorTooltip>
                 <EditorTooltip label="Redo" description="Reapply the last undone graph change. Redo history is planned." side="left">
-                  <DropdownMenuItem disabled>
+                  <span className="inline-flex w-full"><DropdownMenuItem disabled>
                     <Redo2 className="mr-2 size-4" />
                     Redo
-                  </DropdownMenuItem>
+                  </DropdownMenuItem></span>
                 </EditorTooltip>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Editor tools</DropdownMenuLabel>
@@ -278,28 +278,28 @@ function EditorTopMenuComponent() {
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Export and help</DropdownMenuLabel>
                 <EditorTooltip label="Export project" description="Download the workflow definition and configuration as JSON. Export is planned." side="left">
-                  <DropdownMenuItem disabled>
+                  <span className="inline-flex w-full"><DropdownMenuItem disabled>
                     <Download className="mr-2 size-4" />
                     Export project
-                  </DropdownMenuItem>
+                  </DropdownMenuItem></span>
                 </EditorTooltip>
                 <EditorTooltip label="Keyboard shortcuts" description="Browse all editor keyboard shortcuts. A dedicated shortcut reference is planned." side="left">
-                  <DropdownMenuItem disabled>
+                  <span className="inline-flex w-full"><DropdownMenuItem disabled>
                     <Keyboard className="mr-2 size-4" />
                     Keyboard shortcuts
-                  </DropdownMenuItem>
+                  </DropdownMenuItem></span>
                 </EditorTooltip>
                 <EditorTooltip label="Activity" description="Review project changes and recent activity. This feature is planned." side="left">
-                  <DropdownMenuItem disabled>
+                  <span className="inline-flex w-full"><DropdownMenuItem disabled>
                     <Activity className="mr-2 size-4" />
                     Activity
-                  </DropdownMenuItem>
+                  </DropdownMenuItem></span>
                 </EditorTooltip>
                 <EditorTooltip label="Help and documentation" description="Open editor guidance and workflow documentation. This feature is planned." side="left">
-                  <DropdownMenuItem disabled>
+                  <span className="inline-flex w-full"><DropdownMenuItem disabled>
                     <HelpCircle className="mr-2 size-4" />
                     Help and documentation
-                  </DropdownMenuItem>
+                  </DropdownMenuItem></span>
                 </EditorTooltip>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -331,9 +331,11 @@ function EditorTopMenuComponent() {
               </CommandItem>
             </EditorTooltip>
             <EditorTooltip label="Deploy project" description={isValid ? "Configure deployment access and publish this workflow." : "Resolve validation errors before deployment."} side="right">
-              <CommandItem disabled={!isValid} onSelect={() => { setCommandPaletteOpen(false); openDeployment(); }}>
-                <Rocket /> Deploy project
-              </CommandItem>
+              <span className="inline-flex w-full">
+                <CommandItem disabled={!isValid} onSelect={() => { setCommandPaletteOpen(false); openDeployment(); }}>
+                  <Rocket /> Deploy project
+                </CommandItem>
+              </span>
             </EditorTooltip>
           </CommandGroup>
           <CommandSeparator />
