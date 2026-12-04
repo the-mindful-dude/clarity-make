@@ -2,7 +2,7 @@ import type {Request, Response} from "express";
 import {logger} from "@neuron/shared";
 import {
     addNodeToWorkflow,
-    createWorkflow, deleteWorkflow,
+    createWorkflow, deleteWorkflow, updateWorkflowMetadata,
     getWorkflowGraph,
     getWorkflowsByUser, saveWorkflowGraph
     // @ts-ignore
@@ -370,3 +370,57 @@ export const executeWorkflowController = async (req: AuthRequest, res: Response)
 
     return service.projectAccepted(res, workflowId);
 }
+
+
+// PATCH /api/workflows/:workflowId — metadata only; ownership is always session-derived.
+export const updateWorkflowMetadataController = async (req: AuthRequest, res: Response) => {
+    try {
+        const user = req.user;
+        if (!user) return res.status(401).json({ error: "Unauthorized" });
+
+        const { workflowId } = req.params as { workflowId: string };
+        const body = req.body;
+        if (!workflowId || !body || typeof body !== "object" || Array.isArray(body)) {
+            return res.status(400).json({ error: "Invalid workflow update" });
+        }
+
+        const updates: {
+            name?: string;
+            description?: string | null;
+            status?: "draft" | "active" | "archived";
+            isActive?: boolean;
+        } = {};
+        if (body.name !== undefined) {
+            if (typeof body.name !== "string" || !body.name.trim()) {
+                return res.status(400).json({ error: "Workflow name is required" });
+            }
+            updates.name = body.name.trim();
+        }
+        if (body.description !== undefined) {
+            if (body.description !== null && typeof body.description !== "string") {
+                return res.status(400).json({ error: "Invalid workflow description" });
+            }
+            updates.description = body.description;
+        }
+        if (body.status !== undefined) {
+            if (!["draft", "active", "archived"].includes(body.status)) {
+                return res.status(400).json({ error: "Invalid workflow status" });
+            }
+            updates.status = body.status;
+        }
+        if (body.isActive !== undefined) {
+            if (typeof body.isActive !== "boolean") return res.status(400).json({ error: "Invalid active state" });
+            updates.isActive = body.isActive;
+        }
+        if (Object.keys(updates).length === 0) {
+            return res.status(400).json({ error: "No supported workflow fields provided" });
+        }
+
+        const workflow = await updateWorkflowMetadata({ workflowId, userId: user.id, updates });
+        if (!workflow) return res.status(404).json({ error: "Workflow not found" });
+        return res.status(200).json(workflow);
+    } catch (error) {
+        logger.error("WorkflowController", "Update Workflow Metadata Error", error);
+        return res.status(500).json({ error: "Internal server error" });
+    }
+};
