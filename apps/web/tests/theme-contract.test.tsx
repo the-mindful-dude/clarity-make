@@ -255,8 +255,8 @@ describe("semantic theme contract", () => {
         expect(workspaceDialog).toContain("description");
         expect(workspaceDialog).toContain("isCreating");
         expect(projectDialog).toContain("Create a project");
-        expect(projectDialog).toContain("createWorkflow()");
-        expect(workflowProvider).toContain("Promise<boolean>");
+        expect(projectDialog).toContain("createWorkflow(workspaceId ?? null)");
+        expect(workflowProvider).toContain("Promise<WorkflowType | null>");
         expect(workspaceProvider).toContain("Promise<boolean>");
         expect(workspaceProvider).toContain("removeWorkflowFromWorkspaces");
         expect(workspaceProvider).toContain("type: WorkflowActionType.UPDATE_WORKFLOW");
