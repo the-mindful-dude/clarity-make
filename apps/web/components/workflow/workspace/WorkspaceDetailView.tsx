@@ -1,88 +1,111 @@
 'use client';
 
-import React, {useCallback, useMemo} from 'react';
-import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
-import { WorkflowCard } from '../WorkflowCard';
-import { LayoutGrid, ArrowLeft } from 'lucide-react';
+import React, { useCallback, useMemo } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ArrowLeft, FolderOpen, LayoutGrid } from 'lucide-react';
+import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
+import { useWorkflows } from '@/hooks/workflow/useWorkflows';
+import { WorkflowCard } from '../WorkflowCard';
 import { Button } from '@/components/ui/button';
-import {useWorkflows} from "@/hooks/workflow/useWorkflows";
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface WorkspaceDetailViewProps {
     workspaceId: string;
 }
 
-export const WorkspaceDetailView = ({
-                                        workspaceId,
-                                    }: WorkspaceDetailViewProps) => {
+export const WorkspaceDetailView = ({ workspaceId }: WorkspaceDetailViewProps) => {
     const { workspaces, isLoading } = useWorkspaces();
     const { deleteWorkflow } = useWorkflows();
     const router = useRouter();
-
-    // Select the specific workspace from the Record
     const workspace = useMemo(() => workspaces[workspaceId], [workspaces, workspaceId]);
 
-    const handleClick = useCallback(async (id: string) => {
-        router.push(`/editor/${id}`)
+    const handleProjectOpen = useCallback(async (id: string) => {
+        router.push(`/editor/${id}`);
     }, [router]);
 
     if (isLoading) {
-        return <div className="p-8 text-neutral-500 animate-pulse">Loading workspace...</div>;
-    }
-
-    if (!workspace) {
         return (
-            <div className="flex flex-col items-center justify-center p-20 border border-dashed border-white/5 rounded-2xl">
-                <p className="text-neutral-500 mb-4">Workspace not found.</p>
-                <Button variant="ghost" onClick={() => router.back()}>Go Back</Button>
+            <div role="status" aria-label="Loading workspace" className="space-y-6 py-6">
+                <Skeleton className="h-7 w-56" />
+                <Skeleton className="h-4 w-80 max-w-full" />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {Array.from({ length: 3 }, (_, index) => (
+                        <Skeleton key={index} className="h-40 rounded-xl" />
+                    ))}
+                </div>
             </div>
         );
     }
 
-    const workflows = Object.values(workspace.workflows);
+    if (!workspace) {
+        return (
+            <section className="flex min-h-72 flex-col items-center justify-center rounded-2xl border border-dashed border-border px-6 text-center">
+                <FolderOpen className="mb-3 size-8 text-muted-foreground" aria-hidden="true" />
+                <h1 className="text-base font-semibold text-foreground">Workspace not found</h1>
+                <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+                    It may have been removed, or you may no longer have access to it.
+                </p>
+                <Button asChild variant="outline" className="mt-5">
+                    <Link href="/dashboard/workflows">
+                        <ArrowLeft className="mr-2 size-4" aria-hidden="true" />
+                        Back to workspaces
+                    </Link>
+                </Button>
+            </section>
+        );
+    }
+
+    const projects = Object.values(workspace.workflows);
 
     return (
-        <div className="flex flex-col gap-8 py-6">
-            {/* --- Minimalist Header --- */}
-            <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-neutral-500 hover:text-white transition-colors cursor-pointer mb-2" onClick={() => router.back()}>
-                        <ArrowLeft className="h-3.5 w-3.5" />
-                        <span className="text-[10px] font-bold uppercase tracking-widest">Back to Overview</span>
+        <div className="flex flex-col gap-7 py-6">
+            <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 space-y-2">
+                    <Link
+                        href="/dashboard/workflows"
+                        className="inline-flex min-h-9 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                        <ArrowLeft className="size-4" aria-hidden="true" />
+                        All workspaces
+                    </Link>
+                    <div className="space-y-1">
+                        <h1 className="break-words text-2xl font-semibold tracking-tight text-foreground">{workspace.name}</h1>
+                        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                            {workspace.description || 'Projects and workflows organised in this workspace.'}
+                        </p>
                     </div>
-                    <h1 className="text-2xl font-semibold tracking-tight text-white capitalize">
-                        {workspace.name}
-                    </h1>
-                    <p className="text-sm text-neutral-500 max-w-2xl">
-                        {workspace.description || `Managing ${workflows.length} automated workflows in this space.`}
-                    </p>
                 </div>
 
-                <div className="flex items-center gap-3 bg-neutral-900/50 p-1 rounded-lg border border-white/5">
-                    <div className="px-3 py-1.5 flex items-center gap-2">
-                        <LayoutGrid className="h-4 w-4 text-neutral-400" />
-                        <span className="text-xs font-medium text-neutral-300">{workflows.length} Projects</span>
-                    </div>
+                <div className="inline-flex min-h-10 shrink-0 items-center gap-2 self-start rounded-lg border border-border bg-muted/30 px-3 text-sm text-muted-foreground">
+                    <LayoutGrid className="size-4" aria-hidden="true" />
+                    <span className="font-medium text-foreground">{projects.length}</span>
+                    {projects.length === 1 ? 'project' : 'projects'}
                 </div>
             </header>
 
-            {/* --- Project Grid --- */}
-            {workflows.length > 0 ? (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                    {workflows.map((wf) => (
+            {projects.length > 0 ? (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {projects.map((project) => (
                         <WorkflowCard
-                            key={wf.id}
-                            workflow={wf}
+                            key={project.id}
+                            workflow={project}
                             deleteAction={deleteWorkflow}
-                            clickAction={handleClick}
+                            clickAction={handleProjectOpen}
                         />
                     ))}
                 </div>
             ) : (
-                <div className="flex flex-col items-center justify-center py-20 rounded-2xl bg-muted/20 border border-dashed border-white/5">
-                    <p className="text-sm text-neutral-600">This workspace is currently empty.</p>
-                    <p className="text-xs text-neutral-700 mt-1">Drag and drop workflows here from the main dashboard.</p>
-                </div>
+                <section className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-muted/10 px-6 text-center">
+                    <FolderOpen className="mb-3 size-8 text-muted-foreground" aria-hidden="true" />
+                    <h2 className="text-base font-semibold text-foreground">No projects in this workspace</h2>
+                    <p className="mt-1 max-w-md text-sm leading-relaxed text-muted-foreground">
+                        Projects you move into this workspace will appear here. You can organise existing projects from the workspaces overview.
+                    </p>
+                    <Button asChild variant="outline" className="mt-5">
+                        <Link href="/dashboard/workflows">View all projects</Link>
+                    </Button>
+                </section>
             )}
         </div>
     );
