@@ -56,6 +56,16 @@ describe('workflow settings and templates', () => {
     expect(rightMenu).toContain('dispatchEditorAction');
   });
 
+  it('provides first-run project and empty-workspace creation paths', () => {
+    const container = read('apps/web/components/workflow/workspace/WorkspaceContainer.tsx');
+    const card = read('apps/web/components/workflow/workspace/WorkspaceCard.tsx');
+    expect(container).toContain('Start with a workspace or project');
+    expect(container).toContain('<CreateWorkspaceDialog />');
+    expect(container).toContain('<CreateWorkflowDialog />');
+    expect(card).toContain('This workspace is ready for its first project.');
+    expect(card).toContain('<CreateWorkflowDialog workspaceId={workspace.id} />');
+  });
+
   it('uses compact grouped icon menus instead of one oversized editor dropdown', () => {
     const topMenu = read('apps/web/components/workflow/editor/menu/EditorTopMenu.tsx');
     const leftMenu = read('apps/web/components/workflow/editor/menu/EditorLeftMenu.tsx');
