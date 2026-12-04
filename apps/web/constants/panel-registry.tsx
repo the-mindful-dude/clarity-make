@@ -12,7 +12,7 @@ const NodeTemplatePanelLazy = dynamic(() => import('@/components/workflow/editor
 const NodeConfigPanelLazy = dynamic(() => import('@/components/workflow/editor/Panel/NodeConfigPanel'), {
     loading: () => <PanelSkeletonLoader /> 
 });
-const ExecutionTraceLazy = dynamic(() => import('@/components/workflow/editor/executions/ExecutionHistoryPanel'), {
+const ExecutionTraceLazy = dynamic(() => import('@/components/workflow/editor/ExecutionTrace'), {
     loading: () => <PanelSkeletonLoader /> 
 });
 const GlobalVariablesSheetLazy = dynamic(() => import('@/components/workflow/editor/Panel/GlobalVariableSheet'), {
@@ -64,12 +64,6 @@ export const panelRegistry: PanelRegistryRecord = {
     'execution-history': {
         position: 'right',
         label: 'History',
-        icon: History,
-        component: ExecutionHistorySheetLazy,
-    },
-    'deploy':  {
-        position: 'right',
-        label: 'Deploy',
         icon: History,
         component: ExecutionHistorySheetLazy,
     },
