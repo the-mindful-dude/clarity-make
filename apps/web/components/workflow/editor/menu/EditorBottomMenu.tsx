@@ -1,10 +1,11 @@
+import { memo } from 'react';
 import { useStore } from 'zustand';
 import { graphStore } from '@/stores/workflow/graphStore';
 import { sessionStore } from '@/stores/workflow/sessionStore';
 import { PanelWrapper } from '@/components/workflow/editor/Panel/PanelWrapper';
 import { Spinner } from '@/components/ui/spinner';
 
-export function EditorBottomMenu() {
+function EditorBottomMenuComponent() {
   const nodeCount = useStore(graphStore, (state) => Object.keys(state.graph.nodes).length);
   const isRunning = useStore(sessionStore, (state) => state.isRunning);
 
@@ -31,3 +32,5 @@ export function EditorBottomMenu() {
     </PanelWrapper>
   );
 }
+
+export const EditorBottomMenu = memo(EditorBottomMenuComponent);
