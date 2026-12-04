@@ -110,5 +110,18 @@ export const WorkflowActionsDropdown = ({
                 </span>
             </EditorTooltip>
         </SurfaceMenu>
+        {settingsOpen ? (
+            <WorkflowSettingsDialog
+                key={workflow.id}
+                workflow={workflow}
+                open={settingsOpen}
+                onOpenChange={setSettingsOpen}
+                onSaved={(updated) => workflowsDispatcher({
+                    type: WorkflowActionType.UPDATE_WORKFLOW,
+                    id: updated.id,
+                    payload: updated,
+                })}
+            />
+        ) : null}
     );
 };
