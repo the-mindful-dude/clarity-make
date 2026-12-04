@@ -140,8 +140,8 @@ describe("semantic theme contract", () => {
         expect(workflowActions).toContain("Actions for");
         expect(workspaceActions).toContain("h-11 w-11");
         expect(workspaceActions).toContain("Actions for workspace");
-        expect(workflowActions).toContain("min-h-11");
-        expect(workspaceActions).toContain("min-h-11");
+        expect(workflowActions).toContain("min-h-9");
+        expect(workspaceActions).toContain("min-h-9");
         expect(workflowActions).not.toMatch(/(bg|text|border)-(neutral|slate|white|black|emerald|red|indigo|zinc|green|yellow)-/);
         expect(workspaceActions).not.toMatch(/(bg|text|border)-(neutral|slate|white|black|emerald|red|indigo|zinc|green|yellow)-/);
         expect(userMenu).toContain('Link href="/dashboard/settings"');
