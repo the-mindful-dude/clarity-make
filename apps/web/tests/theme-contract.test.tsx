@@ -302,6 +302,7 @@ describe("semantic theme contract", () => {
         expect(topMenu).toContain("Ctrl/⌘ + K");
         expect(topMenu).toContain("Fit graph to view");
         expect(topMenu).toContain("Project settings");
+        expect(topMenu).toContain('aria-label="Project settings"');
         expect(topMenu).toContain("dispatchEditorAction('moreActions'");
         expect(actionRegistry).toContain("openMenu?: (menuId: string) => void");
         expect(actionRegistry).toContain("case 'menu':");
