@@ -77,6 +77,9 @@ describe('workflow settings and templates', () => {
     expect(leftMenu).toContain('Build');
     expect(leftMenu).toContain('Project');
     expect(leftMenu).toContain('Help');
+    expect(leftMenu).toContain('<EditorHelpSheet');
+    expect(topMenu).not.toContain('<EditorHelpSheet');
+    expect(rightMenu).not.toContain('<EditorHelpSheet');
     expect(rightMenu).toContain('Editor inspectors');
     expect(rightMenu).not.toContain('EditorHelpSheet');
   });
