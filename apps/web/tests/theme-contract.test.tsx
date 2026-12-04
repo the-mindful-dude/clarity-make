@@ -370,6 +370,7 @@ describe("semantic theme contract", () => {
         const dialog = read("apps/web/components/DialogWrapper.tsx");
         const sheet = read("apps/web/components/SurfaceSheet.tsx");
         const menuItem = read("apps/web/components/workflow/editor/menu/EditorMenuItem.tsx");
+        const menuSurface = read("apps/web/components/SurfaceMenu.tsx");
         const settings = read("apps/web/components/workflow/WorkflowSettingsDialog.tsx");
 
         expect(dialog).toContain("headerContent?: React.ReactNode");
@@ -377,6 +378,8 @@ describe("semantic theme contract", () => {
         expect(sheet).toContain("headerContent?: React.ReactNode");
         expect(sheet).toContain("footerContent?: React.ReactNode");
         expect(menuItem).toContain("EditorTooltip");
+        expect(menuSurface).toContain("DropdownMenuTrigger");
+        expect(menuSurface).toContain("EditorTooltip");
         expect(settings).toContain("<DialogWrapper");
         expect(settings).not.toContain("<DialogContent");
     });
@@ -424,7 +427,7 @@ describe("semantic theme contract", () => {
         expect(topMenu).toContain("handleExport");
         expect(topMenu).toContain("handleImport");
         expect(topMenu).toContain("handleDuplicate");
-        expect(topMenu).toContain("SurfaceSheet");
+        expect(topMenu).toContain("EditorHelpSheet");
         expect(repository).toContain("export async function duplicateWorkflow");
         expect(routes).toContain('router.post("/:workflowId/duplicate"');
     });
