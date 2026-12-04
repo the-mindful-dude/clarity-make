@@ -68,6 +68,15 @@ describe('workflow settings and templates', () => {
     expect(fieldWrapper).not.toContain('TooltipProvider');
   });
 
+  it('supports reversible advanced configuration dialogs with schema defaults', () => {
+    const section = read('apps/web/components/workflow/editor/config/renderer/sections/DialogSectionRenderer.tsx');
+    expect(section).toContain('valuesAtOpenRef');
+    expect(section).toContain('structuredClone(values)');
+    expect(section).toContain('handleDiscard');
+    expect(section).toContain('field.defaultValue');
+    expect(section).toContain('getValueAtPath(values, field.path)');
+  });
+
   it('persists template snapshots and instantiates fresh graph identities', () => {
     const schema = read('packages/db/src/schemas/workflowTemplateSchema.ts');
     const repository = read('packages/db/src/repository/workflow.repository.ts');
