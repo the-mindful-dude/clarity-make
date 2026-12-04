@@ -7,6 +7,7 @@ import { WorkspaceGroup } from './WorkspaceGroup';
 import { WorkflowActionsDropdown } from '@/components/workflow/WorkflowActionsDropdown';
 import { DraggableWorkflowWrapper } from '../DraggableWorkflowWrapper';
 import type { WorkflowV1 as Workflow } from '@neuron/shared/client';
+import { cn } from '@/lib/utils';
 
 interface WorkspaceCardProps {
     workspace: {
@@ -48,7 +49,7 @@ export const WorkspaceCard = ({
                                                     'mt-1.5 size-2 shrink-0 rounded-full',
                                                     workflow.status === 'active' ? 'bg-success' : 'bg-muted-foreground/50'
                                                 )}
-                                                aria-label={workflow.status === 'active' ? 'Active' : 'Inactive'}
+                                                aria-hidden="true"
                                             />
                                         </span>
                                         <span className="mt-3 text-xs text-muted-foreground">
