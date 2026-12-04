@@ -1,4 +1,5 @@
 import {db} from "../client.js";
+import { randomUUID } from "node:crypto";
 import {
     NewWorkflow,
     NewWorkflowVersion,
@@ -208,6 +209,13 @@ export async function createWorkflowTemplate(input: CreateWorkflowTemplateInput)
 
 export async function getWorkflowTemplates(userId: string) {
     return db.query.workflowTemplates.findMany({
+        columns: {
+            id: true,
+            name: true,
+            description: true,
+            createdAt: true,
+            updatedAt: true,
+        },
         where: eq(workflowTemplates.userId, userId),
         orderBy: desc(workflowTemplates.updatedAt),
     });
@@ -238,15 +246,41 @@ export async function createWorkflowFromTemplate(input: {
 
         const nodes = Object.values(template.snapshot.graph.nodes ?? {}) as any[];
         const edges = Object.values(template.snapshot.graph.edges ?? {}) as any[];
+        // Node and edge IDs are globally unique primary keys. A template is a
+        // snapshot, so every instantiation receives fresh IDs and remapped links.
+        const nodeIdMap = new Map<string, string>(
+            nodes.filter((node) => typeof node.id === "string")
+                .map((node) => [node.id, randomUUID()]),
+        );
+        const remapReferences = (value: unknown): unknown => {
+            if (typeof value === "string") return nodeIdMap.get(value) ?? value;
+            if (Array.isArray(value)) return value.map(remapReferences);
+            if (value && typeof value === "object") {
+                return Object.fromEntries(Object.entries(value).map(([key, nested]) => [
+                    key,
+                    remapReferences(nested),
+                ]));
+            }
+            return value;
+        };
         if (nodes.length) {
             await tx.insert(workflowNodes).values(nodes.map((node) => ({
-                ...convertNodeToDBSchema(node),
+                ...convertNodeToDBSchema({
+                    ...node,
+                    id: nodeIdMap.get(node.id) ?? randomUUID(),
+                    config: remapReferences(node.config),
+                }),
                 workflowId: workflow.id,
             })));
         }
         if (edges.length) {
             await tx.insert(workflowEdges).values(edges.map((edge) => ({
-                ...convertEdgeToDBSchema(edge),
+                ...convertEdgeToDBSchema({
+                    ...edge,
+                    id: randomUUID(),
+                    source: nodeIdMap.get(edge.source) ?? edge.source,
+                    target: nodeIdMap.get(edge.target) ?? edge.target,
+                }),
                 workflowId: workflow.id,
             })));
         }
