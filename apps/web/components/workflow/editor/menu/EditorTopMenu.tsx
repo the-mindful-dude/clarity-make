@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import {
   Play,
   Rocket,
@@ -39,7 +40,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-export function EditorTopMenu() {
+function EditorTopMenuComponent() {
   const { isValid } = useValidation();
   const workflowId = useStore(graphStore, (state) => state.workflowId);
   const workflowName = useStore(graphStore, (state) => state.workflow.name);
@@ -177,3 +178,5 @@ export function EditorTopMenu() {
     </PanelWrapper>
   );
 }
+
+export const EditorTopMenu = memo(EditorTopMenuComponent);
