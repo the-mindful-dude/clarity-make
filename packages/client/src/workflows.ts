@@ -20,6 +20,13 @@ export const workflows = {
             body: JSON.stringify(data)
         }, token)),
 
+    /** Update workflow metadata */
+    update: (workflowId: string, data: { name?: string; description?: string | null; status?: 'draft' | 'active' | 'archived'; isActive?: boolean }, token: string) =>
+        safeTask(() => authorizedFetch(`${URL}/workflows/${workflowId}`, {
+            method: 'PATCH',
+            body: JSON.stringify(data),
+        }, token)),
+
     /** Delete a workflow */
     delete: (workflowId: string, token: string) =>
         safeTask(() => authorizedFetch(`${URL}/workflows/${workflowId}`, {
