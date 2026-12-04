@@ -30,27 +30,39 @@ export function TooltipButton({
   disabled = false,
   pressed,
 }: TooltipButtonProps) {
+  const controlClassName = cn(
+    'flex size-8 items-center justify-center rounded-md border border-transparent text-muted-foreground transition-colors',
+    'hover:border-border hover:bg-accent hover:text-accent-foreground',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+    pressed && 'border-border bg-accent text-accent-foreground',
+    disabled && 'cursor-not-allowed opacity-40',
+    className,
+  );
+
   return (
     <TooltipProvider delayDuration={350}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <button
-            type="button"
-            onClick={onClick}
-            disabled={disabled}
-            aria-label={label}
-            aria-pressed={pressed}
-            className={cn(
-              'flex size-8 items-center justify-center rounded-md border border-transparent text-muted-foreground transition-colors',
-              'hover:border-border hover:bg-accent hover:text-accent-foreground',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-              'disabled:pointer-events-none disabled:opacity-40',
-              pressed && 'border-border bg-accent text-accent-foreground',
-              className,
-            )}
-          >
-            <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
-          </button>
+          {disabled ? (
+            <span
+              tabIndex={0}
+              aria-label={label}
+              aria-disabled="true"
+              className={controlClassName}
+            >
+              <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={onClick}
+              aria-label={label}
+              aria-pressed={pressed}
+              className={controlClassName}
+            >
+              <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          )}
         </TooltipTrigger>
         <TooltipContent side={side} align="center" className="max-w-64">
           <div className="space-y-1">
