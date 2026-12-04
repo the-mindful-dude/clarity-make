@@ -11,6 +11,7 @@ import {
   Undo2,
   Redo2,
   Keyboard,
+  Command,
   HelpCircle,
   Settings2,
   Maximize2,
@@ -161,6 +162,10 @@ function EditorTopMenuComponent() {
               <DropdownMenuItem disabled title="Export the workflow definition as JSON">
                 <Download className="mr-2 size-4" />
                 Export workflow
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled title="Search and run editor commands">
+                <Command className="mr-2 size-4" />
+                Command palette
               </DropdownMenuItem>
               <DropdownMenuItem disabled title="Open editor keyboard shortcuts">
                 <Keyboard className="mr-2 size-4" />
