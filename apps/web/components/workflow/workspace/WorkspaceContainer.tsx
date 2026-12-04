@@ -15,6 +15,9 @@ import {
     useDroppable // Added for the unassigned area
 } from '@dnd-kit/core';
 import { WorkspaceCard } from "@/components/workflow/workspace/WorkspaceCard";
+import { CreateWorkspaceDialog } from "@/components/workflow/workspace/CreateWorkspaceDialog";
+import { CreateWorkflowDialog } from "@/components/workflow/CreateWorkflowDialog";
+import { FolderPlus, Workflow as WorkflowIcon } from "lucide-react";
 import { WorkflowV1 as WorkflowType } from "@neuron/shared/client";
 
 interface WorkspaceContainerProps {
@@ -81,28 +84,44 @@ export const WorkspaceContainer = ({
 
     return (
         <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-            <div className="flex flex-col gap-12 pt-0!">
-                {/* --- Workspace Grid --- */}
-                <div className={cn(
-                    "grid grid-cols-1 gap-8 md:px-4 sm:grid-cols-2 lg:grid-cols-3 transition-all duration-500",
-                    open && "lg:grid-cols-2 xl:grid-cols-3"
-                )}>
-                    {Object.values(workspaces).map((workspace) => (
-                        <WorkspaceCard
-                            key={workspace.id}
-                            workspace={workspace}
-                            onWorkflowClick={onCardClick}
-                            onDeleteWorkflow={deleteWorkflow}
-                        />
-                    ))}
-                </div>
+            <div className="flex flex-col gap-8 pt-0!">
+                {Object.keys(workspaces).length === 0 && workflows.length === 0 ? (
+                    <section className="flex min-h-[min(32rem,calc(100dvh-18rem))] flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/50 px-6 py-12 text-center shadow-sm">
+                        <div className="mb-5 flex size-14 items-center justify-center rounded-2xl border border-border bg-muted shadow-inner">
+                            <FolderPlus className="size-6 text-muted-foreground" aria-hidden="true" />
+                        </div>
+                        <h2 className="text-lg font-semibold tracking-tight text-foreground">Start with a workspace or project</h2>
+                        <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+                            Create a workspace to organise related projects, or start with a project and organise it later.
+                        </p>
+                        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+                            <CreateWorkspaceDialog />
+                            <CreateWorkflowDialog />
+                        </div>
+                    </section>
+                ) : (
+                    <>
+                        <div className={cn(
+                            "grid grid-cols-1 gap-6 md:px-4 sm:grid-cols-2 lg:grid-cols-3 transition-all duration-300",
+                            open && "lg:grid-cols-2 xl:grid-cols-3"
+                        )}>
+                            {Object.values(workspaces).map((workspace) => (
+                                <WorkspaceCard
+                                    key={workspace.id}
+                                    workspace={workspace}
+                                    onWorkflowClick={onCardClick}
+                                    onDeleteWorkflow={deleteWorkflow}
+                                />
+                            ))}
+                        </div>
 
-                {/* --- Unassigned Section --- */}
-                <UnassignedDropZone
-                    workflows={unassignedWorkflows}
-                    onCardClick={onCardClick}
-                    deleteWorkflow={deleteWorkflow}
-                />
+                        <UnassignedDropZone
+                            workflows={unassignedWorkflows}
+                            onCardClick={onCardClick}
+                            deleteWorkflow={deleteWorkflow}
+                        />
+                    </>
+                )}
             </div>
         </DndContext>
     );
