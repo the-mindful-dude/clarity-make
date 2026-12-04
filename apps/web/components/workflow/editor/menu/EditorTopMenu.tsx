@@ -86,6 +86,7 @@ function EditorTopMenuComponent() {
 
   const openSettings = useCallback(() => setWorkflowSettingsDialogOpen(true), [setWorkflowSettingsDialogOpen]);
   const openDeployment = useCallback(() => setDeployDialogOpen(true), [setDeployDialogOpen]);
+  const openCommandPalette = useCallback(() => setCommandPaletteOpen(true), []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -158,7 +159,10 @@ function EditorTopMenuComponent() {
                 variant="ghost"
                 size="icon"
                 aria-label="Open command palette"
-                onClick={() => setCommandPaletteOpen(true)}
+                onClick={() => dispatchEditorAction('commandPalette', {
+                  openPanel: (panelId) => uiStore.getState().openPanel(panelId),
+                  openCommandPalette,
+                })}
                 className="size-8"
               >
                 <CommandIcon size={16} />
