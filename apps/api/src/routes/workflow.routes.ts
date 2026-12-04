@@ -12,6 +12,8 @@ import {
 import {
     createWorkflowTemplateController,
     listWorkflowTemplatesController,
+    updateWorkflowTemplateController,
+    deleteWorkflowTemplateController,
 } from "@/controllers/workflow-template.controller";
 import {
     createWorkspaceController,
@@ -42,6 +44,8 @@ router.delete("/:workflowId", deleteWorkflowController as any);
 // Reusable workflow templates.
 router.get("/templates", listWorkflowTemplatesController as any);
 router.post("/templates", createWorkflowTemplateController as any);
+router.patch("/templates/:templateId", updateWorkflowTemplateController as any);
+router.delete("/templates/:templateId", deleteWorkflowTemplateController as any);
 
 // Graph and state management.
 router.get("/:workflowId/graph", getWorkflowFullStateController as any);
