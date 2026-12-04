@@ -1,12 +1,10 @@
 'use client';
 
-import { memo, useState } from 'react';
-import { PanelRightClose } from 'lucide-react';
+import { memo } from 'react';
 import { useStore } from 'zustand';
 import { uiStore } from '@/stores/workflow/uiStore';
 import { TooltipButton } from '@/components/workflow/ToolTipButton';
 import { useValidation } from '@/hooks/useValidation';
-import { EditorHelpSheet } from './EditorHelpSheet';
 import {
   dispatchEditorAction,
   editorActionRegistry,
@@ -14,21 +12,15 @@ import {
 } from '@/constants/editor-action-registry';
 
 const inspectorActions = [
-  editorActionRegistry.workflowSettings,
   editorActionRegistry.liveInsights,
   editorActionRegistry.executionHistory,
   editorActionRegistry.globalVariables,
   editorActionRegistry.workflowIntegrity,
-  editorActionRegistry.workflowOverview,
-  editorActionRegistry.activity,
-  editorActionRegistry.workflowHelp,
 ] as const;
 
 function EditorRightMenuComponent() {
   const openPanel = useStore(uiStore, (state) => state.openPanel);
-  const setWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.setWorkflowSettingsDialogOpen);
   const { isValid, errors } = useValidation();
-  const [helpOpen, setHelpOpen] = useState(false);
   const errorCount = Object.keys(errors).length;
 
   return (
@@ -51,12 +43,6 @@ function EditorRightMenuComponent() {
             onClick={() => {
               dispatchEditorAction(action.id as EditorActionId, {
                 openPanel,
-                openDialog: (dialogId) => {
-                  if (dialogId === 'workflow-settings') setWorkflowSettingsDialogOpen(true);
-                },
-                openSheet: (sheetId) => {
-                  if (sheetId === 'editor-help') setHelpOpen(true);
-                },
               });
             }}
             className={isIntegrity && !isValid ? 'text-warning' : undefined}
@@ -64,16 +50,6 @@ function EditorRightMenuComponent() {
           />
         );
       })}
-      <div className="mt-auto shrink-0">
-        <TooltipButton
-          icon={PanelRightClose}
-          label="Collapse inspector rail"
-          description="Collapse the inspector rail to give the workflow canvas more room. This control will be enabled with compact editor layouts."
-          onClick={() => undefined}
-          disabled
-          side="left"
-        />
-      </div>
     </nav>
     <EditorHelpSheet
       open={helpOpen}
