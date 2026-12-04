@@ -125,7 +125,7 @@ function EditorTopMenuComponent() {
                 Save changes
               </DropdownMenuItem>
               <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
+                <DropdownMenuSubTrigger title="Duplicate the workflow or copy a workflow link">
                   <Copy className="mr-2 size-4" />
                   Duplicate
                 </DropdownMenuSubTrigger>
