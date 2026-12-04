@@ -15,6 +15,7 @@ import type { WorkflowAction } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { toWorkflowTableSchema } from '@/lib/utils';
 import { workflows as workflowClient } from "@neuron/client";
+import { toast } from 'sonner';
 
 export const CreateWorkflowTabs = {
     general: 'General',
@@ -146,6 +147,8 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
                 await fetchWorkflows();
             }
 
+            toast.success('Project created.');
+            setWorkflowErrors(null);
             setNewWorkflow({
                 general: {
                     name: '',
@@ -158,7 +161,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
         } catch (err) {
             const message = err instanceof Error ? err.message : String(err);
             setWorkflowErrors(message);
-            console.error('Unable to create workflow:', message);
+            toast.error(message || 'Unable to create project.');
             return false;
         }
     };
