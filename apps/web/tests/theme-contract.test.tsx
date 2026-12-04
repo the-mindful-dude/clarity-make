@@ -292,7 +292,7 @@ describe("semantic theme contract", () => {
         const layout = read("apps/web/components/workflow/editor/layout/EditorLayout.tsx");
 
         expect(settings).toContain("workflowTemplates.create");
-        expect(settings).toContain("setName(workflow.name)");
+        expect(settings).toContain("useState(workflow.name)");
         expect(settings).toContain("onTemplateSaved");
         expect(creation).toContain("workflowTemplates.list");
         expect(creation).toContain("newWorkflow.general.template");
