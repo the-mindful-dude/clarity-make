@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import { motion } from 'motion/react';
 import { useStore } from 'zustand';
 import { uiStore } from '@/stores/workflow/uiStore';
@@ -11,7 +12,7 @@ interface PanelContainerProps {
     panelId: PanelId;
 }
 
-export function PanelContainer({ panelId }: PanelContainerProps) {
+function PanelContainerComponent({ panelId }: PanelContainerProps) {
     const closePanel = useStore(uiStore, (state) => state.closePanel);
     const panel = getPanelById(panelId);
 
@@ -56,3 +57,4 @@ export function PanelContainer({ panelId }: PanelContainerProps) {
         </motion.div>
     );
 }
+export const PanelContainer = memo(PanelContainerComponent);
