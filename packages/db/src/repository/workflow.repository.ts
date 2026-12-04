@@ -47,6 +47,72 @@ export async function getWorkflowsByUser(userId: string): Promise<Workflow[]> {
     }) ?? [];
 }
 
+/** Duplicate a workflow and its graph into a new, independently editable project. */
+export async function duplicateWorkflow(input: { workflowId: string; userId: string; name?: string }) {
+    return db.transaction(async (tx) => {
+        const source = await tx.query.workflows.findFirst({
+            where: and(eq(workflows.id, input.workflowId), eq(workflows.userId, input.userId)),
+        });
+        if (!source) throw new Error("Workflow not found or unauthorized");
+
+        const [created] = await tx.insert(workflows).values({
+            userId: input.userId,
+            ...(source.workspaceId ? { workspaceId: source.workspaceId } : {}),
+            name: input.name?.trim() || `${source.name} (copy)`,
+            description: source.description,
+            status: "draft",
+            isActive: false,
+            runs: 0,
+        }).returning();
+        if (!created) throw new Error("Unable to duplicate workflow");
+
+        const [nodes, edges, variables] = await Promise.all([
+            tx.select().from(workflowNodes).where(eq(workflowNodes.workflowId, source.id)),
+            tx.select().from(workflowEdges).where(eq(workflowEdges.workflowId, source.id)),
+            tx.select().from(globalVariables).where(eq(globalVariables.workflowId, source.id)),
+        ]);
+        const nodeIdMap = new Map(nodes.map((node) => [node.id, randomUUID()]));
+        const remapReferences = (value: unknown): unknown => {
+            if (typeof value === "string") return nodeIdMap.get(value) ?? value;
+            if (Array.isArray(value)) return value.map(remapReferences);
+            if (value && typeof value === "object") {
+                return Object.fromEntries(Object.entries(value).map(([key, nested]) => [key, remapReferences(nested)]));
+            }
+            return value;
+        };
+        if (nodes.length) {
+            await tx.insert(workflowNodes).values(nodes.map((node) => ({
+                id: nodeIdMap.get(node.id) ?? randomUUID(),
+                workflowId: created.id,
+                type: node.type,
+                positionX: node.positionX,
+                positionY: node.positionY,
+                config: remapReferences(node.config) as typeof node.config,
+            })));
+        }
+        if (edges.length) {
+            await tx.insert(workflowEdges).values(edges.map((edge) => ({
+                id: randomUUID(),
+                workflowId: created.id,
+                source: nodeIdMap.get(edge.source) ?? edge.source,
+                target: nodeIdMap.get(edge.target) ?? edge.target,
+                sourceHandle: edge.sourceHandle,
+                targetHandle: edge.targetHandle,
+                config: remapReferences(edge.config) as typeof edge.config,
+            })));
+        }
+        if (variables.length) {
+            await tx.insert(globalVariables).values(variables.map((variable) => ({
+                workflowId: created.id,
+                key: variable.key,
+                value: variable.value,
+                type: variable.type,
+            })));
+        }
+        return created as Workflow;
+    });
+}
+
 export async function createWorkflowVersion(data: NewWorkflowVersion): Promise<WorkflowVersion> {
     const [version] = await db.insert(workflowVersions).values(data as any).returning();
     return version as WorkflowVersion;
