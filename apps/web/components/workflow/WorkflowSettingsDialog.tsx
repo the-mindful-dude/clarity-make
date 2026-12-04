@@ -21,7 +21,7 @@ export interface WorkflowSettingsValue {
   id: string;
   name: string;
   description?: string | null;
-  status?: 'draft' | 'active' | 'archived' | string;
+  status?: 'draft' | 'active' | 'archived';
   isActive?: boolean;
 }
 
