@@ -2,8 +2,6 @@
 
 import * as React from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import {
   Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle,
 } from '@/components/ui/sheet';
