@@ -290,6 +290,8 @@ describe("semantic theme contract", () => {
         const rightMenu = read("apps/web/components/workflow/editor/menu/EditorRightMenu.tsx");
         const tooltip = read("apps/web/components/workflow/ToolTipButton.tsx");
         const layout = read("apps/web/components/workflow/editor/layout/EditorLayout.tsx");
+        const editor = read("apps/web/components/workflow/editor/Editor.tsx");
+        const actionRegistry = read("apps/web/constants/editor-action-registry.ts");
 
         expect(settings).toContain("workflowTemplates.create");
         expect(settings).toContain("useState(workflow.name)");
@@ -300,7 +302,11 @@ describe("semantic theme contract", () => {
         expect(topMenu).toContain("Ctrl/⌘ + K");
         expect(topMenu).toContain("Fit graph to view");
         expect(topMenu).toContain("Project settings");
+        expect(topMenu).toContain("dispatchEditorAction('moreActions'");
+        expect(actionRegistry).toContain("openMenu?: (menuId: string) => void");
+        expect(actionRegistry).toContain("case 'menu':");
         expect(rightMenu).toContain("editorActionRegistry.workflowOverview");
+        expect(editor).toContain("workflowsDispatcher({");
         expect(rightMenu).toContain("disabled={!action.enabled}");
         expect(tooltip).toContain("export function EditorTooltip");
         expect(tooltip).toContain("description?: string");
