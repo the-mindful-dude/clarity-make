@@ -161,7 +161,7 @@ export type EditorActionId = keyof typeof editorActionRegistry;
 
 export interface EditorActionHandlers {
   openPanel: (panelId: PanelId, position?: PanelPosition) => void;
-  openDialog: (dialogId: 'workflow-settings' | 'deployment') => void;
+  openDialog?: (dialogId: 'workflow-settings' | 'deployment') => void;
   openSheet?: (sheetId: string) => void;
   openCommandPalette?: () => void;
 }
@@ -171,23 +171,22 @@ export function dispatchEditorAction(
   handlers: EditorActionHandlers,
 ): boolean {
   const action = editorActionRegistry[actionId];
-  if (!action.enabled) return false;
 
   switch (action.surface) {
     case 'panel':
-      if (!action.panelId) return false;
+      if (!action.enabled || !action.panelId) return false;
       handlers.openPanel(action.panelId, action.position);
       return true;
     case 'dialog':
-      if (!action.dialogId) return false;
+      if (!action.enabled || !action.dialogId || !handlers.openDialog) return false;
       handlers.openDialog(action.dialogId);
       return true;
     case 'sheet':
-      if (!action.sheetId || !handlers.openSheet) return false;
+      if (!action.enabled || !action.sheetId || !handlers.openSheet) return false;
       handlers.openSheet(action.sheetId);
       return true;
     case 'command-palette':
-      if (!handlers.openCommandPalette) return false;
+      if (!action.enabled || !handlers.openCommandPalette) return false;
       handlers.openCommandPalette();
       return true;
     case 'menu':
