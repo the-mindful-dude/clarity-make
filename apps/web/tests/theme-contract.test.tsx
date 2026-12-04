@@ -407,6 +407,8 @@ describe("semantic theme contract", () => {
         const controller = read("apps/api/src/controllers/workflow-template.controller.ts");
         const settings = read("apps/web/components/workflow/WorkflowSettingsDialog.tsx");
         const createDialog = read("apps/web/components/workflow/CreateWorkflowDialog.tsx");
+        const workspaceDetail = read("apps/web/components/workflow/workspace/WorkspaceDetailView.tsx");
+        const workflowProvider = read("apps/web/providers/WorkflowProvider.tsx");
 
         expect(schema).toContain("isWorkspaceScoped");
         expect(schema).toContain("workspaceIds");
@@ -416,6 +418,10 @@ describe("semantic theme contract", () => {
         expect(settings).toContain("Use this project as a template");
         expect(settings).toContain("Limit this template to selected workspaces");
         expect(createDialog).toContain("template.workspaceIds?.includes(workspaceId)");
+        expect(createDialog).toContain("createWorkflow(workspaceId ?? null)");
+        expect(createDialog).toContain("setWorkflowInWorkspace(created.id, workspaceId, created)");
+        expect(workspaceDetail).toContain("<CreateWorkflowDialog workspaceId={workspaceId} />");
+        expect(workflowProvider).toContain("workspaceId !== undefined ? workspaceId : newWorkflow.general.workspaceId");
     });
 
     it("routes editor actions through bounded undo history and implemented project operations", () => {
