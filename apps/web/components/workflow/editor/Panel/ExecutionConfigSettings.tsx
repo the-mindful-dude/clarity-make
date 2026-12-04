@@ -5,7 +5,7 @@ import { NodeExecutionConfig } from '@neuron/shared';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
-import { Clock, RefreshCcw, ShieldAlert, Zap } from 'lucide-react';
+import { Clock, RefreshCcw, ShieldAlert } from 'lucide-react';
 
 export function ExecutionConfigSettings({
   config = {},
