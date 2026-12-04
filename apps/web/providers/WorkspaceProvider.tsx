@@ -28,7 +28,7 @@ interface WorkspaceListResponse {
 interface WorkspaceContextType {
     workspaces: WorkspaceRecord;
     isLoading: boolean;
-    refreshWorkspaces: () => Promise<void>;
+    refreshWorkspaces: () => Promise<boolean>;
     createWorkspace: (name: string, description?: string) => Promise<boolean>;
     deleteWorkspace: (id: string) => Promise<boolean>;
     assignWorkflow: (workflowId: string, workspaceId: string | null, workflow: WorkflowType) => Promise<void>;
@@ -43,12 +43,12 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
     const [isLoading, setIsLoading] = useState(false);
     const { user, session } = useAuth();
 
-    const isInitialized = useRef(false);
+    const initializedToken = useRef<string | null>(null);
 
     const token = session?.access_token;
 
-    const loadWorkspaces = useCallback(async () => {
-        if (!token) return;
+    const loadWorkspaces = useCallback(async (): Promise<boolean> => {
+        if (!token) return false;
 
         setIsLoading(true);
         try {
@@ -59,8 +59,8 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
             ];
 
             if (error) {
-                toast.error('Failed to synchronize data');
-                return;
+                toast.error('Unable to load workspace data.');
+                return false;
             }
 
             if (data?.workflows) {
@@ -88,9 +88,13 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
                 );
 
                 setWorkspaces(record);
+                return true;
             }
+
+            return false;
         } catch (error) {
             toast.error(error instanceof Error ? error.message : 'Unable to load workspaces.');
+            return false;
         } finally {
             setIsLoading(false);
         }
@@ -223,15 +227,25 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
     }, [token, workspaces, setWorkflowInWorkspace]);
 
     useEffect(() => {
-        if (user && token && !isInitialized.current) {
-            const initialize = async () => {
-                await loadWorkspaces();
-                isInitialized.current = true;
-            };
-
-            initialize();
+        if (!user || !token) {
+            initializedToken.current = null;
+            setWorkspaces({});
+            workflowsDispatcher({
+                type: WorkflowActionType.SET_WORKFLOWS,
+                payload: [],
+            });
+            return;
         }
-    }, [token, user, loadWorkspaces]);
+
+        if (initializedToken.current === token) return;
+        initializedToken.current = token;
+
+        void loadWorkspaces().then((loaded) => {
+            if (!loaded && initializedToken.current === token) {
+                initializedToken.current = null;
+            }
+        });
+    }, [token, user, loadWorkspaces, workflowsDispatcher]);
 
     const value = useMemo(() => ({
         workspaces,
