@@ -30,7 +30,7 @@ describe('workflow settings and templates', () => {
     const dialogWrapper = read('apps/web/components/DialogWrapper.tsx');
     expect(createDialog).toContain("from '@/components/ui/select'");
     expect(createDialog).toContain('<SelectContent>');
-    expect(createDialog).not.toMatch(/<select\\b/i);
+    expect(createDialog).not.toMatch(/<select\b/i);
     expect(dialogWrapper).toContain('showCloseButton={false}');
   });
 
