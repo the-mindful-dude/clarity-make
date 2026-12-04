@@ -17,7 +17,7 @@ import {
 import { WorkspaceCard } from "@/components/workflow/workspace/WorkspaceCard";
 import { CreateWorkspaceDialog } from "@/components/workflow/workspace/CreateWorkspaceDialog";
 import { CreateWorkflowDialog } from "@/components/workflow/CreateWorkflowDialog";
-import { FolderPlus, Workflow as WorkflowIcon } from "lucide-react";
+import { FolderPlus } from "lucide-react";
 import { WorkflowV1 as WorkflowType } from "@neuron/shared/client";
 
 interface WorkspaceContainerProps {
@@ -156,6 +156,7 @@ const UnassignedDropZone = ({ workflows, onCardClick, deleteWorkflow }: Unassign
             <h2 className="text-sm font-semibold tracking-tight text-foreground">
                 Unassigned projects
             </h2>
+            {workflows.length > 0 ? (
             <div className="mt-4 grid min-h-24 grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
                 {workflows.map((wf) => (
                     <DraggableWorkflowWrapper key={wf.id} id={wf.id} workflow={wf}>
@@ -167,6 +168,11 @@ const UnassignedDropZone = ({ workflows, onCardClick, deleteWorkflow }: Unassign
                     </DraggableWorkflowWrapper>
                 ))}
             </div>
+            ) : (
+                <p className="mt-3 rounded-lg border border-dashed border-border bg-muted/20 px-3 py-4 text-xs leading-relaxed text-muted-foreground">
+                    All projects are assigned to workspaces. Drag a project here to move it back to the unassigned area.
+                </p>
+            )}
         </div>
     );
 };
