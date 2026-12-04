@@ -80,19 +80,8 @@ export function WorkflowSettingsDialog({
               isWorkspaceScoped?: boolean; workspaceIds?: string[];
             }> }).data ?? []
           : [];
-      const existing = templates.find((template) => template.workflowId === workflow.id);
-      setTemplateId(existing?.id ?? null);
-      setTemplateEnabled(Boolean(existing));
-      if (existing) {
-        setTemplateName(existing.name);
-        setTemplateDescription(existing.description ?? '');
-        setIsWorkspaceScoped(Boolean(existing.isWorkspaceScoped));
-        setSelectedWorkspaceIds(existing.workspaceIds ?? []);
-      } else {
-        setIsWorkspaceScoped(false);
-        setSelectedWorkspaceIds([]);
-      }
 
+      let rawWorkspaces: WorkspaceOption[] = [];
       if (workspaceError) {
         toast.error('Unable to load workspaces for template scope.');
       } else {
@@ -102,7 +91,7 @@ export function WorkflowSettingsDialog({
               workspaces?: WorkspaceOption[];
             }
           : null;
-        const rawWorkspaces = Array.isArray(workspacePayload?.workspaces)
+        rawWorkspaces = Array.isArray(workspacePayload?.workspaces)
           ? workspacePayload.workspaces
           : Array.isArray(workspacePayload?.data)
             ? workspacePayload.data
@@ -110,6 +99,23 @@ export function WorkflowSettingsDialog({
               ? workspacePayload.data.workspaces ?? []
               : [];
         setWorkspaceOptions(rawWorkspaces);
+      }
+
+      const existing = templates.find((template) => template.workflowId === workflow.id);
+      setTemplateId(existing?.id ?? null);
+      setTemplateEnabled(Boolean(existing));
+      if (existing) {
+        setTemplateName(existing.name);
+        setTemplateDescription(existing.description ?? '');
+        setIsWorkspaceScoped(Boolean(existing.isWorkspaceScoped));
+        const selectedIds = existing.workspaceIds ?? [];
+        const ownedWorkspaceIds = new Set(rawWorkspaces.map((workspace) => workspace.id));
+        setSelectedWorkspaceIds(workspaceError
+          ? selectedIds
+          : selectedIds.filter((id) => ownedWorkspaceIds.has(id)));
+      } else {
+        setIsWorkspaceScoped(false);
+        setSelectedWorkspaceIds([]);
       }
     }).catch(() => {
       if (!cancelled) toast.error('Unable to load project settings.');
