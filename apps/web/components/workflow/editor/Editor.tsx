@@ -59,7 +59,12 @@ function EditorWorkflowSettingsDialog() {
             open
             onOpenChange={setWorkflowSettingsDialogOpen}
             onSaved={(updated) => {
-                const next = {
+                const next: {
+                    name: string;
+                    description: string;
+                    status: 'draft' | 'active' | 'archived';
+                    isActive: boolean;
+                } = {
                     name: updated.name,
                     description: updated.description ?? '',
                     status: updated.status === 'active' || updated.status === 'archived'
