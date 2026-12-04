@@ -476,3 +476,7 @@ button, [role='button'], [role='menuitem'] { -webkit-tap-highlight-color: transp
 
 [data-scrollbar='hidden'] { scrollbar-width: none; }
 [data-scrollbar='hidden']::-webkit-scrollbar { display: none; }
+
+.workflow-card:hover {
+  border-color: color-mix(in oklch, var(--ring) 42%, var(--border));
+}
