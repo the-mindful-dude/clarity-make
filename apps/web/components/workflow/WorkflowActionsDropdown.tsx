@@ -55,7 +55,7 @@ export const WorkflowActionsDropdown = ({
         >
             <EditorTooltip label="Project settings" description="Edit project details, lifecycle status, and template availability.">
                 <DropdownMenuItem
-                    className="flex min-h-11 gap-2 text-xs focus:bg-accent focus:text-accent-foreground"
+                    className="flex min-h-9 gap-2 text-xs focus:bg-accent focus:text-accent-foreground"
                     onSelect={() => setSettingsOpen(true)}
                 >
                     <Settings2 className="size-4 text-muted-foreground" />
@@ -65,7 +65,7 @@ export const WorkflowActionsDropdown = ({
             <DropdownMenuSeparator />
             <DropdownMenuSub>
                 <EditorTooltip label="Move to workspace" description="Choose which workspace contains this project." side="right">
-                    <DropdownMenuSubTrigger className="flex min-h-11 gap-2 text-xs focus:bg-accent focus:text-accent-foreground">
+                    <DropdownMenuSubTrigger className="flex min-h-9 gap-2 text-xs focus:bg-accent focus:text-accent-foreground">
                         <FolderInput className="size-4 text-muted-foreground" />
                         <span>Move to workspace</span>
                     </DropdownMenuSubTrigger>
@@ -73,7 +73,7 @@ export const WorkflowActionsDropdown = ({
                 <DropdownMenuSubContent className="min-w-[180px] border-border bg-popover text-popover-foreground">
                     <EditorTooltip label="Unassigned" description="Remove this project from its current workspace." side="right">
                         <DropdownMenuItem
-                            className="min-h-11 text-xs focus:bg-accent focus:text-accent-foreground"
+                            className="min-h-9 text-xs focus:bg-accent focus:text-accent-foreground"
                             onSelect={() => assignWorkflow(workflow.id, null, workflow)}
                         >
                             <FolderMinus className="mr-2 size-4 text-muted-foreground" />
@@ -84,7 +84,7 @@ export const WorkflowActionsDropdown = ({
                     {Object.values(workspaces).map((ws) => (
                         <EditorTooltip key={ws.id} label={ws.name} description={`Move this project into the ${ws.name} workspace.`} side="right">
                             <DropdownMenuItem
-                                className="min-h-11 text-xs focus:bg-accent focus:text-accent-foreground"
+                                className="min-h-9 text-xs focus:bg-accent focus:text-accent-foreground"
                                 onSelect={() => assignWorkflow(workflow.id, ws.id, workflow)}
                             >
                                 <FolderOpen className="mr-2 size-4 text-muted-foreground" />
@@ -103,7 +103,7 @@ export const WorkflowActionsDropdown = ({
                             event.preventDefault();
                             onDelete();
                         }}
-                        className="flex min-h-11 w-full gap-2 text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
+                        className="flex min-h-9 w-full gap-2 text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
                     >
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>{isDeleting ? 'Deleting…' : 'Delete project'}</span>
