@@ -10,7 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { workflowTemplates, type WorkflowTemplateV1 } from '@neuron/client';
 import { toast } from 'sonner';
 
-export const CreateWorkflowDialog = () => {
+export const CreateWorkflowDialog = ({ workspaceId }: { workspaceId?: string }) => {
     const { createWorkflow, newWorkflow, setNewWorkflow } = useWorkflows();
     const [open, setOpen] = useState(false);
     const [isCreating, setIsCreating] = useState(false);
@@ -68,13 +68,22 @@ export const CreateWorkflowDialog = () => {
     };
 
     const isReady = Boolean(newWorkflow.general?.name?.trim());
-    const selectedTemplate = templates.find(
+    const availableTemplates = templates.filter((template) =>
+        template.isWorkspaceScoped
+            ? Boolean(workspaceId && template.workspaceIds?.includes(workspaceId))
+            : true,
+    );
+    const selectedTemplate = availableTemplates.find(
         (template) => template.id === newWorkflow.general.template,
     );
 
     const handleCreate = async () => {
         if (!isReady || isCreating) return;
         setIsCreating(true);
+        setNewWorkflow((previous) => ({
+            ...previous,
+            general: { ...previous.general, workspaceId: workspaceId ?? null },
+        }));
         try {
             const created = await createWorkflow();
             if (created) setOpen(false);
@@ -114,7 +123,7 @@ export const CreateWorkflowDialog = () => {
                         className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                         <option value="blank">Start from scratch</option>
-                        {templates.map((template) => (
+                        {availableTemplates.map((template) => (
                             <option key={template.id} value={template.id}>{template.name}</option>
                         ))}
                     </select>
