@@ -27,7 +27,6 @@ import { PanelWrapper } from '@/components/workflow/editor/Panel/PanelWrapper';
 import { useValidation } from '@/hooks/useValidation';
 import { cn } from '@/lib/utils';
 import { ModeToggle } from '@/components/ModeToggle';
-import { TooltipButton } from '@/components/workflow/ToolTipButton';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -110,15 +109,9 @@ export function EditorTopMenu() {
         <div className="flex items-center gap-1 border-l border-border pl-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <div>
-                <TooltipButton
-                  icon={MoreHorizontal}
-                  label="More editor actions"
-                  description="Open grouped workflow, view, and help actions. Planned actions remain visible but disabled until implemented."
-                  side="bottom"
-                  onClick={() => undefined}
-                />
-              </div>
+              <Button variant="ghost" size="icon" aria-label="More editor actions" title="More editor actions: workflow, view, export, and help options" className="size-8">
+                <MoreHorizontal size={16} />
+              </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60">
               <DropdownMenuLabel>Workflow</DropdownMenuLabel>
