@@ -349,7 +349,7 @@ function EditorTopMenuComponent() {
                   </DropdownMenuItem>
                 </EditorTooltip>
                 <DropdownMenuSub>
-                  <EditorTooltip label="Duplicate and share" description="Open project duplication and sharing actions. These capabilities are planned." side="left">
+                  <EditorTooltip label="Duplicate and share" description="Duplicate this project or copy its private URL." side="left">
                     <DropdownMenuSubTrigger>
                       <Copy className="mr-2 size-4" />
                       Duplicate and share
