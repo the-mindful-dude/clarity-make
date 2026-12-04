@@ -73,9 +73,10 @@ export const DialogWrapper = ({
               <Button
                 variant="ghost"
                 size="sm"
+                aria-label="Close dialog"
                 className="relative h-9 w-9 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
               >
-                <X size={14} />
+                <X size={14} aria-hidden="true" />
               </Button>
             </DialogClose>
           </div>
