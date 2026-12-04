@@ -172,7 +172,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
             toast.error(message || 'Unable to create project.');
             return false;
         }
-    }, [newWorkflow, session, user, workflowsDispatcher, fetchWorkflows]);
+    }, [newWorkflow, session, user, workflowsDispatcher, fetchWorkflows, setWorkflowErrors, setNewWorkflow]);
 
     /** Updates the local state with a newly created workflow */
     const AddNewWorkflow = useCallback(async (newWorkflow: WorkflowType) => {
@@ -198,7 +198,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
         } catch (err) {
             toast.error(err instanceof Error ? err.message : 'Unable to delete project.');
         }
-    }, [session?.access_token, workflowsDispatcher]);
+    }, [session, workflowsDispatcher]);
 
     return (
         <WorkflowContext.Provider
