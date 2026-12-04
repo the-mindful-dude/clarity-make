@@ -48,6 +48,7 @@ export const createWorkflowController = async (req: AuthRequest, res: Response) 
                 userId: user.id,
                 templateId: body.templateId,
                 ...(typeof body.description === "string" ? { description: body.description } : {}),
+                ...(typeof body.workspaceId === "string" ? { workspaceId: body.workspaceId } : {}),
             })
             : await createWorkflow({
                 name: body.name.trim(),
@@ -62,6 +63,9 @@ export const createWorkflowController = async (req: AuthRequest, res: Response) 
         }
         if (error instanceof Error && error.message === "Workflow template not found") {
             return res.status(404).json({ error: "Workflow template not found" });
+        }
+        if (error instanceof Error && error.message === "Workflow template is not available in the selected workspace") {
+            return res.status(403).json({ error: error.message });
         }
 
         logger.error("WorkflowController", "Create Workflow Error", error);
