@@ -15,15 +15,14 @@ interface PanelContainerProps {
 function PanelContainerComponent({ panelId }: PanelContainerProps) {
     const closePanel = useStore(uiStore, (state) => state.closePanel);
     const panel = useMemo(() => getPanelById(panelId), [panelId]);
-
-    if (!panel) return null;
-
-    const PanelIcon = panel?.icon;
-    const PanelComponent = panel?.component;
-
     const handleClose = useCallback(() => {
         closePanel(panelId);
     }, [closePanel, panelId]);
+
+    if (!panel) return null;
+
+    const PanelIcon = panel.icon;
+    const PanelComponent = panel.component;
 
     return (
         <motion.div
