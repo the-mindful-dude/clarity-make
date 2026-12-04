@@ -59,7 +59,7 @@ export const WorkspaceActionsDropdown = ({
                     onClick={() => router.push(`/dashboard/workflows/${workspaceId}`)}
                 >
                     <ExternalLink className="size-4 text-muted-foreground" />
-                    <span>Open Workspace</span>
+                    <span>Open workspace</span>
                 </DropdownMenuItem>
 
 
@@ -70,7 +70,7 @@ export const WorkspaceActionsDropdown = ({
                     onSelect={() => setConfirmOpen(true)}
                 >
                     <Trash2 className="size-4" />
-                    <span>Delete Workspace</span>
+                    <span>Delete workspace</span>
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
