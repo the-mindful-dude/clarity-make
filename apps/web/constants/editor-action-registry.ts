@@ -2,6 +2,7 @@ import type { PanelId, PanelPosition } from '@/constants/editor-panel';
 import type { LucideIcon } from 'lucide-react';
 import {
   Activity,
+  BookOpen,
   Blocks,
   Command,
   Database,
@@ -114,6 +115,15 @@ export const editorActionRegistry = {
     enabled: true,
     panelId: 'workflow-inspector',
     position: 'right',
+  },
+  workflowHelp: {
+    id: 'workflow-help',
+    label: 'Help and documentation',
+    description: 'Open editor guidance and workflow documentation in a side sheet. This view is planned.',
+    icon: BookOpen,
+    surface: 'sheet',
+    enabled: false,
+    sheetId: 'workflow-help',
   },
   commandPalette: {
     id: 'command-palette',
