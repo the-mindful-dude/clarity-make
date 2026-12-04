@@ -318,6 +318,21 @@ describe("semantic theme contract", () => {
         expect(panel).toContain("getPanelById(panelId)");
     });
 
+    it("limits editor panel subscriptions to panel-specific graph slices", () => {
+        const componentLibrary = read("apps/web/components/workflow/editor/Panel/templates/NodeTemplatePanel.tsx");
+        const nodeConfig = read("apps/web/components/workflow/editor/Panel/NodeConfigPanel.tsx");
+        const navigator = read("apps/web/components/workflow/editor/Panel/NodesInspector.tsx");
+
+        expect(componentLibrary).toContain("useShallow");
+        expect(componentLibrary).not.toContain("const graph = useStore(graphStore");
+        expect(nodeConfig).toContain("selectedNodeParts");
+        expect(nodeConfig).toContain("useShallow");
+        expect(nodeConfig).not.toContain("const graph = useStore(graphStore");
+        expect(navigator).toContain("useShallow");
+        expect(navigator).toContain("GraphNavigatorItem = memo");
+        expect(navigator).toContain("nodeStatus[node.id] ?? 'idle'");
+    });
+
     it("uses one droppable target per workspace card and semantic card styling", () => {
         const card = read("apps/web/components/workflow/workspace/WorkspaceCard.tsx");
         const group = read("apps/web/components/workflow/workspace/WorkspaceGroup.tsx");
