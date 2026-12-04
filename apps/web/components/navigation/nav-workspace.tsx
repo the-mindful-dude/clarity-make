@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { MoreHorizontal, Layers } from 'lucide-react';
 import {
     SidebarGroup,
@@ -16,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export function NavWorkspaces() {
     const { workspaces, isLoading } = useWorkspaces();
+    const pathname = usePathname();
 
     // Convert Record to Array and take the last 5
     const workspaceList = React.useMemo(() => {
@@ -47,16 +49,16 @@ export function NavWorkspaces() {
             <SidebarMenu>
                 {workspaceList.map((workspace) => (
                     <SidebarMenuItem key={workspace.id} className="group/item">
-                        <SidebarMenuButton asChild>
+                        <SidebarMenuButton asChild isActive={pathname === `/dashboard/workflows/${workspace.id}` || pathname.startsWith(`/dashboard/workflows/${workspace.id}/`)}>
                             <Link href={`/dashboard/workflows/${workspace.id}`} className="flex min-h-11 items-center justify-between" aria-label={`Open workspace ${workspace.name}`}>
                                 <div className="flex items-center gap-2">
-                                    <Layers className="h-4 w-4 text-muted-foreground group-hover/item:text-foreground transition-colors" />
+                                    <Layers className="h-4 w-4 text-muted-foreground transition-colors group-hover/item:text-foreground" aria-hidden="true" />
                                     <span className="truncate max-w-[80%] font-medium text-foreground group-hover/item:text-foreground">
                     {workspace.name}
                   </span>
                                 </div>
                                 {/* Counter for workflows */}
-                                <span className="mr-8 text-xs font-medium tabular-nums text-muted-foreground transition-colors group-hover/item:text-foreground">
+                                <span className="mr-8 text-xs font-medium tabular-nums text-muted-foreground transition-colors group-hover/item:text-foreground" aria-label={`${Object.keys(workspace.workflows || {}).length} projects`}>
                   {Object.keys(workspace.workflows || {}).length}
                 </span>
                             </Link>
