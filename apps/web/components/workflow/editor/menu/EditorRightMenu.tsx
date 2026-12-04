@@ -1,11 +1,12 @@
 'use client';
 
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { PanelRightClose } from 'lucide-react';
 import { useStore } from 'zustand';
 import { uiStore } from '@/stores/workflow/uiStore';
 import { TooltipButton } from '@/components/workflow/ToolTipButton';
 import { useValidation } from '@/hooks/useValidation';
+import { EditorHelpSheet } from './EditorHelpSheet';
 import {
   dispatchEditorAction,
   editorActionRegistry,
@@ -27,9 +28,11 @@ function EditorRightMenuComponent() {
   const openPanel = useStore(uiStore, (state) => state.openPanel);
   const setWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.setWorkflowSettingsDialogOpen);
   const { isValid, errors } = useValidation();
+  const [helpOpen, setHelpOpen] = useState(false);
   const errorCount = Object.keys(errors).length;
 
   return (
+    <>
     <nav aria-label="Editor inspectors" className="flex h-full w-11 flex-col items-center gap-2 overflow-y-auto rounded-xl border border-border bg-card/90 px-1.5 py-3 shadow-lg backdrop-blur-xl">
       {inspectorActions.map((action) => {
         const isIntegrity = action.id === 'workflow-integrity';
@@ -51,6 +54,9 @@ function EditorRightMenuComponent() {
                 openDialog: (dialogId) => {
                   if (dialogId === 'workflow-settings') setWorkflowSettingsDialogOpen(true);
                 },
+                openSheet: (sheetId) => {
+                  if (sheetId === 'editor-help') setHelpOpen(true);
+                },
               });
             }}
             className={isIntegrity && !isValid ? 'text-warning' : undefined}
@@ -69,6 +75,13 @@ function EditorRightMenuComponent() {
         />
       </div>
     </nav>
+    <EditorHelpSheet
+      open={helpOpen}
+      onOpenChange={setHelpOpen}
+      onOpenPanel={openPanel}
+      onOpenSettings={() => setWorkflowSettingsDialogOpen(true)}
+    />
+    </>
   );
 }
 
