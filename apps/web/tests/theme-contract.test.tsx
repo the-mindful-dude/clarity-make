@@ -241,4 +241,52 @@ describe("semantic theme contract", () => {
         }
     });
 
+
+    it("keeps workspace and project creation dialogs consistent and stateful", () => {
+        const dialog = read("apps/web/components/DialogWrapper.tsx");
+        const workspaceDialog = read("apps/web/components/workflow/workspace/CreateWorkspaceDialog.tsx");
+        const projectDialog = read("apps/web/components/workflow/CreateWorkflowDialog.tsx");
+        const workflowProvider = read("apps/web/providers/WorkflowProvider.tsx");
+        const workspaceProvider = read("apps/web/providers/WorkspaceProvider.tsx");
+
+        expect(dialog).toContain("border-border bg-background");
+        expect(dialog).toContain("text-foreground");
+        expect(workspaceDialog).toContain('id="workspace-name"');
+        expect(workspaceDialog).toContain("description");
+        expect(workspaceDialog).toContain("isCreating");
+        expect(projectDialog).toContain("Create a project");
+        expect(projectDialog).toContain("createWorkflow()");
+        expect(workflowProvider).toContain("Promise<boolean>");
+        expect(workspaceProvider).toContain("Promise<boolean>");
+        expect(workflowProvider).toContain("WorkflowActionType.ADD_WORKFLOW");
+    });
+
+    it("keeps the application sidebar available and stable in the editor route", () => {
+        const editorLayout = read("apps/web/app/(editor)/layout.tsx");
+        const sidebar = read("apps/web/components/ui/sidebar.tsx");
+        const editor = read("apps/web/components/workflow/editor/Editor.tsx");
+        const loader = read("apps/web/components/workflow/editor/EditorLoader.tsx");
+
+        expect(editorLayout).toContain("<AppSidebar />");
+        expect(editorLayout).toContain("<SidebarInset");
+        expect(sidebar).toContain("SIDEBAR_COOKIE_NAME");
+        expect(sidebar).toContain("savedState === 'true' || savedState === 'false'");
+        expect(editor).not.toContain("setTimeout(() => {");
+        expect(editor).toContain('color="var(--border)"');
+        expect(loader).toContain('aria-label="Loading workflow editor"');
+        expect(loader).toContain("bg-background");
+    });
+
+    it("uses one droppable target per workspace card and semantic card styling", () => {
+        const card = read("apps/web/components/workflow/workspace/WorkspaceCard.tsx");
+        const group = read("apps/web/components/workflow/workspace/WorkspaceGroup.tsx");
+        const skeleton = read("apps/web/components/workflow/WorkflowLoadingSkeleton.tsx");
+
+        expect(card).not.toContain("useDroppable");
+        expect(group).toContain("useDroppable({ id })");
+        expect(group).toContain("border-border bg-card/60");
+        expect(skeleton).toContain("bg-card/60");
+        expect(skeleton).not.toContain("bg-neutral-800");
+    });
+
 });
