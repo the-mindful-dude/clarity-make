@@ -137,10 +137,10 @@ export const editorActionRegistry = {
   commandPalette: {
     id: 'command-palette',
     label: 'Command palette',
-    description: 'Search and run editor commands. The command palette is planned.',
+    description: 'Search and run editor commands from a keyboard-accessible command menu.',
     icon: Command,
     surface: 'command-palette',
-    enabled: false,
+    enabled: true,
   },
   exportWorkflow: {
     id: 'export-workflow',
