@@ -205,7 +205,7 @@ export function Editor() {
                                 maxZoom={5}
                             >
                                 <Background
-                                    color="#121212"
+                                    color="var(--border)"
                                     gap={80}
                                     variant={BackgroundVariant.Cross}
                                     size={18}
