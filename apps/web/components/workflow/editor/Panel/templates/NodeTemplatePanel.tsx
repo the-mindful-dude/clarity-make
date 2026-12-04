@@ -7,11 +7,11 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { NodeTemplateCard } from './NodeTemplateCard';
 import { SINGLETON_NODE_TYPES } from '@/constants';
 import { useStore } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 import { nodeCatalog } from '@neuron/nodes/client';
 import { insertTemplateNode } from '@/stores/workflow/commands/graphCommands';
 import { graphStore } from '@/stores/workflow/graphStore';
 import { uiStore } from '@/stores/workflow/uiStore';
-import { selectSelectedNodeView } from '@/stores/workflow/selectors';
 import type { NodeType } from '@neuron/shared';
 
 const CATEGORIES = ['All', 'Trigger', 'Network', 'AI', 'Logic', 'Utility', 'Integration'];
@@ -19,22 +19,32 @@ const CATEGORIES = ['All', 'Trigger', 'Network', 'AI', 'Logic', 'Utility', 'Inte
 export default function NodeTemplatePanel() {
     const [search, setSearch] = useState('');
     const [activeCategory, setActiveCategory] = useState('All');
-    const graph = useStore(graphStore, (state) => state.graph);
     const addNode = useStore(graphStore, (state) => state.addNode);
     const addEdge = useStore(graphStore, (state) => state.addEdge);
     const selectedNodeId = useStore(uiStore, (state) => state.selectedNodeId);
+    const selectedNodePosition = useStore(
+        graphStore,
+        useShallow((state) => {
+            const node = selectedNodeId ? state.graph.nodes[selectedNodeId] : null;
+            return node ? [node.id, node.position] as const : null;
+        }),
+    );
     const selectedNode = useMemo(
-        () => selectSelectedNodeView(graph, selectedNodeId),
-        [graph, selectedNodeId]
+        () => selectedNodePosition
+            ? { id: selectedNodePosition[0], position: selectedNodePosition[1] }
+            : null,
+        [selectedNodePosition],
     );
     const selectedHandle = useStore(uiStore, (state) => state.selectedHandle);
     const selectNode = useStore(uiStore, (state) => state.selectNode);
     const setSelectedHandle = useStore(uiStore, (state) => state.setSelectedHandle);
     const closePanel = useStore(uiStore, (state) => state.closePanel);
 
-    const activeNodeTypes = useMemo(() =>
-            Object.values(graph.nodes)?.map((n) => n?.type),
-        [graph.nodes]);
+    // Ignore position and config edits: singleton availability only depends on node types.
+    const activeNodeTypes = useStore(
+        graphStore,
+        useShallow((state) => Object.values(state.graph.nodes).map((node) => node.type)),
+    );
 
     const filteredNodes = useMemo(() => {
         if (!nodeCatalog) return [];
