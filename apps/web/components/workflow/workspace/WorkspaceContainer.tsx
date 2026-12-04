@@ -170,7 +170,7 @@ const UnassignedDropZone = ({ workflows, onCardClick, deleteWorkflow }: Unassign
             </div>
             ) : (
                 <p className="mt-3 rounded-lg border border-dashed border-border bg-muted/20 px-3 py-4 text-xs leading-relaxed text-muted-foreground">
-                    All projects are assigned to workspaces. Drag a project here to move it back to the unassigned area.
+                    Projects created without a workspace appear here. You can also drag a project here to remove it from its current workspace.
                 </p>
             )}
         </div>
