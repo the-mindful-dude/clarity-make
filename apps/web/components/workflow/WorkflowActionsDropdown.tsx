@@ -101,6 +101,7 @@ export const WorkflowActionsDropdown = ({
                     <span>Delete project</span>
                 </DropdownMenuItem>
             </DropdownMenuContent>
+            {settingsOpen ? (
             <WorkflowSettingsDialog
                 workflow={workflow}
                 open={settingsOpen}
@@ -111,6 +112,7 @@ export const WorkflowActionsDropdown = ({
                     payload: updated,
                 })}
             />
+            ) : null}
         </DropdownMenu>
     );
 };
