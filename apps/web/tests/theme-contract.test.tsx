@@ -97,7 +97,7 @@ describe("semantic theme contract", () => {
         expect(metrics).toContain("text-success");
         expect(metrics).toContain("text-destructive");
         expect(card).toContain('<button');
-        expect(card).toContain('aria-label={`Open workflow');
+        expect(card).toContain('aria-label={`Open project');
         expect(auth).toContain("Clarity Make");
         expect(auth).toContain("signInWithGithub");
         expect(auth).not.toContain('href="#"');
