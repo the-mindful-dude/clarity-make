@@ -65,12 +65,6 @@ export function WorkflowSettingsDialog({
   useEffect(() => {
     if (!open || !session?.access_token) return;
     let cancelled = false;
-    setName(workflow.name);
-    setDescription(workflow.description ?? '');
-    setStatus(workflow.status === 'active' || workflow.status === 'archived' ? workflow.status : 'draft');
-    setTemplateName(workflow.name);
-    setTemplateDescription(workflow.description ?? '');
-    setIsLoadingTemplateSettings(true);
 
     void Promise.all([
       workflowTemplates.list(session.access_token),
