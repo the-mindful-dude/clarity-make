@@ -118,42 +118,48 @@ function EditorTopMenuComponent() {
 
           <div className="flex items-center gap-1">
             <EditorTooltip label="Save project" description="Persist the current workflow graph and global variables.">
-              <Button
-                onClick={() => void handleSave()}
-                disabled={isSaving}
-                variant="ghost"
-                className="h-8 gap-2 rounded-lg px-3 text-xs text-muted-foreground hover:text-foreground"
-              >
-                <Save size={14} />
-                <span className="hidden sm:inline">{isSaving ? 'Saving…' : 'Save'}</span>
-              </Button>
+              <span className="inline-flex" tabIndex={isSaving ? 0 : undefined}>
+                <Button
+                  onClick={() => void handleSave()}
+                  disabled={isSaving}
+                  variant="ghost"
+                  className="h-8 gap-2 rounded-lg px-3 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <Save size={14} />
+                  <span className="hidden sm:inline">{isSaving ? 'Saving…' : 'Save'}</span>
+                </Button>
+              </span>
             </EditorTooltip>
             <EditorTooltip label="Run project" description="Execute this workflow using its current saved configuration.">
-              <Button
-                onClick={() => void handleRunWorkflow()}
-                disabled={isRunning}
-                variant="ghost"
-                className="h-8 gap-2 rounded-lg px-3 text-xs text-muted-foreground hover:text-foreground"
-              >
-                <Play size={14} className={isRunning ? 'animate-pulse' : ''} />
-                <span className="hidden sm:inline">Run</span>
-              </Button>
+              <span className="inline-flex" tabIndex={isRunning ? 0 : undefined}>
+                <Button
+                  onClick={() => void handleRunWorkflow()}
+                  disabled={isRunning}
+                  variant="ghost"
+                  className="h-8 gap-2 rounded-lg px-3 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <Play size={14} className={isRunning ? 'animate-pulse' : ''} />
+                  <span className="hidden sm:inline">Run</span>
+                </Button>
+              </span>
             </EditorTooltip>
             <EditorTooltip
               label={isValid ? 'Deploy project' : 'Resolve validation issues'}
               description={isValid ? 'Configure deployment access and publish this workflow.' : 'Deployment is unavailable until validation issues are resolved.'}
             >
-              <Button
-                disabled={!isValid}
-                onClick={() => dispatchEditorAction('deployment', {
-                  openPanel: (panelId) => uiStore.getState().openPanel(panelId),
-                  openDialog: () => openDeployment(),
-                })}
-                className={cn('h-8 gap-2 rounded-lg px-3 text-xs font-semibold', !isValid && 'opacity-50 grayscale')}
-              >
-                <Rocket size={14} />
-                <span className="hidden sm:inline">{isValid ? 'Deploy' : 'Fix issues'}</span>
-              </Button>
+              <span className="inline-flex" tabIndex={!isValid ? 0 : undefined}>
+                <Button
+                  disabled={!isValid}
+                  onClick={() => dispatchEditorAction('deployment', {
+                    openPanel: (panelId) => uiStore.getState().openPanel(panelId),
+                    openDialog: () => openDeployment(),
+                  })}
+                  className={cn('h-8 gap-2 rounded-lg px-3 text-xs font-semibold', !isValid && 'opacity-50 grayscale')}
+                >
+                  <Rocket size={14} />
+                  <span className="hidden sm:inline">{isValid ? 'Deploy' : 'Fix issues'}</span>
+                </Button>
+              </span>
             </EditorTooltip>
           </div>
 
