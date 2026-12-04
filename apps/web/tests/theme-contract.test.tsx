@@ -270,7 +270,8 @@ describe("semantic theme contract", () => {
         expect(editorLayout).toContain("<AppSidebar />");
         expect(editorLayout).toContain("<SidebarInset");
         expect(sidebar).toContain("SIDEBAR_COOKIE_NAME");
-        expect(sidebar).toContain("savedState === 'true' || savedState === 'false'");
+        expect(sidebar).toContain("savedState !== 'true' && savedState !== 'false'");
+        expect(sidebar).toContain("window.setTimeout(() =>");
         expect(editor).not.toContain("setTimeout(() => {");
         expect(editor).toContain("const handleSelectionChange = useCallback(");
         expect(editor).toContain("useOnSelectionChange({ onChange: handleSelectionChange })");
@@ -282,10 +283,13 @@ describe("semantic theme contract", () => {
     it("uses one droppable target per workspace card and semantic card styling", () => {
         const card = read("apps/web/components/workflow/workspace/WorkspaceCard.tsx");
         const group = read("apps/web/components/workflow/workspace/WorkspaceGroup.tsx");
+        const container = read("apps/web/components/workflow/workspace/WorkspaceContainer.tsx");
         const skeleton = read("apps/web/components/workflow/WorkflowLoadingSkeleton.tsx");
 
         expect(card).not.toContain("useDroppable");
         expect(group).toContain("useDroppable({ id })");
+        expect(container).not.toContain("setWorkflowInWorkspace(workflowId");
+        expect(container).toContain("await assignWorkflow(workflowId, targetWorkspaceId, sourceWorkflow)");
         expect(group).toContain("border-border bg-card/60");
         expect(skeleton).toContain("bg-card/60");
         expect(skeleton).not.toContain("bg-neutral-800");
