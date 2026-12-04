@@ -198,7 +198,7 @@ function EditorTopMenuComponent() {
       setWorkflowInWorkspace(duplicate.id, duplicate.workspaceId, duplicate);
     }
     toast.success('Project duplicated. The copy is available in your project list.');
-  }, [session?.access_token, workflowId, workflowsDispatcher, setWorkflowInWorkspace]);
+  }, [session, workflowId, workflowsDispatcher, setWorkflowInWorkspace]);
 
   const handleCopyPrivateLink = useCallback(async () => {
     try {
