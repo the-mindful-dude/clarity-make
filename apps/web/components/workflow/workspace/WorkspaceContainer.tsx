@@ -28,7 +28,7 @@ export const WorkspaceContainer = ({
                                        deleteWorkflow,
                                        onCardClick,
                                    }: WorkspaceContainerProps) => {
-    const { workspaces, assignWorkflow, setWorkflowInWorkspace } = useWorkspaces();
+    const { workspaces, assignWorkflow } = useWorkspaces();
     const { open } = useSidebar();
 
     /** * 1. SENSOR CONFIGURATION
@@ -55,7 +55,7 @@ export const WorkspaceContainer = ({
         return workflows ? workflows.filter(wf => !assignedWorkflowIds.has(wf.id) || wf.workspaceId === null) : [];
     }, [workflows, assignedWorkflowIds]);
 
-    async function handleDragEnd(event: DragEndEvent) {
+    const handleDragEnd = React.useCallback(async (event: DragEndEvent) => {
         const { active, over } = event;
 
         // If dropped nowhere, do nothing
@@ -63,22 +63,21 @@ export const WorkspaceContainer = ({
 
         const workflowId = active.id as string;
         const destinationId = over.id as string; // Workspace ID or 'general'
-        const workflowData = active.data.current?.workflow;
+        const workflowData = active.data.current?.workflow as WorkflowType | undefined;
+        const sourceWorkflow = workflowData ?? workflows.find((workflow) => workflow.id === workflowId);
+        if (!sourceWorkflow) return;
 
-        // Determine target workspace (null means unassigned/general)
+        // Determine target workspace (null means unassigned/general).
         const targetWorkspaceId = destinationId === 'general' ? null : destinationId;
 
-
-        setWorkflowInWorkspace(workflowId, targetWorkspaceId, workflowData);
-
-        // Sync with Backend
+        // assignWorkflow owns the optimistic update and rollback; do not apply it twice.
         try {
-            await assignWorkflow(workflowId, targetWorkspaceId, workflowData);
+            await assignWorkflow(workflowId, targetWorkspaceId, sourceWorkflow);
         } catch (error) {
             // WorkspaceContext should handle the rollback if this fails
             console.error("Failed to move workflow:", error);
         }
-    }
+    }, [assignWorkflow, workflows]);
 
     return (
         <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
