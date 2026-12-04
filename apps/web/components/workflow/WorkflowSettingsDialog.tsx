@@ -314,6 +314,7 @@ export function WorkflowSettingsDialog({
             </p>
             <Button type="button" variant="secondary" onClick={handleSaveTemplate}
               disabled={isLoadingTemplateSettings || isSavingTemplate || !session?.access_token ||
+                (!templateEnabled && !templateId) ||
                 (templateEnabled && (!templateName.trim() || (isWorkspaceScoped && selectedWorkspaceIds.length === 0)))}>
               {isSavingTemplate ? 'Saving…' : templateEnabled ? 'Save template settings' : 'Turn off template'}
             </Button>
