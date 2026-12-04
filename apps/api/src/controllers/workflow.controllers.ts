@@ -2,7 +2,7 @@ import type {Request, Response} from "express";
 import {logger} from "@neuron/shared";
 import {
     addNodeToWorkflow,
-    createWorkflow, createWorkflowFromTemplate, deleteWorkflow, updateWorkflowMetadata,
+    createWorkflow, createWorkflowFromTemplate, deleteWorkflow, duplicateWorkflow, updateWorkflowMetadata,
     getWorkflowGraph,
     getWorkflowsByUser, saveWorkflowGraph
     // @ts-ignore
@@ -72,6 +72,31 @@ export const createWorkflowController = async (req: AuthRequest, res: Response) 
         return res.status(500).json({ error: "Internal server error" });
     }
 };
+
+export async function duplicateWorkflowController(req: AuthRequest, res: Response) {
+    try {
+        const userId = req.user?.id;
+        if (!userId) return res.status(401).json({ error: "Unauthorized" });
+        const workflowId = req.params.workflowId;
+        if (!workflowId) return res.status(400).json({ error: "Workflow ID is required" });
+        const name = req.body?.name;
+        if (name !== undefined && (typeof name !== "string" || !name.trim())) {
+            return res.status(400).json({ error: "Invalid project name" });
+        }
+        const duplicated = await duplicateWorkflow({
+            workflowId,
+            userId,
+            ...(typeof name === "string" ? { name } : {}),
+        });
+        return res.status(201).json(duplicated);
+    } catch (error) {
+        if (error instanceof Error && error.message === "Workflow not found or unauthorized") {
+            return res.status(404).json({ error: "Workflow not found" });
+        }
+        logger.error("WorkflowController", "Duplicate Workflow Error", error);
+        return res.status(500).json({ error: "Unable to duplicate workflow" });
+    }
+}
 
 // get full workflow state
 export async function getWorkflowFullStateController(
