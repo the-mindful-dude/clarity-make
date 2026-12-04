@@ -85,7 +85,7 @@ export const CreateWorkflowDialog = ({ workspaceId }: { workspaceId?: string }) 
             general: { ...previous.general, workspaceId: workspaceId ?? null },
         }));
         try {
-            const created = await createWorkflow();
+            const created = await createWorkflow(workspaceId ?? null);
             if (created) setOpen(false);
         } finally {
             setIsCreating(false);
