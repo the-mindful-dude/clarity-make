@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useTooltipPreferences } from '@/providers/TooltipPreferencesProvider';
 import {
   Tooltip,
   TooltipContent,
@@ -25,13 +26,16 @@ export function EditorTooltip({
   side = 'top',
   className,
 }: EditorTooltipProps) {
+  const { preference } = useTooltipPreferences();
+  if (preference === 'off') return <>{children}</>;
+
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipContent side={side} align="center" className={cn('max-w-72', className)}>
         <div className="space-y-1">
           <p className="text-xs font-medium">{label}</p>
-          {description ? (
+          {preference === 'verbose' && description ? (
             <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
           ) : null}
         </div>
