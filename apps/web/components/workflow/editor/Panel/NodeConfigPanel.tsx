@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useCallback, useState } from "react";
+import { useMemo, useCallback, useState } from "react";
 import { nodeCatalog } from "@neuron/nodes/client";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
@@ -19,6 +19,8 @@ import {
     DialogTrigger,
 } from "@/components/ui/dialog";
 import { useNodeConfigState } from "@/hooks/workflow/config/useNodeConfigState";
+
+const EMPTY_CONFIG: Record<string, unknown> = {};
 
 export default function NodeConfigPanel() {
     const [isExpanded, setIsExpanded] = useState(false); // Track dialog state
@@ -54,7 +56,7 @@ export default function NodeConfigPanel() {
     }, [updateNode, selectedNode?.id]);
 
     const { values, updateValue } = useNodeConfigState({
-        initialValues: selectedNode?.data || {},
+        initialValues: selectedNode?.data ?? EMPTY_CONFIG,
         onChange: handleConfigChange,
     });
 
@@ -97,11 +99,11 @@ export default function NodeConfigPanel() {
                         {/* Themed Dialog Header */}
                         <DialogHeader className="px-8 py-4.5 border-b border-border flex-row items-center justify-between space-y-0 shrink-0">
                             <div className="flex items-center gap-4">
-                                <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-white/[0.03] border border-white/[0.06] text-white">
+                                <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-muted border border-border text-foreground">
                                     <Sparkles size={18} strokeWidth={1.5} />
                                 </div>
                                 <div>
-                                    <DialogTitle className="text-sm font-bold tracking-tight text-white">
+                                    <DialogTitle className="text-sm font-bold tracking-tight text-foreground">
                                         {((selectedNode.data as Record<string, unknown>).meta as { name?: string } | undefined)?.name || selectedNode.type}
                                     </DialogTitle>
                                     <p className="text-[11px] text-muted-foreground mt-0.5">Advanced Configurations</p>
@@ -121,7 +123,7 @@ export default function NodeConfigPanel() {
                         </div>
 
                         {/* Dialog Footer */}
-                        <div className="px-8 py-2.5 bg-white/[0.01] border-t border-white/[0.04] flex justify-end">
+                        <div className="px-8 py-2.5 bg-muted/30 border-t border-border flex justify-end">
                             <button
                                 onClick={() => setIsExpanded(false)}
                                 className="px-6 py-2 rounded-lg bg-primary text-primary-foreground text-[11px] font-bold uppercase tracking-widest hover:bg-primary/90 active:scale-[0.97] shadow-sm transition-colors"
@@ -146,11 +148,11 @@ export default function NodeConfigPanel() {
             </div>
 
             {/* Technical Metadata Footer */}
-            <div className="shrink-0 p-4 bg-neutral-950/40 border-t border-white/[0.04]">
+            <div className="shrink-0 p-4 bg-muted/30 border-t border-border">
                 <div className="flex items-center justify-between opacity-50 hover:opacity-100 transition-opacity">
                     <div className="flex items-center gap-3">
-                        <Hash size={10} className="text-neutral-500" />
-                        <span className="text-[9px] font-mono text-neutral-400 uppercase tracking-wider">
+                        <Hash size={10} className="text-muted-foreground" />
+                        <span className="text-[9px] font-mono text-muted-foreground uppercase tracking-wider">
                             {selectedNode.id.split('-')[0]}
                         </span>
                     </div>
