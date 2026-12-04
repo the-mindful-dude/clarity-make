@@ -56,6 +56,18 @@ describe('workflow settings and templates', () => {
     expect(rightMenu).toContain('dispatchEditorAction');
   });
 
+  it('keeps node configuration edits debounced and avoids repeated graph traversal', () => {
+    const panel = read('apps/web/components/workflow/editor/Panel/NodeConfigPanel.tsx');
+    const templateField = read('apps/web/components/workflow/editor/config/renderer/fields/TemplateField.tsx');
+    const fieldWrapper = read('apps/web/components/workflow/editor/config/renderer/FieldWrapper.tsx');
+    expect(panel).toContain('useNodeConfigState');
+    expect(panel).not.toContain('JSON.stringify');
+    expect(panel).not.toContain('setConfig');
+    expect(templateField).toContain('upstreamNodeIds');
+    expect(templateField).toContain('[selectedNodeId, edges]');
+    expect(fieldWrapper).not.toContain('TooltipProvider');
+  });
+
   it('persists template snapshots and instantiates fresh graph identities', () => {
     const schema = read('packages/db/src/schemas/workflowTemplateSchema.ts');
     const repository = read('packages/db/src/repository/workflow.repository.ts');
