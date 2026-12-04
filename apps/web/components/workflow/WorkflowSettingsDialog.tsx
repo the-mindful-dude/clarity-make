@@ -66,7 +66,9 @@ export function WorkflowSettingsDialog({
   useEffect(() => {
     if (!open || !session?.access_token) return;
     let cancelled = false;
-    setIsLoadingTemplateSettings(true);
+    void Promise.resolve().then(() => {
+      if (!cancelled) setIsLoadingTemplateSettings(true);
+    });
 
     void Promise.all([
       workflowTemplates.list(session.access_token),
