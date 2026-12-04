@@ -377,6 +377,7 @@ describe("semantic theme contract", () => {
         expect(dialog).toContain("footerContent?: React.ReactNode");
         expect(sheet).toContain("headerContent?: React.ReactNode");
         expect(sheet).toContain("footerContent?: React.ReactNode");
+        expect(read("apps/web/components/ui/sheet.tsx")).not.toContain("z-50 hidden bg-black/50");
         expect(menuItem).toContain("EditorTooltip");
         expect(menuSurface).toContain("DropdownMenuTrigger");
         expect(menuSurface).toContain("EditorTooltip");
@@ -387,6 +388,7 @@ describe("semantic theme contract", () => {
     it("persists application-wide tooltip verbosity preferences", () => {
         const provider = read("apps/web/providers/TooltipPreferencesProvider.tsx");
         const tooltip = read("apps/web/components/workflow/ToolTipButton.tsx");
+        const tooltipPrimitive = read("apps/web/components/ui/tooltip.tsx");
         const settings = read("apps/web/components/settings/TooltipPreferencesSettings.tsx");
         const page = read("apps/web/app/(root)/dashboard/settings/page.tsx");
 
@@ -394,6 +396,7 @@ describe("semantic theme contract", () => {
         expect(provider).toContain("localStorage");
         expect(tooltip).toContain("preference === 'off'");
         expect(tooltip).toContain("preference === 'verbose'");
+        expect(tooltipPrimitive).toContain("preference === 'off'");
         expect(settings).toContain("setPreference(option.value)");
         expect(page).toContain("TooltipPreferencesSettings");
     });
