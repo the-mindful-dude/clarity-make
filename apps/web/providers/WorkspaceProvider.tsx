@@ -229,12 +229,14 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
     useEffect(() => {
         if (!user || !token) {
             initializedToken.current = null;
-            setWorkspaces({});
-            workflowsDispatcher({
-                type: WorkflowActionType.SET_WORKFLOWS,
-                payload: [],
-            });
-            return;
+            const resetTimer = window.setTimeout(() => {
+                setWorkspaces({});
+                workflowsDispatcher({
+                    type: WorkflowActionType.SET_WORKFLOWS,
+                    payload: [],
+                });
+            }, 0);
+            return () => window.clearTimeout(resetTimer);
         }
 
         if (initializedToken.current === token) return;
