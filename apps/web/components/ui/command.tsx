@@ -89,7 +89,7 @@ function CommandList({
   return (
     <CommandPrimitive.List
       data-slot="command-list"
-      id={'hide-scrollbar'}
+      data-scrollbar="hidden"
       className={cn(
         'max-h-[300px] overflow-x-hidden overflow-y-auto',
         className
