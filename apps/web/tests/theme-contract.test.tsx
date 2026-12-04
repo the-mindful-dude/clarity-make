@@ -219,4 +219,20 @@ describe("semantic theme contract", () => {
         expect(css).toContain("--animate-indeterminate-progress");
         expect(existsSync(resolve(root, "apps/web/tailwind.config.ts"))).toBe(false);
     });
+
+    it("keeps the recent execution feed semantic, truthful, and accessible", () => {
+        const feed = read("apps/web/components/dashboard/ExecutionFeed.tsx");
+
+        expect(feed).toContain('aria-label="Recent workflow executions"');
+        expect(feed).toContain("aria-busy={loading}");
+        expect(feed).toContain('role="status"');
+        expect(feed).toContain("No recent executions");
+        expect(feed).toContain("Workflow runs will appear here when executions are recorded.");
+        expect(feed).not.toContain("No Active Telemetry");
+        expect(feed).not.toMatch(/#[0-9a-fA-F]{3,8}\\b/);
+        expect(feed).not.toMatch(/rgba?\\(/);
+        expect(feed).not.toMatch(/(bg|text|border)-(neutral|slate|white|black|emerald|red|indigo|zinc|green|yellow)-/);
+        expect(feed).not.toMatch(/text-\\[(9|10|11)px\\]/);
+    });
+
 });
