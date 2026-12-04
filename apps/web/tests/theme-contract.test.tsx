@@ -333,6 +333,16 @@ describe("semantic theme contract", () => {
         expect(navigator).toContain("nodeStatus[node.id] ?? 'idle'");
     });
 
+    it("does not recompute workflow validation for node-position-only edits", () => {
+        const validation = read("apps/web/providers/ValidationContext.tsx");
+
+        expect(validation).toContain("useStoreWithEqualityFn");
+        expect(validation).toContain("before.config === after.config");
+        expect(validation).toContain("before.type === after.type");
+        expect(validation).toContain("position-only graph edits");
+        expect(validation).not.toContain("from 'lodash'");
+    });
+
     it("uses one droppable target per workspace card and semantic card styling", () => {
         const card = read("apps/web/components/workflow/workspace/WorkspaceCard.tsx");
         const group = read("apps/web/components/workflow/workspace/WorkspaceGroup.tsx");
