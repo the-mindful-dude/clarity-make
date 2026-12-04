@@ -43,7 +43,7 @@ export function Editor() {
     const isDeployWorkflowDialogOpen = useStore(uiStore, (state) => state.isDeployWorkflowDialogOpen);
     const workflowName = useStore(graphStore, (state) => state.workflow.name);
     const workflowMetadata = useStore(graphStore, (state) => state.workflow);
-    const globalVariables = useStore(graphStore, (state) => state.globalVariables);
+    const globalVariables = graphStore.getState().globalVariables;
     const setWorkflowMetadata = useStore(graphStore, (state) => state.setWorkflowMetadata);
     const isWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.isWorkflowSettingsDialogOpen);
     const setWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.setWorkflowSettingsDialogOpen);
