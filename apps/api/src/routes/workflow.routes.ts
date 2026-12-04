@@ -3,6 +3,7 @@ import {
     addNodeController,
     createWorkflowController,
     deleteWorkflowController,
+    duplicateWorkflowController,
     updateWorkflowMetadataController,
     executeWorkflowController,
     getWorkflowController,
@@ -40,6 +41,7 @@ router.get("/", getWorkflowController as any);
 router.post("/", createWorkflowController as any);
 router.patch("/:workflowId", updateWorkflowMetadataController as any);
 router.delete("/:workflowId", deleteWorkflowController as any);
+router.post("/:workflowId/duplicate", duplicateWorkflowController as any);
 
 // Reusable workflow templates.
 router.get("/templates", listWorkflowTemplatesController as any);
