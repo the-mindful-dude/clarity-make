@@ -33,8 +33,8 @@ export function ExecutionConfigSettings({
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <RefreshCcw className="h-4 w-4 text-emerald-500" />
-            <h4 className="text-xs font-bold tracking-wider text-neutral-200 uppercase">
+            <RefreshCcw className="h-4 w-4 text-success" />
+            <h4 className="text-xs font-bold tracking-wider text-foreground uppercase">
               Retry Strategy
             </h4>
           </div>
@@ -45,9 +45,9 @@ export function ExecutionConfigSettings({
         </div>
 
         {config.retry?.enabled && (
-          <div className="grid grid-cols-2 gap-4 rounded-xl border border-neutral-800 bg-neutral-900/50 p-4">
+          <div className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-muted/40 p-4">
             <div className="space-y-2">
-              <Label className="text-[10px] text-neutral-500 uppercase">
+              <Label className="text-[10px] text-muted-foreground uppercase">
                 Max Attempts
               </Label>
               <Input
@@ -56,11 +56,11 @@ export function ExecutionConfigSettings({
                 onChange={(e) =>
                   update('retry.maxAttempts', parseInt(e.target.value))
                 }
-                className="h-8 bg-black text-xs"
+                className="h-8 bg-background text-xs"
               />
             </div>
             <div className="space-y-2">
-              <Label className="text-[10px] text-neutral-500 uppercase">
+              <Label className="text-[10px] text-muted-foreground uppercase">
                 Delay (ms)
               </Label>
               <Input
@@ -69,7 +69,7 @@ export function ExecutionConfigSettings({
                 onChange={(e) =>
                   update('retry.delayMs', parseInt(e.target.value))
                 }
-                className="h-8 bg-black text-xs"
+                className="h-8 bg-background text-xs"
               />
             </div>
           </div>
@@ -80,8 +80,8 @@ export function ExecutionConfigSettings({
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Clock className="h-4 w-4 text-blue-500" />
-            <h4 className="text-xs font-bold tracking-wider text-neutral-200 uppercase">
+            <Clock className="h-4 w-4 text-signal" />
+            <h4 className="text-xs font-bold tracking-wider text-foreground uppercase">
               Timeout Policy
             </h4>
           </div>
@@ -92,9 +92,9 @@ export function ExecutionConfigSettings({
         </div>
 
         {config.timeout?.enabled && (
-          <div className="rounded-xl border border-neutral-800 bg-neutral-900/50 p-4">
+          <div className="rounded-xl border border-border bg-muted/40 p-4">
             <div className="space-y-2">
-              <Label className="text-[10px] text-neutral-500 uppercase">
+              <Label className="text-[10px] text-muted-foreground uppercase">
                 Duration (milliseconds)
               </Label>
               <Input
@@ -103,7 +103,7 @@ export function ExecutionConfigSettings({
                 onChange={(e) =>
                   update('timeout.durationMs', parseInt(e.target.value))
                 }
-                className="h-8 bg-black text-xs"
+                className="h-8 bg-background text-xs"
                 placeholder="5000"
               />
             </div>
@@ -114,13 +114,13 @@ export function ExecutionConfigSettings({
       {/* ERROR HANDLING */}
       <section className="space-y-4">
         <div className="flex items-center gap-2">
-          <ShieldAlert className="h-4 w-4 text-red-500" />
-          <h4 className="text-xs font-bold tracking-wider text-neutral-200 uppercase">
+          <ShieldAlert className="h-4 w-4 text-destructive" />
+          <h4 className="text-xs font-bold tracking-wider text-foreground uppercase">
             Fault Tolerance
           </h4>
         </div>
 
-        <div className="space-y-4 rounded-xl border border-neutral-800 bg-neutral-900/50 p-4">
+        <div className="space-y-4 rounded-xl border border-border bg-muted/40 p-4">
           <div className="flex items-center justify-between">
             <Label className="text-[11px] text-neutral-300">
               Continue on Error
@@ -132,7 +132,7 @@ export function ExecutionConfigSettings({
               }
             />
           </div>
-          <p className="text-[10px] leading-relaxed text-neutral-500 italic">
+          <p className="text-[10px] leading-relaxed text-muted-foreground italic">
             If enabled, a failure in this node will not halt the entire workflow
             execution.
           </p>
