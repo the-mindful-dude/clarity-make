@@ -182,7 +182,7 @@ export function DialogSectionRenderer({ section, values, onChange, defaultValues
                             >
                                 <cat.icon size={12} className={cn(
                                     "shrink-0",
-                                    activeTab === cat.id ? "text-white" : "text-muted-foreground group-hover:text-muted-foreground"
+                                    activeTab === cat.id ? "text-foreground" : "text-muted-foreground group-hover:text-muted-foreground"
                                 )} />
                                 {isSidebarExpanded && (
                                     <span className="truncate animate-in fade-in slide-in-from-left-1 duration-300 whitespace-nowrap">
