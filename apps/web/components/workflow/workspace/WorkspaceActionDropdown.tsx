@@ -40,6 +40,7 @@ export const WorkspaceActionsDropdown = ({
     };
 
     return (
+        <>
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button
@@ -97,5 +98,6 @@ export const WorkspaceActionsDropdown = ({
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
+        </>
     );
 };
