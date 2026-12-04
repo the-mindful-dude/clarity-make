@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { workflowTemplates, type WorkflowTemplateV1 } from '@neuron/client';
 import { toast } from 'sonner';
 import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export const CreateWorkflowDialog = ({ workspaceId }: { workspaceId?: string }) => {
     const { createWorkflow, newWorkflow, setNewWorkflow } = useWorkflows();
@@ -124,19 +125,21 @@ export const CreateWorkflowDialog = ({ workspaceId }: { workspaceId?: string }) 
             <div className="space-y-5">
                 <div className="space-y-2">
                     <label htmlFor="workflow-template-select" className="text-sm font-medium">Start from a template</label>
-                    <select
-                        id="workflow-template-select"
+                    <Select
                         value={newWorkflow.general.template || 'blank'}
-                        onChange={(event) => handleFieldChange('general.template', event.target.value)}
+                        onValueChange={(value) => handleFieldChange('general.template', value)}
                         disabled={isCreating || isLoadingTemplates}
-                        aria-describedby="workflow-template-description"
-                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                        <option value="blank">Start from scratch</option>
-                        {availableTemplates.map((template) => (
-                            <option key={template.id} value={template.id}>{template.name}</option>
-                        ))}
-                    </select>
+                        <SelectTrigger id="workflow-template-select" aria-describedby="workflow-template-description" className="h-10 w-full">
+                            <SelectValue placeholder="Choose a starting point" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="blank">Start from scratch</SelectItem>
+                            {availableTemplates.map((template) => (
+                                <SelectItem key={template.id} value={template.id}>{template.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                     <p id="workflow-template-description" className="text-xs leading-relaxed text-muted-foreground">
                         {isLoadingTemplates
                             ? 'Loading available templates…'
