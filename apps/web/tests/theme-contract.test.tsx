@@ -258,7 +258,10 @@ describe("semantic theme contract", () => {
         expect(projectDialog).toContain("createWorkflow()");
         expect(workflowProvider).toContain("Promise<boolean>");
         expect(workspaceProvider).toContain("Promise<boolean>");
+        expect(workspaceProvider).toContain("removeWorkflowFromWorkspaces");
+        expect(workspaceProvider).toContain("type: WorkflowActionType.UPDATE_WORKFLOW");
         expect(workflowProvider).toContain("WorkflowActionType.ADD_WORKFLOW");
+        expect(workflowProvider).toContain("Promise<boolean>");
     });
 
     it("keeps the application sidebar available and stable in the editor route", () => {
