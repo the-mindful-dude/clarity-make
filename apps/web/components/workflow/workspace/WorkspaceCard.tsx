@@ -19,7 +19,7 @@ interface WorkspaceCardProps {
     onDeleteWorkflow: (id: string) => Promise<void>;
 }
 
-export const WorkspaceCard = ({
+export const WorkspaceCard = React.memo(({
     workspace,
     onWorkflowClick,
     onDeleteWorkflow,
@@ -97,4 +97,4 @@ export const WorkspaceCard = ({
             </WorkspaceGroup>
         </div>
     );
-};
+});
