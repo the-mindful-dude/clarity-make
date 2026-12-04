@@ -30,7 +30,7 @@ interface WorkspaceContextType {
     isLoading: boolean;
     refreshWorkspaces: () => Promise<void>;
     createWorkspace: (name: string, description?: string) => Promise<boolean>;
-    deleteWorkspace: (id: string) => Promise<void>;
+    deleteWorkspace: (id: string) => Promise<boolean>;
     assignWorkflow: (workflowId: string, workspaceId: string | null, workflow: WorkflowType) => Promise<void>;
     setWorkflowInWorkspace: (workflowId: string, workspaceId: string | null, workflow: WorkflowType) => void;
 }
@@ -139,26 +139,29 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
         return false;
     }, [token, workspaces]);
 
-    const removeWorkspace = useCallback(async (id: string) => {
-        if (!token) return;
+    const removeWorkspace = useCallback(async (id: string): Promise<boolean> => {
+        if (!token) return false;
 
-        const [data, error] = (await workspaceClient.delete(id, token)) as [
-            { message?: string } | null,
-            Error | null,
-            boolean
-        ];
+        try {
+            const [data, error] = (await workspaceClient.delete(id, token)) as [
+                { message?: string } | null,
+                Error | null,
+                boolean
+            ];
 
-        if (error) {
-            toast.error(error.message);
-            return;
+            if (error) throw error;
+
+            toast.success(data?.message ?? 'Workspace deleted. Its projects are now unassigned.');
+            setWorkspaces(prev => {
+                const next = { ...prev };
+                delete next[id];
+                return next;
+            });
+            return true;
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Unable to delete workspace.');
+            return false;
         }
-
-        toast.success(data?.message ?? 'Workspace removed');
-        setWorkspaces(prev => {
-            const next = { ...prev };
-            delete next[id];
-            return next;
-        });
     }, [token]);
 
     const setWorkflowInWorkspace = useCallback((
