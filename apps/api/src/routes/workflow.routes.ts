@@ -1,7 +1,7 @@
 import { Router } from "express";
 import {
     addNodeController,
-    createWorkflowController, deleteWorkflowController,
+    createWorkflowController, deleteWorkflowController, updateWorkflowMetadataController,
     executeWorkflowController,
     getWorkflowController,
     getWorkflowFullStateController,
@@ -31,6 +31,7 @@ router.use(authenticate);
 router.get("/", getWorkflowController as any);
 router.post("/", createWorkflowController as any);
 router.delete("/:workflowId", deleteWorkflowController as any);
+router.patch("/:workflowId", updateWorkflowMetadataController as any);
 
 // --- Graph & State Management ---
 router.get("/:workflowId/graph", getWorkflowFullStateController as any);
