@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { PlusIcon } from 'lucide-react';
+import React, { useState } from 'react';
+import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DialogWrapper } from '@/components/DialogWrapper';
 import { useWorkflows } from '@/hooks/workflow/useWorkflows';
@@ -9,16 +9,18 @@ import FormField from '@/components/FormField';
 
 export const CreateWorkflowDialog = () => {
     const { createWorkflow, newWorkflow, setNewWorkflow } = useWorkflows();
+    const [open, setOpen] = useState(false);
+    const [isCreating, setIsCreating] = useState(false);
 
     const handleFieldChange = (path: string, value: unknown) => {
-        setNewWorkflow((prev) => {
+        setNewWorkflow((previous) => {
             const keys = path.split('.');
-            const updated = { ...prev };
+            const updated = { ...previous };
             let current: Record<string, unknown> = updated;
 
-            for (let i = 0; i < keys.length - 1; i++) {
-                const key = keys[i];
-                current[key] = { ...(current[key] as Record<string, unknown>) };
+            for (let index = 0; index < keys.length - 1; index += 1) {
+                const key = keys[index];
+                current[key] = { ...(current[key] as Record<string, unknown> ?? {}) };
                 current = current[key] as Record<string, unknown>;
             }
 
@@ -27,56 +29,60 @@ export const CreateWorkflowDialog = () => {
         });
     };
 
-    const isReady = newWorkflow.general?.name?.trim().length > 0;
+    const isReady = Boolean(newWorkflow.general?.name?.trim());
+
+    const handleCreate = async () => {
+        if (!isReady || isCreating) return;
+        setIsCreating(true);
+        try {
+            const created = await createWorkflow();
+            if (created) setOpen(false);
+        } finally {
+            setIsCreating(false);
+        }
+    };
 
     return (
         <DialogWrapper
+            open={open}
+            onOpenChange={setOpen}
             triggerButton={
-                <Button className="h-8 gap-1.5 shadow-lg shadow-blue-500/10" variant="default">
-                    <PlusIcon size={14} className="fill-current" />
-                    <span className="text-xs font-bold">New Workflow</span>
+                <Button className="h-9 gap-2">
+                    <Plus className="size-4" aria-hidden="true" />
+                    <span>New project</span>
                 </Button>
             }
-            title="Create Workflow"
-            description="Set the foundation for your new automated process."
+            title="Create a project"
+            description="Set up a workflow project. You can configure its steps and execution settings in the editor."
             actionButton={
-                <Button
-                    className="h-8 gap-1.5 px-6"
-                    onClick={() => createWorkflow()}
-                    disabled={!isReady}
-                >
-                    <PlusIcon size={14} />
-                    Create
+                <Button onClick={handleCreate} disabled={!isReady || isCreating} className="h-9 gap-2">
+                    <Plus className="size-4" aria-hidden="true" />
+                    {isCreating ? 'Creating…' : 'Create project'}
                 </Button>
             }
         >
-            <div className="flex w-full flex-col gap-5 p-6">
-                <div className="space-y-4">
-                    <FormField
-                        label="Workflow Name"
-                        type="text"
-                        path="general.name"
-                        value={newWorkflow.general?.name || ''}
-                        onChange={handleFieldChange}
-                        placeholder="e.g., Jira to Asana Sync"
-                    />
+            <div className="space-y-5">
+                <FormField
+                    label="Project name"
+                    type="text"
+                    path="general.name"
+                    value={newWorkflow.general?.name || ''}
+                    onChange={handleFieldChange}
+                    placeholder="e.g. Customer onboarding"
+                />
 
-                    <FormField
-                        label="Description"
-                        type="textArea"
-                        path="general.description"
-                        value={newWorkflow.general?.description || ''}
-                        onChange={handleFieldChange}
-                        placeholder="Describe what this workflow automates..."
-                    />
-                </div>
+                <FormField
+                    label="Description"
+                    type="textArea"
+                    path="general.description"
+                    value={newWorkflow.general?.description || ''}
+                    onChange={handleFieldChange}
+                    placeholder="Briefly describe the process this project will automate."
+                />
 
-                {/* Optional Hint */}
-                <div className="rounded-lg border border-white/[0.03] bg-neutral-900/30 p-3">
-                    <p className="text-[11px] text-neutral-500 leading-relaxed">
-                        Tip: You can configure advanced execution and runtime settings later inside the workflow editor.
-                    </p>
-                </div>
+                <p className="rounded-lg border border-border bg-muted/30 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                    Execution settings, integrations and workflow steps can be configured after the project is created.
+                </p>
             </div>
         </DialogWrapper>
     );
