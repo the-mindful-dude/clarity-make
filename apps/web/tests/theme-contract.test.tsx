@@ -264,14 +264,14 @@ describe("semantic theme contract", () => {
         expect(workflowProvider).toContain("Promise<boolean>");
     });
 
-    it("keeps the application sidebar available and stable in the editor route", () => {
+    it("keeps the workflow editor independent from the main application sidebar", () => {
         const editorLayout = read("apps/web/app/(editor)/layout.tsx");
         const sidebar = read("apps/web/components/ui/sidebar.tsx");
         const editor = read("apps/web/components/workflow/editor/Editor.tsx");
         const loader = read("apps/web/components/workflow/editor/EditorLoader.tsx");
 
-        expect(editorLayout).toContain("<AppSidebar />");
-        expect(editorLayout).toContain("<SidebarInset");
+        expect(editorLayout).not.toContain("AppSidebar");
+        expect(editorLayout).not.toContain("SidebarInset");
         expect(sidebar).toContain("SIDEBAR_COOKIE_NAME");
         expect(sidebar).toContain("savedState !== 'true' && savedState !== 'false'");
         expect(sidebar).toContain("window.setTimeout(() =>");
@@ -281,6 +281,41 @@ describe("semantic theme contract", () => {
         expect(editor).toContain('color="var(--border)"');
         expect(loader).toContain('aria-label="Loading workflow editor"');
         expect(loader).toContain("bg-background");
+    });
+
+    it("provides reusable project settings, editor actions, and template entry points", () => {
+        const settings = read("apps/web/components/workflow/WorkflowSettingsDialog.tsx");
+        const creation = read("apps/web/components/workflow/CreateWorkflowDialog.tsx");
+        const topMenu = read("apps/web/components/workflow/editor/menu/EditorTopMenu.tsx");
+        const rightMenu = read("apps/web/components/workflow/editor/menu/EditorRightMenu.tsx");
+        const tooltip = read("apps/web/components/workflow/ToolTipButton.tsx");
+        const layout = read("apps/web/components/workflow/editor/layout/EditorLayout.tsx");
+
+        expect(settings).toContain("workflowTemplates.create");
+        expect(settings).toContain("setName(workflow.name)");
+        expect(settings).toContain("onTemplateSaved");
+        expect(creation).toContain("workflowTemplates.list");
+        expect(creation).toContain("newWorkflow.general.template");
+        expect(topMenu).toContain("CommandDialog");
+        expect(topMenu).toContain("Ctrl/⌘ + K");
+        expect(topMenu).toContain("Fit graph to view");
+        expect(topMenu).toContain("Project settings");
+        expect(rightMenu).toContain("editorActionRegistry.workflowOverview");
+        expect(rightMenu).toContain("disabled={!action.enabled}");
+        expect(tooltip).toContain("export function EditorTooltip");
+        expect(tooltip).toContain("description?: string");
+        expect(layout).toContain("TooltipProvider");
+    });
+
+    it("keeps editor panel rendering isolated behind memoized panel boundaries", () => {
+        const sidebar = read("apps/web/components/workflow/editor/layout/Sidebar.tsx");
+        const panel = read("apps/web/components/workflow/editor/layout/panels/PanelContainer.tsx");
+
+        expect(sidebar).toContain("const EditorSidebar = memo(EditorSidebarComponent)");
+        expect(sidebar).toContain("position === 'left' ? state.activeLeftPanel : state.activeRightPanel");
+        expect(panel).toContain("export const PanelContainer = memo(PanelContainerComponent)");
+        expect(panel).toContain("useStore(uiStore, (state) => state.closePanel)");
+        expect(panel).toContain("getPanelById(panelId)");
     });
 
     it("uses one droppable target per workspace card and semantic card styling", () => {
