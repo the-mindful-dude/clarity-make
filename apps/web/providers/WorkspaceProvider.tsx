@@ -31,6 +31,7 @@ interface WorkspaceContextType {
     refreshWorkspaces: () => Promise<boolean>;
     createWorkspace: (name: string, description?: string) => Promise<boolean>;
     deleteWorkspace: (id: string) => Promise<boolean>;
+    removeWorkflowFromWorkspaces: (workflowId: string) => void;
     assignWorkflow: (workflowId: string, workspaceId: string | null, workflow: WorkflowType) => Promise<void>;
     setWorkflowInWorkspace: (workflowId: string, workspaceId: string | null, workflow: WorkflowType) => void;
 }
@@ -156,6 +157,13 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
             if (error) throw error;
 
             toast.success(data?.message ?? 'Workspace deleted. Its projects are now unassigned.');
+            for (const workflow of Object.values(workspaces[id]?.workflows ?? {})) {
+                workflowsDispatcher({
+                    type: WorkflowActionType.UPDATE_WORKFLOW,
+                    id: workflow.id,
+                    payload: { workspaceId: null },
+                });
+            }
             setWorkspaces(prev => {
                 const next = { ...prev };
                 delete next[id];
@@ -166,32 +174,47 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
             toast.error(error instanceof Error ? error.message : 'Unable to delete workspace.');
             return false;
         }
-    }, [token]);
+    }, [token, workspaces, workflowsDispatcher]);
+
+    const removeWorkflowFromWorkspaces = useCallback((workflowId: string) => {
+        setWorkspaces(prev => {
+            let changed = false;
+            const next = { ...prev };
+
+            for (const [workspaceId, workspace] of Object.entries(prev)) {
+                if (!workspace.workflows[workflowId]) continue;
+                const workflows = { ...workspace.workflows };
+                delete workflows[workflowId];
+                next[workspaceId] = { ...workspace, workflows };
+                changed = true;
+            }
+
+            return changed ? next : prev;
+        });
+    }, []);
 
     const setWorkflowInWorkspace = useCallback((
         workflowId: string,
         workspaceId: string | null,
         workflow: WorkflowType
     ) => {
+        const updatedWorkflow = { ...workflow, workspaceId };
         setWorkspaces(prev => {
             const next = { ...prev };
-            let targetWorkflow = workflow;
 
             Object.keys(next).forEach(id => {
                 if (next[id].workflows[workflowId]) {
-                    if (!targetWorkflow) targetWorkflow = next[id].workflows[workflowId];
-
                     const newWorkflows = { ...next[id].workflows };
                     delete newWorkflows[workflowId];
                     next[id] = { ...next[id], workflows: newWorkflows };
                 }
             });
 
-            if (workspaceId && next[workspaceId] && targetWorkflow) {
+            if (workspaceId && next[workspaceId]) {
                 next[workspaceId] = {
                     ...next[workspaceId],
                     workflows: {
-                        [workflowId]: targetWorkflow,
+                        [workflowId]: updatedWorkflow,
                         ...next[workspaceId].workflows
                     }
                 };
@@ -199,7 +222,12 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
 
             return next;
         });
-    }, []);
+        workflowsDispatcher({
+            type: WorkflowActionType.UPDATE_WORKFLOW,
+            id: workflowId,
+            payload: { workspaceId },
+        });
+    }, [workflowsDispatcher]);
 
     const assignWorkflow = useCallback(async (
         workflowId: string,
@@ -254,6 +282,7 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
         refreshWorkspaces: loadWorkspaces,
         createWorkspace,
         deleteWorkspace: removeWorkspace,
+        removeWorkflowFromWorkspaces,
         assignWorkflow,
         setWorkflowInWorkspace,
     }), [
@@ -262,6 +291,7 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
         loadWorkspaces,
         createWorkspace,
         removeWorkspace,
+        removeWorkflowFromWorkspaces,
         assignWorkflow,
         setWorkflowInWorkspace]);
 
