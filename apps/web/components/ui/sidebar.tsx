@@ -100,9 +100,13 @@ function SidebarProvider({
       .find((cookie) => cookie.startsWith(`${SIDEBAR_COOKIE_NAME}=`))
       ?.split('=')[1];
 
-    if (savedState === 'true' || savedState === 'false') {
+    if (savedState !== 'true' && savedState !== 'false') return;
+
+    const restoreTimer = window.setTimeout(() => {
       _setOpen(savedState === 'true');
-    }
+    }, 0);
+
+    return () => window.clearTimeout(restoreTimer);
   }, []);
 
   // Adds a keyboard shortcut to toggle the sidebar.
