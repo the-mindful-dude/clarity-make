@@ -1,4 +1,4 @@
-import {\n    createWorkflowTemplateController, listWorkflowTemplatesController,\n     Router } from "express";
+import { createWorkflowTemplateController, listWorkflowTemplatesController } from "@/controllers/workflow-template.controller";\nimport {\n    createWorkflowTemplateController, listWorkflowTemplatesController,\n     Router } from "express";
 import {
     addNodeController,
     createWorkflowController, deleteWorkflowController, updateWorkflowMetadataController,
