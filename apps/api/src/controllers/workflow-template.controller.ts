@@ -1,6 +1,6 @@
 import type { Response } from "express";
 import { logger } from "@neuron/shared";
-import { createWorkflowTemplate, getWorkflowById, getWorkflowTemplates, getWorkflowTemplateSnapshot } from "@neuron/db";
+import { createWorkflowTemplate, deleteWorkflowTemplate, getWorkflowById, getWorkflowTemplates, getWorkflowTemplateSnapshot, updateWorkflowTemplate } from "@neuron/db";
 import type { AuthRequest } from "./execution.controller";
 
 export async function listWorkflowTemplatesController(req: AuthRequest, res: Response) {
@@ -46,10 +46,64 @@ export async function createWorkflowTemplateController(req: AuthRequest, res: Re
             name: body.name.trim(),
             description: typeof body.description === "string" ? body.description : undefined,
             snapshot,
+            isWorkspaceScoped: body.isWorkspaceScoped === true,
+            workspaceIds: Array.isArray(body.workspaceIds) ? body.workspaceIds : [],
         });
         return res.status(201).json(template);
     } catch (error) {
         logger.error("WorkflowTemplateController", "Create template error", error);
+        return res.status(500).json({ error: "Internal server error" });
+    }
+}
+
+
+export async function updateWorkflowTemplateController(req: AuthRequest, res: Response) {
+    try {
+        const userId = req.user?.id;
+        if (!userId) return res.status(401).json({ error: "Unauthorized" });
+        const body = req.body;
+        if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return res.status(400).json({ error: "Invalid template settings" });
+        }
+        if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) {
+            return res.status(400).json({ error: "Template name is required" });
+        }
+        if (body.isWorkspaceScoped !== undefined && typeof body.isWorkspaceScoped !== "boolean") {
+            return res.status(400).json({ error: "Invalid workspace scope setting" });
+        }
+        if (body.workspaceIds !== undefined && (
+            !Array.isArray(body.workspaceIds) || body.workspaceIds.some((id: unknown) => typeof id !== "string")
+        )) {
+            return res.status(400).json({ error: "Invalid workspace selection" });
+        }
+        const template = await updateWorkflowTemplate({
+            userId,
+            templateId: req.params.templateId,
+            ...(body.name !== undefined ? { name: body.name } : {}),
+            ...(body.description !== undefined ? { description: body.description } : {}),
+            ...(body.isWorkspaceScoped !== undefined ? { isWorkspaceScoped: body.isWorkspaceScoped } : {}),
+            ...(body.workspaceIds !== undefined ? { workspaceIds: body.workspaceIds } : {}),
+        });
+        if (!template) return res.status(404).json({ error: "Workflow template not found" });
+        return res.status(200).json(template);
+    } catch (error) {
+        if (error instanceof Error && error.message.includes("workspace")) {
+            return res.status(400).json({ error: error.message });
+        }
+        logger.error("WorkflowTemplateController", "Update template error", error);
+        return res.status(500).json({ error: "Internal server error" });
+    }
+}
+
+export async function deleteWorkflowTemplateController(req: AuthRequest, res: Response) {
+    try {
+        const userId = req.user?.id;
+        if (!userId) return res.status(401).json({ error: "Unauthorized" });
+        const deleted = await deleteWorkflowTemplate(req.params.templateId, userId);
+        if (!deleted) return res.status(404).json({ error: "Workflow template not found" });
+        return res.status(204).send();
+    } catch (error) {
+        logger.error("WorkflowTemplateController", "Delete template error", error);
         return res.status(500).json({ error: "Internal server error" });
     }
 }
