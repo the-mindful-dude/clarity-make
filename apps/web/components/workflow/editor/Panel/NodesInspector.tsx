@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useMemo } from 'react';
+import React, { memo, useCallback, useMemo } from 'react';
 import { useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import { graphStore } from '@/stores/workflow/graphStore';
@@ -15,6 +15,58 @@ const ICON_MAP: Record<string, React.ReactNode> = {
     httpNode: <Cpu className="h-3.5 w-3.5" />,
     debug: <Bug className="h-3.5 w-3.5" />,
 };
+
+interface GraphNavigatorNode {
+    id: string;
+    type: string;
+    label: string;
+}
+
+const GraphNavigatorItem = memo(function GraphNavigatorItem({
+    node,
+    status,
+    onSelect,
+}: {
+    node: GraphNavigatorNode;
+    status: string;
+    onSelect: (nodeId: string) => void;
+}) {
+    const color = getNodeColor(node.type);
+
+    return (
+        <button
+            type="button"
+            onClick={() => onSelect(node.id)}
+            aria-label={`Select ${node.label || node.type}`}
+            className={cn(
+                'group flex items-center gap-3 rounded-lg border border-transparent bg-card/50 p-2.5 text-left transition-colors',
+                'hover:border-border hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            )}
+        >
+            <div className={cn('flex h-8 w-8 items-center justify-center rounded-md border border-border bg-muted', color.text)}>
+                {ICON_MAP[node.type] || <Cpu className="h-3.5 w-3.5" />}
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-[11px] font-semibold text-foreground">
+                    {node.label || node.type}
+                </span>
+                <div className="flex items-center gap-1.5">
+                    <div className={cn(
+                        'h-1 w-1 rounded-full',
+                        status === 'success' ? 'bg-success' :
+                            status === 'error' ? 'bg-destructive' :
+                                status === 'running' ? 'animate-pulse bg-primary' : 'bg-muted-foreground/40',
+                    )} />
+                    <span className="text-[9px] font-bold uppercase tracking-tight text-muted-foreground">
+                        {status}
+                    </span>
+                </div>
+            </div>
+            <ChevronRight className="h-3 w-3 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5" />
+        </button>
+    );
+});
+GraphNavigatorItem.displayName = 'GraphNavigatorItem';
 
 export default function GraphNavigator() {
     const { setNodes, fitView } = useReactFlow();
@@ -52,68 +104,31 @@ export default function GraphNavigator() {
     }, [fitView, selectNode, setActivePanel, setNodes]);
 
     return (
-        <div className="flex flex-col h-full bg-transparent">
-            {/* Header Info */}
-            <div className="p-4 border-b border-white/[0.05]">
-                <p className="text-[10px] font-bold tracking-[0.2em] text-neutral-500 uppercase">
-                    Active Layers — {nodes.length}
+        <div className="flex h-full flex-col bg-transparent">
+            <div className="border-b border-border p-4">
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+                    Graph nodes — {nodes.length}
                 </p>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-2.5 no-scrollbar">
-                {nodes.length < 1 ? (
-                    <div className="flex flex-col items-center justify-center py-12 text-center opacity-30">
-                        <Layers className="h-8 w-8 mb-3 stroke-[1]" />
-                        <p className="text-[10px] font-bold tracking-widest uppercase">
-                            Workspace Empty
+            <div className="flex-1 overflow-y-auto p-2.5">
+                {nodes.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground/50">
+                        <Layers className="mb-3 h-8 w-8 stroke-[1]" />
+                        <p className="text-[10px] font-bold uppercase tracking-widest">
+                            No nodes yet
                         </p>
                     </div>
                 ) : (
                     <div className="grid gap-1">
-                        {nodes.map((node) => {
-                            const color = getNodeColor(node.type);
-                            const status = nodeStatus[node.id] ?? 'idle';
-
-                            return (
-                                <button
-                                    key={node.id}
-                                    onClick={() => handleNodeClick(node.id)}
-                                    className={cn(
-                                        'group flex items-center bg-white/[0.03] gap-3 rounded-lg p-2.5 transition-all duration-200',
-                                        'border border-transparent hover:border-white/5 hover:bg-white/[0.045]',
-                                        'text-left outline-none'
-                                    )}
-                                >
-                                    {/* Compact Icon */}
-                                    <div className={cn(
-                                        'flex h-8 w-8 items-center justify-center rounded-md border border-neutral-800 bg-neutral-900',
-                                        color.text
-                                    )}>
-                                        {ICON_MAP[node.type] || <Cpu className="h-3.5 w-3.5" />}
-                                    </div>
-
-                                    {/* Metadata */}
-                                    <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-[11px] font-semibold text-neutral-300">
-                        {node.label || node.type}
-                    </span>
-                                        <div className="flex items-center gap-1.5">
-                                            <div className={cn(
-                                                "h-1 w-1 rounded-full",
-                                                status === 'success' ? 'bg-emerald-500' :
-                                                    status === 'error' ? 'bg-rose-500' :
-                                                        status === 'running' ? 'bg-blue-500 animate-pulse' : 'bg-neutral-700'
-                                            )} />
-                                            <span className="text-[9px] font-bold tracking-tighter text-neutral-600 uppercase">
-                        {status}
-                        </span>
-                                        </div>
-                                    </div>
-
-                                    <ChevronRight className="h-3 w-3 text-neutral-800 transition-transform group-hover:translate-x-0.5 group-hover:text-neutral-500" />
-                                </button>
-                            );
-                        })}
+                        {nodes.map((node) => (
+                            <GraphNavigatorItem
+                                key={node.id}
+                                node={node}
+                                status={nodeStatus[node.id] ?? 'idle'}
+                                onSelect={handleNodeClick}
+                            />
+                        ))}
                     </div>
                 )}
             </div>
