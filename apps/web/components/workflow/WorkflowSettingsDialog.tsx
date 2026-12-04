@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DialogWrapper } from '@/components/DialogWrapper';
 import { Settings2, Workflow as WorkflowIcon } from 'lucide-react';
 
@@ -227,13 +228,16 @@ export function WorkflowSettingsDialog({
           </div>
           <div className="space-y-2">
             <Label htmlFor="workflow-settings-status">Project status</Label>
-            <select id="workflow-settings-status" value={status} disabled={isSaving}
-              onChange={(event) => setStatus(event.target.value as typeof status)}
-              className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <option value="draft">Draft</option>
-              <option value="active">Active</option>
-              <option value="archived">Archived</option>
-            </select>
+            <Select value={status} onValueChange={(value) => setStatus(value as typeof status)} disabled={isSaving}>
+              <SelectTrigger id="workflow-settings-status" className="h-11 w-full">
+                <SelectValue placeholder="Choose a status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="draft">Draft</SelectItem>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="archived">Archived</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2 sm:col-span-2">
             <Label htmlFor="workflow-settings-description">Description</Label>
