@@ -55,7 +55,7 @@ export const WorkspaceActionsDropdown = ({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48 border-border bg-popover text-popover-foreground">
                 <DropdownMenuItem
-                    className="flex min-h-11 gap-2 text-xs focus:bg-accent focus:text-accent-foreground"
+                    className="flex min-h-9 gap-2 text-xs focus:bg-accent focus:text-accent-foreground"
                     onClick={() => router.push(`/dashboard/workflows/${workspaceId}`)}
                 >
                     <ExternalLink className="size-4 text-muted-foreground" />
@@ -66,7 +66,7 @@ export const WorkspaceActionsDropdown = ({
                 <DropdownMenuSeparator className="bg-border" />
 
                 <DropdownMenuItem
-                    className="flex min-h-11 gap-2 text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
+                    className="flex min-h-9 gap-2 text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
                     onSelect={() => setConfirmOpen(true)}
                 >
                     <Trash2 className="size-4" />
