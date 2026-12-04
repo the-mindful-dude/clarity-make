@@ -500,12 +500,50 @@ function EditorTopMenuComponent() {
                 <Play /> Run project
               </CommandItem>
             </EditorTooltip>
+            <EditorTooltip label="Duplicate project" description="Create an independent copy of the graph and global variables." side="right">
+              <CommandItem onSelect={() => { setCommandPaletteOpen(false); dispatchAction('duplicateWorkflow'); }}>
+                <Copy /> Duplicate project
+              </CommandItem>
+            </EditorTooltip>
+            <EditorTooltip label="Copy private project link" description="Copy the current URL. Access remains protected by existing permissions." side="right">
+              <CommandItem onSelect={() => { setCommandPaletteOpen(false); dispatchAction('copyPrivateWorkflowLink'); }}>
+                <Copy /> Copy private project link
+              </CommandItem>
+            </EditorTooltip>
             <EditorTooltip label="Deploy project" description={isValid ? "Configure deployment access and publish this workflow." : "Resolve validation errors before deployment."} side="right">
               <span className="inline-flex w-full">
                 <CommandItem disabled={!isValid} onSelect={() => { setCommandPaletteOpen(false); openDeployment(); }}>
                   <Rocket /> Deploy project
                 </CommandItem>
               </span>
+            </EditorTooltip>
+          </CommandGroup>
+          <CommandSeparator />
+          <CommandGroup heading="Canvas and files">
+            <EditorTooltip label="Undo" description="Undo the most recent graph or variable change." side="right">
+              <CommandItem disabled={!canUndo} onSelect={() => { setCommandPaletteOpen(false); dispatchAction('undo'); }}>
+                <Undo2 /> Undo
+              </CommandItem>
+            </EditorTooltip>
+            <EditorTooltip label="Redo" description="Reapply the last undone change." side="right">
+              <CommandItem disabled={!canRedo} onSelect={() => { setCommandPaletteOpen(false); dispatchAction('redo'); }}>
+                <Redo2 /> Redo
+              </CommandItem>
+            </EditorTooltip>
+            <EditorTooltip label="Export workflow" description="Download the current graph and variables as a versioned JSON file." side="right">
+              <CommandItem onSelect={() => { setCommandPaletteOpen(false); dispatchAction('exportWorkflow'); }}>
+                <Download /> Export workflow
+              </CommandItem>
+            </EditorTooltip>
+            <EditorTooltip label="Import workflow" description="Replace the current graph and variables from a workflow JSON export." side="right">
+              <CommandItem onSelect={() => { setCommandPaletteOpen(false); dispatchAction('importWorkflow'); }}>
+                <FileUp /> Import workflow
+              </CommandItem>
+            </EditorTooltip>
+            <EditorTooltip label="Keyboard shortcuts" description="Open the editor keyboard shortcut reference." side="right">
+              <CommandItem onSelect={() => { setCommandPaletteOpen(false); dispatchAction('keyboardShortcuts'); }}>
+                <Keyboard /> Keyboard shortcuts
+              </CommandItem>
             </EditorTooltip>
           </CommandGroup>
           <CommandSeparator />
