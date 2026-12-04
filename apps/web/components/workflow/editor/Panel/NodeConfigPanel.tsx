@@ -84,7 +84,7 @@ export default function NodeConfigPanel() {
                 <div className="flex items-center gap-2">
                     <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/40" />
                     <span className="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase">
-                        Advance
+                        Configuration
                     </span>
                 </div>
 
@@ -157,8 +157,8 @@ export default function NodeConfigPanel() {
                         </span>
                     </div>
                     <div className="flex items-center gap-2">
-                        <Cpu size={9} className="text-neutral-500" />
-                        <span className="text-[9px] font-semibold text-neutral-400 uppercase tracking-wider">
+                        <Cpu size={9} className="text-muted-foreground" />
+                        <span className="text-[9px] font-semibold text-muted-foreground uppercase tracking-wider">
                             {selectedNode.type}
                         </span>
                     </div>
