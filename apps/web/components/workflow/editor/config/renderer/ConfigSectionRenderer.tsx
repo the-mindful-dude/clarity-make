@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronRight, Settings, Zap } from 'lucide-react';
 import { cn } from "@/lib/utils";
 import { getLayoutClass } from "./Layout";
 import { ConfigFieldRenderer } from "./ConfigFieldRenderer";
 import { DialogSectionRenderer } from "./sections/DialogSectionRenderer";
-import { NodeConfigSection } from "@neuron/shared";
+import type { NodeConfigSection } from "@neuron/shared";
 
 interface ConfigSectionProps {
     section: NodeConfigSection;
