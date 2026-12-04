@@ -342,12 +342,13 @@ function EditorTopMenuComponent() {
                     Project settings
                   </DropdownMenuItem>
                 </EditorTooltip>
-                <EditorTooltip label="Save changes" description="Save the current graph and global variables." side="left">
-                  <DropdownMenuItem disabled={isSaving} onSelect={() => void handleSave()}>
-                    <Save className="mr-2 size-4" />
-                    Save changes
-                  </DropdownMenuItem>
-                </EditorTooltip>
+                <EditorMenuItem
+                  icon={Save}
+                  label="Save changes"
+                  description="Save the current graph and global variables."
+                  disabled={isSaving}
+                  onSelect={() => void handleSave()}
+                />
                 <DropdownMenuSub>
                   <EditorTooltip label="Duplicate and share" description="Duplicate this project or copy its private URL." side="left">
                     <DropdownMenuSubTrigger>
