@@ -48,7 +48,7 @@ export const WorkflowActionsDropdown = ({
                 <DropdownMenuSub>
                     <DropdownMenuSubTrigger className="flex min-h-11 gap-2 text-xs focus:bg-accent focus:text-accent-foreground">
                         <FolderInput className="size-4 text-muted-foreground" />
-                        <span>Move to Workspace</span>
+                        <span>Move to workspace</span>
                     </DropdownMenuSubTrigger>
                     <DropdownMenuSubContent className="min-w-[180px] border-border bg-popover text-popover-foreground">
                         <DropdownMenuItem
