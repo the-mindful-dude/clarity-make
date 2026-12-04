@@ -66,6 +66,7 @@ export function WorkflowSettingsDialog({
   useEffect(() => {
     if (!open || !session?.access_token) return;
     let cancelled = false;
+    setIsLoadingTemplateSettings(true);
 
     void Promise.all([
       workflowTemplates.list(session.access_token),
@@ -231,7 +232,7 @@ export function WorkflowSettingsDialog({
           <div className="space-y-2">
             <Label htmlFor="workflow-settings-status">Project status</Label>
             <Select value={status} onValueChange={(value) => setStatus(value as typeof status)} disabled={isSaving}>
-              <SelectTrigger id="workflow-settings-status" className="h-11 w-full">
+              <SelectTrigger id="workflow-settings-status" className="h-9 w-full">
                 <SelectValue placeholder="Choose a status" />
               </SelectTrigger>
               <SelectContent>
