@@ -137,12 +137,32 @@ function EditorTopMenuComponent() {
       const parsed: unknown = JSON.parse(await file.text());
       if (!parsed || typeof parsed !== 'object') throw new Error('The file is not a workflow export.');
       const record = parsed as Record<string, unknown>;
+      if (record.format !== 'clarity-make-workflow' || record.version !== 1) {
+        throw new Error('This workflow export version is not supported.');
+      }
       const graph = record.graph as { nodes?: unknown; edges?: unknown } | undefined;
       const variables = record.globalVariables;
-      if (!graph || !graph.nodes || typeof graph.nodes !== 'object' || Array.isArray(graph.nodes)
-        || !graph.edges || typeof graph.edges !== 'object' || Array.isArray(graph.edges)
-        || !variables || typeof variables !== 'object' || Array.isArray(variables)) {
+      const isRecord = (value: unknown): value is Record<string, unknown> =>
+        typeof value === 'object' && value !== null && !Array.isArray(value);
+      if (!graph || !isRecord(graph.nodes) || !isRecord(graph.edges) || !isRecord(variables)) {
         throw new Error('The file does not contain a valid workflow graph and variables.');
+      }
+      const nodesValid = Object.entries(graph.nodes).every(([id, value]) => {
+        if (!isRecord(value) || value.id !== id || typeof value.type !== 'string'
+          || !isRecord(value.position) || typeof value.position.x !== 'number'
+          || typeof value.position.y !== 'number' || !isRecord(value.config)) return false;
+        return true;
+      });
+      const edgesValid = Object.entries(graph.edges).every(([id, value]) =>
+        isRecord(value) && value.id === id && typeof value.source === 'string'
+          && typeof value.target === 'string',
+      );
+      const variablesValid = Object.entries(variables).every(([key, value]) =>
+        isRecord(value) && (value.key === undefined || value.key === key)
+          && (value.type === undefined || typeof value.type === 'string'),
+      );
+      if (!nodesValid || !edgesValid || !variablesValid) {
+        throw new Error('The workflow export contains invalid node, edge, or variable data.');
       }
       graphStore.getState().replaceGraph(
         graph as import('@neuron/shared').WorkflowDefinition,
