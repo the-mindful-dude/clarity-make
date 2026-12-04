@@ -52,6 +52,7 @@ export const DialogWrapper = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       {triggerButton ? <DialogTrigger asChild>{triggerButton}</DialogTrigger> : null}
       <DialogContent
+        showCloseButton={false}
         className={cn(
           'max-h-[85dvh] w-[min(38rem,calc(100vw-2rem))] rounded-xl border border-border bg-background p-0 shadow-xl',
           "[&_[data-state=open]]:animate-in [&_[data-state=open]]:fade-in-95 [&_[data-state=open]]:zoom-in-95",
