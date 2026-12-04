@@ -53,7 +53,7 @@ export default function NodeConfigPanel() {
     // from an effect, which previously caused duplicate graph/history updates.
     const handleConfigChange = useCallback((newConfig: Record<string, unknown>) => {
         if (selectedNode?.id) updateNode(selectedNode.id, newConfig);
-    }, [updateNode, selectedNode?.id]);
+    }, [updateNode, selectedNode]);
 
     const { values, updateValue } = useNodeConfigState({
         initialValues: selectedNode?.data ?? EMPTY_CONFIG,
@@ -62,7 +62,7 @@ export default function NodeConfigPanel() {
 
     const nodeDef = useMemo(() =>
             nodeCatalog.find(n => n.type === selectedNode?.type)?.schema,
-        [selectedNode?.type, nodeCatalog]);
+        [selectedNode?.type]);
 
     const handleUpdate = useCallback((path: string, value: unknown) => {
         updateValue(path, value);
