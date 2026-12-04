@@ -10,6 +10,7 @@ import {
   History,
   Keyboard,
   Layers,
+  MoreHorizontal,
   Rocket,
   Settings2,
   ShieldCheck,
@@ -38,6 +39,14 @@ export interface EditorActionDefinition {
 }
 
 export const editorActionRegistry = {
+  moreActions: {
+    id: 'more-actions',
+    label: 'More editor actions',
+    description: 'Open grouped workflow, view, export, and help actions.',
+    icon: MoreHorizontal,
+    surface: 'menu',
+    enabled: true,
+  },
   addComponent: {
     id: 'add-component',
     label: 'Add component',
@@ -192,7 +201,7 @@ export function dispatchEditorAction(
       handlers.openDialog(action.dialogId);
       return true;
     case 'sheet':
-      if (!action.enabled || !action.sheetId || !handlers.openSheet) return false;
+      if (!Boolean(action.enabled) || !action.sheetId || !handlers.openSheet) return false;
       handlers.openSheet(action.sheetId);
       return true;
     case 'command-palette':
