@@ -45,7 +45,12 @@ function EditorWorkflowSettingsDialog() {
 
     return (
         <WorkflowSettingsDialog
-            workflow={workflowMetadata}
+            workflow={{
+                ...workflowMetadata,
+                status: workflowMetadata.status === 'active' || workflowMetadata.status === 'archived'
+                    ? workflowMetadata.status
+                    : 'draft',
+            }}
             snapshot={{ graph, globalVariables }}
             open
             onOpenChange={setWorkflowSettingsDialogOpen}
