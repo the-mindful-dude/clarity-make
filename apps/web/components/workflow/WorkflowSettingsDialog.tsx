@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { workflows } from '@neuron/client';
+import { workflows, workflowTemplates } from '@neuron/client';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,6 +30,10 @@ interface WorkflowSettingsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved?: (workflow: WorkflowSettingsValue) => void;
+  snapshot?: {
+    graph: { nodes: Record<string, unknown>; edges: Record<string, unknown> };
+    globalVariables: Record<string, unknown>;
+  };
 }
 
 export function WorkflowSettingsDialog({
@@ -37,6 +41,7 @@ export function WorkflowSettingsDialog({
   open,
   onOpenChange,
   onSaved,
+  snapshot,
 }: WorkflowSettingsDialogProps) {
   const { session } = useAuth();
   const [name, setName] = useState(workflow.name);
@@ -45,13 +50,38 @@ export function WorkflowSettingsDialog({
     workflow.status === 'active' || workflow.status === 'archived' ? workflow.status : 'draft',
   );
   const [isSaving, setIsSaving] = useState(false);
+  const [templateName, setTemplateName] = useState(workflow.name);
+  const [isSavingTemplate, setIsSavingTemplate] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setName(workflow.name);
     setDescription(workflow.description ?? '');
     setStatus(workflow.status === 'active' || workflow.status === 'archived' ? workflow.status : 'draft');
+    setTemplateName(workflow.name);
   }, [open, workflow.id, workflow.name, workflow.description, workflow.status]);
+
+
+  const handleSaveTemplate = async () => {
+    const trimmedTemplateName = templateName.trim();
+    if (!snapshot || !trimmedTemplateName || !session?.access_token || isSavingTemplate) return;
+    setIsSavingTemplate(true);
+    try {
+      const [created, error] = await workflowTemplates.create({
+        workflowId: workflow.id,
+        name: trimmedTemplateName,
+        description: description.trim(),
+        snapshot,
+      }, session.access_token);
+      if (error) throw error;
+      if (!created?.id) throw new Error('The template service returned an invalid response.');
+      toast.success('Workflow template saved.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to save workflow template.');
+    } finally {
+      setIsSavingTemplate(false);
+    }
+  };
 
   const handleSave = async () => {
     const trimmedName = name.trim();
@@ -116,6 +146,20 @@ export function WorkflowSettingsDialog({
               placeholder="What does this workflow do?"
             />
           </div>
+          {snapshot ? (
+            <section className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
+              <div>
+                <h3 className="text-sm font-medium">Save as a template</h3>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Save this workflow graph and its global variables as a reusable starting point for new projects.</p>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input value={templateName} onChange={(event) => setTemplateName(event.target.value)} maxLength={120} placeholder="Template name" aria-label="Template name" />
+                <Button type="button" variant="secondary" onClick={handleSaveTemplate} disabled={!templateName.trim() || isSavingTemplate || !session?.access_token}>
+                  {isSavingTemplate ? 'Saving…' : 'Save template'}
+                </Button>
+              </div>
+            </section>
+          ) : null}
           <div className="space-y-2">
             <Label htmlFor="workflow-settings-status">Workflow status</Label>
             <select
