@@ -63,7 +63,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
             name: '',
             description: '',
             category: '',
-            template: 'gpt-4o',
+            template: 'blank',
         },
     });
 
@@ -141,7 +141,13 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
             };
 
             const convertedData = toWorkflowTableSchema(data);
-            const [res, error] = await workflowClient.create(convertedData, session.access_token);
+            const payload = {
+                ...convertedData,
+                ...(newWorkflow.general.template && newWorkflow.general.template !== 'blank'
+                    ? { templateId: newWorkflow.general.template }
+                    : {}),
+            };
+            const [res, error] = await workflowClient.create(payload, session.access_token);
 
             if (error) throw error;
 
