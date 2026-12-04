@@ -22,7 +22,6 @@ import {
   ShieldCheck,
   Activity,
   FileUp,
-  BookOpen,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -33,10 +32,9 @@ import { workflows as workflowClient } from '@neuron/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useWorkflows } from '@/hooks/workflow/useWorkflows';
 import { WorkflowActionType } from '@/constants';
-import { SurfaceSheet } from '@/components/SurfaceSheet';
 import { SurfaceMenu } from '@/components/SurfaceMenu';
 import { EditorMenuItem } from './EditorMenuItem';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { EditorHelpSheet } from './EditorHelpSheet';
 import { sessionStore } from '@/stores/workflow/sessionStore';
 import { uiStore } from '@/stores/workflow/uiStore';
 import { runWorkflow, saveGraph } from '@/stores/workflow/commands/workflowCommandApi';
@@ -435,50 +433,12 @@ function EditorTopMenuComponent() {
         onChange={(event) => void handleImport(event.target.files?.[0])}
       />
 
-      <SurfaceSheet
+      <EditorHelpSheet
         open={helpOpen}
         onOpenChange={setHelpOpen}
-        title="Editor help"
-        description="Quick guidance and keyboard shortcuts for working with workflow projects."
-        icon={BookOpen}
-        className="w-full sm:max-w-lg"
-      >
-        <Tabs defaultValue="shortcuts" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="shortcuts">Shortcuts</TabsTrigger>
-            <TabsTrigger value="canvas">Canvas</TabsTrigger>
-            <TabsTrigger value="projects">Projects</TabsTrigger>
-          </TabsList>
-          <TabsContent value="shortcuts" className="space-y-3 pt-4">
-            {[
-              ['Open command palette', 'Ctrl / ⌘ + K'],
-              ['Undo', 'Ctrl / ⌘ + Z'],
-              ['Redo', 'Ctrl / ⌘ + Shift + Z'],
-              ['Redo (alternative)', 'Ctrl / ⌘ + Y'],
-            ].map(([label, shortcut]) => (
-              <div key={label} className="flex items-center justify-between gap-4 rounded-lg border border-border px-3 py-2">
-                <span className="text-sm">{label}</span>
-                <kbd className="rounded border border-border bg-muted px-2 py-1 text-xs text-muted-foreground">{shortcut}</kbd>
-              </div>
-            ))}
-          </TabsContent>
-          <TabsContent value="canvas" className="space-y-3 pt-4">
-            <p className="text-sm leading-relaxed text-muted-foreground">Add nodes from the component library, connect compatible handles, and use the graph navigator to jump to a node. Drag nodes to arrange the canvas; changes are tracked in the undo history.</p>
-            <Button variant="outline" className="w-full justify-start" onClick={() => { setHelpOpen(false); openPanel('node-library'); }}>
-              <Blocks className="mr-2 size-4" /> Open component library
-            </Button>
-            <Button variant="outline" className="w-full justify-start" onClick={() => { setHelpOpen(false); openPanel('graph-navigator'); }}>
-              <Layers className="mr-2 size-4" /> Open graph navigator
-            </Button>
-          </TabsContent>
-          <TabsContent value="projects" className="space-y-3 pt-4">
-            <p className="text-sm leading-relaxed text-muted-foreground">Save persists the current graph and global variables. Export downloads a portable JSON snapshot; import replaces the current editor state and marks it unsaved. Duplicate creates a separate private project.</p>
-            <Button variant="outline" className="w-full justify-start" onClick={() => { setHelpOpen(false); openSettings(); }}>
-              <Settings2 className="mr-2 size-4" /> Open project settings
-            </Button>
-          </TabsContent>
-        </Tabs>
-      </SurfaceSheet>
+        onOpenPanel={openPanel}
+        onOpenSettings={openSettings}
+      />Sheet>
 
       <CommandDialog open={commandPaletteOpen} onOpenChange={setCommandPaletteOpen}>
         <CommandInput placeholder="Search project actions…" />
