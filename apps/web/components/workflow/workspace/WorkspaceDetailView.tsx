@@ -15,7 +15,7 @@ interface WorkspaceDetailViewProps {
 }
 
 export const WorkspaceDetailView = ({ workspaceId }: WorkspaceDetailViewProps) => {
-    const { workspaces, isLoading } = useWorkspaces();
+    const { workspaces, isLoading, removeWorkflowFromWorkspaces } = useWorkspaces();
     const { deleteWorkflow } = useWorkflows();
     const router = useRouter();
     const workspace = useMemo(() => workspaces[workspaceId], [workspaces, workspaceId]);
@@ -23,6 +23,11 @@ export const WorkspaceDetailView = ({ workspaceId }: WorkspaceDetailViewProps) =
     const handleProjectOpen = useCallback(async (id: string) => {
         router.push(`/editor/${id}`);
     }, [router]);
+
+    const handleProjectDelete = useCallback(async (id: string) => {
+        const deleted = await deleteWorkflow(id);
+        if (deleted) removeWorkflowFromWorkspaces(id);
+    }, [deleteWorkflow, removeWorkflowFromWorkspaces]);
 
     if (isLoading) {
         return (
@@ -90,7 +95,7 @@ export const WorkspaceDetailView = ({ workspaceId }: WorkspaceDetailViewProps) =
                         <WorkflowCard
                             key={project.id}
                             workflow={project}
-                            deleteAction={deleteWorkflow}
+                            deleteAction={handleProjectDelete}
                             clickAction={handleProjectOpen}
                         />
                     ))}
