@@ -59,7 +59,7 @@ export function WorkflowSettingsDialog({
   const [isWorkspaceScoped, setIsWorkspaceScoped] = useState(false);
   const [selectedWorkspaceIds, setSelectedWorkspaceIds] = useState<string[]>([]);
   const [workspaceOptions, setWorkspaceOptions] = useState<WorkspaceOption[]>([]);
-  const [isLoadingTemplateSettings, setIsLoadingTemplateSettings] = useState(false);
+  const [isLoadingTemplateSettings, setIsLoadingTemplateSettings] = useState(true);
   const [isSavingTemplate, setIsSavingTemplate] = useState(false);
 
   useEffect(() => {
