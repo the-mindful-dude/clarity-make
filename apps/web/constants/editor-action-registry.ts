@@ -2,6 +2,10 @@ import type { PanelId, PanelPosition } from '@/constants/editor-panel';
 import type { LucideIcon } from 'lucide-react';
 import {
   Activity,
+  Copy,
+  FileUp,
+  Undo2,
+  Redo2,
   BookOpen,
   Blocks,
   Command,
@@ -23,6 +27,7 @@ export type EditorActionSurface =
   | 'sheet'
   | 'command-palette'
   | 'menu'
+  | 'action'
   | 'future';
 
 export interface EditorActionDefinition {
@@ -37,6 +42,7 @@ export interface EditorActionDefinition {
   dialogId?: 'workflow-settings' | 'deployment';
   sheetId?: string;
   menuId?: string;
+  commandId?: string;
 }
 
 export const editorActionRegistry = {
@@ -130,11 +136,11 @@ export const editorActionRegistry = {
   workflowHelp: {
     id: 'workflow-help',
     label: 'Help and documentation',
-    description: 'Open editor guidance and workflow documentation in a side sheet. This view is planned.',
+    description: 'Open editor guidance, keyboard shortcuts, and workflow tips.',
     icon: BookOpen,
     surface: 'sheet',
-    enabled: false,
-    sheetId: 'workflow-help',
+    enabled: true,
+    sheetId: 'editor-help',
   },
   commandPalette: {
     id: 'command-palette',
@@ -147,18 +153,65 @@ export const editorActionRegistry = {
   exportWorkflow: {
     id: 'export-workflow',
     label: 'Export workflow',
-    description: 'Export the workflow definition as JSON. Export is planned.',
+    description: 'Download the workflow graph and global variables as JSON.',
     icon: Download,
-    surface: 'future',
-    enabled: false,
+    surface: 'action',
+    enabled: true,
+    commandId: 'export-workflow',
+  },
+  importWorkflow: {
+    id: 'import-workflow',
+    label: 'Import workflow',
+    description: 'Replace the current graph with a validated workflow JSON export.',
+    icon: FileUp,
+    surface: 'action',
+    enabled: true,
+    commandId: 'import-workflow',
+  },
+  duplicateWorkflow: {
+    id: 'duplicate-workflow',
+    label: 'Duplicate workflow',
+    description: 'Create a separate project with a copy of this graph and its global variables.',
+    icon: Copy,
+    surface: 'action',
+    enabled: true,
+    commandId: 'duplicate-workflow',
+  },
+  copyPrivateWorkflowLink: {
+    id: 'copy-private-workflow-link',
+    label: 'Copy private project link',
+    description: 'Copy the current project URL. Access remains protected by existing permissions.',
+    icon: Copy,
+    surface: 'action',
+    enabled: true,
+    commandId: 'copy-private-workflow-link',
+  },
+  undo: {
+    id: 'undo',
+    label: 'Undo',
+    description: 'Undo the most recent graph or global-variable change.',
+    icon: Undo2,
+    surface: 'action',
+    enabled: true,
+    commandId: 'undo',
+  },
+  redo: {
+    id: 'redo',
+    label: 'Redo',
+    description: 'Reapply the last change that was undone.',
+    icon: Redo2,
+    surface: 'action',
+    enabled: true,
+    commandId: 'redo',
   },
   keyboardShortcuts: {
     id: 'keyboard-shortcuts',
     label: 'Keyboard shortcuts',
-    description: 'Browse editor keyboard shortcuts. This view is planned.',
+    description: 'Open the editor keyboard shortcut reference.',
     icon: Keyboard,
-    surface: 'future',
-    enabled: false,
+    surface: 'sheet',
+    enabled: true,
+    sheetId: 'editor-help',
   },
   workflowOverview: {
     id: 'workflow-overview',
@@ -186,6 +239,7 @@ export interface EditorActionHandlers {
   openSheet?: (sheetId: string) => void;
   openCommandPalette?: () => void;
   openMenu?: (menuId: string) => void;
+  runAction?: (commandId: string) => void;
 }
 
 export function dispatchEditorAction(
@@ -214,6 +268,10 @@ export function dispatchEditorAction(
     case 'menu':
       if (!action.enabled || !action.menuId || !handlers.openMenu) return false;
       handlers.openMenu(action.menuId);
+      return true;
+    case 'action':
+      if (!action.enabled || !action.commandId || !handlers.runAction) return false;
+      handlers.runAction(action.commandId);
       return true;
     case 'future':
       return false;
