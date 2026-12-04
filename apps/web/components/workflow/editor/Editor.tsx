@@ -61,7 +61,9 @@ function EditorWorkflowSettingsDialog() {
                 const next = {
                     name: updated.name,
                     description: updated.description ?? '',
-                    status: updated.status ?? workflowMetadata.status,
+                    status: updated.status === 'active' || updated.status === 'archived'
+                    ? updated.status
+                    : 'draft',
                     isActive: updated.isActive ?? workflowMetadata.status === 'active',
                 };
                 setWorkflowMetadata({ ...workflowMetadata, ...next });
