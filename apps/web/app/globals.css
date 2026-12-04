@@ -473,3 +473,6 @@ button, [role='button'], [role='menuitem'] { -webkit-tap-highlight-color: transp
 @media (max-width: 767px) {
   [data-sidebar='sidebar'] { background-color: var(--sidebar) !important; }
 }
+
+[data-scrollbar='hidden'] { scrollbar-width: none; }
+[data-scrollbar='hidden']::-webkit-scrollbar { display: none; }
