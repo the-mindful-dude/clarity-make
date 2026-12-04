@@ -1,12 +1,18 @@
-import { createWorkflowTemplateController, listWorkflowTemplatesController } from "@/controllers/workflow-template.controller";\nimport {\n    createWorkflowTemplateController, listWorkflowTemplatesController,\n     Router } from "express";
+import { Router } from "express";
 import {
     addNodeController,
-    createWorkflowController, deleteWorkflowController, updateWorkflowMetadataController,
+    createWorkflowController,
+    deleteWorkflowController,
+    updateWorkflowMetadataController,
     executeWorkflowController,
     getWorkflowController,
     getWorkflowFullStateController,
     saveWorkflowGraphController,
 } from "@/controllers/workflow.controllers";
+import {
+    createWorkflowTemplateController,
+    listWorkflowTemplatesController,
+} from "@/controllers/workflow-template.controller";
 import {
     createWorkspaceController,
     getWorkspacesController,
@@ -17,37 +23,36 @@ import {
 import { authenticate } from "@/middleware/supabaseAuth";
 import {
     deleteDeploymentController,
-    deployWorkflowController, getAllDeploymentController,
+    deployWorkflowController,
+    getAllDeploymentController,
     getDeploymentController
 } from "@/controllers/deploy.workflow.controller";
 
 const router = Router();
 
-// --- Global Middleware ---
-// Protects all routes defined below this line
+// Protect all workflow and template routes with the authenticated session.
 router.use(authenticate);
 
-// --- Core Workflows ---
+// Core workflow lifecycle and metadata.
 router.get("/", getWorkflowController as any);
 router.post("/", createWorkflowController as any);
-router.delete("/:workflowId", deleteWorkflowController as any);
 router.patch("/:workflowId", updateWorkflowMetadataController as any);
+router.delete("/:workflowId", deleteWorkflowController as any);
 
-// --- Graph & State Management ---
+// Reusable workflow templates.
+router.get("/templates", listWorkflowTemplatesController as any);
+router.post("/templates", createWorkflowTemplateController as any);
+
+// Graph and state management.
 router.get("/:workflowId/graph", getWorkflowFullStateController as any);
 router.post("/:workflowId/graph", saveWorkflowGraphController as any);
 router.post("/:workflowId/nodes", addNodeController as any);
 
-// --- Workflow templates ---
-router.get("/templates", listWorkflowTemplatesController as any);
-router.post("/templates", createWorkflowTemplateController as any);
-
-// --- Execution & Deployment ---
+// Execution and deployment.
 router.get("/execute/:workflowId", executeWorkflowController as any);
 router.post("/deploy/:workflowId", deployWorkflowController);
 router.get("/deploy/:workflowId", getDeploymentController);
 router.delete("/deploy/:workflowId", deleteDeploymentController);
 router.get("/deploy/all/:workflowId", getAllDeploymentController);
-
 
 export default router;
