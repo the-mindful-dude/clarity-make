@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Play,
   Rocket,
@@ -21,12 +21,21 @@ import {
   Database,
   ShieldCheck,
   Activity,
+  FileUp,
+  BookOpen,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { useStore } from 'zustand';
 import { useReactFlow } from 'reactflow';
 import { graphStore } from '@/stores/workflow/graphStore';
+import { workflows as workflowClient } from '@neuron/client';
+import { useAuth } from '@/hooks/useAuth';
+import { useWorkflows } from '@/hooks/workflow/useWorkflows';
+import { WorkflowActionType } from '@/constants';
+import { SurfaceSheet } from '@/components/SurfaceSheet';
+import { EditorMenuItem } from './EditorMenuItem';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { sessionStore } from '@/stores/workflow/sessionStore';
 import { uiStore } from '@/stores/workflow/uiStore';
 import { runWorkflow, saveGraph } from '@/stores/workflow/commands/workflowCommandApi';
@@ -69,6 +78,12 @@ function EditorTopMenuComponent() {
   const setWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.setWorkflowSettingsDialogOpen);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const canUndo = useStore(graphStore, (state) => state.canUndo);
+  const canRedo = useStore(graphStore, (state) => state.canRedo);
+  const { session } = useAuth();
+  const { workflowsDispatcher } = useWorkflows();
 
   const handleRunWorkflow = useCallback(async () => {
     toast.message('Starting workflow execution…');
@@ -92,16 +107,109 @@ function EditorTopMenuComponent() {
     if (menuId === 'workflow-actions') setMoreMenuOpen(true);
   }, []);
 
+  const handleUndo = useCallback(() => graphStore.getState().undo(), []);
+  const handleRedo = useCallback(() => graphStore.getState().redo(), []);
+
+  const handleExport = useCallback(() => {
+    const state = graphStore.getState();
+    const payload = {
+      format: 'clarity-make-workflow',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      workflow: {
+        name: state.workflow.name,
+        description: state.workflow.description,
+      },
+      graph: state.graph,
+      globalVariables: state.globalVariables,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${(state.workflow.name || 'workflow').trim().replace(/[^a-z0-9-_]+/gi, '-').toLowerCase()}.clarity.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    toast.success('Workflow export downloaded.');
+  }, []);
+
+  const handleImport = useCallback(async (file?: File) => {
+    if (!file) return;
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      if (!parsed || typeof parsed !== 'object') throw new Error('The file is not a workflow export.');
+      const record = parsed as Record<string, unknown>;
+      const graph = record.graph as { nodes?: unknown; edges?: unknown } | undefined;
+      const variables = record.globalVariables;
+      if (!graph || !graph.nodes || typeof graph.nodes !== 'object' || Array.isArray(graph.nodes)
+        || !graph.edges || typeof graph.edges !== 'object' || Array.isArray(graph.edges)
+        || !variables || typeof variables !== 'object' || Array.isArray(variables)) {
+        throw new Error('The file does not contain a valid workflow graph and variables.');
+      }
+      graphStore.getState().replaceGraph(
+        graph as import('@neuron/shared').WorkflowDefinition,
+        variables as Record<string, import('@neuron/shared').GlobalVariable>,
+      );
+      toast.success('Workflow imported. Save the project to persist these changes.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to import workflow.');
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  }, []);
+
+  const handleDuplicate = useCallback(async () => {
+    if (!session?.access_token || !workflowId) return;
+    const [duplicated, error] = await workflowClient.duplicate(workflowId, session.access_token);
+    if (error) {
+      toast.error(error.message || 'Unable to duplicate project.');
+      return;
+    }
+    if (!duplicated || typeof duplicated !== 'object' || !('id' in duplicated)) {
+      toast.error('The duplication service returned an invalid project.');
+      return;
+    }
+    workflowsDispatcher({
+      type: WorkflowActionType.ADD_WORKFLOW,
+      payload: duplicated as import('@neuron/shared/client').WorkflowV1,
+    });
+    toast.success('Project duplicated. The copy is available in your project list.');
+  }, [session?.access_token, workflowId, workflowsDispatcher]);
+
+  const handleCopyPrivateLink = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      toast.success('Private project link copied.');
+    } catch {
+      toast.error('Clipboard access is unavailable in this browser.');
+    }
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const isEditing = target?.isContentEditable ||
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName ?? '');
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setCommandPaletteOpen(true);
+        return;
+      }
+      if (isEditing) return;
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) handleRedo();
+        else handleUndo();
+      } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'y') {
+        event.preventDefault();
+        handleRedo();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [handleUndo, handleRedo]);
 
   return (
     <>
