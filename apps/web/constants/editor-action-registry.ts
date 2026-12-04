@@ -9,6 +9,7 @@ import {
   History,
   Keyboard,
   Layers,
+  Rocket,
   Settings2,
   ShieldCheck,
   Workflow,
