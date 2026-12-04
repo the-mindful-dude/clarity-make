@@ -32,7 +32,7 @@ type WorkflowContextType = {
     isWorkflowLoading: boolean;
     workflowErrors: string | null;
     refetch: () => Promise<void>;
-    createWorkflow: () => Promise<boolean>;
+    createWorkflow: (workspaceId?: string | null) => Promise<boolean>;
     deleteWorkflow: (id: string) => Promise<boolean>;
     AddNewWorkflow: (newWorkflow: WorkflowType) => Promise<void>;
 };
@@ -128,7 +128,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
     }, [accessToken, setIsWorkflowLoading, workflowsDispatcher, setWorkflowErrors]);
 
     /** Creates a workflow and immediately reconciles the local collection. */
-    const createWorkflow = useCallback(async (): Promise<boolean> => {
+    const createWorkflow = useCallback(async (workspaceId?: string | null): Promise<boolean> => {
         const name = newWorkflow.general.name.trim();
         if (!session?.access_token || !user || !name) return false;
 
@@ -148,7 +148,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
                 ...(newWorkflow.general.template && newWorkflow.general.template !== 'blank'
                     ? { templateId: newWorkflow.general.template }
                     : {}),
-                ...(newWorkflow.general.workspaceId ? { workspaceId: newWorkflow.general.workspaceId } : {}),
+                ...((workspaceId ?? newWorkflow.general.workspaceId) ? { workspaceId: workspaceId ?? newWorkflow.general.workspaceId } : {}),
             };
             const [res, error] = await workflowClient.create(payload, session.access_token);
 
