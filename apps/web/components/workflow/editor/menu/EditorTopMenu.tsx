@@ -36,6 +36,7 @@ import { cn } from '@/lib/utils';
 import { ModeToggle } from '@/components/ModeToggle';
 import { EditorTooltip } from '@/components/workflow/ToolTipButton';
 import { dispatchEditorAction } from '@/constants/editor-action-registry';
+import type { PanelId } from '@/constants/editor-panel';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -79,7 +80,7 @@ function EditorTopMenuComponent() {
     if (ok) toast.success('Workflow saved.');
   }, [workflowId]);
 
-  const openPanel = useCallback((panelId: Parameters<typeof uiStore.getState> extends never ? never : import('@/constants/editor-panel').PanelId) => {
+  const openPanel = useCallback((panelId: PanelId) => {
     uiStore.getState().openPanel(panelId);
   }, []);
 
