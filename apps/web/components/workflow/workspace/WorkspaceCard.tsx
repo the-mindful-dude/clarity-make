@@ -8,6 +8,7 @@ import { WorkflowActionsDropdown } from '@/components/workflow/WorkflowActionsDr
 import { DraggableWorkflowWrapper } from '../DraggableWorkflowWrapper';
 import type { WorkflowV1 as Workflow } from '@neuron/shared/client';
 import { cn } from '@/lib/utils';
+import { CreateWorkflowDialog } from '@/components/workflow/CreateWorkflowDialog';
 
 interface WorkspaceCardProps {
     workspace: {
@@ -30,6 +31,15 @@ export const WorkspaceCard = React.memo(({
         <div className="relative rounded-xl">
             <WorkspaceGroup id={workspace.id} title={workspace.name} count={workflowCount}>
                 <div className="flex h-full min-h-0 flex-col">
+                    {workflowCount === 0 ? (
+                        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center">
+                            <div className="flex size-9 items-center justify-center rounded-lg border border-border bg-muted">
+                                <FolderOpen className="size-4 text-muted-foreground" aria-hidden="true" />
+                            </div>
+                            <p className="max-w-40 text-xs leading-relaxed text-muted-foreground">This workspace is ready for its first project.</p>
+                            <CreateWorkflowDialog workspaceId={workspace.id} />
+                        </div>
+                    ) : (
                     <div className="grid flex-1 grid-cols-2 grid-rows-2 gap-2 p-3">
                         {workflowList.slice(0, 4).map((workflow) => (
                             <DraggableWorkflowWrapper key={workflow.id} id={workflow.id} workflow={workflow}>
@@ -82,6 +92,7 @@ export const WorkspaceCard = React.memo(({
                             />
                         ))}
                     </div>
+                    )}
 
                     <Link
                         href={`/dashboard/workflows/${workspace.id}`}
