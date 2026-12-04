@@ -63,7 +63,7 @@ function EditorWorkflowSettingsDialog() {
                     description: updated.description ?? '',
                     status: updated.status === 'active' || updated.status === 'archived'
                     ? updated.status
-                    : 'draft',
+                    : 'draft' as const,
                     isActive: updated.isActive ?? workflowMetadata.status === 'active',
                 };
                 setWorkflowMetadata({ ...workflowMetadata, ...next });
