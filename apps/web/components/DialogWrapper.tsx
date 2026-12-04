@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -46,7 +45,7 @@ export const DialogWrapper = ({
       </DialogTrigger>
       <DialogContent
         className={cn(
-          'max-h-[85dvh] w-[min(100%-2rem,38rem)] rounded-xl border border-border bg-background p-0 shadow-xl',
+          'max-h-[85dvh] w-[min(38rem,calc(100vw-2rem))] rounded-xl border border-border bg-background p-0 shadow-xl',
           "[&_[data-state=open]]:animate-in [&_[data-state=open]]:fade-in-95 [&_[data-state=open]]:zoom-in-95",
           "[&_[data-state=closed]]:animate-out [&_[data-state=closed]]:fade-out-95 [&_[data-state=closed]]:zoom-out-95",
           className
