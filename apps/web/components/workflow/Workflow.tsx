@@ -7,10 +7,12 @@ import { useWorkspaces } from '@/hooks/workspace/useWorkspace'; // New
 import { WorkflowsHeader } from '@/components/workflow/WorkflowsHeader';
 import { WorkspaceContainer } from '@/components/workflow/workspace/WorkspaceContainer';
 import { useRouter } from 'next/navigation';
+import { useCallback } from 'react';
 
 export default function WorkflowPage() {
     const router = useRouter();
     const { isLoading } = useWorkspaces();
+    const handleProjectOpen = useCallback((id: string) => router.push(`/editor/${id}`), [router]);
     const {
         workflows,
         workflowErrors,
@@ -29,7 +31,7 @@ export default function WorkflowPage() {
                 <WorkspaceContainer
                     workflows={workflows}
                     deleteWorkflow={deleteWorkflow}
-                    onCardClick={(id) => router.push(`/editor/${id}`)}
+                    onCardClick={handleProjectOpen}
                 />
             )}
         </div>
