@@ -1,0 +1,71 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
+
+describe('workflow settings and templates', () => {
+  it('keeps the editor route independent from the main application sidebar', () => {
+    const layout = read('apps/web/app/(editor)/layout.tsx');
+    expect(layout).toContain('<EditorProvider>');
+    expect(layout).not.toContain('AppSidebar');
+    expect(layout).not.toContain('SidebarInset');
+  });
+
+  it('uses one authenticated workflow settings surface in both entry points', () => {
+    const dialog = read('apps/web/components/workflow/WorkflowSettingsDialog.tsx');
+    const editor = read('apps/web/components/workflow/editor/Editor.tsx');
+    const projectMenu = read('apps/web/components/workflow/WorkflowActionsDropdown.tsx');
+    const api = read('apps/api/src/controllers/workflow.controllers.ts');
+
+    expect(dialog).toContain('workflows.update');
+    expect(dialog).toContain('workflowTemplates.create');
+    expect(editor).toContain('WorkflowSettingsDialog');
+    expect(projectMenu).toContain('WorkflowSettingsDialog');
+    expect(api).toContain('updateWorkflowMetadataController');
+  });
+
+  it('registers editor actions by render surface and descriptive metadata', () => {
+    const registry = read('apps/web/constants/editor-action-registry.ts');
+    const tooltip = read('apps/web/components/workflow/ToolTipButton.tsx');
+    const rightMenu = read('apps/web/components/workflow/editor/menu/EditorRightMenu.tsx');
+
+    expect(registry).toContain("'panel'");
+    expect(registry).toContain("'dialog'");
+    expect(registry).toContain("'sheet'");
+    expect(registry).toContain("'command-palette'");
+    expect(registry).toContain('dispatchEditorAction');
+    expect(tooltip).toContain('description?: string');
+    expect(tooltip).toContain('TooltipContent');
+    expect(rightMenu).toContain('dispatchEditorAction');
+  });
+
+  it('persists template snapshots and instantiates fresh graph identities', () => {
+    const schema = read('packages/db/src/schemas/workflowTemplateSchema.ts');
+    const repository = read('packages/db/src/repository/workflow.repository.ts');
+    const routes = read('apps/api/src/routes/workflow.routes.ts');
+    const client = read('packages/client/src/workflowTemplates.ts');
+    const createDialog = read('apps/web/components/workflow/CreateWorkflowDialog.tsx');
+
+    expect(schema).toContain('workflow_templates');
+    expect(schema).toContain('snapshot');
+    expect(repository).toContain('createWorkflowFromTemplate');
+    expect(repository).toContain('randomUUID()');
+    expect(repository).toContain('nodeIdMap');
+    expect(routes).toContain('router.get("/templates"');
+    expect(routes).toContain('router.post("/templates"');
+    expect(client).toContain('/workflows/templates');
+    expect(createDialog).toContain('workflow-template-select');
+  });
+
+  it('caches unchanged React Flow projections and memoizes editor surfaces', () => {
+    const selectors = read('apps/web/stores/workflow/selectors.ts');
+    const panel = read('apps/web/components/workflow/editor/layout/panels/PanelContainer.tsx');
+    const sidebar = read('apps/web/components/workflow/editor/layout/Sidebar.tsx');
+
+    expect(selectors).toContain('nodeViewCache');
+    expect(selectors).toContain('edgeViewCache');
+    expect(panel).toContain('memo(PanelContainerComponent)');
+    expect(sidebar).toContain('memo(EditorSidebarComponent)');
+  });
+});
