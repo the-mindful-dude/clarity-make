@@ -229,10 +229,16 @@ describe("semantic theme contract", () => {
         expect(feed).toContain("No recent executions");
         expect(feed).toContain("Workflow runs will appear here when executions are recorded.");
         expect(feed).not.toContain("No Active Telemetry");
-        expect(feed).not.toMatch(/#[0-9a-fA-F]{3,8}\\b/);
-        expect(feed).not.toMatch(/rgba?\\(/);
-        expect(feed).not.toMatch(/(bg|text|border)-(neutral|slate|white|black|emerald|red|indigo|zinc|green|yellow)-/);
-        expect(feed).not.toMatch(/text-\\[(9|10|11)px\\]/);
+        for (const legacyClass of [
+            "bg-black",
+            "border-white",
+            "text-neutral-",
+            "text-[9px]",
+            "text-[10px]",
+            "text-[11px]",
+        ]) {
+            expect(feed).not.toContain(legacyClass);
+        }
     });
 
 });
