@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { workflows, workflowTemplates } from '@neuron/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -48,24 +48,12 @@ export function WorkflowSettingsDialog({
   const { session } = useAuth();
   const [name, setName] = useState(workflow.name);
   const [description, setDescription] = useState(workflow.description ?? '');
-  const [status, setStatus] = useState<'draft' | 'active' | 'archived'>('draft');
+  const [status, setStatus] = useState<'draft' | 'active' | 'archived'>(
+    workflow.status === 'active' || workflow.status === 'archived' ? workflow.status : 'draft',
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [templateName, setTemplateName] = useState(workflow.name);
   const [isSavingTemplate, setIsSavingTemplate] = useState(false);
-
-  // The same settings surface is mounted from cards and the editor. Refresh its
-  // draft whenever the target workflow changes or the surface is reopened.
-  useEffect(() => {
-    if (!open) return;
-    setName(workflow.name);
-    setDescription(workflow.description ?? '');
-    setStatus(
-      workflow.status === 'active' || workflow.status === 'archived'
-        ? workflow.status
-        : 'draft',
-    );
-    setTemplateName(workflow.name);
-  }, [open, workflow.id, workflow.name, workflow.description, workflow.status]);
 
   const handleSaveTemplate = async () => {
     const trimmedTemplateName = templateName.trim();
