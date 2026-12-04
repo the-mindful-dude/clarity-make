@@ -42,6 +42,7 @@ export function Editor() {
     const isDeployWorkflowDialogOpen = useStore(uiStore, (state) => state.isDeployWorkflowDialogOpen);
     const workflowName = useStore(graphStore, (state) => state.workflow.name);
     const workflowMetadata = useStore(graphStore, (state) => state.workflow);
+    const globalVariables = useStore(graphStore, (state) => state.globalVariables);
     const setWorkflowMetadata = useStore(graphStore, (state) => state.setWorkflowMetadata);
     const isWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.isWorkflowSettingsDialogOpen);
     const setWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.setWorkflowSettingsDialogOpen);
@@ -236,7 +237,7 @@ export function Editor() {
             )}
             <WorkflowSettingsDialog
                 workflow={workflowMetadata}
-                snapshot={{ graph, globalVariables: useStore(graphStore, (state) => state.globalVariables) }}
+                snapshot={{ graph, globalVariables }}
                 open={isWorkflowSettingsDialogOpen}
                 onOpenChange={setWorkflowSettingsDialogOpen}
                 onSaved={(updated) => setWorkflowMetadata({
