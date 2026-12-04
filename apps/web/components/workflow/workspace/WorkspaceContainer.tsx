@@ -126,15 +126,15 @@ const UnassignedDropZone = ({ workflows, onCardClick, deleteWorkflow }: Unassign
         <div
             ref={setNodeRef}
             className={cn(
-                "mt-8 rounded-2xl p-4 gap-5! transition-colors duration-300",
-                isOver ? "bg-muted/70 border-white/30 border-1" : "bg-transparent"
+                "mt-4 rounded-2xl border p-4 transition-colors duration-200",
+                isOver ? "border-primary/40 bg-accent/40" : "border-transparent bg-transparent"
             )}
         >
 
-            <h2 className="text-xs font-bold tracking-[0.3em] text-neutral-500 uppercase">
-                <span className="text-neutral-200">Workflows</span>
+            <h2 className="text-sm font-semibold tracking-tight text-foreground">
+                Unassigned projects
             </h2>
-            <div className="grid mt-6 md:mt-10! grid-cols-1 min-h-[100px] gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            <div className="mt-4 grid min-h-24 grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
                 {workflows.map((wf) => (
                     <DraggableWorkflowWrapper key={wf.id} id={wf.id} workflow={wf}>
                         <WorkflowCard
