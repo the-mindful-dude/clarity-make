@@ -32,6 +32,8 @@ import { EditorTopMenu } from './menu/EditorTopMenu';
 import { EditorBottomMenu } from './menu/EditorBottomMenu';
 import { DeploymentPanel } from '@/components/workflow/editor/Panel/deployment/DeploymentPanel';
 import { WorkflowSettingsDialog } from '@/components/workflow/WorkflowSettingsDialog';
+import { useWorkflows } from '@/hooks/workflow/useWorkflows';
+import { WorkflowActionType } from '@/constants';
 
 const snapGrid: [number, number] = [80, 80];
 
@@ -42,6 +44,7 @@ function EditorWorkflowSettingsDialog() {
     const globalVariables = useStore(graphStore, (state) => state.globalVariables);
     const setWorkflowMetadata = useStore(graphStore, (state) => state.setWorkflowMetadata);
     const setWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.setWorkflowSettingsDialogOpen);
+    const { workflowsDispatcher } = useWorkflows();
 
     return (
         <WorkflowSettingsDialog
@@ -54,12 +57,20 @@ function EditorWorkflowSettingsDialog() {
             snapshot={{ graph, globalVariables }}
             open
             onOpenChange={setWorkflowSettingsDialogOpen}
-            onSaved={(updated) => setWorkflowMetadata({
-                ...workflowMetadata,
-                name: updated.name,
-                description: updated.description ?? '',
-                status: updated.status ?? workflowMetadata.status,
-            })}
+            onSaved={(updated) => {
+                const next = {
+                    name: updated.name,
+                    description: updated.description ?? '',
+                    status: updated.status ?? workflowMetadata.status,
+                    isActive: updated.isActive ?? workflowMetadata.status === 'active',
+                };
+                setWorkflowMetadata({ ...workflowMetadata, ...next });
+                workflowsDispatcher({
+                    type: WorkflowActionType.UPDATE_WORKFLOW,
+                    id: updated.id,
+                    payload: next,
+                });
+            }}
         />
     );
 }
