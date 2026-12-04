@@ -407,7 +407,7 @@ describe("semantic theme contract", () => {
         expect(repository).toContain("validateTemplateWorkspaces");
         expect(repository).toContain("Workflow template is not available in the selected workspace");
         expect(controller).toContain("updateWorkflowTemplateController");
-        expect(settings).toContain("Make this project a template");
+        expect(settings).toContain("Use this project as a template");
         expect(settings).toContain("Limit this template to selected workspaces");
         expect(createDialog).toContain("template.workspaceIds?.includes(workspaceId)");
     });
