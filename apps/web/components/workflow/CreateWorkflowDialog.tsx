@@ -1,16 +1,42 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DialogWrapper } from '@/components/DialogWrapper';
 import { useWorkflows } from '@/hooks/workflow/useWorkflows';
 import FormField from '@/components/FormField';
+import { useAuth } from '@/hooks/useAuth';
+import { workflowTemplates, type WorkflowTemplateV1 } from '@neuron/client';
+import { toast } from 'sonner';
 
 export const CreateWorkflowDialog = () => {
     const { createWorkflow, newWorkflow, setNewWorkflow } = useWorkflows();
     const [open, setOpen] = useState(false);
     const [isCreating, setIsCreating] = useState(false);
+    const [templates, setTemplates] = useState<WorkflowTemplateV1[]>([]);
+    const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
+    const { session } = useAuth();
+
+    useEffect(() => {
+        if (!open || !session?.access_token) return;
+        let cancelled = false;
+        setIsLoadingTemplates(true);
+        void workflowTemplates.list(session.access_token).then(([response, error]) => {
+            if (cancelled) return;
+            if (error) {
+                toast.error('Unable to load workflow templates.');
+                return;
+            }
+            const data = response && typeof response === 'object' && 'data' in response
+                ? (response as { data?: WorkflowTemplateV1[] }).data
+                : [];
+            setTemplates(Array.isArray(data) ? data : []);
+        }).finally(() => {
+            if (!cancelled) setIsLoadingTemplates(false);
+        });
+        return () => { cancelled = true; };
+    }, [open, session?.access_token]);
 
     const handleFieldChange = (path: string, value: unknown) => {
         setNewWorkflow((previous) => {
