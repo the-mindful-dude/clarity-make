@@ -1,0 +1,189 @@
+import type { PanelId, PanelPosition } from '@/constants/editor-panel';
+import type { LucideIcon } from 'lucide-react';
+import {
+  Activity,
+  Blocks,
+  Command,
+  Database,
+  Download,
+  History,
+  Keyboard,
+  Layers,
+  Settings2,
+  ShieldCheck,
+  Workflow,
+} from 'lucide-react';
+
+export type EditorActionSurface =
+  | 'panel'
+  | 'dialog'
+  | 'sheet'
+  | 'command-palette'
+  | 'menu'
+  | 'future';
+
+export interface EditorActionDefinition {
+  id: string;
+  label: string;
+  description: string;
+  icon: LucideIcon;
+  surface: EditorActionSurface;
+  enabled: boolean;
+  panelId?: PanelId;
+  position?: PanelPosition;
+  dialogId?: 'workflow-settings' | 'deployment';
+  sheetId?: string;
+}
+
+export const editorActionRegistry = {
+  addComponent: {
+    id: 'add-component',
+    label: 'Add component',
+    description: 'Browse the component library and add a node to this workflow.',
+    icon: Blocks,
+    surface: 'panel',
+    enabled: true,
+    panelId: 'node-library',
+    position: 'right',
+  },
+  graphNavigator: {
+    id: 'graph-navigator',
+    label: 'Graph navigator',
+    description: 'Navigate the workflow graph and inspect its structure.',
+    icon: Layers,
+    surface: 'panel',
+    enabled: true,
+    panelId: 'graph-navigator',
+    position: 'left',
+  },
+  workflowSettings: {
+    id: 'workflow-settings',
+    label: 'Workflow settings',
+    description: 'Edit this workflow name, description, and lifecycle settings.',
+    icon: Settings2,
+    surface: 'dialog',
+    enabled: true,
+    dialogId: 'workflow-settings',
+  },
+  liveInsights: {
+    id: 'live-insights',
+    label: 'Live insights',
+    description: 'Inspect live execution telemetry and workflow metrics.',
+    icon: Database,
+    surface: 'panel',
+    enabled: true,
+    panelId: 'execution-trace',
+    position: 'right',
+  },
+  executionHistory: {
+    id: 'execution-history',
+    label: 'Execution history',
+    description: 'Review previous runs, statuses, and execution details.',
+    icon: History,
+    surface: 'panel',
+    enabled: true,
+    panelId: 'execution-history',
+    position: 'right',
+  },
+  globalVariables: {
+    id: 'global-variables',
+    label: 'Global variables',
+    description: 'Manage values shared across nodes in this workflow.',
+    icon: Database,
+    surface: 'panel',
+    enabled: true,
+    panelId: 'variables',
+    position: 'right',
+  },
+  workflowIntegrity: {
+    id: 'workflow-integrity',
+    label: 'Workflow checks',
+    description: 'Inspect validation errors and warnings before deployment.',
+    icon: ShieldCheck,
+    surface: 'panel',
+    enabled: true,
+    panelId: 'workflow-inspector',
+    position: 'right',
+  },
+  commandPalette: {
+    id: 'command-palette',
+    label: 'Command palette',
+    description: 'Search and run editor commands. The command palette is planned.',
+    icon: Command,
+    surface: 'command-palette',
+    enabled: false,
+  },
+  exportWorkflow: {
+    id: 'export-workflow',
+    label: 'Export workflow',
+    description: 'Export the workflow definition as JSON. Export is planned.',
+    icon: Download,
+    surface: 'future',
+    enabled: false,
+  },
+  keyboardShortcuts: {
+    id: 'keyboard-shortcuts',
+    label: 'Keyboard shortcuts',
+    description: 'Browse editor keyboard shortcuts. This view is planned.',
+    icon: Keyboard,
+    surface: 'future',
+    enabled: false,
+  },
+  workflowOverview: {
+    id: 'workflow-overview',
+    label: 'Workflow overview',
+    description: 'Open a summary of this workflow and its configuration.',
+    icon: Workflow,
+    surface: 'future',
+    enabled: false,
+  },
+  activity: {
+    id: 'activity',
+    label: 'Activity',
+    description: 'Review workflow changes and recent activity. This view is planned.',
+    icon: Activity,
+    surface: 'future',
+    enabled: false,
+  },
+} as const satisfies Record<string, EditorActionDefinition>;
+
+export type EditorActionId = keyof typeof editorActionRegistry;
+
+export interface EditorActionHandlers {
+  openPanel: (panelId: PanelId, position?: PanelPosition) => void;
+  openDialog: (dialogId: 'workflow-settings' | 'deployment') => void;
+  openSheet?: (sheetId: string) => void;
+  openCommandPalette?: () => void;
+}
+
+export function dispatchEditorAction(
+  actionId: EditorActionId,
+  handlers: EditorActionHandlers,
+): boolean {
+  const action = editorActionRegistry[actionId];
+  if (!action.enabled) return false;
+
+  switch (action.surface) {
+    case 'panel':
+      if (!action.panelId) return false;
+      handlers.openPanel(action.panelId, action.position);
+      return true;
+    case 'dialog':
+      if (!action.dialogId) return false;
+      handlers.openDialog(action.dialogId);
+      return true;
+    case 'sheet':
+      if (!action.sheetId || !handlers.openSheet) return false;
+      handlers.openSheet(action.sheetId);
+      return true;
+    case 'command-palette':
+      if (!handlers.openCommandPalette) return false;
+      handlers.openCommandPalette();
+      return true;
+    case 'menu':
+    case 'future':
+      return false;
+    default:
+      return false;
+  }
+}
