@@ -17,7 +17,7 @@ export const workflowTemplates = {
     workflowId: string;
     name: string;
     description?: string;
-    snapshot: {
+    snapshot?: {
       graph: { nodes: Record<string, unknown>; edges: Record<string, unknown> };
       globalVariables: Record<string, unknown>;
     };
