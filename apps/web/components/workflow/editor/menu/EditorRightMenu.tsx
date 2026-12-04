@@ -6,7 +6,22 @@ import { useStore } from 'zustand';
 import { uiStore } from '@/stores/workflow/uiStore';
 import { TooltipButton } from '@/components/workflow/ToolTipButton';
 import { useValidation } from '@/hooks/useValidation';
-import { dispatchEditorAction, editorActionRegistry } from '@/constants/editor-action-registry';
+import {
+  dispatchEditorAction,
+  editorActionRegistry,
+  type EditorActionId,
+} from '@/constants/editor-action-registry';
+
+const inspectorActions = [
+  editorActionRegistry.workflowSettings,
+  editorActionRegistry.liveInsights,
+  editorActionRegistry.executionHistory,
+  editorActionRegistry.globalVariables,
+  editorActionRegistry.workflowIntegrity,
+  editorActionRegistry.workflowOverview,
+  editorActionRegistry.activity,
+  editorActionRegistry.workflowHelp,
+] as const;
 
 function EditorRightMenuComponent() {
   const openPanel = useStore(uiStore, (state) => state.openPanel);
@@ -14,50 +29,43 @@ function EditorRightMenuComponent() {
   const { isValid, errors } = useValidation();
   const errorCount = Object.keys(errors).length;
 
-  const actions = [
-    editorActionRegistry.workflowSettings,
-    editorActionRegistry.liveInsights,
-    editorActionRegistry.executionHistory,
-    editorActionRegistry.globalVariables,
-    editorActionRegistry.workflowIntegrity,
-  ];
-
   return (
-    <nav aria-label="Editor inspectors" className="flex h-full w-11 flex-col items-center gap-2 rounded-xl border border-border bg-card/90 px-1.5 py-3 shadow-lg backdrop-blur-xl">
-      {actions.map((action) => (
-        <TooltipButton
-          key={action.id}
-          icon={action.icon}
-          label={action.id === 'workflow-integrity' && !isValid
-            ? `Workflow issues: ${errorCount}`
-            : action.label}
-          description={action.description}
-          side="left"
-          onClick={() => {
-            if (action.id === 'workflow-settings') {
-              dispatchEditorAction('workflowSettings', {
+    <nav aria-label="Editor inspectors" className="flex h-full w-11 flex-col items-center gap-2 overflow-y-auto rounded-xl border border-border bg-card/90 px-1.5 py-3 shadow-lg backdrop-blur-xl">
+      {inspectorActions.map((action) => {
+        const isIntegrity = action.id === 'workflow-integrity';
+        const label = isIntegrity && !isValid
+          ? `Workflow issues: ${errorCount}`
+          : action.label;
+
+        return (
+          <TooltipButton
+            key={action.id}
+            icon={action.icon}
+            label={label}
+            description={action.description}
+            side="left"
+            disabled={!action.enabled}
+            onClick={() => {
+              dispatchEditorAction(action.id as EditorActionId, {
                 openPanel,
-                openDialog: () => setWorkflowSettingsDialogOpen(true),
+                openDialog: (dialogId) => {
+                  if (dialogId === 'workflow-settings') setWorkflowSettingsDialogOpen(true);
+                },
               });
-              return;
-            }
-            if (action.id === 'live-insights') dispatchEditorAction('liveInsights', { openPanel });
-            if (action.id === 'execution-history') dispatchEditorAction('executionHistory', { openPanel });
-            if (action.id === 'global-variables') dispatchEditorAction('globalVariables', { openPanel });
-            if (action.id === 'workflow-integrity') dispatchEditorAction('workflowIntegrity', { openPanel });
-          }}
-          className={action.id === 'workflow-integrity' && !isValid ? 'text-warning' : undefined}
-          pressed={action.id === 'workflow-integrity' && !isValid}
-        />
-      ))}
-      <div className="mt-auto">
+            }}
+            className={isIntegrity && !isValid ? 'text-warning' : undefined}
+            pressed={isIntegrity && !isValid}
+          />
+        );
+      })}
+      <div className="mt-auto shrink-0">
         <TooltipButton
           icon={PanelRightClose}
           label="Collapse inspector rail"
-          description="Hide the editor inspector rail. This control is reserved for the compact layout."
-          side="left"
+          description="Collapse the inspector rail to give the workflow canvas more room. This control will be enabled with compact editor layouts."
           onClick={() => undefined}
           disabled
+          side="left"
         />
       </div>
     </nav>
@@ -65,3 +73,4 @@ function EditorRightMenuComponent() {
 }
 
 export const EditorRightMenu = memo(EditorRightMenuComponent);
+EditorRightMenu.displayName = 'EditorRightMenu';
