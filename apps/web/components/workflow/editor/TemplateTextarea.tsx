@@ -52,7 +52,7 @@ export function TemplateTextarea({
     if (!refs.reference.current || !refs.floating.current) return;
 
     return autoUpdate(refs.reference.current, refs.floating.current, update);
-  }, [refs, update]);
+  }, [refs, update, query]);
 
   const setFloatingRef = useCallback(
     (node: HTMLDivElement | null) => {
