@@ -410,7 +410,7 @@ function EditorTopMenuComponent() {
               <EditorMenuItem icon={History} label="Execution history" description="Review previous runs, statuses, and execution details." onSelect={() => openPanel('execution-history')} />
               <EditorMenuItem icon={Activity} label="Live insights" description="Inspect live execution telemetry and workflow metrics." onSelect={() => openPanel('execution-trace')} />
               <DropdownMenuSeparator />
-              <DropdownMenuLabel>Files and help</DropdownMenuLabel>
+              <DropdownMenuLabel>Files</DropdownMenuLabel>
               <EditorMenuItem icon={Download} label="Export project" description="Download the graph and global variables as a versioned JSON file." onSelect={() => dispatchAction('exportWorkflow')} />
               <EditorMenuItem icon={FileUp} label="Import workflow" description="Replace the current graph and variables from a valid Clarity Make export." onSelect={() => dispatchAction('importWorkflow')} />
             </SurfaceMenu>
