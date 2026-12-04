@@ -56,14 +56,14 @@ export function WorkflowSettingsDialog({
 
   const handleSaveTemplate = async () => {
     const trimmedTemplateName = templateName.trim();
-    if (!snapshot || !trimmedTemplateName || !session?.access_token || isSavingTemplate) return;
+    if (!trimmedTemplateName || !session?.access_token || isSavingTemplate) return;
     setIsSavingTemplate(true);
     try {
       const [created, error] = await workflowTemplates.create({
         workflowId: workflow.id,
         name: trimmedTemplateName,
         description: description.trim(),
-        snapshot,
+        ...(snapshot ? { snapshot } : {}),
       }, session.access_token);
       if (error) throw error;
       if (!created?.id) throw new Error('The template service returned an invalid response.');
@@ -138,8 +138,7 @@ export function WorkflowSettingsDialog({
               placeholder="What does this workflow do?"
             />
           </div>
-          {snapshot ? (
-            <section className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
+          <section className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
               <div>
                 <h3 className="text-sm font-medium">Save as a template</h3>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Save this workflow graph and its global variables as a reusable starting point for new projects.</p>
@@ -150,8 +149,7 @@ export function WorkflowSettingsDialog({
                   {isSavingTemplate ? 'Saving…' : 'Save template'}
                 </Button>
               </div>
-            </section>
-          ) : null}
+          </section>
           <div className="space-y-2">
             <Label htmlFor="workflow-settings-status">Workflow status</Label>
             <select
