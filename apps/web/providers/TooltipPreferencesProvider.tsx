@@ -16,14 +16,18 @@ export function TooltipPreferencesProvider({ children }: { children: React.React
   const [preference, setPreferenceState] = React.useState<TooltipPreference>('standard');
 
   React.useEffect(() => {
+    let cancelled = false;
     try {
       const stored = window.localStorage.getItem(STORAGE_KEY);
       if (stored === 'off' || stored === 'standard' || stored === 'verbose') {
-        setPreferenceState(stored);
+        void Promise.resolve().then(() => {
+          if (!cancelled) setPreferenceState(stored);
+        });
       }
     } catch {
       // Storage may be unavailable in private browsing or restricted environments.
     }
+    return () => { cancelled = true; };
   }, []);
 
   const setPreference = React.useCallback((next: TooltipPreference) => {
