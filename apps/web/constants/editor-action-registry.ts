@@ -9,6 +9,7 @@ import {
   Download,
   History,
   Keyboard,
+  MoreHorizontal,
   Layers,
   MoreHorizontal,
   Rocket,
@@ -36,6 +37,7 @@ export interface EditorActionDefinition {
   position?: PanelPosition;
   dialogId?: 'workflow-settings' | 'deployment';
   sheetId?: string;
+  menuId?: string;
 }
 
 export const editorActionRegistry = {
@@ -134,6 +136,15 @@ export const editorActionRegistry = {
     enabled: false,
     sheetId: 'workflow-help',
   },
+  workflowActionsMenu: {
+    id: 'workflow-actions-menu',
+    label: 'Project actions',
+    description: 'Open grouped project, canvas, editor, export, and help actions.',
+    icon: MoreHorizontal,
+    surface: 'menu',
+    enabled: true,
+    menuId: 'workflow-actions',
+  },
   commandPalette: {
     id: 'command-palette',
     label: 'Command palette',
@@ -183,6 +194,7 @@ export interface EditorActionHandlers {
   openDialog?: (dialogId: 'workflow-settings' | 'deployment') => void;
   openSheet?: (sheetId: string) => void;
   openCommandPalette?: () => void;
+  openMenu?: (menuId: string) => void;
 }
 
 export function dispatchEditorAction(
@@ -209,6 +221,9 @@ export function dispatchEditorAction(
       handlers.openCommandPalette();
       return true;
     case 'menu':
+      if (!action.enabled || !action.menuId || !handlers.openMenu) return false;
+      handlers.openMenu(action.menuId);
+      return true;
     case 'future':
       return false;
     default:
