@@ -365,4 +365,68 @@ describe("semantic theme contract", () => {
         expect(skeleton).not.toContain("bg-neutral-800");
     });
 
+
+    it("uses one reusable dialog and sheet surface with extensible header and footer slots", () => {
+        const dialog = read("apps/web/components/DialogWrapper.tsx");
+        const sheet = read("apps/web/components/SurfaceSheet.tsx");
+        const menuItem = read("apps/web/components/workflow/editor/menu/EditorMenuItem.tsx");
+        const settings = read("apps/web/components/workflow/WorkflowSettingsDialog.tsx");
+
+        expect(dialog).toContain("headerContent?: React.ReactNode");
+        expect(dialog).toContain("footerContent?: React.ReactNode");
+        expect(sheet).toContain("headerContent?: React.ReactNode");
+        expect(sheet).toContain("footerContent?: React.ReactNode");
+        expect(menuItem).toContain("EditorTooltip");
+        expect(settings).toContain("<DialogWrapper");
+        expect(settings).not.toContain("<DialogContent");
+    });
+
+    it("persists application-wide tooltip verbosity preferences", () => {
+        const provider = read("apps/web/providers/TooltipPreferencesProvider.tsx");
+        const tooltip = read("apps/web/components/workflow/ToolTipButton.tsx");
+        const settings = read("apps/web/components/settings/TooltipPreferencesSettings.tsx");
+        const page = read("apps/web/app/(root)/dashboard/settings/page.tsx");
+
+        expect(provider).toContain("'off' | 'standard' | 'verbose'");
+        expect(provider).toContain("localStorage");
+        expect(tooltip).toContain("preference === 'off'");
+        expect(tooltip).toContain("preference === 'verbose'");
+        expect(settings).toContain("setPreference(option.value)");
+        expect(page).toContain("TooltipPreferencesSettings");
+    });
+
+    it("supports project templates scoped to selected owned workspaces", () => {
+        const schema = read("packages/db/src/schemas/workflowTemplateSchema.ts");
+        const repository = read("packages/db/src/repository/workflow.repository.ts");
+        const controller = read("apps/api/src/controllers/workflow-template.controller.ts");
+        const settings = read("apps/web/components/workflow/WorkflowSettingsDialog.tsx");
+        const createDialog = read("apps/web/components/workflow/CreateWorkflowDialog.tsx");
+
+        expect(schema).toContain("isWorkspaceScoped");
+        expect(schema).toContain("workspaceIds");
+        expect(repository).toContain("validateTemplateWorkspaces");
+        expect(repository).toContain("Workflow template is not available in the selected workspace");
+        expect(controller).toContain("updateWorkflowTemplateController");
+        expect(settings).toContain("Make this project a template");
+        expect(settings).toContain("Limit this template to selected workspaces");
+        expect(createDialog).toContain("template.workspaceIds?.includes(workspaceId)");
+    });
+
+    it("routes editor actions through bounded undo history and implemented project operations", () => {
+        const graphStore = read("apps/web/stores/workflow/graphStore.ts");
+        const topMenu = read("apps/web/components/workflow/editor/menu/EditorTopMenu.tsx");
+        const repository = read("packages/db/src/repository/workflow.repository.ts");
+        const routes = read("apps/api/src/routes/workflow.routes.ts");
+
+        expect(graphStore).toContain("HISTORY_LIMIT = 100");
+        expect(graphStore).toContain("undo: () => set");
+        expect(graphStore).toContain("redo: () => set");
+        expect(topMenu).toContain("handleExport");
+        expect(topMenu).toContain("handleImport");
+        expect(topMenu).toContain("handleDuplicate");
+        expect(topMenu).toContain("SurfaceSheet");
+        expect(repository).toContain("export async function duplicateWorkflow");
+        expect(routes).toContain('router.post("/:workflowId/duplicate"');
+    });
+
 });
