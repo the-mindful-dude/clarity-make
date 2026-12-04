@@ -56,6 +56,15 @@ export const editorActionRegistry = {
     panelId: 'graph-navigator',
     position: 'left',
   },
+  deployment: {
+    id: 'deployment',
+    label: 'Deploy workflow',
+    description: 'Configure deployment access and publish this workflow.',
+    icon: Rocket,
+    surface: 'dialog',
+    enabled: true,
+    dialogId: 'deployment',
+  },
   workflowSettings: {
     id: 'workflow-settings',
     label: 'Workflow settings',
