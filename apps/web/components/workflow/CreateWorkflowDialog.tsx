@@ -21,27 +21,31 @@ export const CreateWorkflowDialog = () => {
     useEffect(() => {
         if (!open || !session?.access_token) return;
         let cancelled = false;
-        setIsLoadingTemplates(true);
-        void workflowTemplates.list(session.access_token).then(([response, error]) => {
+        void Promise.resolve().then(async () => {
             if (cancelled) return;
-            if (error) {
-                toast.error('Unable to load workflow templates.');
-                setTemplates([]);
-                return;
+            setIsLoadingTemplates(true);
+            try {
+                const [response, error] = await workflowTemplates.list(session.access_token);
+                if (cancelled) return;
+                if (error) {
+                    toast.error('Unable to load workflow templates.');
+                    setTemplates([]);
+                    return;
+                }
+                const data = Array.isArray(response)
+                    ? response
+                    : response && typeof response === 'object' && 'data' in response
+                        ? (response as { data?: WorkflowTemplateV1[] }).data
+                        : [];
+                setTemplates(Array.isArray(data) ? data : []);
+            } catch {
+                if (!cancelled) {
+                    setTemplates([]);
+                    toast.error('Unable to load workflow templates.');
+                }
+            } finally {
+                if (!cancelled) setIsLoadingTemplates(false);
             }
-            const data = Array.isArray(response)
-                ? response
-                : response && typeof response === 'object' && 'data' in response
-                    ? (response as { data?: WorkflowTemplateV1[] }).data
-                    : [];
-            setTemplates(Array.isArray(data) ? data : []);
-        }).catch(() => {
-            if (!cancelled) {
-                setTemplates([]);
-                toast.error('Unable to load workflow templates.');
-            }
-        }).finally(() => {
-            if (!cancelled) setIsLoadingTemplates(false);
         });
         return () => { cancelled = true; };
     }, [open, session?.access_token]);
