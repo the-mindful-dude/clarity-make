@@ -88,6 +88,25 @@ export const CreateWorkflowDialog = () => {
             }
         >
             <div className="space-y-5">
+                <div className="space-y-2">
+                    <label htmlFor="workflow-template-select" className="text-sm font-medium">Start from a template</label>
+                    <select
+                        id="workflow-template-select"
+                        value={newWorkflow.general.template || 'blank'}
+                        onChange={(event) => handleFieldChange('general.template', event.target.value)}
+                        disabled={isLoadingTemplates || isCreating}
+                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                        <option value="blank">Start from scratch</option>
+                        {templates.map((template) => (
+                            <option key={template.id} value={template.id}>{template.name}</option>
+                        ))}
+                    </select>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                        {isLoadingTemplates ? 'Loading your saved templates…' : templates.length ? 'Templates copy their nodes, connections, and global variables into the new project.' : 'No saved workflow templates yet. Save a workflow as a template from its editor settings.'}
+                    </p>
+                </div>
+
                 <FormField
                     label="Project name"
                     type="text"
