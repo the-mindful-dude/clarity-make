@@ -121,6 +121,9 @@ const UnassignedDropZone = ({ workflows, onCardClick, deleteWorkflow }: Unassign
     const { setNodeRef, isOver } = useDroppable({
         id: 'general',
     });
+    const handleProjectOpen = React.useCallback(async (id: string) => {
+        onCardClick(id);
+    }, [onCardClick]);
 
     return (
         <div
@@ -140,7 +143,7 @@ const UnassignedDropZone = ({ workflows, onCardClick, deleteWorkflow }: Unassign
                         <WorkflowCard
                             workflow={wf}
                             deleteAction={deleteWorkflow}
-                            clickAction={async (id) => onCardClick(id)}
+                            clickAction={handleProjectOpen}
                         />
                     </DraggableWorkflowWrapper>
                 ))}
