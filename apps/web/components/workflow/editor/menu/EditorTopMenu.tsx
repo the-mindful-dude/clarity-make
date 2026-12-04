@@ -322,6 +322,17 @@ function EditorTopMenuComponent() {
           </div>
 
           <div className="flex items-center gap-1 border-l border-border pl-2">
+            <EditorTooltip label="Project settings" description="Edit project details, lifecycle status, and reusable template availability.">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Project settings"
+                className="size-8"
+                onClick={() => dispatchAction('workflowSettings')}
+              >
+                <Settings2 size={16} />
+              </Button>
+            </EditorTooltip>
             <EditorTooltip label="Open command palette" description="Search editor actions. Shortcut: Ctrl/⌘ + K.">
               <Button
                 variant="ghost"
