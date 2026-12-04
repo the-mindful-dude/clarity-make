@@ -20,7 +20,6 @@ import {
   Layers,
   Database,
   ShieldCheck,
-  Activity,
   FileUp,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -74,7 +73,9 @@ function EditorTopMenuComponent() {
   const setDeployDialogOpen = useStore(uiStore, (state) => state.setDeployDialogOpen);
   const setWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.setWorkflowSettingsDialogOpen);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [projectMenuOpen, setProjectMenuOpen] = useState(false);
+  const [canvasMenuOpen, setCanvasMenuOpen] = useState(false);
+  const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [isDuplicating, setIsDuplicating] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -102,9 +103,6 @@ function EditorTopMenuComponent() {
   const openSettings = useCallback(() => setWorkflowSettingsDialogOpen(true), [setWorkflowSettingsDialogOpen]);
   const openDeployment = useCallback(() => setDeployDialogOpen(true), [setDeployDialogOpen]);
   const openCommandPalette = useCallback(() => setCommandPaletteOpen(true), []);
-  const openRegisteredMenu = useCallback((menuId: string) => {
-    if (menuId === 'workflow-actions') setMoreMenuOpen(true);
-  }, []);
 
   const handleUndo = useCallback(() => graphStore.getState().undo(), []);
   const handleRedo = useCallback(() => graphStore.getState().redo(), []);
@@ -236,10 +234,9 @@ function EditorTopMenuComponent() {
         if (sheetId === 'editor-help') setHelpOpen(true);
       },
       openCommandPalette,
-      openMenu: openRegisteredMenu,
       runAction: runEditorCommand,
     });
-  }, [openPanel, openSettings, openDeployment, openCommandPalette, openRegisteredMenu, runEditorCommand]);
+  }, [openPanel, openSettings, openDeployment, openCommandPalette, runEditorCommand]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -352,113 +349,80 @@ function EditorTopMenuComponent() {
               </Button>
             </EditorTooltip>
             <SurfaceMenu
-              open={moreMenuOpen}
-              onOpenChange={setMoreMenuOpen}
-              label="More project actions"
-              description="Open grouped project, canvas, editor, export, and help actions."
-              contentClassName="w-64"
+              open={projectMenuOpen}
+              onOpenChange={setProjectMenuOpen}
+              label="Project menu"
+              description="Manage project details, saving, duplication, and private sharing."
+              contentClassName="w-56"
               trigger={
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="More project actions"
-                  className="size-8"
-                  onClick={() => {
-                    if (!moreMenuOpen) {
-                      dispatchEditorAction('moreActions', {
-                        openPanel,
-                        openMenu: openRegisteredMenu,
-                      });
-                    }
-                  }}
-                >
+                <Button variant="ghost" size="icon" aria-label="Project menu" className="size-8">
+                  <Settings2 size={16} />
+                </Button>
+              }
+            >
+              <DropdownMenuLabel>Project</DropdownMenuLabel>
+              <EditorMenuItem icon={Settings2} label="Project settings" description="Edit project details, lifecycle, and template availability." onSelect={openSettings} />
+              <EditorMenuItem icon={Save} label="Save changes" description="Persist the current graph and global variables." disabled={isSaving} onSelect={() => void handleSave()} />
+              <DropdownMenuSub>
+                <EditorTooltip label="Duplicate and share" description="Create an independent project copy or copy its private URL." side="left">
+                  <DropdownMenuSubTrigger>
+                    <Copy className="mr-2 size-4" />
+                    Duplicate and share
+                  </DropdownMenuSubTrigger>
+                </EditorTooltip>
+                <DropdownMenuSubContent>
+                  <EditorMenuItem icon={Copy} label="Duplicate project" description="Create an independent copy of this workflow and its global variables." disabled={isDuplicating} onSelect={() => dispatchAction('duplicateWorkflow')} side="right" />
+                  <EditorMenuItem icon={Copy} label="Copy private project link" description="Copy the current URL. The recipient must already have access." onSelect={() => dispatchAction('copyPrivateWorkflowLink')} side="right" />
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            </SurfaceMenu>
+
+            <SurfaceMenu
+              open={canvasMenuOpen}
+              onOpenChange={setCanvasMenuOpen}
+              label="Canvas menu"
+              description="Arrange the canvas, navigate the graph, and manage edit history."
+              contentClassName="w-56"
+              trigger={
+                <Button variant="ghost" size="icon" aria-label="Canvas menu" className="size-8">
+                  <Layers size={16} />
+                </Button>
+              }
+            >
+              <DropdownMenuLabel>Canvas</DropdownMenuLabel>
+              <EditorMenuItem icon={Maximize2} label="Fit graph to view" description="Zoom and pan to fit all nodes inside the canvas." onSelect={() => void fitView({ padding: 0.2, duration: 250 })} />
+              <EditorMenuItem icon={Undo2} label="Undo" description="Undo the most recent graph or global-variable change." disabled={!canUndo} onSelect={() => dispatchAction('undo')} />
+              <EditorMenuItem icon={Redo2} label="Redo" description="Reapply the last change that was undone." disabled={!canRedo} onSelect={() => dispatchAction('redo')} />
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>Build tools</DropdownMenuLabel>
+              <EditorMenuItem icon={Blocks} label="Component library" description="Browse components and add nodes to the workflow." onSelect={() => openPanel('node-library')} />
+              <EditorMenuItem icon={Layers} label="Graph navigator" description="Navigate nodes and inspect graph structure." onSelect={() => openPanel('graph-navigator')} />
+            </SurfaceMenu>
+
+            <SurfaceMenu
+              open={toolsMenuOpen}
+              onOpenChange={setToolsMenuOpen}
+              label="Workflow tools menu"
+              description="Inspect workflow state, review runs, import or export data, and open help."
+              contentClassName="w-56"
+              trigger={
+                <Button variant="ghost" size="icon" aria-label="Workflow tools menu" className="size-8">
                   <MoreHorizontal size={16} />
                 </Button>
               }
             >
-                <DropdownMenuLabel>Project</DropdownMenuLabel>
-                <EditorTooltip label="Project settings" description="Edit project details, lifecycle status, and save this project as a reusable template." side="left">
-                  <DropdownMenuItem onSelect={openSettings}>
-                    <Settings2 className="mr-2 size-4" />
-                    Project settings
-                  </DropdownMenuItem>
-                </EditorTooltip>
-                <EditorMenuItem
-                  icon={Save}
-                  label="Save changes"
-                  description="Save the current graph and global variables."
-                  disabled={isSaving}
-                  onSelect={() => void handleSave()}
-                />
-                <DropdownMenuSub>
-                  <EditorTooltip label="Duplicate and share" description="Duplicate this project or copy its private URL." side="left">
-                    <DropdownMenuSubTrigger>
-                      <Copy className="mr-2 size-4" />
-                      Duplicate and share
-                    </DropdownMenuSubTrigger>
-                  </EditorTooltip>
-                  <DropdownMenuSubContent>
-                    <EditorMenuItem icon={Copy} label="Duplicate project" description="Create an independent copy of this workflow, including nodes, connections, and global variables." disabled={isDuplicating} onSelect={() => dispatchAction('duplicateWorkflow')} side="right" />
-                    <EditorMenuItem icon={Copy} label="Copy private project link" description="Copy the current project URL. The recipient must already have permission to access this private project." onSelect={() => dispatchAction('copyPrivateWorkflowLink')} side="right" />
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>Canvas</DropdownMenuLabel>
-                <EditorTooltip label="Fit graph to view" description="Zoom and pan to fit all nodes inside the canvas." side="left">
-                  <DropdownMenuItem onSelect={() => void fitView({ padding: 0.2, duration: 250 })}>
-                    <Maximize2 className="mr-2 size-4" />
-                    Fit graph to view
-                  </DropdownMenuItem>
-                </EditorTooltip>
-                <EditorMenuItem icon={Undo2} label="Undo" description="Undo the most recent graph or global-variable change." disabled={!canUndo} onSelect={() => dispatchAction('undo')} />
-                <EditorMenuItem icon={Redo2} label="Redo" description="Reapply the last change that was undone." disabled={!canRedo} onSelect={() => dispatchAction('redo')} />
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>Editor tools</DropdownMenuLabel>
-                <EditorTooltip label="Component library" description="Browse available components and add nodes to the workflow." side="left">
-                  <DropdownMenuItem onSelect={() => openPanel('node-library')}>
-                    <Blocks className="mr-2 size-4" />
-                    Component library
-                  </DropdownMenuItem>
-                </EditorTooltip>
-                <EditorTooltip label="Graph navigator" description="Navigate nodes and inspect the structure of the workflow graph." side="left">
-                  <DropdownMenuItem onSelect={() => openPanel('graph-navigator')}>
-                    <Layers className="mr-2 size-4" />
-                    Graph navigator
-                  </DropdownMenuItem>
-                </EditorTooltip>
-                <EditorTooltip label="Global variables" description="Manage values shared across workflow nodes." side="left">
-                  <DropdownMenuItem onSelect={() => openPanel('variables')}>
-                    <Database className="mr-2 size-4" />
-                    Global variables
-                  </DropdownMenuItem>
-                </EditorTooltip>
-                <EditorTooltip label="Workflow checks" description="Inspect validation errors and warnings before deployment." side="left">
-                  <DropdownMenuItem onSelect={() => openPanel('workflow-inspector')}>
-                    <ShieldCheck className="mr-2 size-4" />
-                    Workflow checks
-                  </DropdownMenuItem>
-                </EditorTooltip>
-                <EditorTooltip label="Execution history" description="Review previous runs, statuses, and execution details." side="left">
-                  <DropdownMenuItem onSelect={() => openPanel('execution-history')}>
-                    <History className="mr-2 size-4" />
-                    Execution history
-                  </DropdownMenuItem>
-                </EditorTooltip>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>Export and help</DropdownMenuLabel>
-                <EditorMenuItem icon={Download} label="Export project" description="Download the current graph and global variables as a versioned Clarity Make JSON file." onSelect={() => dispatchAction('exportWorkflow')} />
-                <EditorMenuItem icon={Keyboard} label="Keyboard shortcuts" description="Open the editor keyboard shortcut reference." onSelect={() => dispatchAction('keyboardShortcuts')} />
-                <EditorTooltip label="Activity" description="Review project changes and recent activity. This feature is planned." side="left">
-                  <span className="inline-flex w-full"><DropdownMenuItem disabled>
-                    <Activity className="mr-2 size-4" />
-                    Activity
-                  </DropdownMenuItem></span>
-                </EditorTooltip>
-                <EditorMenuItem icon={HelpCircle} label="Help and documentation" description="Open editor guidance, keyboard shortcuts, and workflow tips." onSelect={() => setHelpOpen(true)} />
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>Import</DropdownMenuLabel>
-                <EditorMenuItem icon={FileUp} label="Import workflow" description="Replace the current editor graph and variables with a valid Clarity Make JSON export. Save afterward to persist." onSelect={() => dispatchAction('importWorkflow')} />
-            </SurfaceMenu>
+              <DropdownMenuLabel>Inspectors</DropdownMenuLabel>
+              <EditorMenuItem icon={Database} label="Global variables" description="Manage values shared across workflow nodes." onSelect={() => openPanel('variables')} />
+              <EditorMenuItem icon={ShieldCheck} label="Workflow checks" description="Inspect validation errors and warnings before deployment." onSelect={() => openPanel('workflow-inspector')} />
+              <EditorMenuItem icon={History} label="Execution history" description="Review previous runs, statuses, and execution details." onSelect={() => openPanel('execution-history')} />
+              <EditorMenuItem icon={Activity} label="Live insights" description="Inspect live execution telemetry and workflow metrics." onSelect={() => openPanel('execution-trace')} />
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>Files and help</DropdownMenuLabel>
+              <EditorMenuItem icon={Download} label="Export project" description="Download the graph and global variables as a versioned JSON file." onSelect={() => dispatchAction('exportWorkflow')} />
+              <EditorMenuItem icon={FileUp} label="Import workflow" description="Replace the current graph and variables from a valid Clarity Make export." onSelect={() => dispatchAction('importWorkflow')} />
+              <EditorMenuItem icon={Keyboard} label="Keyboard shortcuts" description="Open the editor shortcut reference." onSelect={() => dispatchAction('keyboardShortcuts')} />
+              <EditorMenuItem icon={HelpCircle} label="Help and documentation" description="Open editor guidance, shortcuts, and workflow tips." onSelect={() => setHelpOpen(true)} />
+            </SurfaceMenu>SurfaceMenu>
             <EditorTooltip label="Change appearance" description="Choose light, dark, or system appearance.">
               <span className="inline-flex"><ModeToggle /></span>
             </EditorTooltip>
