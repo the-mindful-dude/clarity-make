@@ -8,6 +8,7 @@ import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
 import { useWorkflows } from '@/hooks/workflow/useWorkflows';
 import { WorkflowCard } from '../WorkflowCard';
 import { Button } from '@/components/ui/button';
+import { CreateWorkflowDialog } from '@/components/workflow/CreateWorkflowDialog';
 import { Skeleton } from '@/components/ui/skeleton';
 
 interface WorkspaceDetailViewProps {
@@ -82,10 +83,13 @@ export const WorkspaceDetailView = ({ workspaceId }: WorkspaceDetailViewProps) =
                     </div>
                 </div>
 
-                <div className="inline-flex min-h-10 shrink-0 items-center gap-2 self-start rounded-lg border border-border bg-muted/30 px-3 text-sm text-muted-foreground">
-                    <LayoutGrid className="size-4" aria-hidden="true" />
-                    <span className="font-medium text-foreground">{projects.length}</span>
-                    {projects.length === 1 ? 'project' : 'projects'}
+                <div className="flex shrink-0 flex-wrap items-center gap-2 self-start">
+                    <div className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 text-sm text-muted-foreground">
+                        <LayoutGrid className="size-4" aria-hidden="true" />
+                        <span className="font-medium text-foreground">{projects.length}</span>
+                        {projects.length === 1 ? 'project' : 'projects'}
+                    </div>
+                    <CreateWorkflowDialog workspaceId={workspaceId} />
                 </div>
             </header>
 
