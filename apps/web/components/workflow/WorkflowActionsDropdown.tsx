@@ -95,18 +95,20 @@ export const WorkflowActionsDropdown = ({
             </DropdownMenuSub>
             <DropdownMenuSeparator />
             <EditorTooltip label="Delete project" description="Permanently delete this project and its execution history.">
-                <DropdownMenuItem
-                    disabled={isDeleting}
-                    onSelect={(event) => {
-                        event.preventDefault();
-                        onDelete();
-                    }}
-                    className="flex min-h-11 gap-2 text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
-                >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    <span>{isDeleting ? 'Deleting…' : 'Delete project'}</span>
-                </DropdownMenuItem>
+                <span className="inline-flex w-full" tabIndex={isDeleting ? 0 : undefined}>
+                    <DropdownMenuItem
+                        disabled={isDeleting}
+                        onSelect={(event) => {
+                            event.preventDefault();
+                            onDelete();
+                        }}
+                        className="flex min-h-11 w-full gap-2 text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
+                    >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>{isDeleting ? 'Deleting…' : 'Delete project'}</span>
+                    </DropdownMenuItem>
+                </span>
             </EditorTooltip>
-        </SurfaceMenu>ownMenu>
+        </SurfaceMenu>
     );
 };
