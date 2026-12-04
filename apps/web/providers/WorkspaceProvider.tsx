@@ -29,7 +29,7 @@ interface WorkspaceContextType {
     workspaces: WorkspaceRecord;
     isLoading: boolean;
     refreshWorkspaces: () => Promise<void>;
-    createWorkspace: (name: string, description?: string) => Promise<void>;
+    createWorkspace: (name: string, description?: string) => Promise<boolean>;
     deleteWorkspace: (id: string) => Promise<void>;
     assignWorkflow: (workflowId: string, workspaceId: string | null, workflow: WorkflowType) => Promise<void>;
     setWorkflowInWorkspace: (workflowId: string, workspaceId: string | null, workflow: WorkflowType) => void;
@@ -95,18 +95,20 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
     }, [token, workflowsDispatcher]);
 
     const createWorkspace = useCallback(async (name: string, description?: string) => {
-        if (!token) return;
+        const normalizedName = name.trim();
+        const normalizedDescription = description?.trim() || undefined;
+        if (!token || !normalizedName) return false;
 
         const nameExists = Object.values(workspaces).some(
-            ws => ws.name.toLowerCase() === name.toLowerCase()
+            ws => ws.name.trim().toLocaleLowerCase() === normalizedName.toLocaleLowerCase()
         );
 
         if (nameExists) {
-            toast.error(`Workspace "${name}" already exists`);
-            return;
+            toast.error(`A workspace named "${normalizedName}" already exists.`);
+            return false;
         }
 
-        const [data, error] = (await workspaceClient.create({ name, description }, token)) as [
+        const [data, error] = (await workspaceClient.create({ name: normalizedName, description: normalizedDescription }, token)) as [
             WorkspaceSummary | null,
             Error | null,
             boolean
@@ -114,16 +116,19 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
 
         if (error) {
             toast.error(error.message);
-            return;
+            return false;
         }
 
         if (data) {
-            toast.success('Workspace created');
+            toast.success('Workspace created.');
             setWorkspaces(prev => ({
                 ...prev,
                 [data.id]: { ...data, workflows: {} }
             }));
+            return true;
         }
+
+        return false;
     }, [token, workspaces]);
 
     const removeWorkspace = useCallback(async (id: string) => {
