@@ -103,6 +103,7 @@ export const WorkflowActionsDropdown = ({
             </DropdownMenuContent>
             {settingsOpen ? (
             <WorkflowSettingsDialog
+                key={workflow.id}
                 workflow={workflow}
                 open={settingsOpen}
                 onOpenChange={setSettingsOpen}
