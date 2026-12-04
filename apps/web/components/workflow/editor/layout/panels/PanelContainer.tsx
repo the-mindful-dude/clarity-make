@@ -46,7 +46,7 @@ function PanelContainerComponent({ panelId }: PanelContainerProps) {
                     type="button"
                     aria-label={`Close ${panel.label} panel`}
                     onClick={handleClose}
-                    className="rounded-lg p-1 text-neutral-500 transition-colors hover:bg-accent hover:text-accent-foreground"
+                    className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
                 >
                     <X size={14} />
                 </button>
