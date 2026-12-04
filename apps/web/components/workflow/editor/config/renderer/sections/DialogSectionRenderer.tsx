@@ -4,14 +4,13 @@ import React, { useState, useMemo, useRef } from 'react';
 import {
     Dialog,
     DialogContent,
-    DialogDescription,
     DialogHeader,
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { cn, getValueAtPath } from '@/lib/utils';
-import { Settings, Sparkles, ChevronRight, RotateCcw, PanelLeftClose } from 'lucide-react';
+import { Settings, Sparkles, ChevronRight, RotateCcw } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { ConfigFieldRenderer } from "../ConfigFieldRenderer";
 import { ConfigField, NodeConfigSection } from "@neuron/shared";
@@ -69,7 +68,7 @@ export function DialogSectionRenderer({ section, values, onChange, defaultValues
 
     const handleOpenChange = (nextOpen: boolean) => {
         if (nextOpen) {
-            valuesAtOpenRef.current = values;
+            valuesAtOpenRef.current = structuredClone(values);
         }
         setOpen(nextOpen);
     };
@@ -120,7 +119,7 @@ export function DialogSectionRenderer({ section, values, onChange, defaultValues
                         <span className="text-[10px] text-muted-foreground group-hover:text-muted-foreground font-medium">
                             {isDirty ? 'Unsaved' : 'Configure'}
                         </span>
-                        <ChevronRight size={12} className="text-neutral-600 group-hover:text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                        <ChevronRight size={12} className="text-muted-foreground group-hover:text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                     </div>
                 </button>
             </DialogTrigger>
@@ -138,7 +137,7 @@ export function DialogSectionRenderer({ section, values, onChange, defaultValues
 
                 <DialogHeader className="relative px-6 py-4 border-b border-border flex-row items-center justify-between space-y-0 h-[60px] shrink-0">
                     <div className="flex items-center gap-3">
-                        <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-muted border border-border text-foreground shadow-[0_0_12px_-4px_rgba(255,255,255,0.15)]">
+                        <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-muted border border-border text-foreground shadow-sm">
                             <Sparkles size={13} strokeWidth={1.5} />
                         </div>
                         <div>
@@ -175,14 +174,14 @@ export function DialogSectionRenderer({ section, values, onChange, defaultValues
                                 className={cn(
                                     "flex items-center rounded-lg text-[11px] font-medium transition-all group overflow-hidden h-9 shrink-0",
                                     activeTab === cat.id
-                                        ? "bg-accent text-white border border-white/[0.07] shadow-sm"
-                                        : "text-muted-foreground hover:text-neutral-300 hover:bg-card/70 border border-transparent",
+                                        ? "bg-accent text-foreground border border-border shadow-sm"
+                                        : "text-muted-foreground hover:text-foreground hover:bg-card/70 border border-transparent",
                                     isSidebarExpanded ? "px-3 gap-2.5" : "px-0 justify-center"
                                 )}
                             >
                                 <cat.icon size={12} className={cn(
                                     "shrink-0",
-                                    activeTab === cat.id ? "text-white" : "text-muted-foreground group-hover:text-neutral-500"
+                                    activeTab === cat.id ? "text-white" : "text-muted-foreground group-hover:text-muted-foreground"
                                 )} />
                                 {isSidebarExpanded && (
                                     <span className="truncate animate-in fade-in slide-in-from-left-1 duration-300 whitespace-nowrap">
