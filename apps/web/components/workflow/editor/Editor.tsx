@@ -30,6 +30,7 @@ import { DndProvider, DroppableZone } from '@neuron/ui';
 import { EditorLayout } from '@/components/workflow/editor/layout/EditorLayout';
 import { EditorTopMenu } from './menu/EditorTopMenu';
 import { DeploymentPanel } from '@/components/workflow/editor/Panel/deployment/DeploymentPanel';
+import { WorkflowSettingsDialog } from '@/components/workflow/WorkflowSettingsDialog';
 
 const snapGrid: [number, number] = [80, 80];
 
@@ -40,6 +41,10 @@ export function Editor() {
     const isWorkflowLoading = useStore(sessionStore, (state) => state.isWorkflowLoading);
     const isDeployWorkflowDialogOpen = useStore(uiStore, (state) => state.isDeployWorkflowDialogOpen);
     const workflowName = useStore(graphStore, (state) => state.workflow.name);
+    const workflowMetadata = useStore(graphStore, (state) => state.workflow);
+    const setWorkflowMetadata = useStore(graphStore, (state) => state.setWorkflowMetadata);
+    const isWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.isWorkflowSettingsDialogOpen);
+    const setWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.setWorkflowSettingsDialogOpen);
 
     const updateNodePosition = useStore(graphStore, (state) => state.updateNodePosition);
     const addGraphEdge = useStore(graphStore, (state) => state.addEdge);
@@ -229,6 +234,17 @@ export function Editor() {
                     </DroppableZone>
                 </DndProvider>
             )}
+            <WorkflowSettingsDialog
+                workflow={workflowMetadata}
+                open={isWorkflowSettingsDialogOpen}
+                onOpenChange={setWorkflowSettingsDialogOpen}
+                onSaved={(updated) => setWorkflowMetadata({
+                    ...workflowMetadata,
+                    name: updated.name,
+                    description: updated.description ?? '',
+                    status: updated.status ?? workflowMetadata.status,
+                })}
+            />
         </>
     );
 }
