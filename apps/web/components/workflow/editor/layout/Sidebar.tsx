@@ -43,7 +43,7 @@ function EditorSidebarComponent({ position, className }: SidebarProps) {
                     )}
                     style={{ width }}
                 >
-                    <div className="w-full h-full! rounded-xl bg-neutral-950 backdrop-blur-3xl border-2 border-neutral-900">
+                    <div className="w-full h-full! rounded-xl bg-card backdrop-blur-3xl border-2 border-border">
                         {activePanelId && (
                             <PanelContainer panelId={activePanelId} />
                         )}
