@@ -1,4 +1,4 @@
-import { Router } from "express";
+import {\n    createWorkflowTemplateController, listWorkflowTemplatesController,\n     Router } from "express";
 import {
     addNodeController,
     createWorkflowController, deleteWorkflowController, updateWorkflowMetadataController,
@@ -37,6 +37,10 @@ router.patch("/:workflowId", updateWorkflowMetadataController as any);
 router.get("/:workflowId/graph", getWorkflowFullStateController as any);
 router.post("/:workflowId/graph", saveWorkflowGraphController as any);
 router.post("/:workflowId/nodes", addNodeController as any);
+
+// --- Workflow templates ---
+router.get("/templates", listWorkflowTemplatesController as any);
+router.post("/templates", createWorkflowTemplateController as any);
 
 // --- Execution & Deployment ---
 router.get("/execute/:workflowId", executeWorkflowController as any);
