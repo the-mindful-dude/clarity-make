@@ -18,7 +18,7 @@ describe('ui transitions', () => {
   it('delegates panel behavior to the existing editorUIReducer', () => {
     let state = createInitialUIState();
     state = openPanel(state, 'node-library');
-    expect(state.activeRightPanel).toBe('node-library');
+    expect(state.activeLeftPanel).toBe('node-library');
 
     const expected = editorUIReducer(
       {
