@@ -89,6 +89,8 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
 
                 setWorkspaces(record);
             }
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Unable to load workspaces.');
         } finally {
             setIsLoading(false);
         }
@@ -108,14 +110,20 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
             return false;
         }
 
-        const [data, error] = (await workspaceClient.create({ name: normalizedName, description: normalizedDescription }, token)) as [
-            WorkspaceSummary | null,
-            Error | null,
-            boolean
-        ];
+        let data: WorkspaceSummary | null;
+        try {
+            const [response, error] = (await workspaceClient.create(
+                { name: normalizedName, description: normalizedDescription },
+                token
+            )) as [WorkspaceSummary | null, Error | null, boolean];
 
-        if (error) {
-            toast.error(error.message);
+            if (error) {
+                toast.error(error.message);
+                return false;
+            }
+            data = response;
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Unable to create workspace.');
             return false;
         }
 
