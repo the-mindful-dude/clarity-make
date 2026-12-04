@@ -15,13 +15,11 @@ export const CreateWorkflowDialog = () => {
     const [open, setOpen] = useState(false);
     const [isCreating, setIsCreating] = useState(false);
     const [templates, setTemplates] = useState<WorkflowTemplateV1[]>([]);
-    const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
     const { session } = useAuth();
 
     useEffect(() => {
         if (!open || !session?.access_token) return;
         let cancelled = false;
-        setIsLoadingTemplates(true);
         void workflowTemplates.list(session.access_token).then(([response, error]) => {
             if (cancelled) return;
             if (error) {
@@ -32,8 +30,6 @@ export const CreateWorkflowDialog = () => {
                 ? (response as { data?: WorkflowTemplateV1[] }).data
                 : [];
             setTemplates(Array.isArray(data) ? data : []);
-        }).finally(() => {
-            if (!cancelled) setIsLoadingTemplates(false);
         });
         return () => { cancelled = true; };
     }, [open, session?.access_token]);
@@ -94,7 +90,7 @@ export const CreateWorkflowDialog = () => {
                         id="workflow-template-select"
                         value={newWorkflow.general.template || 'blank'}
                         onChange={(event) => handleFieldChange('general.template', event.target.value)}
-                        disabled={isLoadingTemplates || isCreating}
+                        disabled={isCreating}
                         className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                         <option value="blank">Start from scratch</option>
@@ -103,7 +99,7 @@ export const CreateWorkflowDialog = () => {
                         ))}
                     </select>
                     <p className="text-xs leading-relaxed text-muted-foreground">
-                        {isLoadingTemplates ? 'Loading your saved templates…' : templates.length ? 'Templates copy their nodes, connections, and global variables into the new project.' : 'No saved workflow templates yet. Save a workflow as a template from its editor settings.'}
+                        {templates.length ? 'Templates copy their nodes, connections, and global variables into the new project.' : 'No saved workflow templates yet. Save a workflow as a template from its editor settings.'}
                     </p>
                 </div>
 
