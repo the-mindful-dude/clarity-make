@@ -1,6 +1,10 @@
 'use client';
 
-import { MoreVertical, Trash2, FolderInput } from 'lucide-react';
+import { MoreVertical, Trash2, FolderInput, Settings2 } from 'lucide-react';
+import { useState } from 'react';
+import { WorkflowSettingsDialog } from '@/components/workflow/WorkflowSettingsDialog';
+import { useWorkflows } from '@/hooks/workflow/useWorkflows';
+import { WorkflowActionType } from '@/constants';
 import { Button } from '@/components/ui/button';
 import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
 import {
@@ -29,6 +33,8 @@ export const WorkflowActionsDropdown = ({
                                             triggerClassName
                                         }: WorkflowActionsDropdownProps) => {
     const { workspaces, assignWorkflow } = useWorkspaces();
+    const { workflowsDispatcher } = useWorkflows();
+    const [settingsOpen, setSettingsOpen] = useState(false);
 
     return (
         <DropdownMenu>
@@ -44,6 +50,15 @@ export const WorkflowActionsDropdown = ({
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 border-border bg-popover text-popover-foreground">
+                <DropdownMenuItem
+                    className="flex min-h-11 gap-2 text-xs focus:bg-accent focus:text-accent-foreground"
+                    onSelect={() => setSettingsOpen(true)}
+                    title="Edit project name, description, and status"
+                >
+                    <Settings2 className="size-4 text-muted-foreground" />
+                    <span>Project settings</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="bg-border" />
                 {/* --- Move to workspace Submenu --- */}
                 <DropdownMenuSub>
                     <DropdownMenuSubTrigger className="flex min-h-11 gap-2 text-xs focus:bg-accent focus:text-accent-foreground">
@@ -86,6 +101,16 @@ export const WorkflowActionsDropdown = ({
                     <span>Delete project</span>
                 </DropdownMenuItem>
             </DropdownMenuContent>
+            <WorkflowSettingsDialog
+                workflow={workflow}
+                open={settingsOpen}
+                onOpenChange={setSettingsOpen}
+                onSaved={(updated) => workflowsDispatcher({
+                    type: WorkflowActionType.UPDATE_WORKFLOW,
+                    id: updated.id,
+                    payload: updated,
+                })}
+            />
         </DropdownMenu>
     );
 };
