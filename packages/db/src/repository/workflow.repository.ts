@@ -242,6 +242,7 @@ export async function createWorkflowFromTemplate(input: {
             status: "draft",
             isActive: false,
         }).returning();
+        if (!workflow) throw new Error("Unable to create workflow from template");
 
         const nodes = Object.values(template.snapshot.graph.nodes ?? {}) as any[];
         const edges = Object.values(template.snapshot.graph.edges ?? {}) as any[];
