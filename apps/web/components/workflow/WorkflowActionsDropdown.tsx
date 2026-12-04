@@ -36,6 +36,7 @@ export const WorkflowActionsDropdown = ({
     const [settingsOpen, setSettingsOpen] = useState(false);
 
     return (
+        <>
         <SurfaceMenu
             label="Project actions"
             description={`Manage settings, workspace placement, or deletion for ${workflow.name || 'this project'}.`}
@@ -123,5 +124,6 @@ export const WorkflowActionsDropdown = ({
                 })}
             />
         ) : null}
+        </>
     );
 };
