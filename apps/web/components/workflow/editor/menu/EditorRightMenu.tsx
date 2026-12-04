@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import { PanelRightClose } from 'lucide-react';
 import { useStore } from 'zustand';
 import { uiStore } from '@/stores/workflow/uiStore';
@@ -7,7 +8,7 @@ import { TooltipButton } from '@/components/workflow/ToolTipButton';
 import { useValidation } from '@/hooks/useValidation';
 import { dispatchEditorAction, editorActionRegistry } from '@/constants/editor-action-registry';
 
-export function EditorRightMenu() {
+function EditorRightMenuComponent() {
   const openPanel = useStore(uiStore, (state) => state.openPanel);
   const setWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.setWorkflowSettingsDialogOpen);
   const { isValid, errors } = useValidation();
@@ -62,3 +63,5 @@ export function EditorRightMenu() {
     </nav>
   );
 }
+
+export const EditorRightMenu = memo(EditorRightMenuComponent);
