@@ -34,7 +34,7 @@ function EditorSidebarComponent({ position, className }: SidebarProps) {
                     exit={{ opacity: 0, x: position === 'left' ? -20 : 20 }}
                     transition={{ type: 'spring', damping: 25, stiffness: 200 }}
                     className={cn(
-                        'absolute h-[92%] top-[50%] -translate-y-[50%] rounded-xl shadow-xl bottom-0 z-40 overflow-y-hidden shrink-0',
+                        'absolute top-1/2 z-40 h-[calc(100%-1rem)] -translate-y-1/2 shrink-0 overflow-hidden rounded-xl border border-border bg-card shadow-2xl backdrop-blur-2xl',
                         // Don't cover the menu buttons
                         position === 'left'
                             ? 'left-[48px]'
@@ -43,7 +43,7 @@ function EditorSidebarComponent({ position, className }: SidebarProps) {
                     )}
                     style={{ width }}
                 >
-                    <div className="w-full h-full! rounded-xl bg-card backdrop-blur-3xl border-2 border-border">
+                    <div className="h-full w-full rounded-xl bg-card/95">
                         {activePanelId && (
                             <PanelContainer panelId={activePanelId} />
                         )}
