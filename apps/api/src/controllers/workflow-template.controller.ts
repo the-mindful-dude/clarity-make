@@ -25,6 +25,14 @@ export async function createWorkflowTemplateController(req: AuthRequest, res: Re
             || typeof body.name !== "string" || !body.name.trim()) {
             return res.status(400).json({ error: "A name and workflow are required" });
         }
+        if (body.isWorkspaceScoped !== undefined && typeof body.isWorkspaceScoped !== "boolean") {
+            return res.status(400).json({ error: "Invalid workspace scope setting" });
+        }
+        if (body.workspaceIds !== undefined && (
+            !Array.isArray(body.workspaceIds) || body.workspaceIds.some((id: unknown) => typeof id !== "string")
+        )) {
+            return res.status(400).json({ error: "Invalid workspace selection" });
+        }
         if (body.snapshot !== undefined && (
             !body.snapshot || typeof body.snapshot !== "object"
             || !body.snapshot.graph || typeof body.snapshot.graph !== "object"
@@ -51,6 +59,9 @@ export async function createWorkflowTemplateController(req: AuthRequest, res: Re
         });
         return res.status(201).json(template);
     } catch (error) {
+        if (error instanceof Error && error.message.includes("workspace")) {
+            return res.status(400).json({ error: error.message });
+        }
         logger.error("WorkflowTemplateController", "Create template error", error);
         return res.status(500).json({ error: "Internal server error" });
     }
