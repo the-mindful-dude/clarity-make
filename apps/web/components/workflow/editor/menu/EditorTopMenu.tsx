@@ -1,6 +1,6 @@
 'use client';
 
-import { memo } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import {
   Play,
   Rocket,
@@ -11,16 +11,21 @@ import {
   Undo2,
   Redo2,
   Keyboard,
-  Command,
+  Command as CommandIcon,
   HelpCircle,
   Settings2,
   Maximize2,
   History,
+  Blocks,
+  Layers,
+  Database,
+  ShieldCheck,
+  Activity,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useCallback } from 'react';
 import { toast } from 'sonner';
 import { useStore } from 'zustand';
+import { useReactFlow } from 'reactflow';
 import { graphStore } from '@/stores/workflow/graphStore';
 import { sessionStore } from '@/stores/workflow/sessionStore';
 import { uiStore } from '@/stores/workflow/uiStore';
@@ -29,6 +34,7 @@ import { PanelWrapper } from '@/components/workflow/editor/Panel/PanelWrapper';
 import { useValidation } from '@/hooks/useValidation';
 import { cn } from '@/lib/utils';
 import { ModeToggle } from '@/components/ModeToggle';
+import { EditorTooltip } from '@/components/workflow/ToolTipButton';
 import { dispatchEditorAction } from '@/constants/editor-action-registry';
 import {
   DropdownMenu,
@@ -41,15 +47,26 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+} from '@/components/ui/command';
 
 function EditorTopMenuComponent() {
   const { isValid } = useValidation();
+  const { fitView } = useReactFlow();
   const workflowId = useStore(graphStore, (state) => state.workflowId);
   const workflowName = useStore(graphStore, (state) => state.workflow.name);
   const isRunning = useStore(sessionStore, (state) => state.isRunning);
   const isSaving = useStore(sessionStore, (state) => state.isWorkflowSaving);
   const setDeployDialogOpen = useStore(uiStore, (state) => state.setDeployDialogOpen);
   const setWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.setWorkflowSettingsDialogOpen);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
 
   const handleRunWorkflow = useCallback(async () => {
     toast.message('Starting workflow execution…');
@@ -62,130 +79,240 @@ function EditorTopMenuComponent() {
     if (ok) toast.success('Workflow saved.');
   }, [workflowId]);
 
+  const openPanel = useCallback((panelId: Parameters<typeof uiStore.getState> extends never ? never : import('@/constants/editor-panel').PanelId) => {
+    uiStore.getState().openPanel(panelId);
+  }, []);
+
+  const openSettings = useCallback(() => setWorkflowSettingsDialogOpen(true), [setWorkflowSettingsDialogOpen]);
+  const openDeployment = useCallback(() => setDeployDialogOpen(true), [setDeployDialogOpen]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandPaletteOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
-    <PanelWrapper position="top-center" width="w-auto" className="mt-4">
-      <div className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card/90 p-1.5 shadow-xl backdrop-blur-xl">
-        <div className="min-w-0 border-r border-border px-3">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            Workflow
-          </p>
-          <p className="max-w-44 truncate text-xs font-medium text-foreground">
-            {workflowName || 'Untitled'}
-          </p>
-        </div>
+    <>
+      <PanelWrapper position="top-center" width="w-auto" className="mt-4">
+        <div className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card/90 p-1.5 shadow-xl backdrop-blur-xl">
+          <div className="min-w-0 border-r border-border px-3">
+            <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Project
+            </p>
+            <p className="max-w-44 truncate text-xs font-medium text-foreground">
+              {workflowName || 'Untitled project'}
+            </p>
+          </div>
 
-        <div className="flex items-center gap-1">
-          <Button
-            onClick={handleSave}
-            disabled={isSaving}
-            variant="ghost"
-            title="Save workflow changes"
-            className="h-8 gap-2 rounded-lg px-3 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <Save size={14} />
-            <span className="hidden sm:inline">{isSaving ? 'Saving…' : 'Save'}</span>
-          </Button>
-          <Button
-            onClick={handleRunWorkflow}
-            disabled={isRunning}
-            variant="ghost"
-            title="Run this workflow"
-            className="h-8 gap-2 rounded-lg px-3 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <Play size={14} className={isRunning ? 'animate-pulse' : ''} />
-            <span className="hidden sm:inline">Run</span>
-          </Button>
-          <Button
-            disabled={!isValid}
-            onClick={() => dispatchEditorAction('deployment', {
-              openPanel: (panelId) => uiStore.getState().openPanel(panelId),
-              openDialog: () => setDeployDialogOpen(true),
-            })}
-            title={isValid ? 'Deploy this workflow' : 'Resolve validation issues before deploying'}
-            className={cn(
-              'h-8 gap-2 rounded-lg px-3 text-xs font-semibold',
-              !isValid && 'opacity-50 grayscale',
-            )}
-          >
-            <Rocket size={14} />
-            <span className="hidden sm:inline">{isValid ? 'Deploy' : 'Fix issues'}</span>
-          </Button>
-        </div>
-
-        <div className="flex items-center gap-1 border-l border-border pl-2">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="More editor actions" title="More editor actions: workflow, view, export, and help options" className="size-8">
-                <MoreHorizontal size={16} />
+          <div className="flex items-center gap-1">
+            <EditorTooltip label="Save project" description="Persist the current workflow graph and global variables.">
+              <Button
+                onClick={() => void handleSave()}
+                disabled={isSaving}
+                variant="ghost"
+                className="h-8 gap-2 rounded-lg px-3 text-xs text-muted-foreground hover:text-foreground"
+              >
+                <Save size={14} />
+                <span className="hidden sm:inline">{isSaving ? 'Saving…' : 'Save'}</span>
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-60">
-              <DropdownMenuLabel>Workflow</DropdownMenuLabel>
-              <DropdownMenuItem title="Open workflow settings" onSelect={() => setWorkflowSettingsDialogOpen(true)}>
-                <Settings2 className="mr-2 size-4" />
-                Workflow settings
-              </DropdownMenuItem>
-              <DropdownMenuItem title="Save the current workflow graph" onSelect={() => void handleSave()}>
-                <Save className="mr-2 size-4" />
-                Save changes
-              </DropdownMenuItem>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger title="Duplicate the workflow or copy a workflow link">
-                  <Copy className="mr-2 size-4" />
-                  Duplicate
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  <DropdownMenuItem disabled title="Duplicate the workflow with its graph and settings">
-                    Duplicate workflow
+            </EditorTooltip>
+            <EditorTooltip label="Run project" description="Execute this workflow using its current saved configuration.">
+              <Button
+                onClick={() => void handleRunWorkflow()}
+                disabled={isRunning}
+                variant="ghost"
+                className="h-8 gap-2 rounded-lg px-3 text-xs text-muted-foreground hover:text-foreground"
+              >
+                <Play size={14} className={isRunning ? 'animate-pulse' : ''} />
+                <span className="hidden sm:inline">Run</span>
+              </Button>
+            </EditorTooltip>
+            <EditorTooltip
+              label={isValid ? 'Deploy project' : 'Resolve validation issues'}
+              description={isValid ? 'Configure deployment access and publish this workflow.' : 'Deployment is unavailable until validation issues are resolved.'}
+            >
+              <Button
+                disabled={!isValid}
+                onClick={() => dispatchEditorAction('deployment', {
+                  openPanel: (panelId) => uiStore.getState().openPanel(panelId),
+                  openDialog: () => openDeployment(),
+                })}
+                className={cn('h-8 gap-2 rounded-lg px-3 text-xs font-semibold', !isValid && 'opacity-50 grayscale')}
+              >
+                <Rocket size={14} />
+                <span className="hidden sm:inline">{isValid ? 'Deploy' : 'Fix issues'}</span>
+              </Button>
+            </EditorTooltip>
+          </div>
+
+          <div className="flex items-center gap-1 border-l border-border pl-2">
+            <EditorTooltip label="Open command palette" description="Search editor actions. Shortcut: Ctrl/⌘ + K.">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Open command palette"
+                onClick={() => setCommandPaletteOpen(true)}
+                className="size-8"
+              >
+                <CommandIcon size={16} />
+              </Button>
+            </EditorTooltip>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="More project actions" className="size-8">
+                  <MoreHorizontal size={16} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuLabel>Project</DropdownMenuLabel>
+                <EditorTooltip label="Project settings" description="Edit project details, lifecycle status, and save this project as a reusable template." side="left">
+                  <DropdownMenuItem onSelect={openSettings}>
+                    <Settings2 className="mr-2 size-4" />
+                    Project settings
                   </DropdownMenuItem>
-                  <DropdownMenuItem disabled title="Copy a shareable workflow link">
-                    Copy workflow link
+                </EditorTooltip>
+                <EditorTooltip label="Save changes" description="Save the current graph and global variables." side="left">
+                  <DropdownMenuItem disabled={isSaving} onSelect={() => void handleSave()}>
+                    <Save className="mr-2 size-4" />
+                    Save changes
                   </DropdownMenuItem>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>View</DropdownMenuLabel>
-              <DropdownMenuItem disabled title="Undo the last graph edit">
-                <Undo2 className="mr-2 size-4" />
-                Undo
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled title="Redo the last undone graph edit">
-                <Redo2 className="mr-2 size-4" />
-                Redo
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled title="Fit all graph nodes in the viewport">
-                <Maximize2 className="mr-2 size-4" />
-                Fit graph to view
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>Export and help</DropdownMenuLabel>
-              <DropdownMenuItem disabled title="Export the workflow definition as JSON">
-                <Download className="mr-2 size-4" />
-                Export workflow
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled title="Search and run editor commands">
-                <Command className="mr-2 size-4" />
-                Command palette
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled title="Open editor keyboard shortcuts">
-                <Keyboard className="mr-2 size-4" />
-                Keyboard shortcuts
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled title="Open workflow documentation">
-                <HelpCircle className="mr-2 size-4" />
-                Help and documentation
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled title="View execution history">
-                <History className="mr-2 size-4" />
-                Recent executions
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <ModeToggle />
+                </EditorTooltip>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    <Copy className="mr-2 size-4" />
+                    Duplicate and share
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <EditorTooltip label="Duplicate project" description="Create a separate project using this graph and its configuration. This action is planned." side="right">
+                      <DropdownMenuItem disabled>Duplicate project</DropdownMenuItem>
+                    </EditorTooltip>
+                    <EditorTooltip label="Copy project link" description="Copy a shareable project URL. Sharing permissions are not implemented yet." side="right">
+                      <DropdownMenuItem disabled>Copy project link</DropdownMenuItem>
+                    </EditorTooltip>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Canvas</DropdownMenuLabel>
+                <EditorTooltip label="Fit graph to view" description="Zoom and pan to fit all nodes inside the canvas." side="left">
+                  <DropdownMenuItem onSelect={() => void fitView({ padding: 0.2, duration: 250 })}>
+                    <Maximize2 className="mr-2 size-4" />
+                    Fit graph to view
+                  </DropdownMenuItem>
+                </EditorTooltip>
+                <EditorTooltip label="Undo" description="Undo the most recent graph change. Undo history is planned." side="left">
+                  <DropdownMenuItem disabled>
+                    <Undo2 className="mr-2 size-4" />
+                    Undo
+                  </DropdownMenuItem>
+                </EditorTooltip>
+                <EditorTooltip label="Redo" description="Reapply the last undone graph change. Redo history is planned." side="left">
+                  <DropdownMenuItem disabled>
+                    <Redo2 className="mr-2 size-4" />
+                    Redo
+                  </DropdownMenuItem>
+                </EditorTooltip>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Editor tools</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => openPanel('node-library')}>
+                  <Blocks className="mr-2 size-4" />
+                  Component library
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openPanel('graph-navigator')}>
+                  <Layers className="mr-2 size-4" />
+                  Graph navigator
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openPanel('variables')}>
+                  <Database className="mr-2 size-4" />
+                  Global variables
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openPanel('workflow-inspector')}>
+                  <ShieldCheck className="mr-2 size-4" />
+                  Workflow checks
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openPanel('execution-history')}>
+                  <History className="mr-2 size-4" />
+                  Execution history
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Export and help</DropdownMenuLabel>
+                <EditorTooltip label="Export project" description="Download the workflow definition and configuration as JSON. Export is planned." side="left">
+                  <DropdownMenuItem disabled>
+                    <Download className="mr-2 size-4" />
+                    Export project
+                  </DropdownMenuItem>
+                </EditorTooltip>
+                <EditorTooltip label="Keyboard shortcuts" description="Browse all editor keyboard shortcuts. A dedicated shortcut reference is planned." side="left">
+                  <DropdownMenuItem disabled>
+                    <Keyboard className="mr-2 size-4" />
+                    Keyboard shortcuts
+                  </DropdownMenuItem>
+                </EditorTooltip>
+                <EditorTooltip label="Activity" description="Review project changes and recent activity. This feature is planned." side="left">
+                  <DropdownMenuItem disabled>
+                    <Activity className="mr-2 size-4" />
+                    Activity
+                  </DropdownMenuItem>
+                </EditorTooltip>
+                <EditorTooltip label="Help and documentation" description="Open editor guidance and workflow documentation. This feature is planned." side="left">
+                  <DropdownMenuItem disabled>
+                    <HelpCircle className="mr-2 size-4" />
+                    Help and documentation
+                  </DropdownMenuItem>
+                </EditorTooltip>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <ModeToggle />
+          </div>
         </div>
-      </div>
-    </PanelWrapper>
+      </PanelWrapper>
+
+      <CommandDialog open={commandPaletteOpen} onOpenChange={setCommandPaletteOpen}>
+        <CommandInput placeholder="Search project actions…" />
+        <CommandList>
+          <CommandEmpty>No matching editor actions.</CommandEmpty>
+          <CommandGroup heading="Project">
+            <CommandItem onSelect={() => { setCommandPaletteOpen(false); openSettings(); }}>
+              <Settings2 /> Project settings
+            </CommandItem>
+            <CommandItem onSelect={() => { setCommandPaletteOpen(false); void handleSave(); }}>
+              <Save /> Save project
+            </CommandItem>
+            <CommandItem onSelect={() => { setCommandPaletteOpen(false); void handleRunWorkflow(); }}>
+              <Play /> Run project
+            </CommandItem>
+            <CommandItem disabled={!isValid} onSelect={() => { setCommandPaletteOpen(false); openDeployment(); }}>
+              <Rocket /> Deploy project
+            </CommandItem>
+          </CommandGroup>
+          <CommandSeparator />
+          <CommandGroup heading="Editor panels">
+            <CommandItem onSelect={() => { setCommandPaletteOpen(false); openPanel('node-library'); }}>
+              <Blocks /> Component library
+            </CommandItem>
+            <CommandItem onSelect={() => { setCommandPaletteOpen(false); openPanel('graph-navigator'); }}>
+              <Layers /> Graph navigator
+            </CommandItem>
+            <CommandItem onSelect={() => { setCommandPaletteOpen(false); openPanel('variables'); }}>
+              <Database /> Global variables
+            </CommandItem>
+            <CommandItem onSelect={() => { setCommandPaletteOpen(false); openPanel('workflow-inspector'); }}>
+              <ShieldCheck /> Workflow checks
+            </CommandItem>
+            <CommandItem onSelect={() => { setCommandPaletteOpen(false); openPanel('execution-history'); }}>
+              <History /> Execution history
+            </CommandItem>
+          </CommandGroup>
+        </CommandList>
+      </CommandDialog>
+    </>
   );
 }
 
 export const EditorTopMenu = memo(EditorTopMenuComponent);
+EditorTopMenu.displayName = 'EditorTopMenu';
