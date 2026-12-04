@@ -9,7 +9,7 @@ import {
     WorkflowVersion
 } from "../types";
 import {and, desc, eq} from "drizzle-orm";
-import {workflowEdges, workflowNodes, workflows, workflowVersions, workspaces} from "../schemas";
+import {globalVariables, workflowEdges, workflowNodes, workflows, workflowVersions, workflowTemplates, workspaces} from "../schemas";
 import {convertEdgeToDBSchema, convertNodeToDBSchema} from "@neuron/shared";
 
 export async function createWorkflow(data: NewWorkflow): Promise<Workflow> {
@@ -288,7 +288,6 @@ export async function createWorkflowFromTemplate(input: {
             key?: string; value?: string; type?: string;
         }>;
         if (variables.length) {
-            const { globalVariables } = await import("../schemas/globalVariablesSchema.js");
             await tx.insert(globalVariables).values(variables
                 .filter((variable) => typeof variable.key === "string" && variable.key.length > 0)
                 .map((variable) => ({
