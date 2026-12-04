@@ -70,11 +70,14 @@ export function Editor() {
         );
     }, []);
 
-    useOnSelectionChange({
-        onChange: ({ nodes: selectedNodes }) => {
-            selectNode(selectedNodes?.[0]?.id ?? null);
+    const handleSelectionChange = useCallback(
+        ({ nodes: selectedNodes }: { nodes: Node[] }) => {
+            selectNode(selectedNodes[0]?.id ?? null);
         },
-    });
+        [selectNode]
+    );
+
+    useOnSelectionChange({ onChange: handleSelectionChange });
 
     useEffect(() => {
         setGraphNodes(rfNodes);
