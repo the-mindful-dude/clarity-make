@@ -15,21 +15,33 @@ export const CreateWorkflowDialog = () => {
     const [open, setOpen] = useState(false);
     const [isCreating, setIsCreating] = useState(false);
     const [templates, setTemplates] = useState<WorkflowTemplateV1[]>([]);
+    const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
     const { session } = useAuth();
 
     useEffect(() => {
         if (!open || !session?.access_token) return;
         let cancelled = false;
+        setIsLoadingTemplates(true);
         void workflowTemplates.list(session.access_token).then(([response, error]) => {
             if (cancelled) return;
             if (error) {
                 toast.error('Unable to load workflow templates.');
+                setTemplates([]);
                 return;
             }
-            const data = response && typeof response === 'object' && 'data' in response
-                ? (response as { data?: WorkflowTemplateV1[] }).data
-                : [];
+            const data = Array.isArray(response)
+                ? response
+                : response && typeof response === 'object' && 'data' in response
+                    ? (response as { data?: WorkflowTemplateV1[] }).data
+                    : [];
             setTemplates(Array.isArray(data) ? data : []);
+        }).catch(() => {
+            if (!cancelled) {
+                setTemplates([]);
+                toast.error('Unable to load workflow templates.');
+            }
+        }).finally(() => {
+            if (!cancelled) setIsLoadingTemplates(false);
         });
         return () => { cancelled = true; };
     }, [open, session?.access_token]);
@@ -52,6 +64,9 @@ export const CreateWorkflowDialog = () => {
     };
 
     const isReady = Boolean(newWorkflow.general?.name?.trim());
+    const selectedTemplate = templates.find(
+        (template) => template.id === newWorkflow.general.template,
+    );
 
     const handleCreate = async () => {
         if (!isReady || isCreating) return;
@@ -90,7 +105,8 @@ export const CreateWorkflowDialog = () => {
                         id="workflow-template-select"
                         value={newWorkflow.general.template || 'blank'}
                         onChange={(event) => handleFieldChange('general.template', event.target.value)}
-                        disabled={isCreating}
+                        disabled={isCreating || isLoadingTemplates}
+                        aria-describedby="workflow-template-description"
                         className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                         <option value="blank">Start from scratch</option>
@@ -98,8 +114,14 @@ export const CreateWorkflowDialog = () => {
                             <option key={template.id} value={template.id}>{template.name}</option>
                         ))}
                     </select>
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                        {templates.length ? 'Templates copy their nodes, connections, and global variables into the new project.' : 'No saved workflow templates yet. Save a workflow as a template from its editor settings.'}
+                    <p id="workflow-template-description" className="text-xs leading-relaxed text-muted-foreground">
+                        {isLoadingTemplates
+                            ? 'Loading available templates…'
+                            : selectedTemplate?.description
+                                ? selectedTemplate.description
+                                : templates.length
+                                    ? 'The selected template will be used as the starting point for this project.'
+                                    : 'No saved workflow templates yet. Save a workflow as a template from its project settings.'}
                     </p>
                 </div>
 
