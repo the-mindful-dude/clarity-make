@@ -1,10 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { MoreVertical, Trash2, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
 import { useRouter } from 'next/navigation';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -24,11 +25,18 @@ export const WorkspaceActionsDropdown = ({
                                          }: WorkspaceActionsDropdownProps) => {
     const { deleteWorkspace } = useWorkspaces();
     const router = useRouter();
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
 
-    const handleDelete = async (e: React.MouseEvent) => {
-        e.stopPropagation();
-
-        await deleteWorkspace(workspaceId);
+    const handleDelete = async () => {
+        if (isDeleting) return;
+        setIsDeleting(true);
+        try {
+            const deleted = await deleteWorkspace(workspaceId);
+            if (deleted) setConfirmOpen(false);
+        } finally {
+            setIsDeleting(false);
+        }
     };
 
     return (
@@ -58,12 +66,36 @@ export const WorkspaceActionsDropdown = ({
 
                 <DropdownMenuItem
                     className="flex min-h-11 gap-2 text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
-                    onClick={handleDelete}
+                    onSelect={() => setConfirmOpen(true)}
                 >
                     <Trash2 className="size-4" />
                     <span>Delete Workspace</span>
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
+
+        <AlertDialog open={confirmOpen} onOpenChange={(open) => !isDeleting && setConfirmOpen(open)}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Delete “{workspaceName}”?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This removes the workspace. Its projects will remain in your account and become unassigned, so you can organise them later.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel disabled={isDeleting}>Keep workspace</AlertDialogCancel>
+                    <AlertDialogAction
+                        variant="destructive"
+                        disabled={isDeleting}
+                        onClick={(event) => {
+                            event.preventDefault();
+                            void handleDelete();
+                        }}
+                    >
+                        {isDeleting ? 'Deleting…' : 'Delete workspace'}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     );
 };
