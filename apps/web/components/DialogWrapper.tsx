@@ -13,7 +13,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { X, Workflow } from 'lucide-react';
+import { X, Workflow, type LucideIcon } from 'lucide-react';
 
 interface DialogWrapperProps {
   children?: React.ReactNode;
@@ -21,6 +21,12 @@ interface DialogWrapperProps {
   title?: React.ReactNode | string;
   description?: React.ReactNode | string;
   actionButton?: React.ReactNode;
+  /** Optional slot for tabs, menus, badges, or secondary header controls. */
+  headerContent?: React.ReactNode;
+  /** Replaces the default action row when a custom footer layout is needed. */
+  footerContent?: React.ReactNode;
+  icon?: LucideIcon;
+  showCancelButton?: boolean;
   className?: string;
   contentClassName?: string;
   open?: boolean;
@@ -33,6 +39,10 @@ export const DialogWrapper = ({
   title,
   description,
   actionButton,
+  headerContent,
+  footerContent,
+  icon: HeaderIcon = Workflow,
+  showCancelButton = true,
   className,
   contentClassName,
   open,
@@ -40,9 +50,7 @@ export const DialogWrapper = ({
 }: DialogWrapperProps) => {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        {triggerButton}
-      </DialogTrigger>
+      {triggerButton ? <DialogTrigger asChild>{triggerButton}</DialogTrigger> : null}
       <DialogContent
         className={cn(
           'max-h-[85dvh] w-[min(38rem,calc(100vw-2rem))] rounded-xl border border-border bg-background p-0 shadow-xl',
@@ -56,7 +64,7 @@ export const DialogWrapper = ({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="flex size-9 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground">
-                <Workflow size={16} aria-hidden="true" />
+                <HeaderIcon size={16} aria-hidden="true" />
               </div>
               <div>
                 <DialogTitle className="text-base font-semibold tracking-tight text-foreground">
@@ -68,6 +76,7 @@ export const DialogWrapper = ({
                   </DialogDescription>
                 )}
               </div>
+              {headerContent ? <div className="ml-auto flex items-center gap-2">{headerContent}</div> : null}
             </div>
             <DialogClose asChild>
               <Button
@@ -91,16 +100,20 @@ export const DialogWrapper = ({
         </div>
 
         {/* Footer */}
-        {actionButton && (
+        {(footerContent || actionButton) ? (
           <DialogFooter className="relative flex items-center justify-end gap-3 border-t border-border bg-muted/20 px-6 py-4">
-            <DialogClose asChild>
-              <Button variant="outline" className="h-9">
-                <span>Cancel</span>
-              </Button>
-            </DialogClose>
-            {actionButton}
+            {footerContent ?? (
+              <>
+                {showCancelButton ? (
+                  <DialogClose asChild>
+                    <Button variant="outline" className="h-9">Cancel</Button>
+                  </DialogClose>
+                ) : null}
+                {actionButton}
+              </>
+            )}
           </DialogFooter>
-        )}
+        ) : null}
       </DialogContent>
     </Dialog>
   );
