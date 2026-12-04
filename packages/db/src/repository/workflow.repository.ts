@@ -181,3 +181,89 @@ export async function updateWorkflowMetadata({
         .returning();
     return updated ?? null;
 }
+
+
+import { workflowTemplates } from "../schemas/workflowTemplateSchema.js";
+import type { WorkflowTemplateSnapshot } from "../schemas/workflowTemplateSchema.js";
+
+export interface CreateWorkflowTemplateInput {
+    userId: string;
+    workflowId: string;
+    name: string;
+    description?: string;
+    snapshot: WorkflowTemplateSnapshot;
+}
+
+export async function createWorkflowTemplate(input: CreateWorkflowTemplateInput) {
+    const workflow = await getWorkflowById(input.workflowId, input.userId);
+    if (!workflow) throw new Error("Workflow not found or unauthorized");
+    const [template] = await db.insert(workflowTemplates).values({
+        userId: input.userId,
+        name: input.name.trim(),
+        description: input.description?.trim() || null,
+        snapshot: input.snapshot,
+    }).returning();
+    return template;
+}
+
+export async function getWorkflowTemplates(userId: string) {
+    return db.query.workflowTemplates.findMany({
+        where: eq(workflowTemplates.userId, userId),
+        orderBy: desc(workflowTemplates.updatedAt),
+    });
+}
+
+export async function createWorkflowFromTemplate(input: {
+    userId: string;
+    templateId: string;
+    name: string;
+    description?: string;
+}) {
+    return db.transaction(async (tx) => {
+        const template = await tx.query.workflowTemplates.findFirst({
+            where: and(
+                eq(workflowTemplates.id, input.templateId),
+                eq(workflowTemplates.userId, input.userId),
+            ),
+        });
+        if (!template) throw new Error("Workflow template not found");
+
+        const [workflow] = await tx.insert(workflows).values({
+            userId: input.userId,
+            name: input.name.trim(),
+            description: input.description?.trim() || template.description || null,
+            status: "draft",
+            isActive: false,
+        }).returning();
+
+        const nodes = Object.values(template.snapshot.graph.nodes ?? {}) as any[];
+        const edges = Object.values(template.snapshot.graph.edges ?? {}) as any[];
+        if (nodes.length) {
+            await tx.insert(workflowNodes).values(nodes.map((node) => ({
+                ...convertNodeToDBSchema(node),
+                workflowId: workflow.id,
+            })));
+        }
+        if (edges.length) {
+            await tx.insert(workflowEdges).values(edges.map((edge) => ({
+                ...convertEdgeToDBSchema(edge),
+                workflowId: workflow.id,
+            })));
+        }
+        const variables = Object.values(template.snapshot.globalVariables ?? {}) as Array<{
+            key?: string; value?: string; type?: string;
+        }>;
+        if (variables.length) {
+            const { globalVariables } = await import("../schemas/globalVariablesSchema.js");
+            await tx.insert(globalVariables).values(variables
+                .filter((variable) => typeof variable.key === "string" && variable.key.length > 0)
+                .map((variable) => ({
+                    workflowId: workflow.id,
+                    key: variable.key as string,
+                    value: typeof variable.value === "string" ? variable.value : "",
+                    type: typeof variable.type === "string" ? variable.type : "string",
+                })));
+        }
+        return workflow as Workflow;
+    });
+}
