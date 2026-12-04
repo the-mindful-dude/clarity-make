@@ -51,6 +51,7 @@ export function NodeTemplateCard({ node, onSelect }: { node: NodeDefinition; onS
                                 <Popover>
                                     <PopoverTrigger asChild>
                                         <button
+                                            onKeyDown={(event) => event.stopPropagation()}
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 e.preventDefault();
