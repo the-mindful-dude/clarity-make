@@ -482,7 +482,11 @@ function EditorTopMenuComponent() {
         onOpenSettings={openSettings}
       />
 
-      <CommandDialog open={commandPaletteOpen} onOpenChange={setCommandPaletteOpen}>
+      <CommandDialog
+        open={commandPaletteOpen}
+        onOpenChange={setCommandPaletteOpen}
+        className="top-16 left-1/2 max-w-[min(42rem,calc(100%-2rem))] -translate-x-1/2 translate-y-0 rounded-xl border-border bg-popover shadow-2xl"
+      >
         <CommandInput placeholder="Search project actions…" />
         <CommandList>
           <CommandEmpty>No matching editor actions.</CommandEmpty>
