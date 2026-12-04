@@ -92,7 +92,9 @@ export function WorkflowSettingsDialog({
               workspaces?: WorkspaceOption[];
             }
           : null;
-        rawWorkspaces = Array.isArray(workspacePayload?.workspaces)
+        rawWorkspaces = Array.isArray(workspaceResponse)
+          ? workspaceResponse as WorkspaceOption[]
+          : Array.isArray(workspacePayload?.workspaces)
           ? workspacePayload.workspaces
           : Array.isArray(workspacePayload?.data)
             ? workspacePayload.data
