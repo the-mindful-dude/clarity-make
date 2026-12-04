@@ -91,3 +91,5 @@ export const WorkflowCard = memo(({
         </div>
     );
 });
+
+WorkflowCard.displayName = 'WorkflowCard';
