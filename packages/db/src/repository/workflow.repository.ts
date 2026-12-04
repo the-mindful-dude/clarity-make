@@ -184,7 +184,6 @@ export async function updateWorkflowMetadata({
 }
 
 
-import { workflowTemplates } from "../schemas/workflowTemplateSchema.js";
 import type { WorkflowTemplateSnapshot } from "../schemas/workflowTemplateSchema.js";
 
 export interface CreateWorkflowTemplateInput {
