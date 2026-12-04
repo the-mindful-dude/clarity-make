@@ -148,7 +148,9 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
                 ...(newWorkflow.general.template && newWorkflow.general.template !== 'blank'
                     ? { templateId: newWorkflow.general.template }
                     : {}),
-                ...((workspaceId ?? newWorkflow.general.workspaceId) ? { workspaceId: workspaceId ?? newWorkflow.general.workspaceId } : {}),
+                ...((workspaceId !== undefined ? workspaceId : newWorkflow.general.workspaceId)
+                    ? { workspaceId: workspaceId !== undefined ? workspaceId : newWorkflow.general.workspaceId }
+                    : {}),
             };
             const [res, error] = await workflowClient.create(payload, session.access_token);
 
