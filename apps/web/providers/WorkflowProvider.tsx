@@ -126,7 +126,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
     }, [accessToken, setIsWorkflowLoading, workflowsDispatcher, setWorkflowErrors]);
 
     /** Creates a workflow and immediately reconciles the local collection. */
-    const createWorkflow = async (): Promise<boolean> => {
+    const createWorkflow = useCallback(async (): Promise<boolean> => {
         const name = newWorkflow.general.name.trim();
         if (!session?.access_token || !user || !name) return false;
 
@@ -172,33 +172,33 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
             toast.error(message || 'Unable to create project.');
             return false;
         }
-    };
+    }, [newWorkflow, session, user, workflowsDispatcher, fetchWorkflows]);
 
     /** Updates the local state with a newly created workflow */
-    const AddNewWorkflow = async (newWorkflow: WorkflowType) => {
+    const AddNewWorkflow = useCallback(async (newWorkflow: WorkflowType) => {
         workflowsDispatcher({
             type: WorkflowActionType.ADD_WORKFLOW,
             payload: newWorkflow,
         });
-    };
+    }, [workflowsDispatcher]);
 
     /** Removes a workflow from both the database and local state */
-    const deleteWorkflow = async (id: string) => {
+    const deleteWorkflow = useCallback(async (id: string) => {
         if (!session?.access_token) return;
 
         try {
             const [, error] = await workflowClient.delete(id, session.access_token);
-
             if (error) throw error;
 
             workflowsDispatcher({
                 type: WorkflowActionType.DELETE_WORKFLOW,
                 id,
             });
+            toast.success('Project deleted.');
         } catch (err) {
-            console.error(err instanceof Error ? err.message : String(err));
+            toast.error(err instanceof Error ? err.message : 'Unable to delete project.');
         }
-    };
+    }, [session?.access_token, workflowsDispatcher]);
 
     return (
         <WorkflowContext.Provider
