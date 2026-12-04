@@ -168,7 +168,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
                     name: '',
                     description: '',
                     category: '',
-                    template: 'gpt-4o',
+                    template: 'blank',
                 },
             });
             return true;
