@@ -272,6 +272,8 @@ describe("semantic theme contract", () => {
         expect(sidebar).toContain("SIDEBAR_COOKIE_NAME");
         expect(sidebar).toContain("savedState === 'true' || savedState === 'false'");
         expect(editor).not.toContain("setTimeout(() => {");
+        expect(editor).toContain("const handleSelectionChange = useCallback(");
+        expect(editor).toContain("useOnSelectionChange({ onChange: handleSelectionChange })");
         expect(editor).toContain('color="var(--border)"');
         expect(loader).toContain('aria-label="Loading workflow editor"');
         expect(loader).toContain("bg-background");
