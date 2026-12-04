@@ -44,7 +44,7 @@ import { useValidation } from '@/hooks/useValidation';
 import { cn } from '@/lib/utils';
 import { ModeToggle } from '@/components/ModeToggle';
 import { EditorTooltip } from '@/components/workflow/ToolTipButton';
-import { dispatchEditorAction } from '@/constants/editor-action-registry';
+import { dispatchEditorAction, type EditorActionId } from '@/constants/editor-action-registry';
 import type { PanelId } from '@/constants/editor-panel';
 import {
   DropdownMenu,
@@ -186,6 +186,34 @@ function EditorTopMenuComponent() {
       toast.error('Clipboard access is unavailable in this browser.');
     }
   }, []);
+
+  const runEditorCommand = useCallback((commandId: string) => {
+    switch (commandId) {
+      case 'export-workflow': handleExport(); break;
+      case 'import-workflow': fileInputRef.current?.click(); break;
+      case 'duplicate-workflow': void handleDuplicate(); break;
+      case 'copy-private-workflow-link': void handleCopyPrivateLink(); break;
+      case 'undo': handleUndo(); break;
+      case 'redo': handleRedo(); break;
+      default: break;
+    }
+  }, [handleExport, handleDuplicate, handleCopyPrivateLink, handleUndo, handleRedo]);
+
+  const dispatchAction = useCallback((actionId: EditorActionId) => {
+    dispatchEditorAction(actionId, {
+      openPanel,
+      openDialog: (dialogId) => {
+        if (dialogId === 'workflow-settings') openSettings();
+        if (dialogId === 'deployment') openDeployment();
+      },
+      openSheet: (sheetId) => {
+        if (sheetId === 'editor-help') setHelpOpen(true);
+      },
+      openCommandPalette,
+      openMenu: openRegisteredMenu,
+      runAction: runEditorCommand,
+    });
+  }, [openPanel, openSettings, openDeployment, openCommandPalette, openRegisteredMenu, runEditorCommand]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -329,8 +357,8 @@ function EditorTopMenuComponent() {
                     </DropdownMenuSubTrigger>
                   </EditorTooltip>
                   <DropdownMenuSubContent>
-                    <EditorMenuItem icon={Copy} label="Duplicate project" description="Create an independent copy of this workflow, including nodes, connections, and global variables." onSelect={() => void handleDuplicate()} side="right" />
-                    <EditorMenuItem icon={Copy} label="Copy private project link" description="Copy the current project URL. The recipient must already have permission to access this private project." onSelect={() => void handleCopyPrivateLink()} side="right" />
+                    <EditorMenuItem icon={Copy} label="Duplicate project" description="Create an independent copy of this workflow, including nodes, connections, and global variables." onSelect={() => dispatchAction('duplicateWorkflow')} side="right" />
+                    <EditorMenuItem icon={Copy} label="Copy private project link" description="Copy the current project URL. The recipient must already have permission to access this private project." onSelect={() => dispatchAction('copyPrivateWorkflowLink')} side="right" />
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
                 <DropdownMenuSeparator />
@@ -341,8 +369,8 @@ function EditorTopMenuComponent() {
                     Fit graph to view
                   </DropdownMenuItem>
                 </EditorTooltip>
-                <EditorMenuItem icon={Undo2} label="Undo" description="Undo the most recent graph or global-variable change." disabled={!canUndo} onSelect={handleUndo} />
-                <EditorMenuItem icon={Redo2} label="Redo" description="Reapply the last change that was undone." disabled={!canRedo} onSelect={handleRedo} />
+                <EditorMenuItem icon={Undo2} label="Undo" description="Undo the most recent graph or global-variable change." disabled={!canUndo} onSelect={() => dispatchAction('undo')} />
+                <EditorMenuItem icon={Redo2} label="Redo" description="Reapply the last change that was undone." disabled={!canRedo} onSelect={() => dispatchAction('redo')} />
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Editor tools</DropdownMenuLabel>
                 <EditorTooltip label="Component library" description="Browse available components and add nodes to the workflow." side="left">
@@ -377,8 +405,8 @@ function EditorTopMenuComponent() {
                 </EditorTooltip>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Export and help</DropdownMenuLabel>
-                <EditorMenuItem icon={Download} label="Export project" description="Download the current graph and global variables as a versioned Clarity Make JSON file." onSelect={handleExport} />
-                <EditorMenuItem icon={Keyboard} label="Keyboard shortcuts" description="Open the editor keyboard shortcut reference." onSelect={() => setHelpOpen(true)} />
+                <EditorMenuItem icon={Download} label="Export project" description="Download the current graph and global variables as a versioned Clarity Make JSON file." onSelect={() => dispatchAction('exportWorkflow')} />
+                <EditorMenuItem icon={Keyboard} label="Keyboard shortcuts" description="Open the editor keyboard shortcut reference." onSelect={() => dispatchAction('keyboardShortcuts')} />
                 <EditorTooltip label="Activity" description="Review project changes and recent activity. This feature is planned." side="left">
                   <span className="inline-flex w-full"><DropdownMenuItem disabled>
                     <Activity className="mr-2 size-4" />
@@ -388,7 +416,7 @@ function EditorTopMenuComponent() {
                 <EditorMenuItem icon={HelpCircle} label="Help and documentation" description="Open editor guidance, keyboard shortcuts, and workflow tips." onSelect={() => setHelpOpen(true)} />
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Import</DropdownMenuLabel>
-                <EditorMenuItem icon={FileUp} label="Import workflow" description="Replace the current editor graph and variables with a valid Clarity Make JSON export. Save afterward to persist." onSelect={() => fileInputRef.current?.click()} />
+                <EditorMenuItem icon={FileUp} label="Import workflow" description="Replace the current editor graph and variables with a valid Clarity Make JSON export. Save afterward to persist." onSelect={() => dispatchAction('importWorkflow')} />
               </DropdownMenuContent>
             </DropdownMenu>
             <EditorTooltip label="Change appearance" description="Choose light, dark, or system appearance.">
