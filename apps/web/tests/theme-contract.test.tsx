@@ -431,6 +431,7 @@ describe("semantic theme contract", () => {
     it("routes editor actions through bounded undo history and implemented project operations", () => {
         const graphStore = read("apps/web/stores/workflow/graphStore.ts");
         const topMenu = read("apps/web/components/workflow/editor/menu/EditorTopMenu.tsx");
+        const leftMenu = read("apps/web/components/workflow/editor/menu/EditorLeftMenu.tsx");
         const repository = read("packages/db/src/repository/workflow.repository.ts");
         const routes = read("apps/api/src/routes/workflow.routes.ts");
 
@@ -440,7 +441,8 @@ describe("semantic theme contract", () => {
         expect(topMenu).toContain("handleExport");
         expect(topMenu).toContain("handleImport");
         expect(topMenu).toContain("handleDuplicate");
-        expect(topMenu).toContain("EditorHelpSheet");
+        expect(leftMenu).toContain("EditorHelpSheet");
+        expect(topMenu).not.toContain("EditorHelpSheet");
         expect(repository).toContain("export async function duplicateWorkflow");
         expect(routes).toContain('router.post("/:workflowId/duplicate"');
     });
