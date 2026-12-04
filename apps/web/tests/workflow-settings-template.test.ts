@@ -25,6 +25,22 @@ describe('workflow settings and templates', () => {
     expect(api).toContain('updateWorkflowMetadataController');
   });
 
+  it('uses shadcn primitives and a single close control for project dialogs', () => {
+    const createDialog = read('apps/web/components/workflow/CreateWorkflowDialog.tsx');
+    const dialogWrapper = read('apps/web/components/DialogWrapper.tsx');
+    expect(createDialog).toContain("from '@/components/ui/select'");
+    expect(createDialog).toContain('<SelectContent>');
+    expect(createDialog).not.toMatch(/<select\\b/i);
+    expect(dialogWrapper).toContain('showCloseButton={false}');
+  });
+
+  it('routes the component library to the left editor rail', () => {
+    const panels = read('apps/web/constants/editor-panel.ts');
+    const editor = read('apps/web/components/workflow/editor/Editor.tsx');
+    expect(panels).toContain("'node-library': 'left'");
+    expect(editor).toContain("setActivePanel('node-library', 'left')");
+  });
+
   it('registers editor actions by render surface and descriptive metadata', () => {
     const registry = read('apps/web/constants/editor-action-registry.ts');
     const tooltip = read('apps/web/components/workflow/ToolTipButton.tsx');
