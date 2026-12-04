@@ -165,11 +165,13 @@ function EditorTopMenuComponent() {
               </Button>
             </EditorTooltip>
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="More project actions" className="size-8">
-                  <MoreHorizontal size={16} />
-                </Button>
-              </DropdownMenuTrigger>
+              <EditorTooltip label="More project actions" description="Open grouped project, canvas, editor, export, and help actions.">
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label="More project actions" className="size-8">
+                    <MoreHorizontal size={16} />
+                  </Button>
+                </DropdownMenuTrigger>
+              </EditorTooltip>
               <DropdownMenuContent align="end" className="w-64">
                 <DropdownMenuLabel>Project</DropdownMenuLabel>
                 <EditorTooltip label="Project settings" description="Edit project details, lifecycle status, and save this project as a reusable template." side="left">
@@ -185,10 +187,12 @@ function EditorTopMenuComponent() {
                   </DropdownMenuItem>
                 </EditorTooltip>
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>
-                    <Copy className="mr-2 size-4" />
-                    Duplicate and share
-                  </DropdownMenuSubTrigger>
+                  <EditorTooltip label="Duplicate and share" description="Open project duplication and sharing actions. These capabilities are planned." side="left">
+                    <DropdownMenuSubTrigger>
+                      <Copy className="mr-2 size-4" />
+                      Duplicate and share
+                    </DropdownMenuSubTrigger>
+                  </EditorTooltip>
                   <DropdownMenuSubContent>
                     <EditorTooltip label="Duplicate project" description="Create a separate project using this graph and its configuration. This action is planned." side="right">
                       <DropdownMenuItem disabled>Duplicate project</DropdownMenuItem>
@@ -220,26 +224,36 @@ function EditorTopMenuComponent() {
                 </EditorTooltip>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Editor tools</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={() => openPanel('node-library')}>
-                  <Blocks className="mr-2 size-4" />
-                  Component library
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => openPanel('graph-navigator')}>
-                  <Layers className="mr-2 size-4" />
-                  Graph navigator
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => openPanel('variables')}>
-                  <Database className="mr-2 size-4" />
-                  Global variables
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => openPanel('workflow-inspector')}>
-                  <ShieldCheck className="mr-2 size-4" />
-                  Workflow checks
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => openPanel('execution-history')}>
-                  <History className="mr-2 size-4" />
-                  Execution history
-                </DropdownMenuItem>
+                <EditorTooltip label="Component library" description="Browse available components and add nodes to the workflow." side="left">
+                  <DropdownMenuItem onSelect={() => openPanel('node-library')}>
+                    <Blocks className="mr-2 size-4" />
+                    Component library
+                  </DropdownMenuItem>
+                </EditorTooltip>
+                <EditorTooltip label="Graph navigator" description="Navigate nodes and inspect the structure of the workflow graph." side="left">
+                  <DropdownMenuItem onSelect={() => openPanel('graph-navigator')}>
+                    <Layers className="mr-2 size-4" />
+                    Graph navigator
+                  </DropdownMenuItem>
+                </EditorTooltip>
+                <EditorTooltip label="Global variables" description="Manage values shared across workflow nodes." side="left">
+                  <DropdownMenuItem onSelect={() => openPanel('variables')}>
+                    <Database className="mr-2 size-4" />
+                    Global variables
+                  </DropdownMenuItem>
+                </EditorTooltip>
+                <EditorTooltip label="Workflow checks" description="Inspect validation errors and warnings before deployment." side="left">
+                  <DropdownMenuItem onSelect={() => openPanel('workflow-inspector')}>
+                    <ShieldCheck className="mr-2 size-4" />
+                    Workflow checks
+                  </DropdownMenuItem>
+                </EditorTooltip>
+                <EditorTooltip label="Execution history" description="Review previous runs, statuses, and execution details." side="left">
+                  <DropdownMenuItem onSelect={() => openPanel('execution-history')}>
+                    <History className="mr-2 size-4" />
+                    Execution history
+                  </DropdownMenuItem>
+                </EditorTooltip>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Export and help</DropdownMenuLabel>
                 <EditorTooltip label="Export project" description="Download the workflow definition and configuration as JSON. Export is planned." side="left">
