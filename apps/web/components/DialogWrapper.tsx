@@ -35,7 +35,7 @@ interface DialogWrapperProps {
 
 export const DialogWrapper = ({
   children,
-  triggerButton = <Button variant="outline">Create new</Button>,
+  triggerButton = null,
   title,
   description,
   actionButton,
