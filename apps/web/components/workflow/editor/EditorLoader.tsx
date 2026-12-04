@@ -48,7 +48,7 @@ export function EditorLoader() {
                 </div>
 
                 <div className="mt-6 h-1 w-40 overflow-hidden rounded-full bg-muted">
-                    <div className="h-full w-2/5 rounded-full bg-primary motion-safe:animate-[loading-progress_1.6s_ease-in-out_infinite]" />
+                    <div className="h-full w-2/5 rounded-full bg-primary motion-safe:animate-indeterminate-progress" />
                 </div>
                 <p className="mt-3 text-xs text-muted-foreground">This may take a moment for larger workflows.</p>
             </div>
