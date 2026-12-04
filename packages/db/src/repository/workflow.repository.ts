@@ -11,6 +11,7 @@ import {
 import {and, desc, eq} from "drizzle-orm";
 import {globalVariables, workflowEdges, workflowNodes, workflows, workflowVersions, workflowTemplates, workspaces} from "../schemas";
 import {convertEdgeToDBSchema, convertNodeToDBSchema} from "@neuron/shared";
+import {getGlobalVariables} from "./global.variables.repository.js";
 
 export async function createWorkflow(data: NewWorkflow): Promise<Workflow> {
     return db.transaction(async (tx) => {
@@ -185,6 +186,55 @@ export async function updateWorkflowMetadata({
 
 
 import type { WorkflowTemplateSnapshot } from "../schemas/workflowTemplateSchema.js";
+
+
+export async function getWorkflowTemplateSnapshot(input: {
+    workflowId: string;
+    userId: string;
+}): Promise<WorkflowTemplateSnapshot> {
+    const [graph, variables] = await Promise.all([
+        getWorkflowGraph(input),
+        getGlobalVariables(input.workflowId),
+    ]);
+
+    const nodes = Object.fromEntries(graph.nodes.map((node) => [
+        node.id,
+        {
+            id: node.id,
+            type: node.type,
+            position: {
+                x: node.positionX ?? 0,
+                y: node.positionY ?? 0,
+            },
+            config: node.config,
+        },
+    ]));
+    const edges = Object.fromEntries(graph.edges.map((edge) => [
+        edge.id,
+        {
+            id: edge.id,
+            source: edge.source,
+            target: edge.target,
+            sourceHandle: edge.sourceHandle ?? undefined,
+            targetHandle: edge.targetHandle ?? undefined,
+            config: edge.config,
+        },
+    ]));
+    const globalVariablesByKey = Object.fromEntries((variables ?? []).map((variable) => [
+        variable.key,
+        {
+            id: variable.id,
+            key: variable.key,
+            value: variable.value ?? "",
+            type: variable.type,
+        },
+    ]));
+
+    return {
+        graph: { nodes, edges },
+        globalVariables: globalVariablesByKey,
+    };
+}
 
 export interface CreateWorkflowTemplateInput {
     userId: string;
