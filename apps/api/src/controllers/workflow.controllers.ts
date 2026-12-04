@@ -2,7 +2,7 @@ import type {Request, Response} from "express";
 import {logger} from "@neuron/shared";
 import {
     addNodeToWorkflow,
-    createWorkflow, deleteWorkflow, updateWorkflowMetadata,
+    createWorkflow, createWorkflowFromTemplate, deleteWorkflow, updateWorkflowMetadata,
     getWorkflowGraph,
     getWorkflowsByUser, saveWorkflowGraph
     // @ts-ignore
@@ -39,12 +39,22 @@ export const createWorkflowController = async (req: AuthRequest, res: Response) 
 
         // Only explicit workflow fields are accepted. Ownership is derived
         // exclusively from the authenticated session, never the request body.
-        const workflow = await createWorkflow({
-            name: body.name.trim(),
-            userId: user.id,
-            ...(typeof body.description === "string" ? { description: body.description } : {}),
-            ...(typeof body.workspaceId === "string" ? { workspaceId: body.workspaceId } : {}),
-        });
+        if (body.templateId !== undefined && typeof body.templateId !== "string") {
+            return res.status(400).json({ error: "Invalid workflow template" });
+        }
+        const workflow = typeof body.templateId === "string" && body.templateId.length > 0
+            ? await createWorkflowFromTemplate({
+                name: body.name.trim(),
+                userId: user.id,
+                templateId: body.templateId,
+                ...(typeof body.description === "string" ? { description: body.description } : {}),
+            })
+            : await createWorkflow({
+                name: body.name.trim(),
+                userId: user.id,
+                ...(typeof body.description === "string" ? { description: body.description } : {}),
+                ...(typeof body.workspaceId === "string" ? { workspaceId: body.workspaceId } : {}),
+            });
         return res.status(201).json(workflow);
     } catch (error) {
         if (error instanceof Error && error.message === "Workspace not found or unauthorized") {
