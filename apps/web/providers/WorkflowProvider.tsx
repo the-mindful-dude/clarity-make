@@ -33,7 +33,7 @@ type WorkflowContextType = {
     workflowErrors: string | null;
     refetch: () => Promise<void>;
     createWorkflow: () => Promise<boolean>;
-    deleteWorkflow: (id: string) => Promise<void>;
+    deleteWorkflow: (id: string) => Promise<boolean>;
     AddNewWorkflow: (newWorkflow: WorkflowType) => Promise<void>;
 };
 
@@ -183,8 +183,8 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
     }, [workflowsDispatcher]);
 
     /** Removes a workflow from both the database and local state */
-    const deleteWorkflow = useCallback(async (id: string) => {
-        if (!session?.access_token) return;
+    const deleteWorkflow = useCallback(async (id: string): Promise<boolean> => {
+        if (!session?.access_token) return false;
 
         try {
             const [, error] = await workflowClient.delete(id, session.access_token);
@@ -195,8 +195,10 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
                 id,
             });
             toast.success('Project deleted.');
+            return true;
         } catch (err) {
             toast.error(err instanceof Error ? err.message : 'Unable to delete project.');
+            return false;
         }
     }, [session, workflowsDispatcher]);
 
