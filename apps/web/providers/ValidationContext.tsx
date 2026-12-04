@@ -3,9 +3,9 @@
 import { createContext, useCallback, useMemo } from 'react';
 import { NodeMetaType, ValidationError } from '@neuron/shared';
 import { nodeRegistry } from '@/registry/nodeRegistry';
-import { useStore } from 'zustand';
+import { useStoreWithEqualityFn } from 'zustand/traditional';
 import { graphStore } from '@/stores/workflow/graphStore';
-import { debounce } from 'lodash';
+import type { WorkflowNode } from '@neuron/shared';
 
 export interface WorkflowNodeError extends NodeMetaType {
   errors: ValidationError[];
@@ -23,14 +23,37 @@ export const ValidationContext = createContext<
   ValidationContextType | undefined
 >(undefined);
 
+function haveSameValidationInputs(
+  previous: Record<string, WorkflowNode>,
+  next: Record<string, WorkflowNode>,
+): boolean {
+  const previousIds = Object.keys(previous);
+  const nextIds = Object.keys(next);
+  if (previousIds.length !== nextIds.length) return false;
+
+  return previousIds.every((id) => {
+    const before = previous[id];
+    const after = next[id];
+    return Boolean(after) &&
+      before.id === after.id &&
+      before.type === after.type &&
+      before.config === after.config;
+  });
+}
+
 export const ValidationProvider = ({
   children,
 }: {
   children: React.ReactNode;
 }) => {
-  const graphNodes = useStore(graphStore, (state) => state.graph.nodes);
+  // All current validators consume node id, type, and config only. Ignore
+  // position-only graph edits so dragging a node does not rerun O(N) validation.
+  const graphNodes = useStoreWithEqualityFn(
+    graphStore,
+    (state) => state.graph.nodes,
+    haveSameValidationInputs,
+  );
 
-  // Memoize the array conversion of nodes
   const nodes = useMemo(() => Object.values(graphNodes), [graphNodes]);
 
   // Calculate the error record: O(N) where N is number of nodes
