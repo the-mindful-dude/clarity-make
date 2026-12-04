@@ -35,6 +35,30 @@ import { WorkflowSettingsDialog } from '@/components/workflow/WorkflowSettingsDi
 
 const snapGrid: [number, number] = [80, 80];
 
+
+function EditorWorkflowSettingsDialog() {
+    const workflowMetadata = useStore(graphStore, (state) => state.workflow);
+    const graph = useStore(graphStore, (state) => state.graph);
+    const globalVariables = useStore(graphStore, (state) => state.globalVariables);
+    const setWorkflowMetadata = useStore(graphStore, (state) => state.setWorkflowMetadata);
+    const setWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.setWorkflowSettingsDialogOpen);
+
+    return (
+        <WorkflowSettingsDialog
+            workflow={workflowMetadata}
+            snapshot={{ graph, globalVariables }}
+            open
+            onOpenChange={setWorkflowSettingsDialogOpen}
+            onSaved={(updated) => setWorkflowMetadata({
+                ...workflowMetadata,
+                name: updated.name,
+                description: updated.description ?? '',
+                status: updated.status ?? workflowMetadata.status,
+            })}
+        />
+    );
+}
+
 export function Editor() {
     const graph = useStore(graphStore, (state) => state.graph);
     const selectedNodeId = useStore(uiStore, (state) => state.selectedNodeId);
@@ -42,11 +66,7 @@ export function Editor() {
     const isWorkflowLoading = useStore(sessionStore, (state) => state.isWorkflowLoading);
     const isDeployWorkflowDialogOpen = useStore(uiStore, (state) => state.isDeployWorkflowDialogOpen);
     const workflowName = useStore(graphStore, (state) => state.workflow.name);
-    const workflowMetadata = useStore(graphStore, (state) => state.workflow);
-    const globalVariables = graphStore.getState().globalVariables;
-    const setWorkflowMetadata = useStore(graphStore, (state) => state.setWorkflowMetadata);
     const isWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.isWorkflowSettingsDialogOpen);
-    const setWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.setWorkflowSettingsDialogOpen);
 
     const updateNodePosition = useStore(graphStore, (state) => state.updateNodePosition);
     const addGraphEdge = useStore(graphStore, (state) => state.addEdge);
@@ -237,20 +257,7 @@ export function Editor() {
                     </DroppableZone>
                 </DndProvider>
             )}
-            {isWorkflowSettingsDialogOpen ? (
-            <WorkflowSettingsDialog
-                workflow={workflowMetadata}
-                snapshot={{ graph, globalVariables }}
-                open={isWorkflowSettingsDialogOpen}
-                onOpenChange={setWorkflowSettingsDialogOpen}
-                onSaved={(updated) => setWorkflowMetadata({
-                    ...workflowMetadata,
-                    name: updated.name,
-                    description: updated.description ?? '',
-                    status: updated.status ?? workflowMetadata.status,
-                })}
-            />
-            ) : null}
+            {isWorkflowSettingsDialogOpen ? <EditorWorkflowSettingsDialog /> : null}
         </>
     );
 }
