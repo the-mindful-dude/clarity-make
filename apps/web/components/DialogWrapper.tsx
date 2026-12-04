@@ -101,7 +101,10 @@ export const DialogWrapper = ({
 
         {/* Footer */}
         {(footerContent || actionButton) ? (
-          <DialogFooter className="relative flex items-center justify-end gap-3 border-t border-border bg-muted/20 px-6 py-4">
+          <DialogFooter className={cn(
+            "relative flex items-center gap-3 border-t border-border bg-muted/20 px-6 py-4",
+            footerContent ? "justify-between" : "justify-end"
+          )}>
             {footerContent ?? (
               <>
                 {showCancelButton ? (
