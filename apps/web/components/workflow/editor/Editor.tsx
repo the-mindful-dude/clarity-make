@@ -235,6 +235,7 @@ export function Editor() {
                     </DroppableZone>
                 </DndProvider>
             )}
+            {isWorkflowSettingsDialogOpen ? (
             <WorkflowSettingsDialog
                 workflow={workflowMetadata}
                 snapshot={{ graph, globalVariables }}
@@ -247,6 +248,7 @@ export function Editor() {
                     status: updated.status ?? workflowMetadata.status,
                 })}
             />
+            ) : null}
         </>
     );
 }
