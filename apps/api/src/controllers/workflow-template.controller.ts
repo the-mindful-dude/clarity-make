@@ -90,9 +90,13 @@ export async function updateWorkflowTemplateController(req: AuthRequest, res: Re
         )) {
             return res.status(400).json({ error: "Invalid workspace selection" });
         }
+        const templateId = Array.isArray(req.params.templateId)
+            ? req.params.templateId[0]
+            : req.params.templateId;
+        if (!templateId) return res.status(400).json({ error: "Template ID is required" });
         const template = await updateWorkflowTemplate({
             userId,
-            templateId: req.params.templateId,
+            templateId,
             ...(body.name !== undefined ? { name: body.name } : {}),
             ...(body.description !== undefined ? { description: body.description } : {}),
             ...(body.isWorkspaceScoped !== undefined ? { isWorkspaceScoped: body.isWorkspaceScoped } : {}),
@@ -113,7 +117,11 @@ export async function deleteWorkflowTemplateController(req: AuthRequest, res: Re
     try {
         const userId = req.user?.id;
         if (!userId) return res.status(401).json({ error: "Unauthorized" });
-        const deleted = await deleteWorkflowTemplate(req.params.templateId, userId);
+        const templateId = Array.isArray(req.params.templateId)
+            ? req.params.templateId[0]
+            : req.params.templateId;
+        if (!templateId) return res.status(400).json({ error: "Template ID is required" });
+        const deleted = await deleteWorkflowTemplate(templateId, userId);
         if (!deleted) return res.status(404).json({ error: "Workflow template not found" });
         return res.status(204).send();
     } catch (error) {
