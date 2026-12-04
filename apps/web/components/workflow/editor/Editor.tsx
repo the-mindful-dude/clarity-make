@@ -209,7 +209,7 @@ export function Editor() {
     );
 
     const handleAddNode = useCallback(
-        () => setActivePanel('node-library', 'right'),
+        () => setActivePanel('node-library', 'left'),
         [setActivePanel]
     );
 
