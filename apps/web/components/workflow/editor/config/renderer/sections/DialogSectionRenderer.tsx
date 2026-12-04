@@ -63,34 +63,34 @@ export function DialogSectionRenderer({ section, values, onChange, defaultValues
                 <button
                     type="button"
                     className={cn(
-                        "relative flex items-center justify-between w-full rounded-2xl border border-white/[0.04] bg-white/[0.02] backdrop-blur-sm p-4",
-                        "transition-all duration-300 hover:border-white/[0.08] hover:bg-white/[0.03] active:scale-[0.98]",
+                        "relative flex items-center justify-between w-full rounded-2xl border border-border bg-card/70 backdrop-blur-sm p-4",
+                        "transition-all duration-300 hover:border-ring/40 hover:bg-accent/40 active:scale-[0.98]",
                         "group",
-                        open && "border-white/10 bg-white/[0.05]"
+                        open && "border-ring/40 bg-accent/40"
                     )}
                 >
                     <div className="flex items-center gap-3">
                         <div className={cn(
-                            "flex items-center justify-center w-7 h-7 rounded-lg bg-white/[0.04] border border-white/[0.06] transition-all duration-300",
-                            "text-neutral-500 group-hover:text-white",
-                            isDirty && "border-amber-500/30 text-amber-500"
+                            "flex items-center justify-center w-7 h-7 rounded-lg bg-muted border border-border transition-all duration-300",
+                            "text-muted-foreground group-hover:text-foreground",
+                            isDirty && "border-warning/40 text-warning"
                         )}>
                             <Settings size={13} strokeWidth={1.5} />
                         </div>
                         <div className="flex flex-col items-start text-left">
                             <div className="flex items-center gap-2">
-                                <h3 className="text-[11px] font-semibold tracking-wide text-neutral-300">
+                                <h3 className="text-[11px] font-semibold tracking-wide text-foreground">
                                     {section.title}
                                 </h3>
-                                {isDirty && <div className="w-1 h-1 rounded-full bg-amber-500 animate-pulse" />}
+                                {isDirty && <div className="w-1 h-1 rounded-full bg-warning animate-pulse" />}
                             </div>
                             {section.description && (
-                                <p className="text-[10px] text-neutral-600 mt-0.5 line-clamp-1">{section.description}</p>
+                                <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1">{section.description}</p>
                             )}
                         </div>
                     </div>
                     <div className="flex items-center gap-2">
-                        <span className="text-[10px] text-neutral-600 group-hover:text-neutral-400 font-medium">
+                        <span className="text-[10px] text-neutral-600 group-hover:text-muted-foreground font-medium">
                             {isDirty ? 'Unsaved' : 'Configure'}
                         </span>
                         <ChevronRight size={12} className="text-neutral-600 group-hover:text-neutral-400 transition-transform group-hover:translate-x-0.5" />
@@ -100,13 +100,13 @@ export function DialogSectionRenderer({ section, values, onChange, defaultValues
 
             <DialogContent
                 className={cn(
-                    "h-[83dvh] w-[88dvw] max-w-[850px] no-scrollbar rounded-2xl border-2 border-neutral-900 bg-neutral-950 backdrop-blur-2xl",
-                    "p-0 overflow-hidden shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col",
+                    "h-[83dvh] w-[88dvw] max-w-[850px] no-scrollbar rounded-2xl border border-border bg-popover backdrop-blur-2xl",
+                    "p-0 overflow-hidden shadow-2xl flex flex-col",
                     "focus:outline-none"
                 )}
             >
                 <div className="absolute inset-0 pointer-events-none">
-                    <div className="absolute inset-0 bg-gradient-to-br from-white/[0.03] via-transparent to-neutral-950/50" />
+                    <div className="absolute inset-0 bg-gradient-to-br from-white/[0.03] via-transparent to-background/50" />
                 </div>
 
                 <DialogHeader className="relative px-6 py-4 border-b border-white/[0.04] flex-row items-center justify-between space-y-0 h-[60px] shrink-0">
@@ -128,13 +128,13 @@ export function DialogSectionRenderer({ section, values, onChange, defaultValues
                         onMouseEnter={() => setIsSidebarExpanded(true)}
                         onMouseLeave={() => setIsSidebarExpanded(false)}
                         className={cn(
-                            "border-r border-white/[0.04] bg-white/[0.01] p-3 flex flex-col gap-1 transition-all duration-500 ease-in-out no-scrollbar shrink-0 z-20",
+                            "border-r border-white/[0.04] bg-muted/20 p-3 flex flex-col gap-1 transition-all duration-500 ease-in-out no-scrollbar shrink-0 z-20",
                             isSidebarExpanded ? "w-48" : "w-[60px]"
                         )}
                     >
                         <div className="flex items-center justify-center h-6 mb-2">
                             <p className={cn(
-                                "text-[9px] font-bold text-neutral-700 uppercase tracking-[0.15em] transition-opacity duration-300 whitespace-nowrap",
+                                "text-[9px] font-bold text-muted-foreground uppercase tracking-[0.15em] transition-opacity duration-300 whitespace-nowrap",
                                 isSidebarExpanded ? "opacity-100" : "opacity-0"
                             )}>
                                 Categories
@@ -148,7 +148,7 @@ export function DialogSectionRenderer({ section, values, onChange, defaultValues
                                 className={cn(
                                     "flex items-center rounded-lg text-[11px] font-medium transition-all group overflow-hidden h-9 shrink-0",
                                     activeTab === cat.id
-                                        ? "bg-white/[0.06] text-white border border-white/[0.07] shadow-inner"
+                                        ? "bg-accent text-white border border-white/[0.07] shadow-sm"
                                         : "text-neutral-500 hover:text-neutral-300 hover:bg-white/[0.02] border border-transparent",
                                     isSidebarExpanded ? "px-3 gap-2.5" : "px-0 justify-center"
                                 )}
@@ -181,7 +181,7 @@ export function DialogSectionRenderer({ section, values, onChange, defaultValues
                     </main>
                 </div>
 
-                <footer className="relative flex items-center justify-between px-6 py-4 border-t border-white/[0.04] bg-[#0D0D0D] h-[68px] shrink-0">
+                <footer className="relative flex items-center justify-between px-6 py-4 border-t border-white/[0.04] bg-muted/30 h-[68px] shrink-0">
                     <div className="flex items-center gap-4">
                         <button
                             onClick={handleReset}
