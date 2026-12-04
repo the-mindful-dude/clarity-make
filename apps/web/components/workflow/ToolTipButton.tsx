@@ -72,16 +72,18 @@ export function TooltipButton({
 
   return (
     <EditorTooltip label={label} description={description} side={side}>
-      <button
-        type="button"
-        onClick={onClick}
-        disabled={disabled}
-        aria-label={label}
-        aria-pressed={pressed}
-        className={controlClassName}
-      >
-        <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
-      </button>
+      <span className="inline-flex" tabIndex={disabled ? 0 : undefined} aria-label={disabled ? label : undefined}>
+        <button
+          type="button"
+          onClick={onClick}
+          disabled={disabled}
+          aria-label={label}
+          aria-pressed={pressed}
+          className={controlClassName}
+        >
+          <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
+        </button>
+      </span>
     </EditorTooltip>
   );
 }
