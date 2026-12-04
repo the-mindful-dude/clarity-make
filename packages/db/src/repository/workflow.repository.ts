@@ -156,3 +156,28 @@ export async function addNodeToWorkflow({workflowId, userId, node}: AddNodeInput
         return insertedNode;
     });
 }
+
+
+export interface UpdateWorkflowMetadataInput {
+    workflowId: string;
+    userId: string;
+    updates: {
+        name?: string;
+        description?: string | null;
+        status?: "draft" | "active" | "archived";
+        isActive?: boolean;
+    };
+}
+
+/** Update only explicitly supported workflow metadata owned by the caller. */
+export async function updateWorkflowMetadata({
+    workflowId,
+    userId,
+    updates,
+}: UpdateWorkflowMetadataInput): Promise<Workflow | null> {
+    const [updated] = await db.update(workflows)
+        .set({ ...updates, updatedAt: new Date() })
+        .where(and(eq(workflows.id, workflowId), eq(workflows.userId, userId)))
+        .returning();
+    return updated ?? null;
+}
