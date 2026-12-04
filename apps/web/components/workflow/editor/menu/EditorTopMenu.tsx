@@ -13,6 +13,7 @@ import {
   Keyboard,
   Command as CommandIcon,
   HelpCircle,
+  Activity,
   Settings2,
   Maximize2,
   History,
@@ -46,7 +47,6 @@ import { EditorTooltip } from '@/components/workflow/ToolTipButton';
 import { dispatchEditorAction, type EditorActionId } from '@/constants/editor-action-registry';
 import type { PanelId } from '@/constants/editor-panel';
 import {
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuSub,
@@ -422,7 +422,7 @@ function EditorTopMenuComponent() {
               <EditorMenuItem icon={FileUp} label="Import workflow" description="Replace the current graph and variables from a valid Clarity Make export." onSelect={() => dispatchAction('importWorkflow')} />
               <EditorMenuItem icon={Keyboard} label="Keyboard shortcuts" description="Open the editor shortcut reference." onSelect={() => dispatchAction('keyboardShortcuts')} />
               <EditorMenuItem icon={HelpCircle} label="Help and documentation" description="Open editor guidance, shortcuts, and workflow tips." onSelect={() => setHelpOpen(true)} />
-            </SurfaceMenu>SurfaceMenu>
+            </SurfaceMenu>
             <EditorTooltip label="Change appearance" description="Choose light, dark, or system appearance.">
               <span className="inline-flex"><ModeToggle /></span>
             </EditorTooltip>
