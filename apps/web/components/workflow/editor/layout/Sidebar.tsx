@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useStore } from 'zustand';
 import { uiStore } from '@/stores/workflow/uiStore';
@@ -15,7 +16,7 @@ interface SidebarProps {
 const LEFT_SIDEBAR_WIDTH = 280;
 const RIGHT_SIDEBAR_WIDTH = 360;
 
-export function EditorSidebar({ position, className }: SidebarProps) {
+function EditorSidebarComponent({ position, className }: SidebarProps) {
     const activeLeftPanel = useStore(uiStore, (state) => state.activeLeftPanel);
     const activeRightPanel = useStore(uiStore, (state) => state.activeRightPanel);
     const activePanelId = position === 'left' ? activeLeftPanel : activeRightPanel;
@@ -52,6 +53,8 @@ export function EditorSidebar({ position, className }: SidebarProps) {
         </AnimatePresence>
     );
 }
+
+const EditorSidebar = memo(EditorSidebarComponent);
 
 export function EditorLeftSidebar() {
     return <EditorSidebar position="left" />;
