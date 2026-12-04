@@ -48,6 +48,7 @@ function EditorWorkflowSettingsDialog() {
 
     return (
         <WorkflowSettingsDialog
+            key={workflowMetadata.id}
             workflow={{
                 ...workflowMetadata,
                 status: workflowMetadata.status === 'active' || workflowMetadata.status === 'archived'
