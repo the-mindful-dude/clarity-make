@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { MoreVertical, Trash2, FolderInput } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
@@ -35,7 +34,7 @@ export const WorkflowActionsDropdown = ({
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button
-                    aria-label={`Actions for ${workflow.name || "workflow"}`}
+                    aria-label={`Actions for ${workflow.name || "project"}`}
                     variant="ghost"
                     size="icon"
                     onClick={(e) => e.stopPropagation()}
@@ -45,7 +44,7 @@ export const WorkflowActionsDropdown = ({
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 border-border bg-popover text-popover-foreground">
-                {/* --- Move to Workspace Submenu --- */}
+                {/* --- Move to workspace Submenu --- */}
                 <DropdownMenuSub>
                     <DropdownMenuSubTrigger className="flex min-h-11 gap-2 text-xs focus:bg-accent focus:text-accent-foreground">
                         <FolderInput className="size-4 text-muted-foreground" />
@@ -56,7 +55,7 @@ export const WorkflowActionsDropdown = ({
                             className="min-h-11 text-xs focus:bg-accent focus:text-accent-foreground"
                             onClick={() => assignWorkflow(workflow.id, null, workflow)}
                         >
-                            General (No Workspace)
+                            Unassigned
                         </DropdownMenuItem>
                         <DropdownMenuSeparator className="bg-border" />
                         {Object.values(workspaces).map((ws) => (
@@ -71,7 +70,7 @@ export const WorkflowActionsDropdown = ({
                     </DropdownMenuSubContent>
                 </DropdownMenuSub>
 
-                <DropdownMenuSeparator className="bg-white/5" />
+                <DropdownMenuSeparator className="bg-border" />
 
                 {/* --- Delete Action --- */}
                 <DropdownMenuItem
@@ -84,7 +83,7 @@ export const WorkflowActionsDropdown = ({
                     className="flex min-h-11 gap-2 text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
                 >
                     <Trash2 className="h-3.5 w-3.5" />
-                    <span>Delete Workflow</span>
+                    <span>Delete project</span>
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
