@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { workflows, workflowTemplates } from '@neuron/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -52,14 +52,6 @@ export function WorkflowSettingsDialog({
   const [isSaving, setIsSaving] = useState(false);
   const [templateName, setTemplateName] = useState(workflow.name);
   const [isSavingTemplate, setIsSavingTemplate] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    setName(workflow.name);
-    setDescription(workflow.description ?? '');
-    setStatus(workflow.status === 'active' || workflow.status === 'archived' ? workflow.status : 'draft');
-    setTemplateName(workflow.name);
-  }, [open, workflow.id, workflow.name, workflow.description, workflow.status]);
 
 
   const handleSaveTemplate = async () => {
