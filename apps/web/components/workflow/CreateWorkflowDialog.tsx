@@ -9,9 +9,11 @@ import FormField from '@/components/FormField';
 import { useAuth } from '@/hooks/useAuth';
 import { workflowTemplates, type WorkflowTemplateV1 } from '@neuron/client';
 import { toast } from 'sonner';
+import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
 
 export const CreateWorkflowDialog = ({ workspaceId }: { workspaceId?: string }) => {
     const { createWorkflow, newWorkflow, setNewWorkflow } = useWorkflows();
+    const { setWorkflowInWorkspace } = useWorkspaces();
     const [open, setOpen] = useState(false);
     const [isCreating, setIsCreating] = useState(false);
     const [templates, setTemplates] = useState<WorkflowTemplateV1[]>([]);
@@ -91,7 +93,10 @@ export const CreateWorkflowDialog = ({ workspaceId }: { workspaceId?: string }) 
         }));
         try {
             const created = await createWorkflow(workspaceId ?? null);
-            if (created) setOpen(false);
+            if (created) {
+                if (workspaceId) setWorkflowInWorkspace(created.id, workspaceId, created);
+                setOpen(false);
+            }
         } finally {
             setIsCreating(false);
         }
