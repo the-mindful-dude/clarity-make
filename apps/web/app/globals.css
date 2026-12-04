@@ -434,8 +434,8 @@ button, [role='button'], [role='menuitem'] { -webkit-tap-highlight-color: transp
     box-shadow 160ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 :where(input, textarea, select, [role='combobox']):focus-visible {
-  outline: 2px solid color-mix(in oklch, var(--ring) 45%, transparent);
-  outline-offset: 1px;
+  outline: none;
+  border-color: var(--ring);
   box-shadow: none;
 }
 :where([data-slot='card'], .workflow-card, .glass-card, .glass-panel) {
