@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { MoreVertical, Trash2, Edit3, ExternalLink } from 'lucide-react';
+import { MoreVertical, Trash2, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
 import { useRouter } from 'next/navigation';
@@ -16,13 +16,11 @@ import {
 interface WorkspaceActionsDropdownProps {
     workspaceId: string;
     workspaceName: string;
-    onEdit?: () => void; // Trigger a modal or inline edit
 }
 
 export const WorkspaceActionsDropdown = ({
                                              workspaceId,
-                                             workspaceName,
-                                             onEdit
+                                             workspaceName
                                          }: WorkspaceActionsDropdownProps) => {
     const { deleteWorkspace } = useWorkspaces();
     const router = useRouter();
@@ -55,16 +53,6 @@ export const WorkspaceActionsDropdown = ({
                     <span>Open Workspace</span>
                 </DropdownMenuItem>
 
-                <DropdownMenuItem
-                    className="flex min-h-11 gap-2 text-xs focus:bg-accent focus:text-accent-foreground"
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        onEdit?.();
-                    }}
-                >
-                    <Edit3 className="size-4 text-muted-foreground" />
-                    <span>Edit Details</span>
-                </DropdownMenuItem>
 
                 <DropdownMenuSeparator className="bg-border" />
 
