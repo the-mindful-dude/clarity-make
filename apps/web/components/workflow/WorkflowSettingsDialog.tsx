@@ -191,6 +191,7 @@ export function WorkflowSettingsDialog({
 
   return (
     <DialogWrapper
+      triggerButton={null}
       open={open}
       onOpenChange={onOpenChange}
       icon={Settings2}
