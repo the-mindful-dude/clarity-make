@@ -43,6 +43,7 @@ interface INewWorkflow {
         description: string;
         category: string;
         template: string;
+        workspaceId: string | null;
     };
 }
 
@@ -64,6 +65,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
             description: '',
             category: '',
             template: 'blank',
+            workspaceId: null,
         },
     });
 
@@ -146,6 +148,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
                 ...(newWorkflow.general.template && newWorkflow.general.template !== 'blank'
                     ? { templateId: newWorkflow.general.template }
                     : {}),
+                ...(newWorkflow.general.workspaceId ? { workspaceId: newWorkflow.general.workspaceId } : {}),
             };
             const [res, error] = await workflowClient.create(payload, session.access_token);
 
@@ -169,6 +172,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
                     description: '',
                     category: '',
                     template: 'blank',
+                    workspaceId: null,
                 },
             });
             return true;
