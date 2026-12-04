@@ -19,39 +19,34 @@ export function ExecutionFeed({
   onClick: (executionId: string) => Promise<Record<string, ExecutionLog>>;
 }) {
   return (
-    <div
+    <section
+      aria-label="Recent workflow executions"
+      aria-busy={loading}
       className={cn(
-        'transition-200 h-full overflow-hidden rounded-2xl border border-white/10 bg-black! p-5 px-3.5! md:h-[560px]! md:min-w-1/2',
+        'h-full overflow-hidden rounded-2xl border border-border bg-card p-5 px-3.5 md:h-[560px] md:min-w-1/2',
         !logs && 'w-full'
       )}
     >
       <div className="mb-6 flex items-center justify-between">
-        <h3 className="text-[10px] font-bold tracking-[0.3em] text-neutral-500 uppercase">
-          Live Execution Stream
+        <h3 className="text-xs font-bold tracking-[0.2em] text-muted-foreground uppercase">
+          Recent execution activity
         </h3>
         {loading && (
-          <div className="flex items-center gap-2">
-            <div className="bg-primary h-1 w-1 animate-ping rounded-full" />
-            <span className="font-mono text-[9px] text-neutral-600">
-              syncing
-            </span>
+          <div className="flex items-center gap-2" role="status" aria-live="polite">
+            <span className="size-1.5 animate-ping rounded-full bg-primary" aria-hidden="true" />
+            <span className="text-xs text-muted-foreground">Refreshing</span>
           </div>
         )}
       </div>
 
-      <ScrollArea className={'center h-full w-full pr-3 pb-7!'}>
+      <ScrollArea className="h-full w-full pr-3 pb-7">
         <div className="space-y-3">
           {loading ? (
-            // Show 5 skeletons while initial loading
-            <>
-              <ExecutionSkeleton />
-              <ExecutionSkeleton />
-              <ExecutionSkeleton />
-              <ExecutionSkeleton />
-              <ExecutionSkeleton />
-              <ExecutionSkeleton />
-              <ExecutionSkeleton />
-            </>
+            <div aria-label="Loading recent executions">
+              {Array.from({ length: 5 }, (_, index) => (
+                <ExecutionSkeleton key={index} />
+              ))}
+            </div>
           ) : executions.length > 0 ? (
             executions.map((exec) => (
               <ExecutionCard
@@ -62,35 +57,35 @@ export function ExecutionFeed({
               />
             ))
           ) : (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/5 py-20">
-              <p className="text-[11px] tracking-widest text-neutral-600 uppercase">
-                No Active Telemetry
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border py-20 text-center">
+              <p className="text-xs font-medium tracking-wide text-muted-foreground">
+                No recent executions
+              </p>
+              <p className="mt-2 max-w-56 text-xs text-muted-foreground">
+                Workflow runs will appear here when executions are recorded.
               </p>
             </div>
           )}
         </div>
       </ScrollArea>
-    </div>
+    </section>
   );
 }
 
 export function ExecutionSkeleton() {
   return (
-    <div className="flex animate-pulse items-center justify-between rounded-xl border border-white/[0.03] bg-white/[0.01] p-4">
+    <div
+      aria-hidden="true"
+      className="mb-3 flex animate-pulse items-center justify-between rounded-xl border border-border/50 bg-muted/30 p-4"
+    >
       <div className="flex flex-1 items-center gap-4">
-        {/* Status Icon Placeholder */}
-        <div className="h-8 w-8 rounded-lg bg-white/5" />
-
+        <div className="size-8 rounded-lg bg-muted" />
         <div className="flex-1 space-y-2">
-          {/* Execution Name Placeholder */}
-          <div className="h-3 w-32 rounded-full bg-white/10" />
-          {/* Timestamp Placeholder */}
-          <div className="h-2 w-20 rounded-full bg-white/5" />
+          <div className="h-3 w-32 rounded-full bg-muted-foreground/20" />
+          <div className="h-2 w-20 rounded-full bg-muted-foreground/10" />
         </div>
       </div>
-
-      {/* Duration / Action Placeholder */}
-      <div className="h-4 w-12 rounded-md bg-white/5" />
+      <div className="h-4 w-12 rounded-md bg-muted" />
     </div>
   );
 }
