@@ -31,6 +31,7 @@ import { graphStore } from '@/stores/workflow/graphStore';
 import { workflows as workflowClient } from '@neuron/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useWorkflows } from '@/hooks/workflow/useWorkflows';
+import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
 import { WorkflowActionType } from '@/constants';
 import { SurfaceMenu } from '@/components/SurfaceMenu';
 import { EditorMenuItem } from './EditorMenuItem';
@@ -80,6 +81,7 @@ function EditorTopMenuComponent() {
   const canRedo = useStore(graphStore, (state) => state.canRedo);
   const { session } = useAuth();
   const { workflowsDispatcher } = useWorkflows();
+  const { setWorkflowInWorkspace } = useWorkspaces();
 
   const handleRunWorkflow = useCallback(async () => {
     toast.message('Starting workflow execution…');
@@ -187,12 +189,16 @@ function EditorTopMenuComponent() {
       toast.error('The duplication service returned an invalid project.');
       return;
     }
+    const duplicate = duplicated as import('@neuron/shared/client').WorkflowV1;
     workflowsDispatcher({
       type: WorkflowActionType.ADD_WORKFLOW,
-      payload: duplicated as import('@neuron/shared/client').WorkflowV1,
+      payload: duplicate,
     });
+    if (duplicate.workspaceId) {
+      setWorkflowInWorkspace(duplicate.id, duplicate.workspaceId, duplicate);
+    }
     toast.success('Project duplicated. The copy is available in your project list.');
-  }, [session?.access_token, workflowId, workflowsDispatcher]);
+  }, [session?.access_token, workflowId, workflowsDispatcher, setWorkflowInWorkspace]);
 
   const handleCopyPrivateLink = useCallback(async () => {
     try {
