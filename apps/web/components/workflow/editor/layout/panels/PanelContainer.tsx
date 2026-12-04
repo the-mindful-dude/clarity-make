@@ -37,14 +37,16 @@ function PanelContainerComponent({ panelId }: PanelContainerProps) {
             {/* Header: shrink-0 ensures this doesn't compress when content grows */}
             <div className="flex items-center justify-between px-4 py-3 shrink-0">
                 <div className="flex items-center gap-2">
-                    {PanelIcon && <PanelIcon size={14} className="text-neutral-500" />}
-                    <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400">
+                    {PanelIcon && <PanelIcon size={14} className="text-muted-foreground" />}
+                    <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
                         {panel.label}
                     </span>
                 </div>
                 <button
+                    type="button"
+                    aria-label={`Close ${panel.label} panel`}
                     onClick={handleClose}
-                    className="rounded-lg p-1 text-neutral-500 transition-colors hover:bg-white/10 hover:text-white"
+                    className="rounded-lg p-1 text-neutral-500 transition-colors hover:bg-accent hover:text-accent-foreground"
                 >
                     <X size={14} />
                 </button>
