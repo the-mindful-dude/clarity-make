@@ -24,7 +24,6 @@ function EditorRightMenuComponent() {
   const errorCount = Object.keys(errors).length;
 
   return (
-    <>
     <nav aria-label="Editor inspectors" className="flex h-full w-11 flex-col items-center gap-2 overflow-y-auto rounded-xl border border-border bg-card/90 px-1.5 py-3 shadow-lg backdrop-blur-xl">
       {inspectorActions.map((action) => {
         const isIntegrity = action.id === 'workflow-integrity';
@@ -51,13 +50,6 @@ function EditorRightMenuComponent() {
         );
       })}
     </nav>
-    <EditorHelpSheet
-      open={helpOpen}
-      onOpenChange={setHelpOpen}
-      onOpenPanel={openPanel}
-      onOpenSettings={() => setWorkflowSettingsDialogOpen(true)}
-    />
-    </>
   );
 }
 
