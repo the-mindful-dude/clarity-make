@@ -108,7 +108,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
 
             const data = Array.isArray(response)
                 ? response
-                : (response as { data?: WorkflowType[] } | null)?.data;
+                : (response as unknown as { data?: WorkflowType[] } | null)?.data;
 
             if (!Array.isArray(data)) {
                 throw new Error('The workflow service returned an invalid response.');
@@ -135,7 +135,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
                 name,
                 description: newWorkflow.general.description.trim(),
                 userId: user.id,
-                status: 'active',
+                status: 'draft',
                 isActive: false,
                 runs: 0,
             };
