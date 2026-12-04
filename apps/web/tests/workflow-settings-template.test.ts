@@ -56,6 +56,21 @@ describe('workflow settings and templates', () => {
     expect(rightMenu).toContain('dispatchEditorAction');
   });
 
+  it('uses compact grouped icon menus instead of one oversized editor dropdown', () => {
+    const topMenu = read('apps/web/components/workflow/editor/menu/EditorTopMenu.tsx');
+    const leftMenu = read('apps/web/components/workflow/editor/menu/EditorLeftMenu.tsx');
+    const rightMenu = read('apps/web/components/workflow/editor/menu/EditorRightMenu.tsx');
+    expect((topMenu.match(/<SurfaceMenu/g) ?? []).length).toBe(3);
+    expect(topMenu).toContain('Project menu');
+    expect(topMenu).toContain('Canvas menu');
+    expect(topMenu).toContain('Workflow tools menu');
+    expect(leftMenu).toContain('Build');
+    expect(leftMenu).toContain('Project');
+    expect(leftMenu).toContain('Help');
+    expect(rightMenu).toContain('Editor inspectors');
+    expect(rightMenu).not.toContain('EditorHelpSheet');
+  });
+
   it('keeps node configuration edits debounced and avoids repeated graph traversal', () => {
     const panel = read('apps/web/components/workflow/editor/Panel/NodeConfigPanel.tsx');
     const templateField = read('apps/web/components/workflow/editor/config/renderer/fields/TemplateField.tsx');
