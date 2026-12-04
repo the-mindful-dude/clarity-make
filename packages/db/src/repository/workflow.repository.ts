@@ -346,6 +346,7 @@ export async function createWorkflowFromTemplate(input: {
     templateId: string;
     name: string;
     description?: string;
+    workspaceId?: string | null;
 }) {
     return db.transaction(async (tx) => {
         const template = await tx.query.workflowTemplates.findFirst({
@@ -355,9 +356,20 @@ export async function createWorkflowFromTemplate(input: {
             ),
         });
         if (!template) throw new Error("Workflow template not found");
+        if (template.isWorkspaceScoped &&
+            (!input.workspaceId || !(template.workspaceIds ?? []).includes(input.workspaceId))) {
+            throw new Error("Workflow template is not available in the selected workspace");
+        }
+        if (input.workspaceId) {
+            const workspace = await tx.query.workspaces.findFirst({
+                where: and(eq(workspaces.id, input.workspaceId), eq(workspaces.userId, input.userId)),
+            });
+            if (!workspace) throw new Error("Workspace not found or unauthorized");
+        }
 
         const [workflow] = await tx.insert(workflows).values({
             userId: input.userId,
+            ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}),
             name: input.name.trim(),
             description: input.description?.trim() || template.description || null,
             status: "draft",
