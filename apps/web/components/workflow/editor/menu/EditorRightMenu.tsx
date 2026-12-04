@@ -16,6 +16,7 @@ import { useValidation } from '@/hooks/useValidation';
 
 export function EditorRightMenu() {
   const openPanel = useStore(uiStore, (state) => state.openPanel);
+  const setWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.setWorkflowSettingsDialogOpen);
   const { isValid, errors } = useValidation();
   const errorCount = Object.keys(errors).length;
 
@@ -26,7 +27,7 @@ export function EditorRightMenu() {
         label="Workflow settings"
         description="Edit this workflow's name, description, and lifecycle settings."
         side="left"
-        onClick={() => window.dispatchEvent(new CustomEvent('clarity:workflow-settings:open'))}
+        onClick={() => setWorkflowSettingsDialogOpen(true)}
       />
       <div className="my-1 h-px w-6 bg-border" />
       <TooltipButton
