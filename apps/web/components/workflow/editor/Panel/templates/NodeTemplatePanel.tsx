@@ -62,14 +62,14 @@ export default function NodeTemplatePanel() {
     return (
         <div className="flex h-full flex-col p-0.5 bg-transparent overflow-hidden">
             {/* Compact Header */}
-            <div className="p-3 space-y-3 border-b border-white/[0.05]">
+            <div className="p-3 space-y-3 border-b border-border">
                 <div className="relative group">
-                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-600 transition-colors group-focus-within:text-neutral-400" />
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground transition-colors group-focus-within:text-foreground" />
                     <Input
                         placeholder="Search nodes..."
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        className="h-8 pl-8 bg-white/[0.03] border-white/5 rounded-md focus:border-white/10 transition-all text-[11px]"
+                        className="h-8 pl-8 bg-background border-input rounded-md focus:border-ring transition-all text-[11px]"
                     />
                 </div>
 
@@ -80,7 +80,7 @@ export default function NodeTemplatePanel() {
                                 <TabsTrigger
                                     key={cat}
                                     value={cat}
-                                    className="px-2.5 py-1 rounded-md border border-white/5 data-[state=active]:bg-white/10 data-[state=active]:text-white text-[9px] font-bold uppercase tracking-wider transition-all whitespace-nowrap"
+                                    className="px-2.5 py-1 rounded-md border border-border data-[state=active]:bg-accent data-[state=active]:text-accent-foreground text-[9px] font-bold uppercase tracking-wider transition-all whitespace-nowrap"
                                 >
                                     {cat}
                                 </TabsTrigger>
@@ -118,7 +118,7 @@ export default function NodeTemplatePanel() {
                         ))}
                     </div>
                 ) : (
-                    <div className="flex flex-col items-center justify-center py-20 opacity-20 text-center">
+                    <div className="flex flex-col items-center justify-center py-20 text-center text-muted-foreground">
                         <SearchX className="h-8 w-8 mb-2 stroke-[1]" />
                         <p className="text-[10px] font-medium uppercase tracking-widest">Empty Workspace</p>
                     </div>
