@@ -142,7 +142,7 @@ export function editorUIReducer(
 
 export const PANEL_POSITION_MAP: Record<PanelId, PanelPosition> = {
     'node-config': 'right',
-    'node-library': 'right',
+    'node-library': 'left',
     'execution-trace': 'right',
     'variables': 'right',
     'workflow-inspector': 'right',
