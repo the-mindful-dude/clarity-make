@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, jsonb, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, jsonb, timestamp, index } from "drizzle-orm/pg-core";
 import { users } from "./authSchema.js";
 
 export interface WorkflowTemplateSnapshot {
@@ -17,4 +17,6 @@ export const workflowTemplates = pgTable("workflow_templates", {
     snapshot: jsonb("snapshot").$type<WorkflowTemplateSnapshot>().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => ({
+    userIdIdx: index("workflow_templates_user_id_idx").on(table.userId),
+}));
