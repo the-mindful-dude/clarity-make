@@ -17,9 +17,9 @@ const LEFT_SIDEBAR_WIDTH = 280;
 const RIGHT_SIDEBAR_WIDTH = 360;
 
 function EditorSidebarComponent({ position, className }: SidebarProps) {
-    const activeLeftPanel = useStore(uiStore, (state) => state.activeLeftPanel);
-    const activeRightPanel = useStore(uiStore, (state) => state.activeRightPanel);
-    const activePanelId = position === 'left' ? activeLeftPanel : activeRightPanel;
+    const activePanelId = useStore(uiStore, (state) =>
+        position === 'left' ? state.activeLeftPanel : state.activeRightPanel
+    );
 
     const isOpen = !!activePanelId;
     const width = position === 'left' ? LEFT_SIDEBAR_WIDTH : RIGHT_SIDEBAR_WIDTH;
