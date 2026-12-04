@@ -3,11 +3,9 @@
 import React from 'react';
 import Link from 'next/link';
 import { ChevronRight, FolderOpen } from 'lucide-react';
-import { useDroppable } from '@dnd-kit/core';
 import { WorkspaceGroup } from './WorkspaceGroup';
 import { WorkflowActionsDropdown } from '@/components/workflow/WorkflowActionsDropdown';
 import { DraggableWorkflowWrapper } from '../DraggableWorkflowWrapper';
-import { cn } from '@/lib/utils';
 import type { WorkflowV1 as Workflow } from '@neuron/shared/client';
 
 interface WorkspaceCardProps {
@@ -27,10 +25,8 @@ export const WorkspaceCard = ({
 }: WorkspaceCardProps) => {
     const workflowList = Object.values(workspace.workflows);
     const workflowCount = workflowList.length;
-    const { isOver } = useDroppable({ id: workspace.id });
-
     return (
-        <div className={cn('relative rounded-xl transition-colors', isOver && 'rounded-2xl bg-accent/40')}>
+        <div className="relative rounded-xl">
             <WorkspaceGroup id={workspace.id} title={workspace.name} count={workflowCount}>
                 <div className="flex h-full min-h-0 flex-col">
                     <div className="grid flex-1 grid-cols-2 grid-rows-2 gap-2 p-3">
