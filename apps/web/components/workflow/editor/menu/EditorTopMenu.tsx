@@ -508,14 +508,18 @@ function EditorTopMenuComponent() {
           <CommandSeparator />
           <CommandGroup heading="Canvas and files">
             <EditorTooltip label="Undo" description="Undo the most recent graph or variable change." side="right">
-              <CommandItem disabled={!canUndo} onSelect={() => { setCommandPaletteOpen(false); dispatchAction('undo'); }}>
-                <Undo2 /> Undo
-              </CommandItem>
+              <span className="inline-flex w-full" tabIndex={!canUndo ? 0 : undefined}>
+                <CommandItem disabled={!canUndo} onSelect={() => { setCommandPaletteOpen(false); dispatchAction('undo'); }}>
+                  <Undo2 /> Undo
+                </CommandItem>
+              </span>
             </EditorTooltip>
             <EditorTooltip label="Redo" description="Reapply the last undone change." side="right">
-              <CommandItem disabled={!canRedo} onSelect={() => { setCommandPaletteOpen(false); dispatchAction('redo'); }}>
-                <Redo2 /> Redo
-              </CommandItem>
+              <span className="inline-flex w-full" tabIndex={!canRedo ? 0 : undefined}>
+                <CommandItem disabled={!canRedo} onSelect={() => { setCommandPaletteOpen(false); dispatchAction('redo'); }}>
+                  <Redo2 /> Redo
+                </CommandItem>
+              </span>
             </EditorTooltip>
             <EditorTooltip label="Export workflow" description="Download the current graph and variables as a versioned JSON file." side="right">
               <CommandItem onSelect={() => { setCommandPaletteOpen(false); dispatchAction('exportWorkflow'); }}>
