@@ -133,33 +133,77 @@ export interface ReactFlowEdgeView extends WorkflowEdge {
  * The stroke values are the pre-existing editor values and are intentionally
  * unchanged in this migration phase.
  */
+const nodeViewCache = new WeakMap<WorkflowNode, Map<boolean, ReactFlowNodeView>>();
+const edgeViewCache = new WeakMap<WorkflowEdge, Map<boolean, ReactFlowEdgeView>>();
+
+function getReactFlowNodeView(
+  node: WorkflowNode,
+  selected: boolean,
+): ReactFlowNodeView {
+  let variants = nodeViewCache.get(node);
+  if (!variants) {
+    variants = new Map<boolean, ReactFlowNodeView>();
+    nodeViewCache.set(node, variants);
+  }
+  const cached = variants.get(selected);
+  if (cached) return cached;
+
+  const view: ReactFlowNodeView = {
+    id: node.id,
+    position: { x: node.position.x, y: node.position.y },
+    type: node.type,
+    data: toNodeViewData(node),
+    selected,
+  };
+  variants.set(selected, view);
+  return view;
+}
+
+function getReactFlowEdgeView(
+  edge: WorkflowEdge,
+  active: boolean,
+): ReactFlowEdgeView {
+  let variants = edgeViewCache.get(edge);
+  if (!variants) {
+    variants = new Map<boolean, ReactFlowEdgeView>();
+    edgeViewCache.set(edge, variants);
+  }
+  const cached = variants.get(active);
+  if (cached) return cached;
+
+  const view: ReactFlowEdgeView = {
+    ...edge,
+    type: 'default',
+    animated: active,
+    style: {
+      stroke: active ? '#ffffff' : '#c8c8c8',
+      strokeWidth: active ? 5 : 4,
+      transition: 'stroke 0.4s ease, stroke-width 0.4s ease',
+      opacity: 1,
+    },
+  };
+  variants.set(active, view);
+  return view;
+}
+
+/**
+ * Derives the canvas view while retaining per-node and per-edge object identity.
+ * Graph transitions are immutable, so unchanged domain objects can safely reuse
+ * their React Flow projections. Selection or runtime changes then replace only
+ * the affected node/edge projections instead of invalidating the whole canvas.
+ */
 export function deriveReactFlowView(
   graph: WorkflowDefinition,
   selectedNodeId: string | null,
   activeEdges: Record<string, boolean>
 ): { nodes: ReactFlowNodeView[]; edges: ReactFlowEdgeView[] } {
-  const nodes = Object.values(graph.nodes).map((node) => ({
-    id: node.id,
-    position: { x: node.position.x, y: node.position.y },
-    type: node.type,
-    data: toNodeViewData(node),
-    selected: selectedNodeId === node.id,
-  }));
+  const nodes = Object.values(graph.nodes).map((node) =>
+    getReactFlowNodeView(node, selectedNodeId === node.id)
+  );
 
-  const edges = Object.values(graph.edges).map((edge) => {
-    const isActive = !!activeEdges[edge.id];
-    return {
-      ...edge,
-      type: 'default' as const,
-      animated: isActive,
-      style: {
-        stroke: isActive ? '#ffffff' : '#c8c8c8',
-        strokeWidth: isActive ? 5 : 4,
-        transition: 'stroke 0.4s ease, stroke-width 0.4s ease',
-        opacity: 1,
-      },
-    };
-  });
+  const edges = Object.values(graph.edges).map((edge) =>
+    getReactFlowEdgeView(edge, !!activeEdges[edge.id])
+  );
 
   return { nodes, edges };
 }
