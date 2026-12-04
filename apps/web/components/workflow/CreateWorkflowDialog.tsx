@@ -132,9 +132,11 @@ export const CreateWorkflowDialog = ({ workspaceId }: { workspaceId?: string }) 
                             ? 'Loading available templates…'
                             : selectedTemplate?.description
                                 ? selectedTemplate.description
-                                : templates.length
+                                : availableTemplates.length
                                     ? 'The selected template will be used as the starting point for this project.'
-                                    : 'No saved workflow templates yet. Save a workflow as a template from its project settings.'}
+                                    : workspaceId
+                                        ? 'No templates are available in this workspace yet.'
+                                        : 'No account-wide templates are available. Workspace-scoped templates appear when creating a project inside their selected workspace.'}
                     </p>
                 </div>
 
