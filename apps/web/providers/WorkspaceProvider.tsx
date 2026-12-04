@@ -214,14 +214,13 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
 
         if (currentWorkspaceId === workspaceId) return;
 
-        const previousState = { ...workspaces };
         setWorkflowInWorkspace(workflowId, workspaceId, workflow);
 
         try {
             const [, error] = await workspaceClient.assignWorkflow({ workflowId, workspaceId }, token);
             if (error) throw error;
         } catch (error) {
-            setWorkspaces(previousState);
+            setWorkflowInWorkspace(workflowId, currentWorkspaceId, workflow);
             toast.error(error instanceof Error ? error.message : 'Unable to move project.');
         }
     }, [token, workspaces, setWorkflowInWorkspace]);
