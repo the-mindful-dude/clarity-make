@@ -11,7 +11,6 @@ import {
   Keyboard,
   MoreHorizontal,
   Layers,
-  MoreHorizontal,
   Rocket,
   Settings2,
   ShieldCheck,
@@ -48,6 +47,7 @@ export const editorActionRegistry = {
     icon: MoreHorizontal,
     surface: 'menu',
     enabled: true,
+    menuId: 'workflow-actions',
   },
   addComponent: {
     id: 'add-component',
@@ -135,15 +135,6 @@ export const editorActionRegistry = {
     surface: 'sheet',
     enabled: false,
     sheetId: 'workflow-help',
-  },
-  workflowActionsMenu: {
-    id: 'workflow-actions-menu',
-    label: 'Project actions',
-    description: 'Open grouped project, canvas, editor, export, and help actions.',
-    icon: MoreHorizontal,
-    surface: 'menu',
-    enabled: true,
-    menuId: 'workflow-actions',
   },
   commandPalette: {
     id: 'command-palette',
