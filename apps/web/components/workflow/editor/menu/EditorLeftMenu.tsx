@@ -1,12 +1,13 @@
 'use client';
 
+import { memo } from 'react';
 import { useStore } from 'zustand';
 import { PanelLeftClose } from 'lucide-react';
 import { uiStore } from '@/stores/workflow/uiStore';
 import { TooltipButton } from '@/components/workflow/ToolTipButton';
 import { dispatchEditorAction, editorActionRegistry } from '@/constants/editor-action-registry';
 
-export function EditorLeftMenu() {
+function EditorLeftMenuComponent() {
   const selectNode = useStore(uiStore, (state) => state.selectNode);
   const setSelectedHandle = useStore(uiStore, (state) => state.setSelectedHandle);
   const openPanel = useStore(uiStore, (state) => state.openPanel);
@@ -44,3 +45,5 @@ export function EditorLeftMenu() {
     </nav>
   );
 }
+
+export const EditorLeftMenu = memo(EditorLeftMenuComponent);
