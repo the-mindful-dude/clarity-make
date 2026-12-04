@@ -25,8 +25,7 @@ export const WorkflowCard = memo(({
     return (
         <div
             className={cn(
-                'group relative flex w-full flex-col gap-3 overflow-hidden rounded-xl border border-border',
-                'bg-card/70 p-3 transition-colors duration-300 hover:bg-accent/70'
+                'workflow-card group relative flex w-full flex-col gap-3 overflow-hidden rounded-xl border border-border p-3 transition-[transform,border-color] duration-200 hover:-translate-y-0.5'
             )}
         >
             <div className="absolute bottom-3 right-3 z-10 flex items-center gap-1 rounded-md opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
