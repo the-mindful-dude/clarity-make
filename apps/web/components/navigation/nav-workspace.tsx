@@ -2,12 +2,11 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Folder, MoreHorizontal, Layers } from 'lucide-react';
+import { MoreHorizontal, Layers } from 'lucide-react';
 import {
     SidebarGroup,
     SidebarGroupLabel,
     SidebarMenu,
-    SidebarMenuAction,
     SidebarMenuItem,
     SidebarMenuButton,
 } from '@/components/ui/sidebar';
@@ -43,7 +42,7 @@ export function NavWorkspaces() {
     return (
         <SidebarGroup className="group-data-[collapsible=icon]:hidden">
             <SidebarGroupLabel className="text-muted-foreground font-bold tracking-widest uppercase text-xs">
-                Recent Workspaces
+                Workspaces
             </SidebarGroupLabel>
             <SidebarMenu>
                 {workspaceList.map((workspace) => (
@@ -52,12 +51,12 @@ export function NavWorkspaces() {
                             <Link href={`/dashboard/workflows/${workspace.id}`} className="flex min-h-11 items-center justify-between" aria-label={`Open workspace ${workspace.name}`}>
                                 <div className="flex items-center gap-2">
                                     <Layers className="h-4 w-4 text-muted-foreground group-hover/item:text-foreground transition-colors" />
-                                    <span className="truncate max-w-[80%]! font-medium text-foreground group-hover/item:text-foreground">
+                                    <span className="truncate max-w-[80%] font-medium text-foreground group-hover/item:text-foreground">
                     {workspace.name}
                   </span>
                                 </div>
                                 {/* Counter for workflows */}
-                                <span className="mr-8 text-xs font-bold text-muted-foreground group-hover/item:text-foreground transition-colors">
+                                <span className="mr-8 text-xs font-medium tabular-nums text-muted-foreground transition-colors group-hover/item:text-foreground">
                   {Object.keys(workspace.workflows || {}).length}
                 </span>
                             </Link>
@@ -75,7 +74,7 @@ export function NavWorkspaces() {
 
                 {workspaceList.length === 0 && (
                     <div className="px-4 py-2 text-xs text-muted-foreground italic">
-                        No active workspaces
+                        No workspaces yet
                     </div>
                 )}
 
