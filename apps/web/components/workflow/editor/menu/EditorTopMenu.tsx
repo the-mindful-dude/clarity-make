@@ -34,6 +34,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useWorkflows } from '@/hooks/workflow/useWorkflows';
 import { WorkflowActionType } from '@/constants';
 import { SurfaceSheet } from '@/components/SurfaceSheet';
+import { SurfaceMenu } from '@/components/SurfaceMenu';
 import { EditorMenuItem } from './EditorMenuItem';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { sessionStore } from '@/stores/workflow/sessionStore';
@@ -47,15 +48,12 @@ import { EditorTooltip } from '@/components/workflow/ToolTipButton';
 import { dispatchEditorAction, type EditorActionId } from '@/constants/editor-action-registry';
 import type { PanelId } from '@/constants/editor-panel';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
   CommandDialog,
@@ -314,28 +312,31 @@ function EditorTopMenuComponent() {
                 <CommandIcon size={16} />
               </Button>
             </EditorTooltip>
-            <DropdownMenu open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
-              <EditorTooltip label="More project actions" description="Open grouped project, canvas, editor, export, and help actions.">
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="More project actions"
-                    className="size-8"
-                    onClick={() => {
-                      if (!moreMenuOpen) {
-                        dispatchEditorAction('moreActions', {
-                          openPanel,
-                          openMenu: openRegisteredMenu,
-                        });
-                      }
-                    }}
-                  >
-                    <MoreHorizontal size={16} />
-                  </Button>
-                </DropdownMenuTrigger>
-              </EditorTooltip>
-              <DropdownMenuContent align="end" className="w-64">
+            <SurfaceMenu
+              open={moreMenuOpen}
+              onOpenChange={setMoreMenuOpen}
+              label="More project actions"
+              description="Open grouped project, canvas, editor, export, and help actions."
+              contentClassName="w-64"
+              trigger={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="More project actions"
+                  className="size-8"
+                  onClick={() => {
+                    if (!moreMenuOpen) {
+                      dispatchEditorAction('moreActions', {
+                        openPanel,
+                        openMenu: openRegisteredMenu,
+                      });
+                    }
+                  }}
+                >
+                  <MoreHorizontal size={16} />
+                </Button>
+              }
+            >
                 <DropdownMenuLabel>Project</DropdownMenuLabel>
                 <EditorTooltip label="Project settings" description="Edit project details, lifecycle status, and save this project as a reusable template." side="left">
                   <DropdownMenuItem onSelect={openSettings}>
@@ -417,8 +418,7 @@ function EditorTopMenuComponent() {
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Import</DropdownMenuLabel>
                 <EditorMenuItem icon={FileUp} label="Import workflow" description="Replace the current editor graph and variables with a valid Clarity Make JSON export. Save afterward to persist." onSelect={() => dispatchAction('importWorkflow')} />
-              </DropdownMenuContent>
-            </DropdownMenu>
+            </SurfaceMenu>
             <EditorTooltip label="Change appearance" description="Choose light, dark, or system appearance.">
               <span className="inline-flex"><ModeToggle /></span>
             </EditorTooltip>
