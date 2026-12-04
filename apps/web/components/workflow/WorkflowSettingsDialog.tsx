@@ -96,10 +96,20 @@ export function WorkflowSettingsDialog({
       if (workspaceError) {
         toast.error('Unable to load workspaces for template scope.');
       } else {
-        const rawWorkspaces = workspaceResponse && typeof workspaceResponse === 'object' && 'data' in workspaceResponse
-          ? (workspaceResponse as { data?: WorkspaceOption[] }).data
-          : [];
-        setWorkspaceOptions(Array.isArray(rawWorkspaces) ? rawWorkspaces : []);
+        const workspacePayload = workspaceResponse && typeof workspaceResponse === 'object'
+          ? workspaceResponse as {
+              data?: WorkspaceOption[] | { workspaces?: WorkspaceOption[] };
+              workspaces?: WorkspaceOption[];
+            }
+          : null;
+        const rawWorkspaces = Array.isArray(workspacePayload?.workspaces)
+          ? workspacePayload.workspaces
+          : Array.isArray(workspacePayload?.data)
+            ? workspacePayload.data
+            : workspacePayload?.data && !Array.isArray(workspacePayload.data)
+              ? workspacePayload.data.workspaces ?? []
+              : [];
+        setWorkspaceOptions(rawWorkspaces);
       }
     }).catch(() => {
       if (!cancelled) toast.error('Unable to load project settings.');
