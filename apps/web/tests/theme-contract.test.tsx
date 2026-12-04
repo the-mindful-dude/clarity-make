@@ -302,11 +302,14 @@ describe("semantic theme contract", () => {
         expect(topMenu).toContain("Ctrl/⌘ + K");
         expect(topMenu).toContain("Fit graph to view");
         expect(topMenu).toContain("Project settings");
-        expect(topMenu).toContain('aria-label="Project settings"');
-        expect(topMenu).toContain("dispatchEditorAction('moreActions'");
+        expect(topMenu).toContain('aria-label="Project menu"');
+        expect(topMenu).toContain('projectMenuOpen');
+        expect(topMenu).toContain('canvasMenuOpen');
+        expect(topMenu).toContain('toolsMenuOpen');
+        expect(topMenu.match(/<SurfaceMenu/g)).toHaveLength(3);
         expect(actionRegistry).toContain("openMenu?: (menuId: string) => void");
         expect(actionRegistry).toContain("case 'menu':");
-        expect(rightMenu).toContain("editorActionRegistry.workflowOverview");
+        expect(rightMenu).toContain("editorActionRegistry.workflowIntegrity");
         expect(editor).toContain("workflowsDispatcher({");
         expect(rightMenu).toContain("disabled={!action.enabled}");
         expect(tooltip).toContain("export function EditorTooltip");
