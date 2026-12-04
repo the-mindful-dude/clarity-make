@@ -286,7 +286,9 @@ function EditorTopMenuComponent() {
                 </EditorTooltip>
               </DropdownMenuContent>
             </DropdownMenu>
-            <ModeToggle />
+            <EditorTooltip label="Change appearance" description="Choose light, dark, or system appearance.">
+              <span className="inline-flex"><ModeToggle /></span>
+            </EditorTooltip>
           </div>
         </div>
       </PanelWrapper>
@@ -296,36 +298,54 @@ function EditorTopMenuComponent() {
         <CommandList>
           <CommandEmpty>No matching editor actions.</CommandEmpty>
           <CommandGroup heading="Project">
-            <CommandItem onSelect={() => { setCommandPaletteOpen(false); openSettings(); }}>
-              <Settings2 /> Project settings
-            </CommandItem>
-            <CommandItem onSelect={() => { setCommandPaletteOpen(false); void handleSave(); }}>
-              <Save /> Save project
-            </CommandItem>
-            <CommandItem onSelect={() => { setCommandPaletteOpen(false); void handleRunWorkflow(); }}>
-              <Play /> Run project
-            </CommandItem>
-            <CommandItem disabled={!isValid} onSelect={() => { setCommandPaletteOpen(false); openDeployment(); }}>
-              <Rocket /> Deploy project
-            </CommandItem>
+            <EditorTooltip label="Project settings" description="Edit project details, status, and reusable template." side="right">
+              <CommandItem onSelect={() => { setCommandPaletteOpen(false); openSettings(); }}>
+                <Settings2 /> Project settings
+              </CommandItem>
+            </EditorTooltip>
+            <EditorTooltip label="Save project" description="Persist the current graph and global variables." side="right">
+              <CommandItem onSelect={() => { setCommandPaletteOpen(false); void handleSave(); }}>
+                <Save /> Save project
+              </CommandItem>
+            </EditorTooltip>
+            <EditorTooltip label="Run project" description="Execute the current workflow." side="right">
+              <CommandItem onSelect={() => { setCommandPaletteOpen(false); void handleRunWorkflow(); }}>
+                <Play /> Run project
+              </CommandItem>
+            </EditorTooltip>
+            <EditorTooltip label="Deploy project" description={isValid ? "Configure deployment access and publish this workflow." : "Resolve validation errors before deployment."} side="right">
+              <CommandItem disabled={!isValid} onSelect={() => { setCommandPaletteOpen(false); openDeployment(); }}>
+                <Rocket /> Deploy project
+              </CommandItem>
+            </EditorTooltip>
           </CommandGroup>
           <CommandSeparator />
           <CommandGroup heading="Editor panels">
-            <CommandItem onSelect={() => { setCommandPaletteOpen(false); openPanel('node-library'); }}>
-              <Blocks /> Component library
-            </CommandItem>
-            <CommandItem onSelect={() => { setCommandPaletteOpen(false); openPanel('graph-navigator'); }}>
-              <Layers /> Graph navigator
-            </CommandItem>
-            <CommandItem onSelect={() => { setCommandPaletteOpen(false); openPanel('variables'); }}>
-              <Database /> Global variables
-            </CommandItem>
-            <CommandItem onSelect={() => { setCommandPaletteOpen(false); openPanel('workflow-inspector'); }}>
-              <ShieldCheck /> Workflow checks
-            </CommandItem>
-            <CommandItem onSelect={() => { setCommandPaletteOpen(false); openPanel('execution-history'); }}>
-              <History /> Execution history
-            </CommandItem>
+            <EditorTooltip label="Component library" description="Browse components and add nodes to the graph." side="right">
+              <CommandItem onSelect={() => { setCommandPaletteOpen(false); openPanel('node-library'); }}>
+                <Blocks /> Component library
+              </CommandItem>
+            </EditorTooltip>
+            <EditorTooltip label="Graph navigator" description="Navigate nodes and inspect graph structure." side="right">
+              <CommandItem onSelect={() => { setCommandPaletteOpen(false); openPanel('graph-navigator'); }}>
+                <Layers /> Graph navigator
+              </CommandItem>
+            </EditorTooltip>
+            <EditorTooltip label="Global variables" description="Manage values shared across workflow nodes." side="right">
+              <CommandItem onSelect={() => { setCommandPaletteOpen(false); openPanel('variables'); }}>
+                <Database /> Global variables
+              </CommandItem>
+            </EditorTooltip>
+            <EditorTooltip label="Workflow checks" description="Inspect validation errors and warnings." side="right">
+              <CommandItem onSelect={() => { setCommandPaletteOpen(false); openPanel('workflow-inspector'); }}>
+                <ShieldCheck /> Workflow checks
+              </CommandItem>
+            </EditorTooltip>
+            <EditorTooltip label="Execution history" description="Review previous runs and execution details." side="right">
+              <CommandItem onSelect={() => { setCommandPaletteOpen(false); openPanel('execution-history'); }}>
+                <History /> Execution history
+              </CommandItem>
+            </EditorTooltip>
           </CommandGroup>
         </CommandList>
       </CommandDialog>
