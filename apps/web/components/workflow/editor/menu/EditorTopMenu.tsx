@@ -28,6 +28,7 @@ import { PanelWrapper } from '@/components/workflow/editor/Panel/PanelWrapper';
 import { useValidation } from '@/hooks/useValidation';
 import { cn } from '@/lib/utils';
 import { ModeToggle } from '@/components/ModeToggle';
+import { dispatchEditorAction } from '@/constants/editor-action-registry';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -95,7 +96,10 @@ function EditorTopMenuComponent() {
           </Button>
           <Button
             disabled={!isValid}
-            onClick={() => setDeployDialogOpen(true)}
+            onClick={() => dispatchEditorAction('deployment', {
+              openPanel: (panelId) => uiStore.getState().openPanel(panelId),
+              openDialog: () => setDeployDialogOpen(true),
+            })}
             title={isValid ? 'Deploy this workflow' : 'Resolve validation issues before deploying'}
             className={cn(
               'h-8 gap-2 rounded-lg px-3 text-xs font-semibold',
