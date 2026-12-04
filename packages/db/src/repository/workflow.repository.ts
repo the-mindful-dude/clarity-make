@@ -55,6 +55,13 @@ export async function duplicateWorkflow(input: { workflowId: string; userId: str
         });
         if (!source) throw new Error("Workflow not found or unauthorized");
 
+        if (source.workspaceId) {
+            const workspace = await tx.query.workspaces.findFirst({
+                where: and(eq(workspaces.id, source.workspaceId), eq(workspaces.userId, input.userId)),
+            });
+            if (!workspace) throw new Error("Workflow workspace not found or unauthorized");
+        }
+
         const [created] = await tx.insert(workflows).values({
             userId: input.userId,
             ...(source.workspaceId ? { workspaceId: source.workspaceId } : {}),
