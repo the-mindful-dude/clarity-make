@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { TemplateTextarea } from '@/components/workflow/editor/TemplateTextarea';
 import { FieldWrapper } from '../FieldWrapper';
 import { useStore } from "zustand";
