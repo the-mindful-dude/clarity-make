@@ -25,16 +25,16 @@ export function PanelWrapper({
     <Panel position={position} className={cn('m-2 p-0!', className)}>
       <div
         className={cn(
-          'flex flex-col rounded-xl border border-neutral-800/50',
-          'bg-neutral-900/50 shadow-2xl backdrop-blur-md',
+          'flex flex-col rounded-xl border border-border',
+          'bg-card/90 shadow-2xl backdrop-blur-md',
           'transition-all duration-200',
           width
         )}
       >
         {/* Optional Header Section */}
         {title && (
-          <div className="flex items-center justify-between border-b border-neutral-800/50 px-4 py-2">
-            <span className="text-[10px] font-bold tracking-widest text-neutral-500 uppercase">
+          <div className="flex items-center justify-between border-b border-border px-4 py-2">
+            <span className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
               {title}
             </span>
             <div className="bg-primary/40 h-1.5 w-1.5 rounded-full" />
@@ -42,7 +42,7 @@ export function PanelWrapper({
         )}
 
         {/* Content Area */}
-        <div className="p-1 text-xs text-neutral-200">{children}</div>
+        <div className="p-1 text-xs text-foreground">{children}</div>
       </div>
     </Panel>
   );
