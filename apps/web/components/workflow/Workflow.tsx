@@ -11,13 +11,18 @@ import { useCallback } from 'react';
 
 export default function WorkflowPage() {
     const router = useRouter();
-    const { isLoading } = useWorkspaces();
+    const { isLoading, removeWorkflowFromWorkspaces } = useWorkspaces();
     const handleProjectOpen = useCallback((id: string) => router.push(`/editor/${id}`), [router]);
     const {
         workflows,
         workflowErrors,
         deleteWorkflow,
     } = useWorkflows();
+
+    const handleProjectDelete = useCallback(async (id: string) => {
+        const deleted = await deleteWorkflow(id);
+        if (deleted) removeWorkflowFromWorkspaces(id);
+    }, [deleteWorkflow, removeWorkflowFromWorkspaces]);
 
     return (
         <div className="flex flex-1 flex-col gap-5 p-4 pt-0! lg:p-5">
@@ -30,7 +35,7 @@ export default function WorkflowPage() {
             ) : (
                 <WorkspaceContainer
                     workflows={workflows}
-                    deleteWorkflow={deleteWorkflow}
+                    deleteWorkflow={handleProjectDelete}
                     onCardClick={handleProjectOpen}
                 />
             )}
