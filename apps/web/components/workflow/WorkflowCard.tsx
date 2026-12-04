@@ -41,7 +41,7 @@ export const WorkflowCard = ({
                 type="button"
                 onClick={handleClick}
                 className="flex w-full flex-col gap-3 rounded-md p-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                aria-label={`Open workflow ${workflow.name || 'Untitled Project'}`}
+                aria-label={`Open project ${workflow.name || 'Untitled project'}`}
             >
                 <div className="flex items-start gap-3">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted">
@@ -52,7 +52,7 @@ export const WorkflowCard = ({
                             {workflow.name || 'Untitled Project'}
                         </h3>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                            {workflow.description || 'No description provided'}
+                            {workflow.description || 'No description available'}
                         </p>
                     </div>
                 </div>
