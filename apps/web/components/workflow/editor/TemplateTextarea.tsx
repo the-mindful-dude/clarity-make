@@ -8,6 +8,7 @@ import {
   flip,
   shift,
   autoUpdate,
+  FloatingPortal,
 } from '@floating-ui/react';
 
 import getCaretCoordinates from 'textarea-caret';
@@ -156,17 +157,16 @@ export function TemplateTextarea({
             ' resize-y ' +
             ' rounded-lg ' +
             ' border ' +
-            ' border-white/[0.06] ' +
-            ' bg-white/[0.02] ' +
+            ' border-input ' +
+            ' bg-background ' +
             ' px-3 ' +
             ' py-2 ' +
             ' text-xs ' +
-            ' text-neutral-300 ' +
-            ' placeholder:text-neutral-600 ' +
+            ' text-foreground ' +
+            ' placeholder:text-muted-foreground ' +
             ' outline-none ' +
-            ' focus:ring-1 ' +
-            ' focus:ring-white/[0.08] ' +
-            ' focus:border-white/[0.12] ' +
+            ' focus-visible:ring-0 ' +
+            ' focus:border-ring ' +
             ' transition-all ' +
             ' duration-200',
           className
@@ -181,13 +181,14 @@ export function TemplateTextarea({
       )}
 
       {query !== null && filtered.length > 0 && (
+        <FloatingPortal>
         <div
           ref={setFloatingRef}
           style={{
             position: strategy,
             top: y ?? 0,
             left: x ?? 0,
-              zIndex: 1500
+            zIndex: 1500
           }}
           className="w-64"
         >
@@ -199,6 +200,7 @@ export function TemplateTextarea({
             }}
           />
         </div>
+        </FloatingPortal>
       )}
     </div>
   );
