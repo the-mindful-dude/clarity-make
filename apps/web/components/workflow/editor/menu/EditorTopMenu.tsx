@@ -10,9 +10,7 @@ import {
   Download,
   Undo2,
   Redo2,
-  Keyboard,
   Command as CommandIcon,
-  HelpCircle,
   Activity,
   Settings2,
   Maximize2,
@@ -35,7 +33,6 @@ import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
 import { WorkflowActionType } from '@/constants';
 import { SurfaceMenu } from '@/components/SurfaceMenu';
 import { EditorMenuItem } from './EditorMenuItem';
-import { EditorHelpSheet } from './EditorHelpSheet';
 import { sessionStore } from '@/stores/workflow/sessionStore';
 import { uiStore } from '@/stores/workflow/uiStore';
 import { runWorkflow, saveGraph } from '@/stores/workflow/commands/workflowCommandApi';
@@ -76,7 +73,6 @@ function EditorTopMenuComponent() {
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const [canvasMenuOpen, setCanvasMenuOpen] = useState(false);
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
   const [isDuplicating, setIsDuplicating] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const canUndo = useStore(graphStore, (state) => state.canUndo);
@@ -229,9 +225,6 @@ function EditorTopMenuComponent() {
       openDialog: (dialogId) => {
         if (dialogId === 'workflow-settings') openSettings();
         if (dialogId === 'deployment') openDeployment();
-      },
-      openSheet: (sheetId) => {
-        if (sheetId === 'editor-help') setHelpOpen(true);
       },
       openCommandPalette,
       runAction: runEditorCommand,
@@ -420,8 +413,6 @@ function EditorTopMenuComponent() {
               <DropdownMenuLabel>Files and help</DropdownMenuLabel>
               <EditorMenuItem icon={Download} label="Export project" description="Download the graph and global variables as a versioned JSON file." onSelect={() => dispatchAction('exportWorkflow')} />
               <EditorMenuItem icon={FileUp} label="Import workflow" description="Replace the current graph and variables from a valid Clarity Make export." onSelect={() => dispatchAction('importWorkflow')} />
-              <EditorMenuItem icon={Keyboard} label="Keyboard shortcuts" description="Open the editor shortcut reference." onSelect={() => dispatchAction('keyboardShortcuts')} />
-              <EditorMenuItem icon={HelpCircle} label="Help and documentation" description="Open editor guidance, shortcuts, and workflow tips." onSelect={() => setHelpOpen(true)} />
             </SurfaceMenu>
             <EditorTooltip label="Change appearance" description="Choose light, dark, or system appearance.">
               <span className="inline-flex"><ModeToggle /></span>
@@ -437,13 +428,6 @@ function EditorTopMenuComponent() {
         className="hidden"
         aria-label="Import workflow JSON file"
         onChange={(event) => void handleImport(event.target.files?.[0])}
-      />
-
-      <EditorHelpSheet
-        open={helpOpen}
-        onOpenChange={setHelpOpen}
-        onOpenPanel={openPanel}
-        onOpenSettings={openSettings}
       />
 
       <CommandDialog
@@ -512,11 +496,6 @@ function EditorTopMenuComponent() {
             <EditorTooltip label="Import workflow" description="Replace the current graph and variables from a workflow JSON export." side="right">
               <CommandItem onSelect={() => { setCommandPaletteOpen(false); dispatchAction('importWorkflow'); }}>
                 <FileUp /> Import workflow
-              </CommandItem>
-            </EditorTooltip>
-            <EditorTooltip label="Keyboard shortcuts" description="Open the editor keyboard shortcut reference." side="right">
-              <CommandItem onSelect={() => { setCommandPaletteOpen(false); dispatchAction('keyboardShortcuts'); }}>
-                <Keyboard /> Keyboard shortcuts
               </CommandItem>
             </EditorTooltip>
           </CommandGroup>
