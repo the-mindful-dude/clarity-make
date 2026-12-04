@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { CreateWorkspaceDialog } from './workspace/CreateWorkspaceDialog';
 import { CreateWorkflowDialog } from './CreateWorkflowDialog';
 
