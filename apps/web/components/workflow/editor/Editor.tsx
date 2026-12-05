@@ -326,7 +326,6 @@ export function Editor() {
                                 onNodeClick={handleNodeClick}
                                 onNodeDoubleClick={handleNodeDoubleClick}
                                 onPaneClick={handleCanvasClear}
-                                onPaneDoubleClick={handleCanvasClear}
                                 fitView
                                 snapToGrid
                                 snapGrid={snapGrid}
