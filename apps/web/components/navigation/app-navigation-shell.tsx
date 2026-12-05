@@ -28,6 +28,7 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
 import { useWorkflows } from '@/hooks/workflow/useWorkflows';
+import { AppBrand } from '@/components/brand/AppBrand';
 import { getBreadcrumbLabel } from '@/lib/navigation/breadcrumbs';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -261,10 +262,7 @@ export function AppNavigationShell({ children }: { children: React.ReactNode }) 
             <SheetContent side="left" className="w-[min(88vw,360px)] gap-0 border-r-border bg-background p-0 md:hidden">
               <SheetHeader className="border-b border-border px-5 py-5 text-left">
                 <SheetTitle className="flex items-center gap-3 text-sm">
-                  <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                    <Workflow className="size-4" />
-                  </span>
-                  Clarity Make
+                  <AppBrand name="Clarity Make" size="lg" variant="compact" showDescriptor={false} logoClassName="size-4" textClassName="text-sm" />
                 </SheetTitle>
                 <SheetDescription>Navigate your workspace and platform</SheetDescription>
               </SheetHeader>
@@ -304,13 +302,7 @@ export function AppNavigationShell({ children }: { children: React.ReactNode }) 
           </Sheet>
 
           <Link href="/dashboard" className="flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-              <Workflow className="size-4" />
-            </span>
-            <span className="hidden leading-tight sm:block">
-              <span className="block text-sm font-bold tracking-tight">Clarity Make</span>
-              <span className="block text-[9px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Workflow platform</span>
-            </span>
+            <AppBrand name="Clarity Make" size="lg" variant="compact" showDescriptor={false} logoClassName="size-4" textClassName="text-sm" />
           </Link>
 
           <div className="mx-1 hidden h-7 w-px bg-border sm:block" />
