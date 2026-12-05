@@ -100,10 +100,14 @@ export function insertTemplateNode(
   insert: TemplateInsert,
   connectingNode: { id: string; position: { x: number; y: number } } | undefined,
   idFactory: () => string,
-  sourceHandle: string | null = null
+  sourceHandle: string | null = null,
+  dropPosition?: { x: number; y: number }
 ): { nodeId: string; edgeId: string | null } | null {
   if (!insert?.type || !insert.template?.defaultConfig) return null;
   if (connectingNode && !connectingNode.id) return null;
+  if (dropPosition && (!Number.isFinite(dropPosition.x) || !Number.isFinite(dropPosition.y))) {
+    return null;
+  }
 
   const nodeId = idFactory();
   if (!nodeId) return null;
@@ -111,9 +115,11 @@ export function insertTemplateNode(
   const edgeId = connectingNode ? idFactory() : null;
   if (connectingNode && !edgeId) return null;
 
-  const position = connectingNode
-    ? { x: connectingNode.position.x + 350, y: connectingNode.position.y + 250 }
-    : { x: 200, y: 300 };
+  const position = dropPosition
+    ? { x: dropPosition.x, y: dropPosition.y }
+    : connectingNode
+      ? { x: connectingNode.position.x + 350, y: connectingNode.position.y + 250 }
+      : { x: 200, y: 300 };
 
   // Template metadata and defaultConfig are independently typed in the node catalog;
   // the runtime catalog pairs each NodeType with its matching config schema.
