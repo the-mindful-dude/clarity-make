@@ -52,88 +52,82 @@ export function editorUIReducer(
     state: EditorUIState,
     action: EditorUIAction
 ): EditorUIState {
+    const remember = (current: PanelId | null, history: PanelId[]) => {
+        if (!current || history[0] === current) return history;
+        return [current, ...history.filter((id) => id !== current)].slice(0, 20);
+    };
+
     switch (action.type) {
         case 'OPEN_PANEL': {
-            const panel = action.panelId;
-            const isLeft = PANEL_POSITION_MAP[panel] === 'left';
-
-            if (isLeft) {
-                if (state.activeLeftPanel === panel) {
-                    return { ...state, activeLeftPanel: null };
-                }
+            const position = PANEL_POSITION_MAP[action.panelId];
+            if (position === 'left') {
+                if (state.activeLeftPanel === action.panelId) return state;
                 return {
                     ...state,
-                    activeLeftPanel: panel,
-                    leftPanelHistory: state.activeLeftPanel
-                        ? [state.activeLeftPanel, ...state.leftPanelHistory]
-                        : state.leftPanelHistory,
-                };
-            } else {
-                if (state.activeRightPanel === panel) {
-                    return { ...state, activeRightPanel: null };
-                }
-                return {
-                    ...state,
-                    activeRightPanel: panel,
-                    rightPanelHistory: state.activeRightPanel
-                        ? [state.activeRightPanel, ...state.rightPanelHistory]
-                        : state.rightPanelHistory,
+                    activeLeftPanel: action.panelId,
+                    activeRightPanel: state.activeRightPanel === action.panelId ? null : state.activeRightPanel,
+                    leftPanelHistory: remember(state.activeLeftPanel, state.leftPanelHistory),
                 };
             }
+
+            if (state.activeRightPanel === action.panelId) return state;
+            return {
+                ...state,
+                activeRightPanel: action.panelId,
+                activeLeftPanel: state.activeLeftPanel === action.panelId ? null : state.activeLeftPanel,
+                rightPanelHistory: remember(state.activeRightPanel, state.rightPanelHistory),
+            };
         }
 
-        case 'CLOSE_PANEL': {
+        case 'CLOSE_PANEL':
             return {
                 ...state,
                 activeLeftPanel: state.activeLeftPanel === action.panelId ? null : state.activeLeftPanel,
                 activeRightPanel: state.activeRightPanel === action.panelId ? null : state.activeRightPanel,
             };
-        }
 
         case 'TOGGLE_PANEL': {
-            const panel = action.panelId;
-            const isLeft = PANEL_POSITION_MAP[panel] === 'left';
-
-            if (isLeft) {
-                return {
-                    ...state,
-                    activeLeftPanel: state.activeLeftPanel === panel ? null : panel,
-                };
-            } else {
-                return {
-                    ...state,
-                    activeRightPanel: state.activeRightPanel === panel ? null : panel,
-                };
-            }
-        }
-
-        case 'SET_ACTIVE_PANEL': {
-            if (action.position === 'left') {
+            const position = PANEL_POSITION_MAP[action.panelId];
+            if (position === 'left') {
+                if (state.activeLeftPanel === action.panelId) {
+                    return { ...state, activeLeftPanel: null };
+                }
                 return {
                     ...state,
                     activeLeftPanel: action.panelId,
-                    leftPanelHistory: action.panelId && state.activeLeftPanel
-                        ? [state.activeLeftPanel, ...state.leftPanelHistory]
-                        : state.leftPanelHistory,
-                };
-            } else {
-                return {
-                    ...state,
-                    activeRightPanel: action.panelId,
-                    rightPanelHistory: action.panelId && state.activeRightPanel
-                        ? [state.activeRightPanel, ...state.rightPanelHistory]
-                        : state.rightPanelHistory,
+                    activeRightPanel: state.activeRightPanel === action.panelId ? null : state.activeRightPanel,
+                    leftPanelHistory: remember(state.activeLeftPanel, state.leftPanelHistory),
                 };
             }
+
+            if (state.activeRightPanel === action.panelId) {
+                return { ...state, activeRightPanel: null };
+            }
+            return {
+                ...state,
+                activeRightPanel: action.panelId,
+                activeLeftPanel: state.activeLeftPanel === action.panelId ? null : state.activeLeftPanel,
+                rightPanelHistory: remember(state.activeRightPanel, state.rightPanelHistory),
+            };
         }
 
-        case 'CLOSE_ALL': {
+        case 'SET_ACTIVE_PANEL': {
+            if (action.panelId) {
+                // Panel registry placement is authoritative. This prevents a
+                // caller from rendering a panel in a rail that does not own it.
+                return editorUIReducer(state, { type: 'OPEN_PANEL', panelId: action.panelId });
+            }
+            return action.position === 'left'
+                ? { ...state, activeLeftPanel: null }
+                : { ...state, activeRightPanel: null };
+        }
+
+        case 'CLOSE_ALL':
             return {
                 ...state,
                 activeLeftPanel: null,
                 activeRightPanel: null,
             };
-        }
 
         default:
             return state;
