@@ -47,7 +47,7 @@ export function RuntimeBackground() {
     >
       <motion.div
         style={{ scale: springScale }}
-        className="absolute inset-0 opacity-[0.12] grayscale transition-opacity duration-1000"
+        className="absolute inset-0 opacity-[0.09] grayscale transition-opacity duration-1000"
       >
         <Image
           src={neuronBackground}
@@ -65,7 +65,7 @@ export function RuntimeBackground() {
           WebkitMaskImage: cursorMask,
           maskImage: cursorMask,
         }}
-        className="absolute inset-0 opacity-[0.22] grayscale-0 transition-opacity duration-300"
+        className="absolute inset-0 opacity-[0.08] grayscale transition-opacity duration-300"
       >
         <Image
           src={neuronBackground}
