@@ -364,7 +364,7 @@ export function AppNavigationShell({ children }: { children: React.ReactNode }) 
         </div>
       </header>
 
-      <nav aria-label="Main navigation" className="sticky top-[4.25rem] z-30 border-b border-border/60 bg-background/80 backdrop-blur-xl">
+      <nav aria-label="Main navigation" className="sticky top-[4.25rem] z-30 hidden border-b border-border/60 bg-background/80 backdrop-blur-xl md:block">
         <div className="mx-auto flex min-h-14 w-full max-w-[1920px] items-center gap-2 overflow-x-auto px-3 sm:px-5 lg:px-8">
           <Link href="/dashboard" className={routeButtonClass(isRouteActive(pathname, '/dashboard'))}>
             <Home className="size-3.5" />Overview
