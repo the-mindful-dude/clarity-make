@@ -1,12 +1,60 @@
 'use client';
 
-import { memo, useCallback, useMemo } from 'react';
+import React, { memo, useCallback, useMemo } from 'react';
 import { motion } from 'motion/react';
 import { useStore } from 'zustand';
 import { uiStore } from '@/stores/workflow/uiStore';
 import { getPanelById } from '@/constants/panel-registry';
 import type { PanelId } from '@/constants/editor-panel';
 import { X } from 'lucide-react';
+
+interface PanelErrorBoundaryProps {
+    children: React.ReactNode;
+    panelLabel: string;
+}
+
+interface PanelErrorBoundaryState {
+    error: Error | null;
+}
+
+class PanelErrorBoundary extends React.Component<PanelErrorBoundaryProps, PanelErrorBoundaryState> {
+    state: PanelErrorBoundaryState = { error: null };
+
+    static getDerivedStateFromError(error: Error): PanelErrorBoundaryState {
+        return { error };
+    }
+
+    componentDidCatch(error: Error, info: React.ErrorInfo) {
+        console.error(`[EditorPanel] Failed to render ${this.props.panelLabel}`, error, info.componentStack);
+    }
+
+    render() {
+        if (this.state.error) {
+            return (
+                <div role="alert" className="flex h-full min-h-56 flex-col items-center justify-center gap-3 p-6 text-center">
+                    <div className="flex size-10 items-center justify-center rounded-xl border border-destructive/25 bg-destructive/10 text-destructive">
+                        <X size={18} />
+                    </div>
+                    <div className="space-y-1">
+                        <p className="text-sm font-semibold text-foreground">{this.props.panelLabel} could not be loaded</p>
+                        <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
+                            The panel encountered an unexpected error. Retry it, or close the panel and continue editing.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => this.setState({ error: null })}
+                        className="min-h-9 rounded-lg border border-border bg-muted px-3 text-xs font-semibold text-foreground transition-colors hover:bg-accent"
+                    >
+                        Retry panel
+                    </button>
+                </div>
+            );
+        }
+
+        return this.props.children;
+    }
+}
 
 interface PanelContainerProps {
     panelId: PanelId;
@@ -53,7 +101,7 @@ function PanelContainerComponent({ panelId }: PanelContainerProps) {
 
             {/* Content: flex-1 takes up remaining height, min-h-0 prevents flex blowout, overflow-y-auto handles scrolling */}
             <div className="flex-1 min-h-0 w-full overflow-y-auto no-scrollbar relative">
-                <PanelComponent />
+                <PanelErrorBoundary key={panelId} panelLabel={panel.label}><PanelComponent /></PanelErrorBoundary>
             </div>
         </motion.div>
     );
