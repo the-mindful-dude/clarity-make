@@ -1,7 +1,9 @@
 'use client';
 
-import { motion } from 'framer-motion';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+import { memo, useCallback, useMemo } from 'react';
+import { motion } from 'motion/react';
+import { useStore } from 'zustand';
+import { uiStore } from '@/stores/workflow/uiStore';
 import { getPanelById } from '@/constants/panel-registry';
 import type { PanelId } from '@/constants/editor-panel';
 import { X } from 'lucide-react';
@@ -10,18 +12,17 @@ interface PanelContainerProps {
     panelId: PanelId;
 }
 
-export function PanelContainer({ panelId }: PanelContainerProps) {
-    const { editorUIDispatch } = useWorkflowEditor();
-    const panel = getPanelById(panelId);
+function PanelContainerComponent({ panelId }: PanelContainerProps) {
+    const closePanel = useStore(uiStore, (state) => state.closePanel);
+    const panel = useMemo(() => getPanelById(panelId), [panelId]);
+    const handleClose = useCallback(() => {
+        closePanel(panelId);
+    }, [closePanel, panelId]);
 
     if (!panel) return null;
 
-    const PanelIcon = panel?.icon;
-    const PanelComponent = panel?.component;
-
-    const handleClose = () => {
-        editorUIDispatch({ type: 'CLOSE_PANEL', panelId });
-    };
+    const PanelIcon = panel.icon;
+    const PanelComponent = panel.component;
 
     return (
         <motion.div
@@ -35,14 +36,16 @@ export function PanelContainer({ panelId }: PanelContainerProps) {
             {/* Header: shrink-0 ensures this doesn't compress when content grows */}
             <div className="flex items-center justify-between px-4 py-3 shrink-0">
                 <div className="flex items-center gap-2">
-                    {PanelIcon && <PanelIcon size={14} className="text-neutral-500" />}
-                    <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400">
+                    {PanelIcon && <PanelIcon size={14} className="text-muted-foreground" />}
+                    <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
                         {panel.label}
                     </span>
                 </div>
                 <button
+                    type="button"
+                    aria-label={`Close ${panel.label} panel`}
                     onClick={handleClose}
-                    className="rounded-lg p-1 text-neutral-500 transition-colors hover:bg-white/10 hover:text-white"
+                    className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
                 >
                     <X size={14} />
                 </button>
@@ -55,3 +58,5 @@ export function PanelContainer({ panelId }: PanelContainerProps) {
         </motion.div>
     );
 }
+export const PanelContainer = memo(PanelContainerComponent);
+PanelContainer.displayName = 'PanelContainer';

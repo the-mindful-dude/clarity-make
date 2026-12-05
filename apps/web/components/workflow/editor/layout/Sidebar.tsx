@@ -1,8 +1,9 @@
 'use client';
 
-import { motion, AnimatePresence } from 'framer-motion';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
-import { getPanelById } from '@/constants/panel-registry';
+import { memo } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { useStore } from 'zustand';
+import { uiStore } from '@/stores/workflow/uiStore';
 import type { PanelPosition } from '@/constants/editor-panel';
 import { cn } from '@/lib/utils';
 import { PanelContainer } from "./panels/PanelContainer";
@@ -15,12 +16,10 @@ interface SidebarProps {
 const LEFT_SIDEBAR_WIDTH = 280;
 const RIGHT_SIDEBAR_WIDTH = 360;
 
-export function EditorSidebar({ position, className }: SidebarProps) {
-    const { editorUIState } = useWorkflowEditor();
-
-    const activePanelId = position === 'left'
-        ? editorUIState.activeLeftPanel
-        : editorUIState.activeRightPanel;
+function EditorSidebarComponent({ position, className }: SidebarProps) {
+    const activePanelId = useStore(uiStore, (state) =>
+        position === 'left' ? state.activeLeftPanel : state.activeRightPanel
+    );
 
     const isOpen = !!activePanelId;
     const width = position === 'left' ? LEFT_SIDEBAR_WIDTH : RIGHT_SIDEBAR_WIDTH;
@@ -35,7 +34,7 @@ export function EditorSidebar({ position, className }: SidebarProps) {
                     exit={{ opacity: 0, x: position === 'left' ? -20 : 20 }}
                     transition={{ type: 'spring', damping: 25, stiffness: 200 }}
                     className={cn(
-                        'absolute h-[92%] top-[50%] -translate-y-[50%] rounded-xl shadow-xl bottom-0 z-40 overflow-y-hidden shrink-0',
+                        'absolute top-1/2 z-40 h-[calc(100%-1rem)] -translate-y-1/2 shrink-0 overflow-hidden rounded-xl border border-border bg-card shadow-2xl backdrop-blur-2xl',
                         // Don't cover the menu buttons
                         position === 'left'
                             ? 'left-[48px]'
@@ -44,7 +43,7 @@ export function EditorSidebar({ position, className }: SidebarProps) {
                     )}
                     style={{ width }}
                 >
-                    <div className="w-full h-full! rounded-xl bg-neutral-950 backdrop-blur-3xl border-2 border-neutral-900">
+                    <div className="h-full w-full rounded-xl bg-card/95">
                         {activePanelId && (
                             <PanelContainer panelId={activePanelId} />
                         )}
@@ -54,6 +53,8 @@ export function EditorSidebar({ position, className }: SidebarProps) {
         </AnimatePresence>
     );
 }
+
+const EditorSidebar = memo(EditorSidebarComponent);
 
 export function EditorLeftSidebar() {
     return <EditorSidebar position="left" />;

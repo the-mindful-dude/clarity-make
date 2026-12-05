@@ -57,7 +57,7 @@ export default function IntegrationPage() {
     );
 
     return (
-        <div className="min-h-screen space-y-8 bg-black p-8 text-white">
+        <div className="min-h-full space-y-8 bg-transparent p-0 text-foreground">
             <div className="mx-auto max-w-7xl space-y-10">
                 {/* HEADER SECTION */}
                 <div className="flex flex-col justify-between gap-6">
@@ -69,26 +69,26 @@ export default function IntegrationPage() {
               {/*</span>*/}
               {/*          </div>*/}
               {/*          <h1 className="text-4xl font-bold tracking-tight">Integrations</h1>*/}
-                        <p className="max-w-md text-sm leading-relaxed text-neutral-500">
+                        <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
                             Centralized authentication hub. Connect, monitor, and
                             rotate your third-party credentials.
                         </p>
                     </div>
 
                     <Tabs defaultValue="discover" className="w-full md:w-auto">
-                        <TabsList className="h-12 border border-neutral-800 bg-neutral-900/50 p-1">
+                        <TabsList className="h-12 border border-border bg-card/70 p-1">
                             <TabsTrigger
                                 value="discover"
-                                className="gap-2 px-6 text-[11px] font-bold tracking-widest uppercase data-[state=active]:bg-white data-[state=active]:text-black"
+                                className="gap-2 px-6 text-[11px] font-bold tracking-widest uppercase data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                             >
                                 <LayoutGrid className="h-4 w-4" /> Discover
                             </TabsTrigger>
                             <TabsTrigger
                                 value="active"
-                                className="gap-2 px-6 text-[11px] font-bold tracking-widest uppercase data-[state=active]:bg-white data-[state=active]:text-black"
+                                className="gap-2 px-6 text-[11px] font-bold tracking-widest uppercase data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                             >
                                 <Link2 className="h-4 w-4" /> Managed{' '}
-                                <Badge className="ml-1 h-4 border-none bg-blue-500/20 px-1 text-blue-400">
+                                <Badge className="ml-1 h-4 border-none bg-accent px-1 text-signal">
                                     {MOCK_ACTIVE_CONNECTIONS.length}
                                 </Badge>
                             </TabsTrigger>
@@ -97,10 +97,10 @@ export default function IntegrationPage() {
                         {/* DISCOVER CONTENT (The Grid) */}
                         <TabsContent value="discover" className="mt-12 space-y-8">
                             <div className="relative ml-auto w-full max-w-md">
-                                <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-600" />
+                                <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                                 <Input
                                     placeholder="Search services..."
-                                    className="h-11 rounded-xl border-neutral-800 bg-neutral-900/50 pl-10"
+                                    className="h-11 rounded-xl border-border bg-card/70 pl-10"
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
                                 />
@@ -121,20 +121,20 @@ export default function IntegrationPage() {
 
                         {/* MANAGED CONNECTIONS CONTENT */}
                         <TabsContent value="active" className="mt-12">
-                            <div className="overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/10 backdrop-blur-md">
+                            <div className="overflow-hidden rounded-2xl border border-border bg-card/10 backdrop-blur-md">
                                 <table className="w-full text-left">
-                                    <thead className="border-b border-neutral-800 bg-neutral-900/50">
+                                    <thead className="border-b border-border bg-card/70">
                                     <tr>
-                                        <th className="px-6 py-4 text-[10px] font-bold tracking-widest text-neutral-500 uppercase">
+                                        <th className="px-6 py-4 text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
                                             Service
                                         </th>
-                                        <th className="px-6 py-4 text-[10px] font-bold tracking-widest text-neutral-500 uppercase">
+                                        <th className="px-6 py-4 text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
                                             Connection Name
                                         </th>
-                                        <th className="px-6 py-4 text-[10px] font-bold tracking-widest text-neutral-500 uppercase">
+                                        <th className="px-6 py-4 text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
                                             Status
                                         </th>
-                                        <th className="px-6 py-4 text-[10px] font-bold tracking-widest text-neutral-500 uppercase">
+                                        <th className="px-6 py-4 text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
                                             Last Activity
                                         </th>
                                         <th className="px-6 py-4 text-right"></th>
@@ -148,11 +148,11 @@ export default function IntegrationPage() {
                                         return (
                                             <tr
                                                 key={conn.id}
-                                                className="group transition-colors hover:bg-neutral-900/30"
+                                                className="group transition-colors hover:bg-card/30"
                                             >
                                                 <td className="px-6 py-5">
                                                     <div className="flex items-center gap-3">
-                                                        <div className="rounded-lg border border-neutral-800 bg-neutral-900 p-2">
+                                                        <div className="rounded-lg border border-border bg-card p-2">
                                                             {platform && (
                                                                 <platform.icon
                                                                     style={{ color: platform.color }}
@@ -164,7 +164,7 @@ export default function IntegrationPage() {
                               </span>
                                                     </div>
                                                 </td>
-                                                <td className="px-6 py-5 text-sm font-medium text-neutral-300">
+                                                <td className="px-6 py-5 text-sm font-medium text-foreground/80">
                                                     {conn.name}
                                                 </td>
                                                 <td className="px-6 py-5">
@@ -172,14 +172,14 @@ export default function IntegrationPage() {
                                                         className={cn(
                                                             'border-none px-2 py-0.5 text-[9px] uppercase',
                                                             conn.status === 'active'
-                                                                ? 'bg-emerald-500/10 text-emerald-500'
+                                                                ? 'bg-emerald-500/10 text-success'
                                                                 : 'bg-red-500/10 text-red-500'
                                                         )}
                                                     >
                                                         {conn.status}
                                                     </Badge>
                                                 </td>
-                                                <td className="px-6 py-5 font-mono text-xs text-neutral-500">
+                                                <td className="px-6 py-5 font-mono text-xs text-muted-foreground">
                                                     {conn.lastUsed}
                                                 </td>
                                                 <td className="px-6 py-5 text-right">
@@ -187,7 +187,7 @@ export default function IntegrationPage() {
                                                         <Button
                                                             variant="ghost"
                                                             size="icon"
-                                                            className="h-8 w-8 text-neutral-400 hover:bg-neutral-800 hover:text-white"
+                                                            className="h-8 w-8 text-muted-foreground hover:bg-muted hover:text-foreground"
                                                         >
                                                             <RefreshCw className="h-3.5 w-3.5" />
                                                         </Button>
@@ -237,23 +237,23 @@ function ConnectionSheet({
             open={open}
             onOpenChange={onOpenChange}
             title={`Connect to ${platform.name}`}
-            className="w-[500px]! border-l border-neutral-800 bg-neutral-950/95 backdrop-blur-2xl"
+            className="w-[500px]! border-l border-border bg-background/95 backdrop-blur-2xl"
         >
             <div className="flex h-full flex-col space-y-8 p-8 pt-12">
                 {/* Visual Identity */}
                 <div className="flex flex-col items-center space-y-4 text-center">
-                    <div className="relative rounded-3xl border border-neutral-800 bg-neutral-900 p-5 shadow-2xl">
+                    <div className="relative rounded-3xl border border-border bg-card p-5 shadow-2xl">
                         <platform.icon
                             className="h-12 w-12"
                             style={{ color: platform.color }}
                         />
-                        <div className="absolute -right-1 -bottom-1 rounded-full border-4 border-neutral-950 bg-emerald-500 p-1.5">
-                            <ShieldCheck className="h-3 w-3 text-white" />
+                        <div className="absolute -right-1 -bottom-1 rounded-full border-4 border-background bg-emerald-500 p-1.5">
+                            <ShieldCheck className="h-3 w-3 text-foreground" />
                         </div>
                     </div>
                     <div>
                         <h2 className="text-xl font-bold">Authorize {platform.name}</h2>
-                        <p className="mt-1 text-sm text-neutral-500">
+                        <p className="mt-1 text-sm text-muted-foreground">
                             Lazarus requires access to your {platform.name} account to
                             automate workflows.
                         </p>
@@ -264,18 +264,18 @@ function ConnectionSheet({
                     {platform.authMethod === 'oauth' ? (
                         /* OAUTH VIEW */
                         <div className="space-y-4">
-                            <div className="space-y-3 rounded-xl border border-neutral-800 bg-neutral-900/50 p-4">
-                                <div className="flex items-center gap-3 text-xs text-neutral-400">
+                            <div className="space-y-3 rounded-xl border border-border bg-card/70 p-4">
+                                <div className="flex items-center gap-3 text-xs text-muted-foreground">
                                     <div className="h-1.5 w-1.5 rounded-full bg-blue-500" />
                                     Read and write permissions
                                 </div>
-                                <div className="flex items-center gap-3 text-xs text-neutral-400">
+                                <div className="flex items-center gap-3 text-xs text-muted-foreground">
                                     <div className="h-1.5 w-1.5 rounded-full bg-blue-500" />
                                     Offline access for background tasks
                                 </div>
                             </div>
                             <Button
-                                className="h-12 w-full bg-white text-sm font-bold text-black transition-all hover:bg-neutral-200"
+                                className="h-12 w-full bg-primary text-sm font-bold text-primary-foreground transition-all hover:bg-primary/90"
                                 onClick={() =>
                                     (window.location.href = `/api/auth/${platform.id}`)
                                 }
@@ -288,33 +288,33 @@ function ConnectionSheet({
                         /* API KEY VIEW */
                         <div className="space-y-4">
                             <div className="space-y-2">
-                                <label className="ml-1 text-[10px] font-bold tracking-widest text-neutral-500 uppercase">
+                                <label className="ml-1 text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
                                     Secret API Key
                                 </label>
                                 <Input
                                     type="password"
                                     placeholder="sk_live_..."
-                                    className="h-11 border-neutral-800 bg-neutral-900/50 focus:border-white/20"
+                                    className="h-11 border-border bg-card/70 focus:border-ring"
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="ml-1 text-[10px] font-bold tracking-widest text-neutral-500 uppercase">
+                                <label className="ml-1 text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
                                     Connection Name
                                 </label>
                                 <Input
                                     placeholder="e.g. Production WhatsApp"
-                                    className="h-11 border-neutral-800 bg-neutral-900/50"
+                                    className="h-11 border-border bg-card/70"
                                 />
                             </div>
-                            <Button className="h-12 w-full bg-white text-sm font-bold text-black hover:bg-neutral-200">
+                            <Button className="h-12 w-full bg-primary text-sm font-bold text-primary-foreground hover:bg-primary/90">
                                 Save Connection
                             </Button>
                         </div>
                     )}
                 </div>
 
-                <div className="mt-auto border-t border-neutral-900 pt-8 text-center">
-                    <p className="text-[10px] leading-relaxed text-neutral-600">
+                <div className="mt-auto border-t border-border pt-8 text-center">
+                    <p className="text-[10px] leading-relaxed text-muted-foreground">
                         By connecting, you agree to allow Lazarus to manage your data
                         according to our{' '}
                         <span className="cursor-pointer underline">Security Policy</span>.
@@ -334,7 +334,7 @@ interface PlatformCardProps {
 export function PlatformCard({ platform, onClick }: PlatformCardProps) {
     return (
         <Card
-            className="group relative cursor-pointer overflow-hidden border-neutral-800 bg-neutral-900/20 p-6 backdrop-blur-sm transition-all hover:border-neutral-700"
+            className="group relative cursor-pointer overflow-hidden border-border bg-muted/40 p-6 backdrop-blur-sm transition-all hover:border-border/80"
             onClick={onClick}
         >
             {/* Dynamic Brand Glow - Positioned absolute to the top right */}
@@ -346,7 +346,7 @@ export function PlatformCard({ platform, onClick }: PlatformCardProps) {
             <div className="relative z-10 space-y-4">
                 <div className="flex items-start justify-between">
                     {/* Icon Container with subtle border transition */}
-                    <div className="rounded-xl border border-neutral-800 bg-neutral-900 p-3 shadow-inner transition-colors group-hover:border-neutral-600">
+                    <div className="rounded-xl border border-border bg-card p-3 shadow-inner transition-colors group-hover:border-ring/40">
                         <platform.icon
                             className="h-6 w-6 transition-transform duration-300 group-hover:scale-110"
                             style={{ color: platform.color }}
@@ -354,29 +354,29 @@ export function PlatformCard({ platform, onClick }: PlatformCardProps) {
                     </div>
                     <Badge
                         variant="outline"
-                        className="border-neutral-800 text-[9px] font-bold tracking-tighter text-neutral-500 uppercase"
+                        className="border-border text-[9px] font-bold tracking-tighter text-muted-foreground uppercase"
                     >
                         {platform.category}
                     </Badge>
                 </div>
 
                 <div>
-                    <h3 className="text-lg font-bold text-neutral-200 transition-colors group-hover:text-white">
+                    <h3 className="text-lg font-bold text-foreground transition-colors group-hover:text-foreground">
                         {platform.name}
                     </h3>
-                    <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-neutral-500">
+                    <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                         {platform.description}
                     </p>
                 </div>
 
                 {/* Footer logic indicator */}
-                <div className="flex items-center justify-between pt-4 text-[10px] font-bold tracking-[0.15em] text-neutral-500 uppercase">
-          <span className="flex items-center gap-2 transition-colors group-hover:text-neutral-300">
+                <div className="flex items-center justify-between pt-4 text-[10px] font-bold tracking-[0.15em] text-muted-foreground uppercase">
+          <span className="flex items-center gap-2 transition-colors group-hover:text-foreground/80">
             {platform.authMethod === 'oauth'
                 ? 'OAuth 2.0 Flow'
                 : 'Secure API Key'}
           </span>
-                    <div className="flex -translate-x-2 items-center gap-2 text-white opacity-0 transition-all duration-300 group-hover:translate-x-0 group-hover:opacity-100">
+                    <div className="flex -translate-x-2 items-center gap-2 text-foreground opacity-0 transition-all duration-300 group-hover:translate-x-0 group-hover:opacity-100">
                         <span className="text-[9px]">Connect</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                     </div>

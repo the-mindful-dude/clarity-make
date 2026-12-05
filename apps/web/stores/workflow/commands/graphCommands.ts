@@ -84,20 +84,39 @@ export interface TemplateInsert {
  * Adds a node from a template and, when a source node is supplied, the
  * connecting edge. Ids are injected so the command is deterministic in tests.
  */
+export interface TemplateInsertTarget {
+  addNode(node: WorkflowNode): void;
+  addEdge(edge: WorkflowEdge): void;
+}
+
+/**
+ * Adds a node from a template and, when a source node is supplied, the
+ * connecting edge. Ids are injected so the command is deterministic in tests.
+ * Both IDs are allocated before writing so a failed edge ID cannot leave an
+ * orphaned node in the graph.
+ */
 export function insertTemplateNode(
-  target: GraphCommandTarget,
+  target: TemplateInsertTarget,
   insert: TemplateInsert,
   connectingNode: { id: string; position: { x: number; y: number } } | undefined,
   idFactory: () => string,
   sourceHandle: string | null = null
 ): { nodeId: string; edgeId: string | null } | null {
+  if (!insert?.type || !insert.template?.defaultConfig) return null;
+  if (connectingNode && !connectingNode.id) return null;
+
   const nodeId = idFactory();
   if (!nodeId) return null;
+
+  const edgeId = connectingNode ? idFactory() : null;
+  if (connectingNode && !edgeId) return null;
 
   const position = connectingNode
     ? { x: connectingNode.position.x + 350, y: connectingNode.position.y + 250 }
     : { x: 200, y: 300 };
 
+  // Template metadata and defaultConfig are independently typed in the node catalog;
+  // the runtime catalog pairs each NodeType with its matching config schema.
   const node = {
     id: nodeId,
     type: insert.type,
@@ -105,25 +124,18 @@ export function insertTemplateNode(
     config: insert.template.defaultConfig,
   } as WorkflowNode;
 
-  if (!createGraphCommands(target).addNode(node)) return null;
-
-  let edgeId: string | null = null;
-  if (connectingNode) {
-    edgeId = idFactory();
-    if (
-      edgeId &&
-      !createGraphCommands(target).addEdge({
-        id: edgeId,
+  const edge: WorkflowEdge | null = connectingNode
+    ? {
+        id: edgeId!,
         source: connectingNode.id,
         target: nodeId,
         sourceHandle: sourceHandle ?? undefined,
         targetHandle: nodeId,
-        type: 'default',
-      } as WorkflowEdge)
-    ) {
-      return null;
-    }
-  }
+      }
+    : null;
+
+  target.addNode(node);
+  if (edge) target.addEdge(edge);
 
   return { nodeId, edgeId };
 }

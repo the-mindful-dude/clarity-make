@@ -1,12 +1,12 @@
 import {workflowBroadcast} from "@neuron/db";
 import {logger} from "@neuron/shared";
-import type {DomainExecutionEvent, WorkflowEventSink, WorkflowEditorActionType} from "@neuron/shared";
+import type {DomainExecutionEvent, WorkflowEventSink} from "@neuron/shared";
 import {z} from "zod";
 import {RealtimeExecutionProjector} from "../application/projectors/realtime-execution.projector.js";
 
 import {NODE_EXECUTION_START, NODE_EXECUTION_SUCCESS, NODE_EXECUTION_ERROR} from "@neuron/shared";
 
-const nodeIdSchema = z.string().min(1);
+const nodeIdSchema = z.string().min(1).max(256);
 
 /**
  * Boundary schema for events accepted from the runtime. Unknown event types,
@@ -15,17 +15,9 @@ const nodeIdSchema = z.string().min(1);
  * source of truth and preserve the frozen string values per T-111.
  */
 const domainEventSchema = z.discriminatedUnion("type", [
-    z.strictObject({type: z.literal(NODE_EXECUTION_START), nodeId: nodeIdSchema}),
-    z.strictObject({
-        type: z.literal(NODE_EXECUTION_SUCCESS),
-        nodeId: nodeIdSchema,
-        output: z.unknown().optional()
-    }),
-    z.strictObject({
-        type: z.literal(NODE_EXECUTION_ERROR),
-        nodeId: nodeIdSchema,
-        error: z.unknown().optional()
-    })
+    z.strictObject({type: z.literal("node.started"), nodeId: nodeIdSchema}),
+    z.strictObject({type: z.literal("node.succeeded"), nodeId: nodeIdSchema, output: z.unknown().optional()}),
+    z.strictObject({type: z.literal("node.failed"), nodeId: nodeIdSchema, error: z.unknown().optional()})
 ]);
 
 /** The projected frame must still match the frozen wire contract before send. */

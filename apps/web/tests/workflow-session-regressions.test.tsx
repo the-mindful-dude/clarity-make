@@ -19,11 +19,6 @@ import {
   getExecutionLogs,
 } from '../stores/workflow/commands/workflowCommandApi';
 import { createWorkflowDraftAdapter } from '../stores/workflow/adapters/workflowDraft';
-import {
-  WorkflowSessionContext,
-  type WorkflowCommands,
-} from '../stores/workflow/bootstrap';
-import type { WorkflowEditorContextType } from '../providers/WorkflowEditorProvider';
 
 const mocks = vi.hoisted(() => ({
   workflows: {
@@ -108,26 +103,21 @@ vi.mock('@/providers/ValidationContext', () => ({
   ValidationProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-vi.mock('@/providers/WorkflowEditorProvider', async () =>
-  import('../providers/WorkflowEditorProvider')
-);
-
 vi.mock('@/stores/workflow/bootstrap', async () =>
   import('../stores/workflow/bootstrap')
 );
 
 let EditorProvider: typeof import('../app/(editor)/Provider')['EditorProvider'];
-let WorkflowEditorContext: typeof import('../providers/WorkflowEditorProvider')['WorkflowEditorContext'];
 
 const roots: Root[] = [];
 
-function draft(): DraftRow {
+function draft(synced = true): DraftRow {
   return {
     id: 'wf-1',
     graph: { nodes: {}, edges: {} },
     globalVariables: {},
     updatedAt: 1,
-    synced: false,
+    synced,
   };
 }
 
@@ -148,7 +138,6 @@ async function renderEditor(children?: React.ReactNode): Promise<void> {
 
 beforeAll(async () => {
   ({ EditorProvider } = await import('../app/(editor)/Provider'));
-  ({ WorkflowEditorContext } = await import('../providers/WorkflowEditorProvider'));
 });
 
 beforeEach(() => {
@@ -182,13 +171,14 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   document.body.innerHTML = '';
   roots.length = 0;
 });
 
 describe('T-122 composition regressions', () => {
-  it('loads in legacy order without draft writes or autosave during bootstrap', async () => {
+  it('loads cloud state and caches a durable local snapshot without autosaving', async () => {
     const order: string[] = [];
     const session = sessionStore.getState();
     const beginBootstrap = session.beginBootstrap;
@@ -240,8 +230,8 @@ describe('T-122 composition regressions', () => {
 
     expect(order).toEqual([
       'beginBootstrap',
-      'getGraph',
       'setWorkflowId',
+      'getGraph',
       'setGraph',
       'updateGlobalVars',
       'getAllDeployment',
@@ -250,7 +240,10 @@ describe('T-122 composition regressions', () => {
     ]);
     expect(sessionStore.getState().bootstrapStatus).toBe('ready');
     expect(graphStore.getState().isDirty).toBe(false);
-    expect(mocks.draftPut).not.toHaveBeenCalled();
+    expect(mocks.draftPut).toHaveBeenCalledTimes(1);
+    expect(mocks.draftPut).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'wf-1', synced: false })
+    );
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3500);
@@ -260,6 +253,7 @@ describe('T-122 composition regressions', () => {
   });
 
   it('logs load failures without showing a toast', async () => {
+    mocks.draftGet.mockResolvedValueOnce(undefined);
     mocks.workflows.getGraph.mockResolvedValueOnce([null, new Error('load failed')]);
 
     await renderEditor();
@@ -270,23 +264,33 @@ describe('T-122 composition regressions', () => {
     expect(mocks.consoleError).toHaveBeenCalledWith('load failed');
   });
 
+  it('restores an unsynced IndexedDB revision instead of overwriting it with cloud state', async () => {
+    mocks.draftGet.mockResolvedValueOnce(draft(false));
+
+    await renderEditor();
+
+    expect(sessionStore.getState().bootstrapStatus).toBe('ready');
+    expect(sessionStore.getState().localPersistenceAvailable).toBe(true);
+    expect(graphStore.getState().workflowId).toBe('wf-1');
+    expect(graphStore.getState().isDirty).toBe(false);
+    expect(mocks.workflows.getGraph).not.toHaveBeenCalled();
+    expect(mocks.draftPut).not.toHaveBeenCalled();
+  });
+
+  it('returns save to the local queue without contacting cloud while offline', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    await expect(saveGraph('wf-1')).resolves.toBe(false);
+    expect(mocks.workflows.saveGraph).not.toHaveBeenCalled();
+    expect(sessionStore.getState().saveStatus).toBe('idle');
+  });
+
   it('logs execution-log failures without showing a toast', async () => {
-    let context: WorkflowEditorContextType | null = null;
-    await renderEditor(
-      <WorkflowEditorContext.Consumer>
-        {(value) => {
-          context = value;
-          return null;
-        }}
-      </WorkflowEditorContext.Consumer>
-    );
-    expect(context).not.toBeNull();
     mocks.consoleError.mockClear();
     mocks.executions.getLogs.mockResolvedValueOnce([null, new Error('logs failed')]);
 
     let result: Record<string, unknown> = {};
     await act(async () => {
-      result = await context!.getExecutionLogs('exec-1');
+      result = await getExecutionLogs('exec-1');
       await flushMicrotasks();
     });
 
@@ -323,7 +327,7 @@ describe('T-122 composition regressions', () => {
 });
 
 describe('D3 module command API', () => {
-  it('publishes the one bound module instance through the temporary context', async () => {
+  it('exports the single bound module command instance directly', () => {
     expect(loadGraph).toBe(workflowCommands.loadGraph);
     expect(saveGraph).toBe(workflowCommands.saveGraph);
     expect(runWorkflow).toBe(workflowCommands.runWorkflow);
@@ -331,20 +335,11 @@ describe('D3 module command API', () => {
     expect(deleteDeployment).toBe(workflowCommands.deleteDeployment);
     expect(getExecutionLogs).toBe(workflowCommands.getExecutionLogs);
 
-    let published: WorkflowCommands | null = null;
-    await renderEditor(
-      <WorkflowSessionContext.Consumer>
-        {(value) => {
-          published = value?.commands ?? null;
-          return null;
-        }}
-      </WorkflowSessionContext.Consumer>
-    );
-
-    expect(published).toBe(workflowCommands);
+    expect(workflowCommands).toBeDefined();
   });
 
   it('logs exported loadGraph and getExecutionLogs failures without toasts', async () => {
+    mocks.draftGet.mockResolvedValueOnce(undefined);
     mocks.workflows.getGraph.mockResolvedValueOnce([
       null,
       new Error('api load failed'),

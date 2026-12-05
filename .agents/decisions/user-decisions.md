@@ -26,6 +26,7 @@ research recommendations where noted.
 | D-21 | Inline comments | Change or remove as needed | Agents may change or remove inline comments they encounter during leased work. Out-of-lease comments still require a bounded task and lease. |
 | D-22 | Vault reveal waiver | Narrow D-01 waiver | SC-03 may change only `GET /api/v1/secrets/:id` to stop returning decrypted `value` by default; no in-repo UI consumes it. True reveal with re-auth/audit/no-cache is deferred to FT-03.2. All other HTTP/realtime contracts remain frozen. |
 | D-23 | SC-07 scope | API-wide redaction | SC-07 covers controller console calls, non-controller API/engine console calls, process handlers, and typed error handling in separate disjoint leases; benign diagnostic fields are preserved. |
+| D-24 | Runtime compensation model | Opt-in saga compensation | Add optional `executionConfig.compensationNodeId`; after fatal failure or cancellation, invoke successful side-effect handlers sequentially in reverse completion order with original output/failure context. Compensation failures are isolated. Durable saga recovery and idempotency are deferred. |
 
 ## Notes
 

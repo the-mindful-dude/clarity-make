@@ -1,63 +1,98 @@
 'use client';
 
-import React, { useState } from 'react';
-import { FolderPlusIcon, PlusIcon } from 'lucide-react';
+import { useState } from 'react';
+import { FolderPlus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { DialogWrapper } from '@/components/DialogWrapper';
 import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
-import { cn } from '@/lib/utils';
 
 export const CreateWorkspaceDialog = () => {
     const [name, setName] = useState('');
+    const [description, setDescription] = useState('');
+    const [open, setOpen] = useState(false);
+    const [isCreating, setIsCreating] = useState(false);
     const { createWorkspace } = useWorkspaces();
 
-    const handleCreate = async () => {
-        if (!name.trim()) return;
-        await createWorkspace(name);
+    const reset = () => {
         setName('');
+        setDescription('');
+    };
+
+    const handleOpenChange = (nextOpen: boolean) => {
+        setOpen(nextOpen);
+        if (!nextOpen && !isCreating) reset();
+    };
+
+    const handleCreate = async () => {
+        const normalizedName = name.trim();
+        if (!normalizedName || isCreating) return;
+
+        setIsCreating(true);
+        try {
+            const created = await createWorkspace(normalizedName, description);
+            if (created) {
+                reset();
+                setOpen(false);
+            }
+        } finally {
+            setIsCreating(false);
+        }
     };
 
     return (
         <DialogWrapper
-            className={"h-fit! md:w-3/6!"}
-            contentClassName={"h-fit! py-5!"}
+            open={open}
+            onOpenChange={handleOpenChange}
+            className="w-[min(100%-2rem,34rem)]"
+            contentClassName="space-y-5"
             triggerButton={
-                <Button
-                    className="h-8 gap-1.5 border-white/5 bg-neutral-900/50 hover:bg-neutral-800"
-                    variant="outline"
-                >
-                    <FolderPlusIcon size={14} className="text-neutral-400" />
-                    <span className="text-xs font-medium">Workspace</span>
+                <Button variant="outline" className="h-9 gap-2">
+                    <FolderPlus className="size-4" aria-hidden="true" />
+                    <span>New workspace</span>
                 </Button>
             }
-            title="Create New Workspace"
-            description="Organize your workflows into specific project groups or departments."
+            title="Create a workspace"
+            description="Create a dedicated space to organise related projects and workflows."
             actionButton={
-                <Button
-                    className="h-8 gap-1.5 px-4"
-                    onClick={handleCreate}
-                    disabled={!name.trim()}
-                >
-                    <PlusIcon size={14} />
-                    Create
+                <Button onClick={handleCreate} disabled={!name.trim() || isCreating} className="h-9 gap-2">
+                    <Plus className="size-4" aria-hidden="true" />
+                    {isCreating ? 'Creating…' : 'Create workspace'}
                 </Button>
             }
         >
-            <div className="space-y-4 p-4">
-                <div className="space-y-2">
-                    <Label htmlFor="ws-name" className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-500">
-                        Workspace Name
-                    </Label>
-                    <Input
-                        id="ws-name"
-                        placeholder="e.g., Production Pipelines"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        className="border-white/5 bg-neutral-950 focus-visible:ring-neutral-800"
-                    />
-                </div>
+            <div className="space-y-2">
+                <Label htmlFor="workspace-name">Workspace name</Label>
+                <Input
+                    id="workspace-name"
+                    autoFocus
+                    maxLength={80}
+                    placeholder="e.g. Operations"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    onKeyDown={(event) => {
+                        if (event.key === 'Enter' && !event.shiftKey) {
+                            event.preventDefault();
+                            void handleCreate();
+                        }
+                    }}
+                />
+                <p className="text-xs text-muted-foreground">Use a clear name that describes the team or area of work.</p>
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="workspace-description">Description <span className="font-normal text-muted-foreground">(optional)</span></Label>
+                <Textarea
+                    id="workspace-description"
+                    value={description}
+                    onChange={(event) => setDescription(event.target.value)}
+                    placeholder="What will this workspace be used for?"
+                    maxLength={240}
+                    rows={3}
+                    className="resize-none"
+                />
+                <p className="text-right text-xs text-muted-foreground">{description.length}/240</p>
             </div>
         </DialogWrapper>
     );

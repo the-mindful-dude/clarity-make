@@ -1,14 +1,13 @@
 'use client';
 
-import { BaseEdge, EdgeProps } from 'reactflow';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+import type { EdgeProps } from 'reactflow';
+import { useStore } from 'zustand';
+import { runtimeStore } from '@/stores/workflow/runtimeStore';
 
 export default function WorkflowEdge(props: EdgeProps) {
   const { id } = props;
 
-  const { editorState } = useWorkflowEditor();
-
-  const isActive = editorState.runtime?.activeEdges?.[id];
+  const isActive = useStore(runtimeStore, (state) => state.activeEdges[id]);
 
   return (
     <div

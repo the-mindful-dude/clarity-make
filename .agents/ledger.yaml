@@ -604,13 +604,20 @@ tasks:
     reviewer: reviewer
     dependencies: [T-123]
     acceptance: ["no editor context symbols", "CI gates pass", "wire contract intact"]
-    verification: ["boundary greps", "pnpm test", "pnpm lint"]
-    status: not_started
+    verification: ["boundary greps", "pnpm test", "pnpm lint", "pnpm check-types", "pnpm build"]
+    status: done
     lease: null
-    evidence: []
-    reports: []
-    open_risks: []
-    commit: null
+    evidence:
+      - "All 27 inventoried T-120 consumers are store/command-backed; exact consumer set is guarded by apps/web/tests/workflow-editor-shim.test.tsx"
+      - "Deleted WorkflowEditorProvider, useWorkflowEditor, legacyContext shim, WorkflowSessionContext, and the unused useWorkflowRealtime hook"
+      - "Editor route now composes one ReactFlowProvider with WorkflowSessionBootstrap and ValidationProvider; command API remains module-owned"
+      - "Replaced shim characterization tests with boundary tests; migrated session regressions to exercise workflowCommandApi directly"
+      - "Added scripts/check-module-boundaries.sh and pnpm check-boundaries; CI executes the boundary gate before build"
+      - "Negative fixture proves the boundary matcher rejects a forbidden @neuron/db import"
+      - "CI run 47104490205 passed boundary check, build, type-check, lint, and tests for commit 5d6ce99"
+    reports: [".agents/reports/T-124.md"]
+    open_risks: ["T-156 UI/UX reviewer sign-off remains outstanding"]
+    commit: 5d6ce99c3ac638af88677c07af876f1c1e5f7ba8
 
   - id: T-130
     objective: "Delete dead legacy engine/duplicate implementations."
@@ -618,13 +625,21 @@ tasks:
     reviewer: reviewer
     dependencies: [T-112, T-124]
     acceptance: ["importer grep clean", "one implementation each", "build green"]
-    verification: ["git grep", "pnpm build"]
-    status: not_started
+    verification: ["importer scan", "pnpm check-boundaries", "pnpm build", "pnpm test", "pnpm check-types", "pnpm lint"]
+    status: done
     lease: null
-    evidence: []
-    reports: []
+    evidence:
+      - "Deleted unused API node.registry, decision/LLM registry adapters, commented node.runtime and resolveTemplate implementations, and duplicate API branching helper"
+      - "Moved the active executeWorkflow composition wrapper out of apps/api/src/engine into apps/api/src/composition/executeWorkflow.ts"
+      - "API composition root now injects @neuron/nodes/server nodeExecutors into ExecuteWorkflowUseCase and Runtime"
+      - "@neuron/runtime NodeRunner now requires NodeExecutorRegistry; Runtime passes the injected registry to both normal and compensation execution"
+      - "Removed @neuron/nodes from @neuron/runtime dependencies; added it as a direct apps/api dependency and synchronized pnpm-lock.yaml"
+      - "Updated API controller mocks, webhook sanitization coverage, runtime characterization, and active node executor redaction tests for the new composition contract"
+      - "Respond-node no longer logs full config through console; it emits only structured, non-sensitive metadata"
+      - "CI run 47107364734 passed boundary check, workspace build, type-check, lint, and tests for commit bede58c"
+    reports: [".agents/reports/T-130.md"]
     open_risks: []
-    commit: null
+    commit: bede58cfc4cbac80279cbe2e2c882c5b07e75a00
 
   - id: T-131
     objective: "Decouple web from @neuron/db."
@@ -632,13 +647,16 @@ tasks:
     reviewer: architect
     dependencies: [T-124, T-110]
     acceptance: ["zero web->db imports", "CI gate enforces"]
-    verification: ["boundary grep", "pnpm check-types"]
-    status: not_started
+    verification: ["pnpm check-boundaries", "pnpm check-types"]
+    status: done
     lease: null
-    evidence: []
-    reports: []
+    evidence:
+      - "The new boundary gate scans all apps/web TypeScript and TSX sources and rejects @neuron/db imports"
+      - "CI boundary step passed for T-130 commit 8be4407; type-check also passed on that commit"
+      - "CI run 47107364734 passed the boundary gate again after API composition-root changes"
+    reports: [".agents/reports/T-131.md"]
     open_risks: []
-    commit: null
+    commit: 5324adfad3b6a2d99b9b4a356cf8108a2f1ffafd
 
   - id: T-132
     objective: "Deduplicate animation/flow deps; fix start scripts."
@@ -646,13 +664,20 @@ tasks:
     reviewer: reviewer
     dependencies: [T-101]
     acceptance: ["one library per family", "scripts resolve to emitted files"]
-    verification: ["pnpm build", "manifest inspection"]
-    status: not_started
+    verification: ["pnpm check-boundaries", "pnpm build", "pnpm test", "manifest inspection"]
+    status: done
     lease: null
-    evidence: []
-    reports: []
+    evidence:
+      - "Scanned all 276 web TS/TSX/JSX files: reactflow is the only React Flow import family; @xyflow/react had no source imports"
+      - "Migrated all 19 framer-motion imports to motion/react; existing animate-ui code already used motion/react"
+      - "Removed framer-motion and @xyflow/react from apps/web dependencies and removed their pnpm-lock importer entries"
+      - "Updated start:api and start:web to use Turbo start tasks, which depend on app builds and transitive workspace dependency builds"
+      - "Added workspace start-script contract tests for emitted API, Next, and @neuron/nodes entrypoints"
+      - "Added CI gates preventing reintroduction of duplicate motion/flow imports and dependencies"
+      - "CI run 47110822738 passed dependency installation, boundary check, workspace build, type-check, lint, and tests for commit 3747445"
+    reports: [".agents/reports/T-132.md"]
     open_risks: []
-    commit: null
+    commit: 3747445a038fb1c0817bf811d3b1a918dcf8301f
 
   - id: T-133
     objective: "Apply semantic OKLCH design tokens."
@@ -660,13 +685,31 @@ tasks:
     reviewer: reviewer
     dependencies: [T-124]
     acceptance: ["zero raw-color violations in scope", "design checklist passes"]
-    verification: ["targeted grep", "visual check"]
-    status: not_started
+    verification: ["theme contract tests", "raw-color scan", "pnpm build", "pnpm lint", "visual/contrast review"]
+    status: in_progress
     lease: null
-    evidence: []
-    reports: []
-    open_risks: []
-    commit: null
+    evidence:
+      - "Removed forced dark class from root layout; next-themes system default now controls the semantic :root/.dark token sets"
+      - "Mounted ModeToggle in dashboard shell, landing navigation (desktop/mobile), and workflow editor top menu"
+      - "Added semantic success and warning OKLCH tokens for both themes; migrated status indicators to semantic tokens"
+      - "Added computed WCAG AA contrast tests for foreground, muted foreground, primary foreground, success, warning, and destructive text pairs in both themes; adjusted light success/warning tokens to pass"
+      - "Migrated Dashboard, MetricGrid, DashboardChart, WorkflowCard, and AuthForm away from raw hex/standard palette utilities"
+      - "Migrated workflow/workspace action menus, ViewIndicator, IdentityHeadline, and SystemElasticityView to semantic theme tokens"
+      - "Removed fabricated percentage trend claims from MetricGrid; metrics now display values derived from the supplied metrics payload"
+      - "WorkflowCard primary action is a semantic keyboard-operable button with visible focus treatment; action menu is keyboard-focus reachable"
+      - "Replaced repeated hide-scrollbar DOM IDs with data-scrollbar attributes and updated CSS selectors"
+      - "Added prefers-reduced-motion CSS rules and app-wide MotionConfig reducedMotion=user for JS-driven motion"
+      - "DashboardChart now uses semantic colors, a 480px responsive minimum, a 12px legend, and a screen-reader-only data table"
+      - "Updated create-next-app metadata and auth screen branding to Clarity Make"
+      - "Added regression coverage for theme tokens, reduced motion, semantic color surfaces, chart accessibility, and unique scrollbar attributes"
+      - "Initial theme tranche passed CI run 47194620362"
+      - "Expanded WCAG contrast tests and status-token update passed all five CI stages in run 47200717806 for commit 7b3f0e8"
+    reports: [".agents/reports/T-133.md"]
+    open_risks:
+      - "T-203 inventory still records 27 raw-hex files and about 1,420 standard color utility usages; full migration remains incomplete"
+      - "Both-theme contrast checks and visual design review remain outstanding"
+      - "UI/UX designer sign-off remains outstanding"
+    commit: 7b3f0e8044d7576fb4f08c88ba20a8b9c6911324
 
   - id: T-136
     objective: "Fix backend build by externalizing isolated-vm native addon."
@@ -789,13 +832,24 @@ tasks:
     reviewer: security
     dependencies: [T-107, T-111]
     acceptance: ["explicit CORS allowlist", "fail-fast/degraded mode", "payload validation tests", "wire strings unchanged"]
-    verification: ["pnpm test", "config inspection"]
-    status: not_started
+    verification: ["pnpm test", "pnpm check-types", "pnpm lint", "pnpm build", "security review"]
+    status: in_progress
     lease: null
-    evidence: []
-    reports: []
-    open_risks: ["remote Supabase RLS policies unknown"]
-    commit: null
+    evidence:
+      - "CORS uses exact-match CORS_ALLOWED_ORIGINS allowlist and fails closed when missing/empty"
+      - "JSON body size is bounded; only entity.too.large is mapped to a structured 413"
+      - "Authenticated execution limiter is separate from public execution quotas"
+      - "Global HTTP error handler uses ErrorRequestHandler and logs bounded name/status/message only"
+      - "Unhandled promise rejections and uncaught exceptions now flush stderr and exit non-zero"
+      - "Realtime sink validates strict domain and wire unions before opening a Supabase channel"
+      - "Realtime node IDs are bounded to 256 characters; malformed and extra-field events are dropped"
+      - "Literal channel/event/type wire strings remain covered by realtime-wire-contract.test.ts"
+      - "Focused tests cover CORS, body limits, process handlers, and realtime payload validation"
+      - "CI run 47195223248 passed boundary check, workspace build, type-check, lint, and tests for commit 0714bc7"
+      - "Security reviewer sign-off remains pending"
+    reports: [".agents/reports/T-134.md"]
+    open_risks: ["Security reviewer sign-off pending", "Remote Supabase RLS policies and deployed CORS configuration remain unverified"]
+    commit: 400649582aaadf01404cb7a9bca26f5d01c5b0e8
 
   - id: T-135
     objective: "Full verification, sign-offs, ledger/report/handoff update."
@@ -939,12 +993,15 @@ tasks:
     dependencies: [T-144, T-148, T-150, T-151]
     acceptance: ["all six B1 consumer files use store hooks", "sheet flags removed per D2", "graph-navigator added to PANEL_IDS per D5", "pnpm test exit 0", "pnpm check-types exit 0"]
     verification: ["pnpm test -- batch1", "pnpm check-types", "git diff --check"]
-    status: not_started
+    status: in_progress
     lease: { owner: coder, paths: ["apps/web/components/workflow/editor/layout/EditorLayout.tsx", "apps/web/components/workflow/editor/layout/Sidebar.tsx", "apps/web/components/workflow/editor/layout/panels/PanelContainer.tsx", "apps/web/components/workflow/editor/menu/EditorLeftMenu.tsx", "apps/web/components/workflow/editor/menu/EditorRightMenu.tsx", "apps/web/hooks/workflow/panel/useEditorPanel.tsx", "apps/web/constants/editor-panel.ts", "apps/web/stores/workflow/__tests__/ui.transitions.test.ts"], task: T-152 }
-    evidence: []
+    evidence:
+      - "Migrated EditorLayout, Sidebar, PanelContainer, EditorLeftMenu, EditorRightMenu, and useEditorPanel to direct uiStore selectors/actions; removed their useWorkflowEditor shim dependency"
+      - "Added graph-navigator to PANEL_IDS (it was already in the union and position map) and added a reducer regression test proving OPEN_PANEL accepts it"
+      - "CI run 47096507248 on commit ed44d27 passed workspace build, type-check, lint, and full test suite"
     reports: []
     open_risks: ["graph-navigator panel-id change is user-visible (D5) and requires UI‑UX approval"]
-    commit: null
+    commit: fd83de93fcfc16063cdfce1245f0f242c58d756e
 
   - id: T-153
     objective: "Migrate B2 read‑only observers consumers to Zustand stores per D1-D6."
@@ -954,12 +1011,16 @@ tasks:
     dependencies: [T-144, T-148, T-150, T-151]
     acceptance: ["all eight B2 consumer files use store hooks", "no sheet flag references remain", "pnpm test exit 0", "pnpm check-types exit 0"]
     verification: ["pnpm test -- batch2", "pnpm check-types", "git diff --check"]
-    status: not_started
-    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/ExecutionTrace.tsx", "apps/web/components/workflow/editor/UpstreamNodePicker.tsx", "apps/web/components/workflow/editor/edge/BaseEdge.tsx", "apps/web/components/workflow/editor/executions/ExecutionHistoryPanel.tsx", "apps/web/components/workflow/editor/executions/ExecutionLogsViewer.tsx", "apps/web/components/workflow/editor/menu/EditorBottomMenu.tsx", "apps/web/nodes/HttpRequestNode.tsx", "apps/web/providers/ValidationContext.tsx"], task: T-153 }
-    evidence: []
+    status: done
+    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/ExecutionTrace.tsx", "apps/web/components/workflow/editor/UpstreamNodePicker.tsx", "apps/web/components/workflow/editor/edge/BaseEdge.tsx", "apps/web/components/workflow/editor/executions/ExecutionHistoryPanel.tsx", "apps/web/components/workflow/editor/executions/ExecutionLogsViewer.tsx", "apps/web/components/workflow/editor/menu/EditorBottomMenu.tsx", "apps/web/components/workflow/editor/nodes/HttpRequestNode.tsx", "apps/web/providers/ValidationContext.tsx"], task: T-153 }
+    evidence:
+      - "Migrated ExecutionTrace, UpstreamNodePicker, BaseEdge, ExecutionHistoryPanel, ExecutionLogsViewer, EditorBottomMenu, HttpRequestNode, and ValidationProvider to direct Zustand store selectors/actions"
+      - "Removed dead sheet-flag setters from the migrated observers; New Variable now opens the existing variables panel, and Edit Node selects the node and opens node-config"
+      - "Corrected the stale HttpRequestNode lease path to its actual location under components/workflow/editor/nodes"
+      - "CI run 47096507248 on commit ed44d27 passed workspace build, type-check, lint, and full test suite"
     reports: []
     open_risks: []
-    commit: null
+    commit: ed44d271c60aced95ffc787ac4c224a1b1b3be12
 
   - id: T-154
     objective: "Migrate B3 config/variables panels consumers to Zustand stores per D1-D6, using derived selectedNode view."
@@ -967,14 +1028,18 @@ tasks:
     reviewer: reviewer
     signoff: []
     dependencies: [T-144, T-148, T-150, T-151]
-    acceptance: ["all three B3 panel files import selectSelectedNodeView", "no direct selectedNode object reads", "pnpm test exit 0", "pnpm check-types exit 0"]
+    acceptance: ["NodeConfigPanel and NodeTemplatePanel derive selection through selectSelectedNodeView", "GlobalVariableSheet reads and writes globalVariables through graphStore", "no direct selectedNode object reads remain in B3 panels", "selector regression tests, pnpm test, and pnpm check-types pass"]
     verification: ["pnpm test -- batch3", "pnpm check-types", "git diff --check"]
-    status: not_started
-    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/GlobalVariableSheet.tsx", "apps/web/components/workflow/editor/NodeConfigPanel.tsx", "apps/web/components/workflow/editor/templates/NodeTemplatePanel.tsx", "apps/web/components/workflow/editor/menu/__tests__/EditorLeftMenu.test.tsx"], task: T-154 }
-    evidence: []
+    status: done
+    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/Panel/GlobalVariableSheet.tsx", "apps/web/components/workflow/editor/Panel/NodeConfigPanel.tsx", "apps/web/components/workflow/editor/Panel/templates/NodeTemplatePanel.tsx", "apps/web/stores/workflow/__tests__/selectors.test.ts"], task: T-154 }
+    evidence:
+      - "GlobalVariableSheet now reads and updates globalVariables through graphStore; its debounced update is cancelled on unmount"
+      - "NodeConfigPanel and NodeTemplatePanel derive selection through selectSelectedNodeView and no longer read selectedNode from the compatibility context"
+      - "Existing selector tests cover the selected-node view shape and unknown/unset selections"
+      - "CI run 47097801615 on commit dc14532 passed workspace build, type-check, lint, and full test suite"
     reports: []
     open_risks: []
-    commit: null
+    commit: dc14532e8ced4dabffcef6097803841036be9c2d
 
   - id: T-155
     objective: "Migrate B4 command‑backed actions consumers to the stateless workflow command API per D3."
@@ -984,12 +1049,16 @@ tasks:
     dependencies: [T-144, T-148, T-150, T-151]
     acceptance: ["all two B4 consumer files import from workflowCommandApi.ts", "no direct dispatch or useContext(WorkflowEditorContext)", "pnpm test exit 0", "pnpm check-types exit 0"]
     verification: ["pnpm test -- batch4", "pnpm check-types", "git diff --check"]
-    status: not_started
-    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/DeploymentPanel.tsx", "apps/web/components/workflow/editor/menu/EditorTopMenu.tsx"], task: T-155 }
-    evidence: []
+    status: done
+    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/Panel/deployment/DeploymentPanel.tsx", "apps/web/components/workflow/editor/menu/EditorTopMenu.tsx"], task: T-155 }
+    evidence:
+      - "DeploymentPanel now reads graph/deployment/session state from Zustand and invokes deploy/delete through workflowCommandApi"
+      - "EditorTopMenu now reads workflow/run/dialog state from Zustand and invokes runWorkflow through workflowCommandApi"
+      - "Both B4 consumers no longer import useWorkflowEditor"
+      - "CI run 47097801615 on commit dc14532 passed workspace build, type-check, lint, and full test suite"
     reports: []
     open_risks: []
-    commit: null
+    commit: a30ef4aee030cd3e21ed416d7db2f60fe8d259bc
 
   - id: T-156
     objective: "Migrate B5 canvas/node/selection core, implement D4 (single ReactFlowProvider, remove addNodes/addEdges) and D5 (graph-navigator panel) per ADR, UI‑UX sign‑off."
@@ -999,12 +1068,26 @@ tasks:
     dependencies: [T-144, T-148, T-150, T-151]
     acceptance: ["duplicate ReactFlowProvider removed, single provider in Provider.tsx", "handleSelectTemplate uses insertTemplateNode helper, no imperative addNodes/addEdges", "graph-navigator added to PANEL_IDS and EditorLeftMenu migrates to uiStore.openPanel", "no sheet flag setters remain in provider", "pnpm test exit 0", "pnpm check-types exit 0", "pnpm lint exit 0", "pnpm build exit 0", "UI/UX reviewer sign‑off recorded"]
     verification: ["pnpm test", "pnpm check-types", "pnpm lint", "pnpm build", "git diff --check", "ui‑ux reviewer approval recorded"]
-    status: not_started
-    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/Editor.tsx", "apps/web/components/workflow/editor/Panel/NodesInspector.tsx", "apps/web/components/workflow/editor/config/renderer/fields/KeyValueField.tsx", "apps/web/components/workflow/editor/TemplateField.tsx", "apps/web/components/workflow/editor/nodes/DynamicNode.tsx", "apps/web/components/workflow/editor/nodes/NodeHandle.tsx", "apps/web/components/workflow/editor/nodes/TriggerNode.tsx", "apps/web/components/workflow/editor/nodes/toolbar/DynamicNodeToolbar.tsx", "apps/web/providers/WorkflowEditorProvider.tsx", "apps/web/app/(editor)/editor/[workflowId]/page.tsx", "apps/web/tests/workflow-editor-shim.test.tsx"], task: T-156 }
-    evidence: []
+    status: in_progress
+    lease: { owner: coder, paths: ["apps/web/components/workflow/editor/Editor.tsx", "apps/web/components/workflow/editor/Panel/NodesInspector.tsx", "apps/web/components/workflow/editor/config/renderer/fields/KeyValueField.tsx", "apps/web/components/workflow/editor/config/renderer/fields/TemplateField.tsx", "apps/web/stores/workflow/__tests__/graphCommands.test.ts", "apps/web/components/workflow/editor/nodes/DynamicNode.tsx", "apps/web/components/workflow/editor/nodes/NodeHandle.tsx", "apps/web/components/workflow/editor/nodes/TriggerNode.tsx", "apps/web/components/workflow/editor/nodes/toolbar/DynamicNodeToolbar.tsx", "apps/web/components/workflow/editor/Panel/NodeConfigPanel.tsx", "apps/web/providers/WorkflowEditorProvider.tsx", "apps/web/app/(editor)/editor/[workflowId]/page.tsx", "apps/web/tests/workflow-editor-shim.test.tsx"], task: T-156 }
+    evidence:
+      - "Removed the duplicate ReactFlowProvider from the workflow page; the route-level Provider.tsx remains the single owner"
+      - "Editor now derives canvas nodes/edges from graph, selection, and runtime stores and writes graph changes through store actions"
+      - "WorkflowEditorProvider no longer stores sheet flags or a selected-node object, no longer calls addNodes/addEdges, and uses insertTemplateNode"
+      - "Migrated NodesInspector, KeyValueField, TemplateField, DynamicNode, NodeHandle, TriggerNode, and DynamicNodeToolbar away from useWorkflowEditor"
+      - "Added graphCommands.test.ts coverage for connected insertion, default position, and atomic ID allocation"
+      - "Graph-navigator PANEL_IDS registration, reducer test, and EditorLeftMenu uiStore migration were completed in T-152 (commit fd83de93fcfc16063cdfce1245f0f242c58d756e)"
+      - "Editor drag-and-drop now resolves catalog templates and inserts graph nodes through insertTemplateNode; node drops onto another node create a connecting edge"
+      - "NodeTemplatePanel now inserts via graphStore and insertTemplateNode without useWorkflowEditor"
+      - "DynamicNodeToolbar duplicate action now clones node config, offsets position, and selects the duplicate"
+      - "CI run 47101044762 passed build, type-check, lint, and tests for bd44d3c; CI run 47101145295 passed all stages for 539a47a"
+      - "NodeConfigPanel now reads nodeCatalog directly from @neuron/nodes/client and no longer imports useWorkflowEditor; a source regression test guards this store boundary"
+      - "Added a canvas regression assertion that template insertion clears selected node and handle state and closes the node-library panel"
+      - "Latest implementation commit: c3e2861c0573a39e73a61fb25898ecaa119f9c30; CI validation is pending for the latest code/test commits"
     reports: []
-    open_risks: []
-    commit: null
+    open_risks:
+      - "UI/UX reviewer sign-off remains outstanding"
+    commit: c3e2861c0573a39e73a61fb25898ecaa119f9c30
 
   - id: T-200
     objective: "Map architecture, boundaries, data flow, contracts, integration points; propose ownership map."
@@ -1452,3 +1535,522 @@ tasks:
     reports: []
     open_risks: []
     commit: null
+
+  - id: T-313
+    objective: "Characterize existing runtime fallback and error-edge recovery while defining the missing compensating-action contract boundary (RT-05.2)."
+    owner: coder
+    reviewer: architect
+    signoff: [architect, performance]
+    dependencies: [T-312]
+    scope:
+      - "apps/api/tests/runtime-characterization.test.ts"
+      - "TODO.md"
+    acceptance:
+      - "Configured fallbackNodeId executes after a node failure even when continueOnError is false"
+      - "retry_exhausted error-edge routing executes its target"
+      - "No new compensation graph/config semantics are introduced without an approved ADR"
+      - "Focused tests and required root validation pass"
+    verification:
+      - "pnpm exec vitest run apps/api/tests/runtime-characterization.test.ts"
+      - "pnpm test"
+      - "pnpm check-types"
+      - "pnpm lint"
+    status: done
+    lease: null
+    evidence:
+      - "Added characterization tests for configured fallbackNodeId and retry_exhausted error-edge routing"
+      - "Confirmed NodeExecutionConfig exposes fallbackNodeId but no compensating-action field"
+      - "Confirmed NEURON_ENGINE.md names compensating actions but does not define registration, ordering, input/output, idempotency, or cancellation semantics"
+    reports: []
+    open_risks:
+      - "CI run 47093657679 on branch head 13350e2 passed build, typecheck, lint, and full test suite; this includes the characterization tests"
+    commit: b4fa0f767296ac7a41cffc2f6ab5173c2bf3df52
+
+  - id: T-314
+    objective: "Implement the user-approved opt-in saga compensation contract for RT-05.2."
+    owner: coder
+    reviewer: architect
+    signoff: [architect, performance]
+    dependencies: [T-313]
+    scope:
+      - "packages/runtime/src/execution/runtime.ts"
+      - "packages/shared/src/types/nodes.ts"
+      - "packages/shared/src/types/sdk.ts"
+      - "packages/shared/src/client/v1/config.ts"
+      - "packages/shared/src/client/v1/graphNode.ts"
+      - "packages/shared/src/client/v1/graphNode.test.ts"
+      - "packages/runtime/src/execution/nodeRunner.ts"
+      - "packages/runtime/src/execution/runtime.test.ts"
+      - "apps/api/tests/runtime-characterization.test.ts"
+      - "context/NEURON_ENGINE.md"
+      - ".agents/decisions/T-313-ADR-saga-compensation.md"
+      - ".agents/decisions/user-decisions.md"
+      - "TODO.md"
+    acceptance:
+      - "Optional compensationNodeId is represented in shared types and v1 graph/config schemas"
+      - "Successful side-effect nodes register compensation only after success"
+      - "Fatal failure and cancellation invoke compensations in reverse successful-completion order"
+      - "Compensation handlers receive typed original node ID, original output, and failure context through NodeExecutorContext"
+      - "Compensation failures do not prevent earlier compensations or replace the original failure"
+      - "Compensation references are validated and handlers are excluded from normal graph traversal"
+      - "Focused tests, typecheck, lint, and full suite pass"
+    verification:
+      - "pnpm exec vitest run apps/api/tests/runtime-characterization.test.ts"
+      - "pnpm test"
+      - "pnpm check-types"
+      - "pnpm lint"
+    status: done
+    lease: null
+    evidence:
+      - "User approved saga contract; D-24 and ADR T-313 recorded"
+      - "Implemented opt-in compensationNodeId in runtime and versioned schemas"
+      - "Added reverse-order, original-output/failure-context, compensation-failure-isolation, cancellation, invalid-reference, and v1 backward-compatibility tests"
+      - "Compensation context is a typed NodeExecutorContext property, not an injected node-config field"
+      - "Documented best-effort/in-memory semantics and deferred durability/idempotency"
+    reports: []
+    open_risks:
+      - "Compensation stack is process-local and cannot recover from process termination"
+      - "Compensation handlers must be designed idempotently by workflow authors"
+      - "Executors that ignore AbortSignal can continue indefinitely; runtime waits for settlement and will not begin compensation while an attempt remains unsettled"
+      - "CI run 47093657679 on branch head 13350e2 passed build, typecheck, lint, and full test suite"
+    commit: 1d7b20e37b5b116308194bec9dff411e4d59ee96
+
+
+  - id: T-315
+    objective: "Close the RT-02.1 timeout/cancellation race so timed-out executor work cannot overlap retries or saga compensation."
+    owner: coder
+    reviewer: architect
+    signoff: [performance]
+    dependencies: [T-314]
+    scope:
+      - "packages/runtime/src/utils/executionHelpers.ts"
+      - "packages/runtime/src/utils/executionHelpers.test.ts"
+      - "packages/runtime/src/execution/nodeRunner.ts"
+      - "packages/runtime/src/execution/nodeRunner.test.ts"
+      - "apps/api/tests/runtime-characterization.test.ts"
+      - "packages/runtime/src/execution/runtime.ts"
+      - ".agents/decisions/T-313-ADR-saga-compensation.md"
+      - "context/NEURON_ENGINE.md"
+      - "TODO.md"
+    acceptance:
+      - "Each executor attempt receives an AbortSignal linked to parent workflow cancellation"
+      - "Timeout aborts the attempt signal and waits for executor settlement before returning"
+      - "Parent cancellation aborts the attempt signal and waits for executor settlement"
+      - "Retry backoff is cancellation-aware and no retry starts after cancellation"
+      - "A timed-out side effect or compensation handler cannot overlap a later retry or compensation invocation"
+      - "Tests cover cooperative timeout, parent cancellation, late settlement, and cancellation during retry backoff"
+      - "Focused tests, typecheck, lint, and full suite pass"
+    verification:
+      - "pnpm exec vitest run packages/runtime/src/utils/executionHelpers.test.ts packages/runtime/src/execution/nodeRunner.test.ts"
+      - "pnpm test"
+      - "pnpm check-types"
+      - "pnpm lint"
+    status: done
+    lease: null
+    evidence:
+      - "runWithTimeout now creates an attempt-scoped AbortController for every executor attempt, including attempts without an explicit timeout, and links any parent signal"
+      - "Timeout and parent cancellation abort the attempt and await executor settlement before returning"
+      - "NodeRunner passes the child signal to executors and uses abortable retry backoff"
+      - "Added helper tests for cooperative timeout, non-cooperative late settlement, abort-triggered late success, parent cancellation before and during dispatch, and abortable delay"
+      - "Added NodeRunner tests for timeout signaling, parent cancellation, cancellation during retry backoff, and typed timeout classification"
+      - "Added runtime integration coverage proving saga rollback waits for timed-out executor cleanup"
+      - "Updated saga ADR, engine contract, and TODO with the cooperative cancellation safety boundary"
+    reports: []
+    open_risks:
+      - "JavaScript cannot forcibly terminate non-cooperative executor work; an executor that ignores AbortSignal and never settles leaves the workflow pending and prevents compensation"
+      - "Full validation passed on Node 22: 321 tests across 50 files, 22/22 typecheck tasks, 22/22 build tasks, frozen-lockfile install, and git diff --check"
+      - "Subsequent CI run 47093657679 on branch head 13350e2 also passed build, typecheck, lint, and test"
+      - "Lint exits successfully with 217 existing warnings; warnings are not suppressed"
+      - "CI now targets Node 22 because the test suite uses Map.groupBy and the current isolated-vm dependency did not build under the attempted Node 24 runtime"
+      - "Vercel's separate PR status previously failed due to build-rate-limit; this infrastructure quota failure is not a code-validation result"
+    commit: ac9c57c4fb15d68df1a9af45e4fd644946aab163
+
+  - id: T-316
+    objective: "Close workflow/workspace tenant-ownership gaps and repair graph/vault persistence regressions found during security review."
+    owner: coder
+    reviewer: reviewer
+    signoff: [security, architect]
+    dependencies: [T-309, T-310]
+    scope:
+      - "apps/api/src/controllers/workflow.controllers.ts"
+      - "apps/api/src/controllers/workspace.controller.ts"
+      - "apps/api/tests/api-controller-console-redaction.test.ts"
+      - "packages/db/src/repository/workflow.repository.ts"
+      - "packages/db/src/repository/workspace.repository.ts"
+      - "packages/db/src/repository/vault.repository.ts"
+      - "packages/db/src/repository/global.variables.repository.ts"
+      - "TODO.md"
+    acceptance:
+      - "Workflow ownership is derived from the authenticated session; client-supplied userId and unapproved fields are ignored."
+      - "Workflow creation and assignment verify workspace ownership transactionally."
+      - "Workspace updates cannot change userId or other non-editable columns."
+      - "Workspace workflow listings do not return foreign-owned workflow records."
+      - "Workflow graph replacement inserts each node and edge collection exactly once."
+      - "Vault ordering references vaultSecrets.createdAt, not another table."
+      - "Add-node errors map to safe HTTP statuses and do not call res.status with undefined."
+      - "Focused tests, typecheck, lint, database integration, and build pass."
+    verification:
+      - "pnpm exec vitest run apps/api/tests/api-controller-console-redaction.test.ts"
+      - "pnpm test"
+      - "pnpm check-types"
+      - "pnpm lint"
+      - "pnpm build"
+      - "git diff --check"
+    status: in_progress
+    lease: null
+    evidence:
+      - "Workflow create controller now validates and allowlists name, description, and workspaceId; userId always comes from req.user."
+      - "Workflow repository checks workspace ownership before insert within the transaction."
+      - "Workspace assignment checks workspace ownership and workflow ownership within one transaction."
+      - "Workspace update persists only name and description; owner and other columns cannot be overwritten by request data."
+      - "Workspace listing filters related workflows by authenticated owner."
+      - "Removed duplicate workflow-node insert that previously attempted to insert the same rows twice."
+      - "Vault list ordering now uses vaultSecrets.createdAt."
+      - "Removed raw console output from workflow/global-variable repositories."
+      - "Add-node error handling maps missing/unauthorized workflows to 404 and unexpected errors to 500."
+      - "Added source and controller regression assertions for ownership, allowlists, graph insert count, and vault ordering."
+    reports: []
+    open_risks:
+      - "Full test suite, typecheck, lint, and build pass; live database integration has not been run because no test database credentials/environment were available."
+      - "Pre-existing cross-tenant workspace references in persisted rows have not been audited or migrated; read filtering limits exposure from the workspace listing."
+      - "Workspace deletion and foreign-key behavior have not been exercised against a live database."
+    commit: 7b5ce41174244b5e12a814d9481e94e207af6490
+
+  - id: T-317
+    objective: "Restore a reproducible Node 22 build/test/typecheck pipeline and correct pre-existing source, schema, and test failures discovered by executing repository checks."
+    owner: coder
+    reviewer: reviewer
+    signoff: [architect]
+    dependencies: [T-315, T-316]
+    scope:
+      - ".github/workflows/ci.yml"
+      - "package.json"
+      - "turbo.json"
+      - "packages/shared/package.json"
+      - "packages/shared/src/client"
+      - "packages/shared/src/constants/index.ts"
+      - "packages/runtime/src/execution"
+      - "packages/runtime/src/utils"
+      - "packages/sdk/node-delay"
+      - "apps/api/src/adapters/WorkflowRealtimeEventSink.ts"
+      - "apps/api/tests"
+      - "apps/web"
+      - "tests/delay-registry.test.ts"
+      - "pnpm-lock.yaml"
+      - "TODO.md"
+    acceptance:
+      - "Node 22 is declared as the supported CI/runtime version and CI uses it."
+      - "Turbo task concurrency is bounded to avoid memory exhaustion in the available build environment."
+      - "Shared client entrypoints and v1 schema barrels resolve correctly."
+      - "Runtime/domain event schemas, variable loading, config resolution, and node SDK schemas typecheck."
+      - "Frozen-lockfile install succeeds; all repository tests pass."
+      - "All typecheck and build tasks pass; lint exits successfully with warnings reported."
+    verification:
+      - "pnpm install --frozen-lockfile"
+      - "pnpm check-types"
+      - "pnpm lint"
+      - "pnpm test"
+      - "pnpm build"
+      - "git diff --check"
+    status: completed
+    lease: null
+    evidence:
+      - "CI now runs Node 22; root engines constrain supported Node to >=22 <23."
+      - "Turbo global concurrency reduced from 20 to 2 after the default build was killed with exit 137 in the 4 GiB validation environment."
+      - "CI build step uses explicit non-production placeholder configuration; no production credentials are required for compilation."
+      - "Added missing @neuron/shared/client export and client/v1 barrel; updated Zod 4 datetime schemas and DTO compatibility types."
+      - "Fixed delay node config schema and added its missing TypeScript project config."
+      - "Corrected realtime event validation to accept domain event literals while preserving wire action constants."
+      - "Runtime now loads persisted workflow variables before resolving node templates."
+      - "Fixed recursive config resolver typing and execution policy type handling."
+      - "Corrected cancellation, timeout, schema compatibility, registry, and ownership regression tests."
+      - "pnpm install --frozen-lockfile passed; pnpm check-types passed: 22/22 tasks."
+      - "pnpm lint passed: 0 errors, 217 warnings; pnpm test passed: 50 files, 321 tests."
+      - "pnpm build passed: 22/22 tasks; git diff --check passed."
+    reports: []
+    open_risks:
+      - "217 ESLint warnings remain, primarily unused declarations and React hook dependency warnings; they are not suppressed."
+      - "No live database integration or pre-existing cross-tenant workspace data audit was performed."
+      - "Node 24 was not validated; the current native isolated-vm dependency failed to build in the attempted Node 24 environment."
+    commit: 1fc924f7e618084c64837e414afd315146fc8cf6
+
+  - id: T-318
+    objective: "Enforce tenant ownership at execution, execution-log, and deployment persistence boundaries; correct private deployment defaulting and avoid cross-tenant reads of historical mismatched records."
+    owner: coder
+    reviewer: reviewer
+    signoff: [architect]
+    dependencies: [T-316, T-317]
+    scope:
+      - "packages/db/src/repository/execution.repository.ts"
+      - "packages/db/src/repository/execution.repository.test.ts"
+      - "packages/db/src/repository/execution.logs.repository.ts"
+      - "packages/db/src/repository/execution.logs.repository.test.ts"
+      - "packages/db/src/repository/deployed.workflow.repository.ts"
+      - "packages/db/src/repository/deployed.workflow.repository.test.ts"
+      - "apps/api/src/controllers/execution.controller.ts"
+      - "apps/api/src/controllers/execution.logs.controller.ts"
+      - "apps/api/src/controllers/deploy.workflow.controller.ts"
+      - "apps/api/src/schemas/deployment.ts"
+      - "apps/api/tests/deployment-payload-validation.test.ts"
+      - "TODO.md"
+    acceptance:
+      - "Execution inserts are transactionally scoped to a workflow owned by the authenticated user."
+      - "Workflow versions used for executions belong to the selected workflow."
+      - "Execution-log inserts, reads, updates, and deletes verify execution and workflow ownership."
+      - "Deployment inserts verify workflow ownership and persist only allowlisted fields."
+      - "Deployment lookups and mutations exclude records whose workflow owner differs from the stored deployment owner."
+      - "Omitted deployment privacy defaults to private and requires a secret key."
+      - "Regression tests, typecheck, lint, build, and full suite pass."
+    verification:
+      - "pnpm exec vitest run apps/api/tests/deployment-payload-validation.test.ts packages/db/src/repository/deployed.workflow.repository.test.ts packages/db/src/repository/execution.repository.test.ts packages/db/src/repository/execution.logs.repository.test.ts"
+      - "pnpm install --frozen-lockfile"
+      - "pnpm check-types"
+      - "pnpm lint"
+      - "pnpm test"
+      - "pnpm build"
+      - "git diff --check"
+    status: completed
+    lease: null
+    evidence:
+      - "Execution creation validates workflow owner and workflow-version association in one transaction before broadcasting."
+      - "Execution-log creation validates execution/workflow/user association before insert."
+      - "Execution history and execution-log read/update/delete paths enforce ownership across related records."
+      - "Deployment creation validates workflow ownership transactionally and persists an explicit allowlist."
+      - "Deployment list, detail, deactivate, activate, and delete queries enforce deployment/workflow owner consistency."
+      - "Deployment schema defaults private=true and requires a secret key; tests cover omitted privacy flag."
+      - "Raw exception messages were removed from deployment controller 500 responses."
+      - "Focused repository and controller regression tests pass."
+      - "Node 22.23.5 frozen-lockfile install passed; typecheck 22/22 tasks; lint 0 errors and 217 warnings; full suite 53 files / 331 tests; build 22/22 tasks; git diff --check passed."
+    reports: []
+    open_risks:
+      - "No live database integration was run; transaction behavior is covered by repository unit tests with mocked Drizzle transaction builders."
+      - "Existing mismatched execution, log, or deployment rows are filtered from affected reads/mutations but have not been audited or migrated."
+      - "The DB schema does not yet enforce composite tenant ownership constraints at the database level."
+    commit: 1fc924f7e618084c64837e414afd315146fc8cf6
+
+  - id: T-319
+    objective: "Align the Vercel project runtime/install/build configuration with the supported Node 22 workspace and declare missing workspace dependencies required by filtered Turbo builds."
+    owner: coder
+    reviewer: reviewer
+    signoff: [architect]
+    dependencies: [T-317]
+    scope:
+      - "packages/nodes/package.json"
+      - "pnpm-lock.yaml"
+      - "TODO.md"
+      - "Vercel project settings: Node 22.x, frozen install with development dependencies, explicit frontend build command"
+    acceptance:
+      - "Vercel uses Node 22.x to match the repository engine range and isolated-vm native support."
+      - "Vercel installs with pnpm install --frozen-lockfile --prod=false."
+      - "Vercel build command does not run a second production-only install."
+      - "Turbo filtered frontend builds include @neuron/node-delay before @neuron/nodes."
+      - "Vercel frontend preview reaches READY."
+    verification:
+      - "pnpm install --frozen-lockfile"
+      - "pnpm run build --filter=frontend"
+      - "Vercel preview deployment dpl_65Ww4QPSvThntVWAE1tXk28nQeHM"
+    status: completed
+    lease: null
+    evidence:
+      - "Vercel Node.js version changed from 26.x to 22.x; isolated-vm installation now succeeds."
+      - "Install command uses frozen lockfile and --prod=false, retaining root dev tooling such as dotenv."
+      - "Build command explicitly runs cd ../.. && pnpm run build --filter=frontend, avoiding the second install that removed dotenv."
+      - "packages/nodes now declares @neuron/node-delay as a workspace dependency; pnpm-lock.yaml records the link."
+      - "Local filtered frontend build passed with 19/19 Turbo tasks, including node-delay and nodes."
+      - "Vercel deployment dpl_65Ww4QPSvThntVWAE1tXk28nQeHM reached READY; Next.js compiled and generated 13/13 static pages."
+    reports: []
+    open_risks:
+      - "The Node version and install/build commands are Vercel project-level settings rather than fully represented in repository configuration."
+      - "This preview validates the frontend deployment target; it does not replace the full repository test/typecheck suite or live database integration."
+    commit: fad1c979da9fe6e94966f0f58d9bde1033e27116
+
+  - id: T-320
+    objective: "Make CI validate a clean checkout by generating workspace package outputs before typechecking consumers."
+    owner: coder
+    reviewer: reviewer
+    signoff: [architect]
+    dependencies: [T-317, T-319]
+    scope:
+      - ".github/workflows/ci.yml"
+      - "TODO.md"
+    acceptance:
+      - "CI builds workspace packages before running typecheck."
+      - "CI still runs lint and the full test suite after typechecking."
+      - "Build-only environment values remain non-production placeholders."
+      - "GitHub Actions completes successfully on the pull request branch."
+    verification:
+      - "GitHub Actions run 46940790603"
+      - "pnpm build"
+      - "pnpm check-types"
+      - "pnpm lint"
+      - "pnpm test"
+    status: completed
+    lease: null
+    evidence:
+      - "A clean-checkout run initially failed because @neuron/shared and @neuron/auth declaration outputs were not built before typecheck."
+      - "CI workflow reordered to build workspace packages before typecheck; lint and tests remain after typecheck."
+      - "GitHub Actions run 46940790603 on commit 0bd17ee08a965d99a5f1bd6b5f5bf512e63217d3 completed with conclusion success."
+    reports: []
+    open_risks:
+      - "217 existing lint warnings remain; lint exits with zero errors."
+      - "Live database integration remains untested."
+    commit: 0bd17ee08a965d99a5f1bd6b5f5bf512e63217d3
+
+  - id: T-321
+    objective: "Audit tenant relationship integrity, add a strictly read-only database audit, and close remaining execution repository ownership gaps."
+    owner: coordinator
+    reviewer: reviewer
+    signoff: [architect]
+    dependencies: [T-320]
+    scope:
+      - "packages/db/scripts/audit-tenant-integrity.mjs"
+      - "packages/db/scripts/README.md"
+      - "packages/db/package.json"
+      - "packages/db/src/repository/execution.repository.ts"
+      - "packages/db/src/repository/execution.logs.repository.ts"
+      - "apps/api/src/engine/services/executionLogger.ts"
+      - "packages/db/src/repository/global.variables.repository.ts"
+      - "packages/db/src/repository/global.variables.repository.test.ts"
+      - "packages/db/src/repository/execution.logs.repository.test.ts"
+      - ".agents/reports/T-321-tenant-integrity-audit.md"
+      - "TODO.md"
+    acceptance:
+      - "Audit runs in a PostgreSQL READ ONLY transaction and never repairs rows."
+      - "Audit covers tenant and parent relationship mismatches plus duplicate global-variable keys."
+      - "Execution list, update, delete, and metrics paths enforce workflow ownership."
+      - "No schema constraints or data repairs are applied before reviewing actual audit results."
+      - "CI validates the branch changes."
+    verification:
+      - "pnpm --filter @neuron/db db:audit-tenant-integrity (requires DATABASE_URL; not run)"
+      - "GitHub Actions run 47088746294"
+    status: completed
+    lease: null
+    evidence:
+      - "Read Drizzle schemas and both existing SQL migrations; identified independently constrained tenant/parent columns."
+      - "Added read-only audit for workspace owner references, workflow/workspace, execution/workflow, execution/version, log tuple, deployment/workflow, and duplicate variable-key findings."
+      - "Added package command and usage documentation."
+      - "Execution repository ownership predicates now validate the linked workflow for scoped reads and mutations."
+      - "Execution-log updates require userId, validate the execution/workflow/owner tuple, optionally constrain workflowId, and persist authorization before realtime broadcast."
+      - "Global-variable saves take a workflow-keyed transaction advisory lock before replacement and reject duplicate keys before delete; focused repository tests cover ordering and rejection."
+      - "GitHub Actions run 47088746294 on head 917e3f09821151482ce6e2fabadeed08d88b5009 passed build, typecheck, lint, and test; 54 test files and 336 tests passed."
+      - "No database credentials or disposable PostgreSQL instance were available; live audit and database integration remain unverified."
+    reports: [".agents/reports/T-321-tenant-integrity-audit.md"]
+    open_risks:
+      - "Actual legacy mismatch counts are unknown until the audit runs against the target database."
+      - "Composite FK constraints and global-variable uniqueness must wait for audit results and a remediation plan."
+      - "Live database audit and integration tests remain outstanding."
+    commit: 917e3f09821151482ce6e2fabadeed08d88b5009
+
+  - id: T-322
+    objective: "Remove dashboard sidebar demo navigation and improve keyboard accessibility for primary navigation, workspace actions, workflow cards, and inputs."
+    owner: coder
+    reviewer: reviewer
+    signoff: [ui-ux-designer]
+    dependencies: [T-203, T-124]
+    acceptance: ["no mock teams/projects or placeholder sidebar links", "one sidebar implementation", "nested route active state is deterministic", "keyboard focus reaches primary and secondary actions", "inputs, navigation items, and action-menu controls have visible focus treatment and minimum 44px targets"]
+    verification: ["theme-contract.test.tsx", "pnpm check-boundaries", "pnpm test", "pnpm lint", "pnpm check-types", "pnpm build", "UI/UX review"]
+    status: in_progress
+    lease: null
+    evidence:
+      - "Replaced hard-coded teams, projects, Playground/Models/Documentation placeholders, and fixed active state with actual Clarity Make routes"
+      - "Removed unused components/sidebar/Sidebar.tsx, navigation/nav-main.tsx, navigation/nav-projects.tsx, and navigation/team-switcher.tsx demo components after verifying no other source references"
+      - "Nested route matching avoids simultaneously activating parent and child settings links"
+      - "Workspace list uses real links; View all workspaces navigates to /dashboard/workflows; action menu appears on keyboard focus"
+      - "WorkflowCard main action is a labeled button with visible focus ring; secondary actions are focus reachable"
+      - "Shared Input uses a visible focus ring and min-h-11 touch target"
+      - "Sidebar routes/workspaces and workflow/workspace action-menu triggers/items use min-h-11 or h-11/w-11 targets and semantic menu colors"
+      - "Workflow/workspace action triggers expose accessible labels"
+      - "Account menu links to real settings route, logs out through the auth action, removes inert Notifications item, and derives display identity from user data"
+      - "Regression coverage added to apps/web/tests/theme-contract.test.tsx"
+      - "Initial sidebar/accessibility tranche passed CI run 47194620362"
+      - "Expanded 44px menu targets and account menu actions passed all five CI stages in run 47197411141 for commit a20b839"
+    reports: [".agents/reports/T-322.md"]
+    open_risks: ["UI/UX designer sign-off remains outstanding"]
+    commit: a20b8395dd0784877f9be0e360a91a25c45f5b8c
+
+  - id: T-323
+    objective: "Remove fabricated dashboard telemetry and derive summaries only from API metrics and recent executions."
+    owner: coder
+    reviewer: reviewer
+    signoff: [ui-ux-designer]
+    dependencies: [T-133, T-203]
+    acceptance: ["no fabricated operator/region/CPU figures", "dashboard percentages derive from API metrics", "running count clearly scoped to recent records", "metric parsing handles invalid/non-finite values", "semantic colors and regression tests"]
+    verification: ["theme-contract.test.tsx", "pnpm test", "pnpm check-types", "pnpm lint", "pnpm build", "UI/UX review"]
+    status: in_progress
+    lease: null
+    evidence:
+      - "Removed fixed operator count, geographic distribution percentages, and 2.4 vCPU claim"
+      - "Execution outcome shares derive from API total/success/failed metrics; remaining count is labeled pending/in flight"
+      - "Running count derives from running statuses in the latest recent-execution records and is labeled with that scope"
+      - "Header reports actual recent execution count and the configured 30-second refresh interval"
+      - "Metric values are finite-checked and percentage outputs clamped to 0–100"
+      - "Regression test rejects the former placeholder values and asserts API-derived dashboard behavior"
+      - "CI run 47195720612 passed boundary check, workspace build, type-check, lint, and tests for commit 95e25e9"
+    reports: [".agents/reports/T-323.md"]
+    open_risks: ["UI/UX designer sign-off remains outstanding"]
+    commit: 95e25e91266f2b4ef3d697cb034dbeb2b6f515ea
+
+  - id: T-324
+    objective: "Remove inert and misleading authentication UI controls; align visible sign-in options with implemented OAuth behavior."
+    owner: coder
+    reviewer: reviewer
+    signoff: [ui-ux-designer]
+    dependencies: [T-203, T-133]
+    acceptance: ["only implemented providers are actionable", "no dead # links", "no unsupported security claims", "loading state is reset after auth action", "copy names actual product and workflow use"]
+    verification: ["theme-contract.test.tsx", "pnpm test", "pnpm check-types", "pnpm lint", "pnpm build", "UI/UX review"]
+    status: in_progress
+    lease: null
+    evidence:
+      - "Removed Google sign-in button because the server action only implements GitHub OAuth"
+      - "Removed dead registration, Terms, and Privacy Policy anchors without configured destinations"
+      - "Replaced unsupported AES-256 connection claim with accurate GitHub OAuth redirect copy"
+      - "Sign-in handler now invokes the implemented GitHub action and resets loading in finally"
+      - "Regression test asserts provider accuracy and absence of inert links/security claims"
+      - "CI run 47197185776 passed boundary check, workspace build, type-check, lint, and tests for commit 775a939"
+    reports: [".agents/reports/T-324.md"]
+    open_risks: ["UI/UX designer sign-off remains outstanding", "Google OAuth, registration, and legal-document pages are not implemented"]
+    commit: 775a9393e22dc4c9a0aa0444163ac43ee2a8605c
+
+  - id: T-325
+    objective: "Make landing navigation actions real and accessible; replace opaque dashboard breadcrumb identifiers with resource labels."
+    owner: coder
+    reviewer: reviewer
+    signoff: [ui-ux-designer]
+    dependencies: [T-203, T-133]
+    acceptance: ["Get started links navigate to implemented auth route", "mobile navigation has accessible expanded/controlled state and Escape handling", "navigation controls have visible focus and 44px targets", "UUID/opaque breadcrumb segments use resource labels while full IDs remain available"]
+    verification: ["theme-contract.test.tsx", "pnpm test", "pnpm check-types", "pnpm lint", "pnpm build", "UI/UX review"]
+    status: in_progress
+    lease: null
+    evidence:
+      - "Landing nav brand updated to Clarity Make; desktop/mobile Get started links point to /auth"
+      - "Mobile menu has accessible labels, aria-expanded/controls, active scene state, Escape-to-close, and visible focus"
+      - "Landing nav controls and calls to action use min-h-11 targets"
+      - "Pure breadcrumb label utility maps known routes, UUIDs, opaque IDs, and short slugs to readable labels; unit tests cover the mapping"
+      - "Shell breadcrumbs preserve the full identifier in title while showing the resource label"
+      - "Sidebar trigger and breadcrumb typography updated for accessible target/readability"
+      - "Regression assertions added for routes, keyboard state, and breadcrumb ID behavior"
+      - "CI run 47198810779 passed boundary check, workspace build, type-check, lint, and tests for commit 358aa48"
+    reports: [".agents/reports/T-325.md"]
+    open_risks: ["UI/UX designer sign-off remains outstanding"]
+    commit: 358aa4848c51a5269d33386512db57837cd3c36f
+
+  - id: T-326
+    objective: "Migrate landing scene controls to semantic tokens, remove inert hero actions, and disclose simulated runtime telemetry."
+    owner: coder
+    reviewer: reviewer
+    signoff: [ui-ux-designer]
+    dependencies: [T-133, T-325]
+    acceptance: ["scene indicator uses semantic tokens and keyboard/touch accessible controls", "hero CTA is real and docs control is not inert", "runtime demo is explicitly identified as simulated", "no raw colors or sub-12px text in migrated landing surfaces", "regression coverage"]
+    verification: ["theme-contract.test.tsx", "pnpm test", "pnpm check-types", "pnpm lint", "pnpm build", "UI/UX review"]
+    status: in_progress
+    lease: null
+    evidence:
+      - "ViewIndicator uses semantic colors, 44px scene buttons, visible focus, and aria-pressed state"
+      - "IdentityHeadline uses semantic gradient tokens, links Get started to /auth, and replaces disabled documentation button with status copy"
+      - "SystemElasticityView explicitly labels values/logs as a client-side simulation, not live telemetry"
+      - "SystemElasticityView meter and action controls have accessible semantics; palette migrated to semantic tokens"
+      - "Theme-contract regression assertions cover raw colors, small typography, scene controls, auth CTA, and simulation disclosure"
+      - "Full landing scene tranche, including import cleanup, passed all five CI stages in run 47199573761 for commit c8cd629"
+    reports: [".agents/reports/T-326.md"]
+    open_risks: ["UI/UX designer sign-off remains outstanding", "live telemetry and documentation route are not implemented"]
+    commit: c8cd629bdfa7bcf37afe228ca426f35cacca5c07

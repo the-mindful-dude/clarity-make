@@ -38,6 +38,9 @@ importers:
       '@neuron/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@neuron/nodes':
+        specifier: workspace:*
+        version: link:../../packages/nodes
       '@neuron/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
@@ -98,7 +101,7 @@ importers:
     dependencies:
       '@ai-sdk/google':
         specifier: ^3.0.43
-        version: 3.0.63(zod@4.6.7)
+        version: 3.0.63(zod@3.25.76)
       '@codemirror/autocomplete':
         specifier: ^6.20.1
         version: 6.20.1
@@ -153,9 +156,6 @@ importers:
       '@neuron/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@neuron/db':
-        specifier: workspace:*
-        version: link:../../packages/db
       '@neuron/nodes':
         specifier: workspace:*
         version: link:../../packages/nodes
@@ -189,12 +189,9 @@ importers:
       '@types/three':
         specifier: ^0.183.1
         version: 0.183.1
-      '@xyflow/react':
-        specifier: ^12.10.1
-        version: 12.10.2(@types/react@19.2.2)(immer@11.1.4)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       ai:
         specifier: ^6.0.116
-        version: 6.0.160(zod@4.6.7)
+        version: 6.0.160(zod@3.25.76)
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -225,9 +222,6 @@ importers:
       embla-carousel-react:
         specifier: ^8.6.0
         version: 8.6.0(react@19.2.3)
-      framer-motion:
-        specifier: ^12.34.3
-        version: 12.38.0(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       lodash:
         specifier: ^4.18.1
         version: 4.18.1
@@ -457,6 +451,9 @@ importers:
       '@neuron/node-decision':
         specifier: workspace:*
         version: link:../sdk/node-decision
+      '@neuron/node-delay':
+        specifier: workspace:*
+        version: link:../sdk/node-delay
       '@neuron/node-http-request':
         specifier: workspace:*
         version: link:../sdk/node-http-request
@@ -487,9 +484,6 @@ importers:
 
   packages/runtime:
     dependencies:
-      '@neuron/nodes':
-        specifier: workspace:*
-        version: link:../nodes
       '@neuron/shared':
         specifier: workspace:*
         version: link:../shared
@@ -542,6 +536,15 @@ importers:
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
+
+  packages/sdk/node-delay:
+    dependencies:
+      '@neuron/nodes-sdk':
+        specifier: workspace:*
+        version: link:../nodes-sdk
+      '@neuron/shared':
+        specifier: workspace:*
+        version: link:../../shared
 
   packages/sdk/node-http-request:
     dependencies:
@@ -7701,6 +7704,13 @@ packages:
 
 snapshots:
 
+  '@ai-sdk/gateway@3.0.97(zod@3.25.76)':
+    dependencies:
+      '@ai-sdk/provider': 3.0.8
+      '@ai-sdk/provider-utils': 4.0.23(zod@3.25.76)
+      '@vercel/oidc': 3.1.0
+      zod: 3.25.76
+
   '@ai-sdk/gateway@3.0.97(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 3.0.8
@@ -7708,11 +7718,24 @@ snapshots:
       '@vercel/oidc': 3.1.0
       zod: 4.6.7
 
+  '@ai-sdk/google@3.0.63(zod@3.25.76)':
+    dependencies:
+      '@ai-sdk/provider': 3.0.8
+      '@ai-sdk/provider-utils': 4.0.23(zod@3.25.76)
+      zod: 3.25.76
+
   '@ai-sdk/google@3.0.63(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 3.0.8
       '@ai-sdk/provider-utils': 4.0.23(zod@4.6.7)
       zod: 4.6.7
+
+  '@ai-sdk/provider-utils@4.0.23(zod@3.25.76)':
+    dependencies:
+      '@ai-sdk/provider': 3.0.8
+      '@standard-schema/spec': 1.1.0
+      eventsource-parser: 3.0.6
+      zod: 3.25.76
 
   '@ai-sdk/provider-utils@4.0.23(zod@4.6.7)':
     dependencies:
@@ -10777,6 +10800,14 @@ snapshots:
   acorn@8.16.0: {}
 
   agent-base@7.1.4: {}
+
+  ai@6.0.160(zod@3.25.76):
+    dependencies:
+      '@ai-sdk/gateway': 3.0.97(zod@3.25.76)
+      '@ai-sdk/provider': 3.0.8
+      '@ai-sdk/provider-utils': 4.0.23(zod@3.25.76)
+      '@opentelemetry/api': 1.9.0
+      zod: 3.25.76
 
   ai@6.0.160(zod@4.6.7):
     dependencies:

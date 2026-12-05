@@ -34,14 +34,14 @@ function VaultHeader() {
   return (
     <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-neutral-800 bg-neutral-900 shadow-inner">
-          <Key size={18} className="text-neutral-400" />
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card shadow-inner">
+          <Key size={18} className="text-muted-foreground" />
         </div>
         <div>
-          <h1 className="text-sm font-semibold tracking-tight text-neutral-100">
+          <h1 className="text-sm font-semibold tracking-tight text-foreground">
             Secrets Vault
           </h1>
-          <p className="text-[11px] text-neutral-500">
+          <p className="text-[11px] text-muted-foreground">
             Securely store API keys and credentials used by your workflow nodes.
           </p>
         </div>
@@ -60,12 +60,12 @@ function SecretRow({
   const [visible, setVisible] = useState(false);
 
   return (
-    <div className="group flex items-center justify-between rounded-lg border border-neutral-800 bg-neutral-950 px-4 py-3 transition-all duration-200 hover:border-neutral-700 hover:bg-neutral-900/50">
+    <div className="group flex items-center justify-between rounded-lg border border-border bg-background px-4 py-3 transition-all duration-200 hover:border-border/80 hover:bg-card/70">
       <div className="flex flex-col gap-0.5">
-        <span className="text-[11px] font-medium tracking-wider text-neutral-200 uppercase">
+        <span className="text-[11px] font-medium tracking-wider text-foreground uppercase">
           {secret.name}
         </span>
-        <span className="font-mono text-[10px] text-neutral-500">
+        <span className="font-mono text-[10px] text-muted-foreground">
           {visible ? 'sk_live_v1_8823...9901' : maskSecret()}
         </span>
       </div>
@@ -74,7 +74,7 @@ function SecretRow({
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200"
+          className="h-8 w-8 text-muted-foreground hover:bg-muted hover:text-foreground"
           onClick={() => setVisible((v) => !v)}
         >
           {visible ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -83,7 +83,7 @@ function SecretRow({
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200"
+          className="h-8 w-8 text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <Copy size={14} />
         </Button>
@@ -129,26 +129,26 @@ function CreateSecretDialog({
           Add New Secret
         </Button>
       </DialogTrigger>
-      <DialogContent className="border-neutral-800 bg-neutral-950 sm:max-w-[425px]">
+      <DialogContent className="border-border bg-background sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle className="text-sm font-bold tracking-widest text-neutral-100 uppercase">
+          <DialogTitle className="text-sm font-bold tracking-widest text-foreground uppercase">
             Create Secret
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4 pt-4">
           <div className="space-y-2">
-            <label className="text-[10px] font-bold tracking-widest text-neutral-500 uppercase">
+            <label className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
               Secret Name
             </label>
             <Input
               placeholder="OPENAI_API_KEY"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="border-neutral-800 bg-neutral-900 text-xs focus:ring-1 focus:ring-neutral-700"
+              className="border-border bg-card text-xs focus:ring-1 focus-visible:ring-ring"
             />
           </div>
           <div className="space-y-2">
-            <label className="text-[10px] font-bold tracking-widest text-neutral-500 uppercase">
+            <label className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
               Secret Value
             </label>
             <Input
@@ -156,7 +156,7 @@ function CreateSecretDialog({
               placeholder="sk-xxxxxxxxxxxxxxxx"
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              className="border-neutral-800 bg-neutral-900 text-xs focus:ring-1 focus:ring-neutral-700"
+              className="border-border bg-card text-xs focus:ring-1 focus-visible:ring-ring"
             />
           </div>
         </div>
@@ -165,7 +165,7 @@ function CreateSecretDialog({
             variant="ghost"
             size="sm"
             onClick={() => setOpen(false)}
-            className="text-xs text-neutral-400"
+            className="text-xs text-muted-foreground"
           >
             Cancel
           </Button>
@@ -190,8 +190,8 @@ export default function VaultPage() {
 
     if (isLoading) {
         return (
-            <div className="flex h-screen items-center justify-center bg-[#030303]">
-                <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-neutral-100" />
+            <div className="flex min-h-[420px] items-center justify-center bg-transparent">
+                <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-foreground" />
             </div>
         );
     }
@@ -200,7 +200,7 @@ export default function VaultPage() {
         /* 1. Fixed Height Container:
           h-svh (Small Viewport Height) ensures it fits mobile and desktop perfectly
         */
-        <div className="flex h-svh w-full flex-col overflow-hidden bg-[#030303] px-4 py-6 sm:px-8 sm:py-9">
+        <div className="flex min-h-[min(680px,calc(100dvh-12rem))] w-full flex-col gap-4 overflow-hidden bg-transparent p-0">
 
             {/* Header stays at the top */}
             <VaultHeader />
@@ -208,17 +208,17 @@ export default function VaultPage() {
             {/* 2. Flex-1 Card:
         The card now takes up all remaining space
       */}
-            <Card className="flex flex-1 flex-col overflow-hidden border-neutral-800 bg-neutral-950/50 shadow-2xl backdrop-blur-sm">
+            <Card className="flex min-h-[420px] flex-1 flex-col overflow-hidden border-border bg-card/80 shadow-sm backdrop-blur-sm">
 
                 {/* Toolbar stays fixed below header */}
-                <div className="flex shrink-0 flex-col items-center justify-between gap-4 border-b border-neutral-800 bg-neutral-900/20 p-5 sm:flex-row">
+                <div className="flex shrink-0 flex-col items-center justify-between gap-4 border-b border-border bg-muted/40 p-5 sm:flex-row">
                     <div className="relative w-full sm:w-64">
-                        <Search className="absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-neutral-600" />
+                        <Search className="absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                         <Input
                             placeholder="Search secrets..."
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="h-9 w-full border-neutral-800 bg-neutral-950 pl-9 text-xs focus:ring-0"
+                            className="h-9 w-full border-border bg-background pl-9 text-xs focus:ring-0"
                         />
                     </div>
                     <CreateSecretDialog onCreate={addSecret} />
@@ -231,7 +231,7 @@ export default function VaultPage() {
                     <ScrollArea className="h-full w-full">
                         <div className="space-y-3 px-5 py-5">
                             {filteredSecrets.length === 0 ? (
-                                <div className="flex flex-col items-center justify-center gap-2 py-20 text-neutral-600">
+                                <div className="flex flex-col items-center justify-center gap-2 py-20 text-muted-foreground">
                                     <Search size={24} className="opacity-20" />
                                     <p className="text-xs tracking-wide italic">
                                         No secrets found in the vault
@@ -251,11 +251,11 @@ export default function VaultPage() {
                 </div>
 
                 {/* Optional: Footer stays fixed at the bottom of the card */}
-                <div className="flex shrink-0 items-center justify-between border-t border-neutral-800 bg-neutral-900/40 px-6 py-3">
-          <span className="text-[9px] font-black tracking-[0.2em] text-neutral-600 uppercase">
+                <div className="flex shrink-0 items-center justify-between border-t border-border bg-muted/70 px-6 py-3">
+          <span className="text-[9px] font-black tracking-[0.2em] text-muted-foreground uppercase">
             System Status: Encrypted
           </span>
-                    <span className="text-[9px] font-black tracking-[0.2em] text-neutral-400 uppercase">
+                    <span className="text-[9px] font-black tracking-[0.2em] text-muted-foreground uppercase">
             {filteredSecrets.length} Entries
           </span>
                 </div>

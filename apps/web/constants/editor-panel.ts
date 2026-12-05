@@ -8,7 +8,6 @@ export type PanelId =
     | 'node-library'
     | 'execution-trace'
     | 'variables'
-    | 'deploy'
     | 'workflow-inspector'
     | 'execution-history'
     | 'graph-navigator';
@@ -143,10 +142,9 @@ export function editorUIReducer(
 
 export const PANEL_POSITION_MAP: Record<PanelId, PanelPosition> = {
     'node-config': 'right',
-    'node-library': 'right',
+    'node-library': 'left',
     'execution-trace': 'right',
     'variables': 'right',
-    'deploy': 'right',
     'workflow-inspector': 'right',
     'execution-history': 'right',
     'graph-navigator': 'left',
@@ -158,7 +156,7 @@ export const PANEL_IDS: PanelId[] = [
     'node-library',
     'execution-trace',
     'variables',
-    'deploy',
     'workflow-inspector',
     'execution-history',
+    'graph-navigator',
 ];

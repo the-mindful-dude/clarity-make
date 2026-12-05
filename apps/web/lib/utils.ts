@@ -15,7 +15,7 @@ import { NodeProps } from 'reactflow';
 import type { WorkflowEdge } from '@neuron/shared';
 import crypto from 'crypto';
 import { WorkflowNodeError } from '@/providers/ValidationContext';
-import {WorkflowV1} from "@neuron/shared/client";
+import type {NewWorkflowV1} from "@neuron/shared/client";
 
 export interface HeaderPair {
     key: string;
@@ -66,8 +66,8 @@ export function convertFieldInputToSchema(
 }
 
 export function toWorkflowTableSchema(
-  workflow: WorkflowV1
-): WorkflowV1 {
+  workflow: NewWorkflowV1
+): NewWorkflowV1 {
   return {
       id: workflow.id,
       name: workflow.name,

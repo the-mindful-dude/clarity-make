@@ -441,3 +441,19 @@ By combining:
 - and deep observability,
 
 Neuron Engine enables developers and organizations to orchestrate distributed systems with greater clarity, predictability, and operational control.
+
+## 16. Opt-in Saga Compensation
+
+Side-effecting nodes may declare `executionConfig.compensationNodeId` to reference a compensation handler node in the same workflow graph. The handler is excluded from normal graph traversal and runs only when the workflow enters fatal failure handling or is cancelled.
+
+After a node succeeds, the runtime records its compensation handler and output. On failure or cancellation, registered handlers run sequentially in reverse successful-completion order. Each handler receives a `compensationContext` object on its `NodeExecutorContext` containing:
+
+- `originalNodeId`: ID of the successful node being compensated
+- `originalOutput`: output captured from that node
+- `failure`: failure summary, or null for cancellation without an Error cause
+
+Compensation handlers use their own timeout and retry policy. Every node attempt receives an attempt-scoped `AbortSignal` linked to workflow cancellation. On timeout or cancellation, the runtime aborts that signal and waits for the executor promise to settle before returning control, preventing retry or compensation overlap with unsettled work. Retry backoff is also cancellation-aware. A failed compensation is logged and does not prevent remaining handlers from running. Existing error edges and `fallbackNodeId` remain separate control-flow mechanisms; they do not implicitly compensate side effects.
+
+Timeout and cancellation are cooperative: JavaScript cannot forcibly terminate an executor that ignores its signal. If such an executor never settles, the workflow remains pending and rollback does not start. Executor implementations must observe `AbortSignal`, stop their external work, and settle their promise. This favors side-effect safety over falsely reporting cancellation.
+
+Compensation is opt-in and best-effort. The current implementation keeps the compensation stack in memory for one execution. It does not provide durable recovery after process termination, distributed transactions, or automatic idempotency guarantees. Compensation handlers should therefore be designed to be idempotent by their authors.

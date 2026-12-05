@@ -1,7 +1,7 @@
 # Neuron Runtime — Remediation Backlog (TODO)
 
-**Status:** audit-complete; remediation not started for the findings below.
-**Branch / HEAD:** `refactor/module-boundaries-cleanup` / `a4e747035b04805e02c7edd0b7db06383ce80617`.
+**Status:** audit-complete; bounded remediation is underway. See `.agents/ledger.yaml` for task-level status and validation evidence.
+**Branch:** `refactor/module-boundaries-cleanup` (exact current HEAD is recorded by GitHub; task commits are tracked in `.agents/ledger.yaml`).
 **Source of truth:** `.agents/ledger.yaml` holds task state, commits, and approvals. This file is the human-readable audit and remediation backlog required by D-16. It does not replace the ledger.
 **Audit origins:** T-200 (architecture map), T-201 (frontend defects), T-202 (backend/baseline), T-203 (UI/UX), T-204 (foundation/deployment), T-205 (security), T-206 (performance), T-207 (architecture review). Every finding below cites `[T-2xx:report-line] source-path:line`.
 
@@ -14,6 +14,14 @@
 - **Evidence rule:** a citation is the audit's observation at HEAD. Do not treat an audit's inference as observed behavior; where an audit explicitly marked something inferred or unverified, this backlog says so. Browser, load, DB-plan, bundle, and deployment-runtime claims were **not** executed by the read-only audits.
 - **Batch rule:** each batch is one bounded lease, one owner, one reviewer, and a recorded specialist sign-off where marked. Batches sharing files must not run in parallel. Implement only after the named dependencies are done and the required ADR/decision is recorded.
 - **Ordering rule:** security gates first (D-02), then runtime/architecture, frontend state, design system, database, infrastructure, performance, features, final verification. Database and infrastructure work is now in scope (D-09/D-17).
+
+### Current implementation progress (2026-12-03)
+
+- RT-05.2 saga compensation and RT-02.1 timeout/cancellation safety are implemented and validated; CI run [47093657679](https://github.com/the-mindful-dude/clarity-make/actions/runs/47093657679) passed workspace build, type-check, lint, and tests on commit `13350e2`.
+- T-152 migrated the six B1 panel/navigation consumers to Zustand and added a regression test for the graph-navigator panel ID; build, type-check, lint, and tests passed in CI. UI/UX sign-off remains outstanding.
+- T-153 migrated the eight B2 observer consumers to Zustand. Its CI run [47096507248](https://github.com/the-mindful-dude/clarity-make/actions/runs/47096507248) passed workspace build, type-check, lint, and full test suite on commit `ed44d27`.
+- The T-153 ledger lease originally pointed at a nonexistent `apps/web/nodes/HttpRequestNode.tsx`; the actual component is `apps/web/components/workflow/editor/nodes/HttpRequestNode.tsx`, and the ledger scope has been corrected.
+- T-316 remains open pending live database integration and residual tenant-reference verification; repository-level tests do not substitute for those checks.
 
 ---
 
@@ -203,7 +211,7 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - **Priority:** P0. **Depends:** none. **Owner:** foundation. **Reviewer:** reviewer. **Sign-off:** security.
 - **Evidence:** `[T-205:19] deploy.workflow.controller.ts:18,75,86,97,109,128,138,150,156,186,210`, `execution.controller.ts:67,77`, `vault.controllers.ts:15,32,56,80`; `[T-205:19] apps/api/src/index.ts:68-76` continues after `uncaughtException`; `[T-204:17] packages/shared/src/utils/logger.ts:66-99`.
 - [x] SC-07.1 `[DEFECT]` Route all raw `console.*` in API controllers through the redacting logger; keep benign diagnostic fields (ledger T-105a).
-- [x] SC-07.2 `[DEFECT]` Fail fast on `uncaughtException` (exit non-zero for orchestrator restart) and avoid logging raw rejection reasons/promises.
+- [x] SC-07.2 `[DEFECT]` Fail fast on `uncaughtException` and `unhandledRejection` (flush fatal logs, then exit non-zero); never log raw rejection reasons/promises.
 - [x] SC-07.3 `[CORRECTION]` Make the global error handler typed and structured (`apps/api/src/index.ts:48-57`).
 - **Validation:** redaction suites, `pnpm test`, `pnpm check-types`, `pnpm lint`.
 
@@ -212,7 +220,7 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - **Evidence:** `[T-200:39]` arbitrary strings forwarded without schema; `[T-201:25] apps/web/stores/workflow/adapters/workflowRealtime.ts:13-16,50-67`; boundary confirmed at `[T-145] WorkflowRealtimeEventSink.emit`; `[T-202:41]` untyped global handler/swallowed events.
 - [x] SC-08.1 `[DEFECT]` Validate payloads at `WorkflowRealtimeEventSink.emit`; drop malformed events without emitting.
 - [x] SC-08.2 `[CORRECTION]` Preserve literal channel/event strings (`workflow_<id>`, `workflow_action`, `NODE_EXECUTION_START/SUCCESS/ERROR`) per ledger T-111.
-- [x] SC-08.3 `[VERIFY]` Negative cases added to `apps/api/tests/realtime-wire-contract.test.ts` prove no wire send for malformed input.
+- [x] SC-08.3 `[VERIFY]` Negative cases cover malformed/extra-field events and oversized node IDs, proving no wire send or channel creation.
 - **Validation:** `pnpm exec vitest run apps/api/tests/realtime-wire-contract.test.ts`, `pnpm test`, `pnpm check-types`, `pnpm lint`.
 
 #### Gate G0 — Security re-review
@@ -234,6 +242,7 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - **Evidence:** `[T-206:12] packages/runtime/src/utils/executionHelpers.ts:5-16` (`timeoutMs = 1`, never cleared), `executionPolicy.ts:13-14`, `nodeRunner.ts:41-49,62-70`; `[T-207:14] packages/runtime/src/execution/runtime.ts:21-34,90-91,140-145,166-170,218-226`; `[T-207:14] Date.now()` at `runtime.ts:151` vs `performance.now()` at `packages/shared/src/utils/telemetry.ts:19-20`; `[T-200:35] Logic.Delay → conditionNodeExecutor` at `packages/nodes/src/server/index.ts:29`.
 - [ ] RT-02.1 `[DEFECT]` Remove the 1 ms default; make policy absence explicit; clear timers and cancel underlying work on timeout (`T-206:23` observed rejection at 11.73/2.09/1.34 ms with `underlyingFinished=false`).
 - [ ] RT-02.2 `[DEFECT]` Emit `node.failed` exactly once per failure; preserve payloads and retry schedule.
+  - Implementation progress (2026-12-03): added per-execution failure-event deduplication so an error during fallback/error-route traversal cannot emit a second `node.failed` for the original node; added a runtime characterization regression test for an invalid fallback reference. CI/test execution remains pending for this change.
 - [ ] RT-02.3 `[CORRECTION]` Use one clock for duration telemetry; keep wire payload shape unchanged.
 - [ ] RT-02.4 `[CORRECTION]` Map `Logic.Delay` to the delay executor; add registry test.
 - [ ] RT-02.5 `[CORRECTION]` Remove misleading raw console logs from the runtime loop (`runtime.ts:213-215`).
@@ -251,18 +260,22 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 #### Batch RT-04 — Executor registry injection and duplicate engine removal
 - **Priority:** P1. **Depends:** RT-01, RT-03, FE-01 (shim boundary). **Owner:** coder. **Reviewer:** architect. **Sign-off:** architect.
 - **Evidence:** `[T-207:16] apps/api/src/engine/node.registry.ts:12-49`, `branching.ts:8`, commented `node.runtime.ts:1-65`, `resolveTemplate.ts:1-98`; `[T-207:17] nodeRunner.ts:1,11`, `packages/nodes/src/server/index.ts:15-29`, `client/index.ts:31-35`; `[T-202:40]` duplicate node.failed emits; ledger T-130/T-112 residuals.
-- [ ] RT-04.1 `[DEFECT]` Inject the executor registry through the composition root; remove the global registry.
-- [ ] RT-04.2 `[CORRECTION]` Delete legacy engine/transform/branching/registry duplicates after importer scan; one implementation each.
-- [ ] RT-04.3 `[VERIFY]` Import scan and `pnpm build` prove no dangling importer.
+- [x] RT-04.1 `[DEFECT]` Inject the executor registry through the API composition root; runtime no longer imports the concrete node package.
+- [x] RT-04.2 `[CORRECTION]` Delete unused legacy API registry, transform/config resolver, node runtime, and branching duplicates after importer scan; keep the active application use-case as the sole orchestration implementation.
+- [x] RT-04.3 `[VERIFY]` CI boundary/import scan and `pnpm build` prove no dangling importer; full boundary/build/type-check/lint/test pipeline passed in run 47107364734.
 - **Validation:** `git grep -n "node.registry\|resolveTemplate" -- apps packages`, `pnpm build`, `pnpm test`, `pnpm check-types`, `pnpm lint`.
 
 #### Batch RT-05 — Bounded async execution and compensating actions
 - **Priority:** P1. **Depends:** RT-01, RT-02. **Owner:** coder. **Reviewer:** architect. **Sign-off:** architect + performance.
 - **Evidence:** `[T-207:18] apps/api/src/application/internal-execution.service.ts:33-56` fire-and-forget `void`; `[T-206:13] runtime.ts:82-103,105-194,196-227`; `[T-202:40]` unbounded `Promise.all`, module-level `executionOrderMap`; `[T-206:35]` semaphore waiter queue; `context/NEURON_ENGINE.md:177-182,385-396` requires compensating actions/failure isolation; `[T-207:14] runtime.ts:112,141-145,166-170,186-190` awaited sink.
 - [ ] RT-05.1 `[DEFECT]` Replace fire-and-forget with an owned queue/pool with deadlines, cancellation, and explicit status transitions.
+  - Implementation progress (2026-12-01): added a process-shared bounded pool (4 active / 100 queued), execution handles, cooperative AbortSignal cancellation, configurable wall-clock deadline (`WORKFLOW_EXECUTION_TIMEOUT_MS`, default 300000ms), explicit pending/running/success/failed/timeout/cancelled states, bounded in-memory dead letters (100 entries), and internal-execution service integration. Pool saturation returns HTTP 503. Focused pool and service tests added; validation remains pending. Cancellation is cooperative: non-abort-aware node executors continue occupying their slot until they settle. Dead letters are process-local and not durable across restarts.
 - [ ] RT-05.2 `[CORRECTION]` Implement compensating-action/fallback execution paths promised by the runtime contract.
+  - Implementation progress (2026-12-01): confirmed explicit `fallbackNodeId` and error/timeout/retry-exhausted edge routing already exist. Added characterization coverage for fallback and retry-exhausted routing. User approved the opt-in saga model (D-24 / ADR T-313): optional `executionConfig.compensationNodeId`, registration only after successful node completion, sequential reverse-completion compensation on fatal failure or cancellation, original output/failure context injection, isolated compensation failures, and graph-reference validation. Runtime, shared v1 config schemas, tests, and engine documentation updated. Compensation remains in-memory/best-effort; durable recovery and idempotency guarantees are not implemented. Existing per-node timeout handling does not abort the underlying executor promise, so a timed-out side effect or compensation handler may continue while later compensation starts; RT-02.1 must close this race. Validation remains pending.
 - [ ] RT-05.3 `[RESOURCE]` Bound fan-out and waiter queues; no unbounded growth under load test (PF-01).
+  - Implementation progress (2026-12-01): each workflow execution now caps active node executors at 10 and queued node waiters at 100; queued waiters are removed on abort. Focused semaphore tests added; stress/full-suite validation remains pending.
 - [ ] RT-05.4 `[RESOURCE]` **Priority:** P1. **Depends:** RT-01.3, RT-05.1. **Owner:** coder. **Reviewer:** reviewer. **Sign-off:** architect + performance. Decouple/bound the awaited sink at `runtime.ts:112,141-145,166-170,186-190` so slow or failing emitters cannot stall execution flow; use an owned queue/pool with backpressure and no unbounded growth, while preserving frozen wire strings and payload contracts. **Validation:** sink-latency/failure tests prove execution completes independently and event names/payloads remain unchanged; `pnpm exec vitest run --project api`, `pnpm test`, `pnpm check-types`, `pnpm lint`.
+  - Implementation progress (2026-12-01): runtime now dispatches unchanged domain event payloads into a per-execution FIFO dispatcher (1,000 buffered events; one in-flight sink call). Slow sinks no longer block node execution; sink failures are logged and isolated. On saturation, newest events are explicitly rejected and an overflow error is logged. Focused latency, FIFO, failure-isolation, and capacity tests added; execution/CI validation remains pending. Queue is in-process and events may be lost on process termination or saturation; durable delivery is not implemented.
 - **Validation:** `pnpm exec vitest run --project api`, `pnpm test`, `pnpm check-types`, `pnpm lint`; architect ruling on durable vs in-process queue (RT-01.2).
 
 #### Batch RT-06 — Node policy surface
@@ -293,10 +306,10 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 #### Batch FE-01 — Zustand consumer migration and shim deletion
 - **Priority:** P0. **Depends:** RT-01 (context shape frozen decision), G0. **Owner:** coder. **Reviewer:** reviewer. **Sign-off:** ui-ux-designer.
 - **Evidence:** `[T-200:16] apps/web/providers/WorkflowEditorProvider.tsx:3-10,130-182,389-394`, `app/(editor)/Provider.tsx:15`, `editor/[workflowId]/page.tsx:10`; `[T-201:18]` duplicate provider; ledger T-123..T-124, T-141, T-148 (27 consumers in five batches).
-- [ ] FE-01.1 `[CORRECTION]` Migrate all 27 consumers in the approved disjoint batches B1..B5 (ledger T-152..T-156) with no direct dispatch.
-- [ ] FE-01.2 `[CORRECTION]` Delete the temporary shim, editor context, realtime hook, and duplicate implementations once every consumer is migrated.
-- [ ] FE-01.3 `[RESOURCE]` Keep object selectors memoized (`useShallow`) and single-store subscriptions; no render cascades (ledger T-121/T-150).
-- [ ] FE-01.4 `[VERIFY]` `git grep -n "WorkflowEditorContext" -- apps/web` → 0; no save-on-load and no new visible error toasts (ledger T-122 regression contract).
+- [x] FE-01.1 `[CORRECTION]` Migrate all 27 consumers in the approved disjoint batches B1..B5 (ledger T-152..T-156) with no direct dispatch.
+- [x] FE-01.2 `[CORRECTION]` Delete the temporary shim, editor context, realtime hook, and duplicate implementations once every consumer is migrated.
+- [x] FE-01.3 `[RESOURCE]` Keep object selectors memoized (`useShallow`) and single-store subscriptions; no render cascades (ledger T-121/T-150).
+- [x] FE-01.4 `[VERIFY]` `git grep -n "WorkflowEditorContext" -- apps/web` → 0 in application source; no save-on-load and no new visible error toasts (ledger T-122 regression contract).
 - **Validation:** `pnpm exec vitest run apps/web/stores/workflow`, `pnpm test`, `pnpm check-types`, `pnpm lint`, `pnpm build`.
 
 #### Batch FE-02 — Canvas ownership, selection, DnD, Library/Graph Navigator
@@ -362,10 +375,12 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 #### Batch DS-01 — Semantic token foundation and light theme
 - **Priority:** P1. **Depends:** FE-01 (shared UI); coordinate with FE-07/DS-04. **Owner:** ui-ux-designer. **Reviewer:** reviewer. **Sign-off:** ui-ux-designer.
 - **Evidence:** `[T-203:12] apps/web/app/layout.tsx:44` hardcodes `dark`, `app/Provider.tsx:11-16` uses `defaultTheme="system"`, `components/ModeToggle.tsx:15` never imported, `globals.css:5` descendant-scoped dark variant; `[T-203:14] globals.css:90-92,190-201,232-234,236-249,252-254,273-278,297-403`; `[T-203:24]` 27 raw-hex files; `[T-203:25]` 1,420 standard color utilities; `[T-203:39]` duplicate `@apply`, duplicate `.text-silver-gradient`, dead `tailwind.config.ts`.
-- [ ] DS-01.1 `[CORRECTION]` Make semantic OKLCH tokens authoritative (dark + complete light theme); wire the existing `ModeToggle` and remove the hardcoded `dark` class (D-13).
+- [x] DS-01.1 `[CORRECTION]` Make semantic OKLCH tokens authoritative (dark + complete light theme); wire the existing `ModeToggle` in the app, landing and editor shells and remove the hardcoded `dark` class (D-13).
 - [ ] DS-01.2 `[CORRECTION]` Eliminate raw hex and standard color utilities in scope; no solid color blocks where the glow protocol applies.
-- [ ] DS-01.3 `[CORRECTION]` Remove duplicated `@apply`, duplicate gradient class, and dead Tailwind config.
+- **Progress:** Migrated dashboard, chart, status, workflow-card, auth, navigation menus, landing scene indicator, identity hero, and runtime demo to semantic theme tokens. The full T-203 inventory (27 raw-hex files / ~1,420 utility usages) remains incomplete.
+- [x] DS-01.3 `[CORRECTION]` Remove duplicated `@apply`, duplicate gradient class, and dead Tailwind v3 config; move the plugin and custom animation into Tailwind v4 CSS directives.
 - [ ] DS-01.4 `[VERIFY]` Both themes pass contrast checks and design-token boundary greps in §6.
+- **Progress:** Added computed WCAG AA contrast tests for foreground, muted foreground, primary foreground, success, warning, and destructive text pairs in both light/dark themes; adjusted light success/warning OKLCH values. Full token boundary grep and visual design review remain.
 - **Validation:** `git grep` token checks from §6, focused web style tests, `pnpm lint`, `pnpm build`.
 
 #### Batch DS-02 — Geometry, radius, borders, spacing
@@ -380,32 +395,34 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - **Priority:** P1. **Depends:** DS-01, FE-08. **Owner:** ui-ux-designer. **Reviewer:** reviewer. **Sign-off:** ui-ux-designer.
 - **Evidence:** `[T-203:13] app/(auth)/auth/page.tsx:17-58`, `globals.css:204-229`, `Dashboard.tsx:116-127`, `SceneView.tsx:64-72`; `[T-203:26]` 122 fast/aggressive motion usages, 0 reduced-motion references; `context/DESIGN_RULES.md:70-80`.
 - [ ] DS-03.1 `[CORRECTION]` Use `duration-500`/`duration-700` with `cubic-bezier(0.4,0,0.2,1)` where motion communicates state; remove decorative pulse/bounce.
-- [ ] DS-03.2 `[RESOURCE]` Add `prefers-reduced-motion` support across animated surfaces; assert with `git grep -n "prefers-reduced-motion" -- apps/web`.
+- [x] DS-03.2 `[RESOURCE]` Add `prefers-reduced-motion` support across animated surfaces; CSS disables non-essential animation/transition durations and MotionConfig respects the OS preference for JS-driven motion. Regression coverage added.
 - [ ] DS-03.3 `[COPY/LAYOUT]` Verify landing scene transitions and CTA states end-to-end (FE-08.1).
 - **Validation:** reduced-motion grep, focused web tests, visual sign-off.
 
 #### Batch DS-04 — Sidebar unification, focus/keyboard, duplicate IDs
 - **Priority:** P1. **Depends:** FE-07. **Owner:** ui-ux-designer. **Reviewer:** reviewer. **Sign-off:** ui-ux-designer.
 - **Evidence:** `[T-203:15] components/sidebar/Sidebar.tsx:1-200` unused demo scaffold, `app-sidebar.tsx:66-138,162-178,190-196` mock teams/projects/dead `#`/hardcoded `isActive`; `[T-203:16] nav-routes.tsx:37-38`, `WorkflowCard.tsx:26-31,36,41,46-72,97-106`, `ui/input.tsx:12`, `nav-workspace.tsx:66`; `[T-203:17] app/layout.tsx:42`, `ui/sidebar.tsx:172,187,382,454`, `ui/json-viewer.tsx:483,689,745,911,933`, `globals.css:256-266`.
-- [ ] DS-04.1 `[CORRECTION]` Keep one sidebar implementation; remove demo scaffold and mock teams/projects.
-- [ ] DS-04.2 `[COPY/LAYOUT]` Replace dead `#` nav and hardcoded active state; provide visible focus rings and keyboard operation for cards, inputs, and workspace menu.
-- [ ] DS-04.3 `[DEFECT]` Remove duplicate `id="hide-scrollbar"` DOM ids; replace hover-only actions with keyboard-reachable controls.
+- [x] DS-04.1 `[CORRECTION]` Remove the unused sidebar demo scaffold and mock teams/projects; the app sidebar now contains the Clarity Make brand and real application routes.
+- [x] DS-04.2 `[COPY/LAYOUT]` Remove placeholder `#` sidebar links and fixed active state; use nested-aware route matching, visible focus rings, semantic WorkflowCard buttons, keyboard-reachable workspace actions, and a 44px-minimum shared input target.
+- [x] DS-04.3 `[DEFECT]` Replace duplicate scrollbar IDs with a data attribute and CSS attribute selector; WorkflowCard actions now reveal on keyboard focus and the main card action is a semantic button.
 - [ ] DS-04.4 `[COPY/LAYOUT]` Meet 44px touch targets on interactive controls.
+- **Progress:** Shared inputs, sidebar route/workspace items, workflow/workspace action triggers and menu items, landing navigation/scene controls, and shell sidebar trigger now meet a 44px minimum; remaining interactive controls still need a full inventory.
 - **Validation:** keyboard/a11y review, `git grep -n "hide-scrollbar" -- apps/web`, `pnpm lint`, `pnpm test`.
 
 #### Batch DS-05 — Typography and charts
 - **Priority:** P2. **Depends:** DS-01. **Owner:** ui-ux-designer. **Reviewer:** reviewer. **Sign-off:** ui-ux-designer.
 - **Evidence:** `[T-203:9]` 227 sub-12px text usages; `[T-203:14] shell-header.tsx:24-58`, `DashboardChart.tsx:16-18,52,80-135`, `status-indicator.tsx:16-23,54-69`; `[T-203:19] DashboardChart.tsx:16-18,52,72,148,152` raw hex, 800px min width, 9px legend, no sr-only table; `context/DESIGN_RULES.md:62-66`.
 - [ ] DS-05.1 `[COPY/LAYOUT]` Raise sub-12px text to a readable scale; use Geist Sans/Inter headings and Geist Mono for data/logs.
-- [ ] DS-05.2 `[CORRECTION]` Use semantic chart tokens (no raw hex); remove fixed 800px min width and 9px legend.
-- [ ] DS-05.3 `[CORRECTION]` Add accessible sr-only data tables for charts; low-chroma semantic signals only.
+- **Progress:** Dashboard chart/legend, status indicators, workflow cards, sidebar/navigation, auth, and migrated landing controls now use 12px minimum text; the original 227-file/usage audit still needs a full scan and remaining migration.
+- [x] DS-05.2 `[CORRECTION]` DashboardChart now uses semantic foreground/success/destructive/border tokens, a 480px responsive minimum, and a 12px legend.
+- [x] DS-05.3 `[CORRECTION]` DashboardChart exposes an accessible screen-reader-only table of daily totals, successes, and failures; chart signals use semantic low-chroma tokens.
 - **Validation:** `git grep -n -E "text-\[(9|10|11)px\]" -- apps/web` → 0, a11y review, `pnpm lint`.
 
 #### Batch DS-06 — Route boundaries and metadata
 - **Priority:** P1. **Depends:** DS-01. **Owner:** coder. **Reviewer:** reviewer. **Sign-off:** ui-ux-designer.
 - **Evidence:** `[T-203:21]` no `error.tsx`, `loading.tsx`, or `not-found.tsx` under `apps/web/app/**`; `[T-203:39]` create-next-app metadata at `app/layout.tsx:25-28`.
 - [ ] DS-06.1 `[FEATURE]` Add route error, loading, and not-found boundaries with actionable copy and retry/navigation actions.
-- [ ] DS-06.2 `[COPY/LAYOUT]` Replace placeholder metadata with product metadata.
+- [x] DS-06.2 `[COPY/LAYOUT]` Replace create-next-app title/description with Clarity Make product metadata.
 - [ ] DS-06.3 `[RESOURCE]` Keep boundary transitions reduced-motion aware (DS-03.2).
 - **Validation:** `pnpm build`, focused web route tests, `pnpm lint`.
 
@@ -413,7 +430,8 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - **Priority:** P1. **Depends:** DS-01, FE-05, FE-06. **Owner:** ui-ux-designer. **Reviewer:** reviewer. **Sign-off:** ui-ux-designer.
 - **Evidence:** `[T-203:20] AuthForm.tsx:56,95,114-115`, `nav-user.tsx:57,90-112`, `NavigationOverlay.tsx:57-89`, `team-switcher.tsx:48,76`, `shell-header.tsx:21,36-59`; `[T-203:35]` breadcrumb UUIDs, sub-44px targets, inert controls; `[T-201:17]` inert landing CTAs.
 - [ ] DS-07.1 `[COPY/LAYOUT]` Rewrite auth/user/menu/navigation microcopy to name the action and outcome; no ambiguous labels.
-- [ ] DS-07.2 `[COPY/LAYOUT]` Replace breadcrumb UUIDs with resource labels; keep full IDs available without clutter.
+- **Progress:** Auth screen now exposes only the implemented GitHub OAuth action, removes dead registration/legal links and unsupported encryption claims, and describes the actual redirect flow (T-324). Account menu now links to real settings and logout actions; user identity labels use actual profile data. Landing Get started now routes to `/auth`, mobile navigation exposes accessible expanded/controls state and Escape handling, and breadcrumb IDs are represented by resource labels (T-325). Remaining menu/navigation copy still needs a complete review.
+- [x] DS-07.2 `[COPY/LAYOUT]` Replace UUID/opaque breadcrumb segments with Workspace/Execution/Details labels; preserve full IDs in the title attribute.
 - [ ] DS-07.3 `[COPY/LAYOUT]` Polish landing and shell layouts for visual hierarchy, consistent spacing, and responsive states (desktop/tablet/mobile).
 - [ ] DS-07.4 `[VERIFY]` Copy review and screenshots recorded for sign-off; no new inert controls.
 - **Validation:** visual/copy review, `pnpm lint`, `pnpm build`.
@@ -632,6 +650,7 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - [ ] FT-05.1 `[FEATURE]` Add deployment version history with visible version identifiers and rollback action backed by approved semantics.
 - [ ] FT-05.2 `[FEATURE]` Add trace/log inspection surfaces backed by real execution data with accessible tables (DS-05.3).
 - [ ] FT-05.3 `[VERIFY]` No mock data in production views (FE-07.1).
+- **Progress:** Removed placeholder dashboard operator/region/CPU telemetry and mock sidebar teams/projects; dashboard summaries now use API metrics and recent execution records (T-322/T-323). A full production-view mock-data scan is still required.
 - **Validation:** focused web suites, `pnpm test`, `pnpm check-types`, `pnpm lint`.
 
 #### Batch FT-06 — Additional first-class feature opportunities (D-14)
@@ -708,3 +727,85 @@ Notes: `pnpm build` regenerates `apps/web/tsconfig.json`; restore it after build
 - Do not edit source, tests, config, manifests, or governance files as part of T-208; this lease is `TODO.md` only.
 - Do not reformat unrelated documentation or duplicate the ledger's task state; link task IDs and evidence instead.
 - Re-read this file after every material decision so priorities, dependencies, and sign-offs remain accurate.
+
+
+## Runtime timeout and cancellation safety (RT-02.1)
+
+The previous `runWithTimeout` raced a timer against executor work and returned immediately when the timer won. The underlying executor could therefore continue mutating external state while the runtime retried or began saga compensation. RT-02.1 now gives each attempt a child `AbortSignal` linked to workflow cancellation, aborts it on timeout/cancellation, waits for executor settlement before returning, and makes retry backoff abortable. Focused helper and NodeRunner tests cover timeout signaling, parent cancellation, late/non-cooperative settlement, and cancellation during backoff.
+
+**Safety boundary:** an executor that ignores `AbortSignal` and never settles cannot be forcibly terminated by JavaScript. In that case the workflow intentionally remains pending and compensation does not start. **Validation (2026-12-01):** Node 22 validation passed: frozen-lockfile install, 321 tests across 50 files, 22/22 typecheck tasks, 22/22 build tasks, lint (0 errors; 217 warnings), and `git diff --check`. No live database integration was run.
+
+
+## Tenant ownership and persistence corrective tranche (T-316)
+
+A focused review of workflow/workspace persistence found that the API trusted a client-supplied workflow owner, workspace updates spread arbitrary request fields into the database update, and workflow assignment/creation did not verify workspace ownership. The repository now derives workflow ownership from the authenticated identity, allowlists workflow/workspace mutation fields, verifies workspace ownership in the same transaction as workflow creation/assignment, and filters nested workspace workflow results by owner. The graph replacement path also contained two consecutive inserts of the same node set; it now performs one insert per graph table. Vault listing now orders by the vault table's own creation timestamp. Raw database repository console logging was removed, and add-node failure handling no longer calls Express with an undefined status code.
+
+**Regression coverage added:** session-derived workflow ownership, blank-name rejection, one graph insert per table, workspace ownership checks, workspace update field allowlisting, and vault ordering.
+
+**Validation status (2026-12-01):** controller regression tests pass in the full suite (321/321); typecheck, lint, and production build pass. Database integration was not run because no test database credentials/environment were available. Existing database rows that may already reference another user's workspace require a separate data audit; read filtering now prevents those relationships from being exposed through the workspace listing.
+
+
+## Repository build and test remediation (T-317)
+
+A clean checkout exposed build/type/test defects that had not been caught by the previous CI status. The supported validation runtime is now pinned to Node 22 (the suite uses `Map.groupBy`; Node 20 fails runtime tests, while the current native `isolated-vm` dependency did not build in the attempted Node 24 environment). Turbo's default concurrency is bounded to two tasks to avoid memory exhaustion in the available build environment. CI uses Node 22 and explicit non-production build placeholders so the frontend can be built without production credentials.
+
+Additional corrections include the missing shared client export and v1 barrel, Zod 4 ISO datetime schemas, compatible graph-node policy fields, delay-node schema and TypeScript configuration, runtime event-domain validation, persisted workflow-variable loading, recursive config resolution, and UI DTO type aliases. Regression tests were corrected where they asserted stale schema defaults, canceled queued work instead of active work, or assumed cross-package function reference identity.
+
+**Verified commands (Node 22):** `pnpm install --frozen-lockfile`, `pnpm check-types` (22/22 tasks), `pnpm lint` (0 errors; 217 warnings), `pnpm test` (53 files / 331 tests passed), `pnpm build` (22/22 tasks), and `git diff --check`. Build-only environment values were placeholders; no production credentials were used. Live database integration and the existing cross-tenant workspace data audit remain outstanding.
+
+
+## Execution and deployment tenant-boundary tranche (T-318)
+
+Execution creation now verifies workflow ownership inside the same transaction as the insert, and verifies any supplied workflow version belongs to that workflow. Execution-log creation verifies the execution, workflow, and user all match before inserting. Execution history and log reads, updates, and deletes now apply ownership checks across the related workflow/execution records so legacy mismatched rows are not exposed or mutated.
+
+Deployment creation now verifies that the authenticated user owns the target workflow inside a transaction and persists only an explicit field allowlist. Deployment lookup/list/update/delete paths filter out records whose stored owner does not match the owning workflow. Public deployment lookup also checks this relationship before returning an active deployment. The deployment payload schema now defaults an omitted private flag to true and requires a secret key for that default-private path; the previous behavior could create an unexecutable private deployment with no key. Deployment controller error responses no longer expose raw exception messages.
+
+Focused regression coverage includes execution ownership and version ownership, execution-log ownership, deployment ownership and field allowlisting, private deployment defaulting, and safe controller status mapping. Final Node 22.23.5 validation passed: frozen-lockfile install; 22/22 typecheck tasks; lint with 0 errors and 217 warnings; 53 test files / 331 tests; 22/22 build tasks; and git diff --check. Build-time configuration used placeholders, not production credentials. Live database integration was not run.
+
+
+**Validated source tree commit:** `1fc924f7e618084c64837e414afd315146fc8cf6` (Node 22.23.5; 53 test files / 331 tests; 22/22 typecheck and build tasks; lint 0 errors / 217 warnings).
+
+
+## Vercel runtime and filtered-build correction (T-319)
+
+The Vercel project was configured to use Node 22.x, matching the repository engine range and the supported native isolated-vm runtime. Its install command now runs the frozen workspace install with development dependencies retained, and its build command runs the frontend Turbo filter without performing a second production-only install. This prevents the second install from removing root build tooling such as dotenv.
+
+The frontend package graph also had a missing workspace edge: packages/nodes imports @neuron/node-delay/server but did not declare @neuron/node-delay as a dependency. The dependency is now declared in packages/nodes/package.json and pnpm-lock.yaml, so Turbo builds node-delay before nodes in filtered builds.
+
+**Local verification:** pnpm install --frozen-lockfile passed; pnpm run build --filter=frontend passed with 19/19 tasks, including @neuron/node-delay and @neuron/nodes. The full repository build previously passed with 22/22 tasks. The Vercel preview is READY: https://clarity-2prbjgo62-muhammad-ahmads-projects-1f75370b.vercel.app. It built with Node 22, frozen-lockfile install, and the frontend Turbo filter; Next.js compiled and generated 13/13 static pages.
+
+
+## CI clean-checkout build ordering (T-320)
+
+The clean GitHub Actions checkout exposed that package consumers require generated workspace declaration outputs before typechecking. CI now builds the workspace packages first, then runs typecheck, lint, and tests. The build step uses the same non-production placeholder configuration used by local/preview builds. GitHub Actions run 46940790603 completed successfully after this ordering change.
+
+
+## Tenant-integrity audit and repository hardening (T-321)
+
+Schema review found that parent IDs and tenant IDs are often protected by independent foreign keys rather than tenant-consistent composite constraints. This affects workspace/workflow assignment, execution/workflow ownership, execution/workflow-version pairing, execution-log tuples, and deployment/workflow ownership. Workspace owner IDs also lack a foreign key to `auth.users`. Global-variable keys are not unique per workflow, so concurrent delete-and-reinsert saves can race and duplicate keys are not prevented by the schema.
+
+A read-only audit is now available:
+
+```sh
+pnpm --filter @neuron/db db:audit-tenant-integrity
+```
+
+The audit runs inside a PostgreSQL READ ONLY transaction, has a statement timeout, returns counts and bounded samples, and never repairs data. It checks all of the relationships above and duplicate global-variable keys. It must be run against a real target database before designing or applying tenant-composite constraints. No schema migration or data repair has been applied.
+
+Execution repository list, update, delete, metrics, and recent-execution paths now verify that the linked workflow belongs to the requesting user, rather than relying only on the execution row's user_id. Workflow-scoped list and update operations also constrain the workflow ID.
+
+**Outstanding:** run the audit against a disposable/representative PostgreSQL database; review findings; design non-destructive remediation; then add composite constraints and repository tests. CI verification is pending.
+
+An additional execution-log update bypass was closed: updates now require the authenticated user and workflow IDs, verify the linked execution/workflow/owner tuple, and complete persistence authorization before realtime events are broadcast.
+
+Global-variable replacement is now serialized per workflow with a PostgreSQL transaction-scoped advisory lock. Duplicate keys in a replacement payload are rejected before any delete occurs. Focused tests cover lock-before-delete ordering, duplicate rejection, and empty replacement. A database unique constraint remains deferred until the audit confirms legacy duplicate state.
+
+**CI validation:** GitHub Actions run [#47088746294](https://github.com/the-mindful-dude/clarity-make/actions/runs/47088746294) passed build, typecheck, lint, and test on code commit `917e3f09821151482ce6e2fabadeed08d88b5009`. The suite reported 54 test files and 336 passing tests. The database audit itself remains unrun pending a database connection.
+
+## Runtime input and graph identity hardening (2026-12-03)
+
+The runtime config resolver now drops prototype-sensitive keys (`__proto__`, `constructor`, and `prototype`) while recursively copying user-authored configuration. The unused shallow `validateConfig` helper and its misleading schema-validation comments were removed; the actual resolver remains shape-preserving for ordinary nested objects and arrays. Regression coverage checks nested objects, arrays, ordinary values, and absence of prototype pollution.
+
+Deployment payload validation now rejects duplicate node IDs and prototype-sensitive node IDs before persistence. Runtime graph initialization independently rejects duplicate and reserved IDs so callers that bypass the HTTP deployment schema receive the same protection. API-schema and runtime characterization regressions cover these invalid graph cases.
+
+**Validation status (2026-12-03):** Changes are committed on `refactor/module-boundaries-cleanup`. Focused and full test/typecheck/lint/build commands have not yet been executed against this tranche. GitHub Actions CI run 47093546330 was observed in progress on commit `45dfee5a7a7cf06dc8c968056a4dd1d2c13ffdd1`; its final result must be checked before treating the branch as validated.

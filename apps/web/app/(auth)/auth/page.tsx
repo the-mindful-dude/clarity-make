@@ -1,5 +1,5 @@
 'use client';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { AuthForm } from '@/components/auth/AuthForm';
 
 export default function Auth() {

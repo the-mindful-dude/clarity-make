@@ -83,7 +83,11 @@ app.listen(PORT, () => {
 
 process.on('unhandledRejection', (reason) => {
     const reasonType = reason instanceof Error ? reason.name : typeof reason;
-    logger.error("ProcessHandlers", "Unhandled promise rejection", undefined, { reasonType });
+    logger.error("ProcessHandlers", "Unhandled promise rejection; terminating process", undefined, { reasonType });
+    // Do not continue serving requests after an unhandled async failure.
+    process.stderr.write("", () => {
+        process.exit(1);
+    });
 });
 
 process.on('uncaughtException', (error) => {

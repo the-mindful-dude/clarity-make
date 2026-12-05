@@ -148,7 +148,8 @@ describe("realtime wire contract (literal)", () => {
             {type: "node.started", nodeId: ""},
             {type: "node.started", nodeId: 7},
             {type: "node.succeeded", output: {ok: true}},
-            {type: "node.failed", nodeId: null, error: "boom"}
+            {type: "node.failed", nodeId: null, error: "boom"},
+            {type: "node.started", nodeId: "x".repeat(257)}
         ];
 
         for (const event of malformed) {

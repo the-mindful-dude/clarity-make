@@ -16,7 +16,7 @@ export const CONTEXT_TO_LOCAL_SYNC_MS = 200;
 /** Local canvas edge add -> context store debounce (Editor.onConnect). */
 export const GRAPH_DEBOUNCE_MS = 200;
 
-/** Cloud autosave debounce (WorkflowEditorProvider draft effect). */
+/** Cloud autosave debounce (workflow session bootstrap draft effect). */
 export const AUTOSAVE_DEBOUNCE_MS = 3000;
 
 /** How long the "saved" status is displayed before returning to idle. */

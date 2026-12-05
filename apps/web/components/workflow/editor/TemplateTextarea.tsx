@@ -8,6 +8,9 @@ import {
   flip,
   shift,
   autoUpdate,
+  useDismiss,
+  useInteractions,
+  FloatingPortal,
 } from '@floating-ui/react';
 
 import getCaretCoordinates from 'textarea-caret';
@@ -41,17 +44,26 @@ export function TemplateTextarea({
   const [query, setQuery] = useState<string | null>(null);
   const [startIndex, setStartIndex] = useState<number | null>(null);
 
-  const { x, y, strategy, refs, update } = useFloating({
+  const { x, y, strategy, refs, update, context } = useFloating({
+    open: query !== null && variables.length > 0,
+    onOpenChange: (open) => {
+      if (!open) {
+        setQuery(null);
+        setStartIndex(null);
+      }
+    },
     placement: 'bottom-start',
     strategy: 'fixed',
-    middleware: [offset(6), flip(), shift()],
+    middleware: [offset(6), flip({ padding: 12 }), shift({ padding: 12 })],
   });
+  const dismiss = useDismiss(context, { outsidePress: true, escapeKey: true });
+  const { getFloatingProps } = useInteractions([dismiss]);
 
   useEffect(() => {
     if (!refs.reference.current || !refs.floating.current) return;
 
     return autoUpdate(refs.reference.current, refs.floating.current, update);
-  }, [refs, update]);
+  }, [refs, update, query]);
 
   const setFloatingRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -156,17 +168,16 @@ export function TemplateTextarea({
             ' resize-y ' +
             ' rounded-lg ' +
             ' border ' +
-            ' border-white/[0.06] ' +
-            ' bg-white/[0.02] ' +
+            ' border-input ' +
+            ' bg-background ' +
             ' px-3 ' +
             ' py-2 ' +
             ' text-xs ' +
-            ' text-neutral-300 ' +
-            ' placeholder:text-neutral-600 ' +
+            ' text-foreground ' +
+            ' placeholder:text-muted-foreground ' +
             ' outline-none ' +
-            ' focus:ring-1 ' +
-            ' focus:ring-white/[0.08] ' +
-            ' focus:border-white/[0.12] ' +
+            ' focus-visible:ring-0 ' +
+            ' focus:border-ring ' +
             ' transition-all ' +
             ' duration-200',
           className
@@ -174,22 +185,17 @@ export function TemplateTextarea({
       />
 
       {query !== null && filtered.length > 0 && (
+        <FloatingPortal>
         <div
-          onClick={() => setQuery(null)}
-          className={'screen center absolute z-68 bg-transparent'}
-        />
-      )}
-
-      {query !== null && filtered.length > 0 && (
-        <div
+          {...getFloatingProps()}
           ref={setFloatingRef}
           style={{
             position: strategy,
             top: y ?? 0,
             left: x ?? 0,
-              zIndex: 1500
+            zIndex: 2147483000
           }}
-          className="w-64"
+          className="z-[2147483000] w-64"
         >
           <UpstreamNodePicker
             nodes={variables}
@@ -199,6 +205,7 @@ export function TemplateTextarea({
             }}
           />
         </div>
+        </FloatingPortal>
       )}
     </div>
   );

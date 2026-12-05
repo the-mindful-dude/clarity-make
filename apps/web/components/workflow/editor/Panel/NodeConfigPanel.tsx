@@ -1,11 +1,14 @@
 'use client';
 
-import React, { useMemo, useEffect, useRef, useCallback, useState } from "react";
-import { useWorkflowEditor } from "@/hooks/workflow/useWorkflowEditor";
+import { useMemo, useCallback, useState } from "react";
+import { nodeCatalog } from "@neuron/nodes/client";
+import { useStore } from "zustand";
+import { useShallow } from "zustand/react/shallow";
+import { graphStore } from "@/stores/workflow/graphStore";
+import { uiStore } from "@/stores/workflow/uiStore";
+
 import { NodeConfigRenderer } from "@/components/workflow/editor/config/renderer/NodeConfigRenderer";
 import { Cpu, Hash, Settings2, Maximize2, Sparkles } from "lucide-react";
-import { headerObjectToArray } from "@/lib/utils";
-import { WorkflowEditorActionType } from "@/constants";
 
 // Import your themed Dialog components
 import {
@@ -17,91 +20,57 @@ import {
 } from "@/components/ui/dialog";
 import { useNodeConfigState } from "@/hooks/workflow/config/useNodeConfigState";
 
+const EMPTY_CONFIG: Record<string, unknown> = {};
+
 export default function NodeConfigPanel() {
-    const [config, setConfig] = useState<Record<string, unknown> | null>(null);
     const [isExpanded, setIsExpanded] = useState(false); // Track dialog state
 
-    const { workflowEditorDispatch, editorState, nodeCatalog, selectedNode } = useWorkflowEditor();
-    const editingIdRef = useRef<string | null>(null);
-
-    const currentNode = editorState.graph.nodes[selectedNode?.id];
-    const currentConfigRef = useRef(currentNode?.config);
-
-    useEffect(() => {
-        currentConfigRef.current = currentNode?.config;
-    }, [currentNode?.config]);
-
-    // Reset the pending config when a different node becomes active. Adjusting
-    // during render avoids a cascading extra render from an effect.
-    const [configNodeId, setConfigNodeId] = useState(selectedNode?.id);
-    if (selectedNode?.id !== configNodeId) {
-        setConfigNodeId(selectedNode?.id);
-        setConfig(null);
-    }
-
-    useEffect(() => {
-        if (selectedNode?.id) {
-            editingIdRef.current = selectedNode.id;
-        }
-    }, [selectedNode?.id]);
-
-    const handleConfigChange = useCallback((newConfig: Record<string, unknown>) => {
-        const nodeId = editingIdRef.current || selectedNode?.id;
-        if (!nodeId) return;
-        setConfig(newConfig);
-        workflowEditorDispatch({
-            type: WorkflowEditorActionType.UPDATE_NODE,
-            id: nodeId,
-            payload: newConfig
-        });
-    }, [workflowEditorDispatch, selectedNode?.id]);
-
-    const { values, updateValue, setValues } = useNodeConfigState({
-        initialValues: selectedNode?.data || {},
-        onChange: handleConfigChange
-    });
-
-    const resetConfig = useCallback(() => setConfig(null), [setConfig]);
-
-    useEffect(() => {
-        if (!config || !selectedNode?.id || editingIdRef.current !== selectedNode.id) return;
-        workflowEditorDispatch({
-            type: WorkflowEditorActionType.UPDATE_NODE,
-            id: selectedNode.id,
-            payload: config
-        });
-        const timer = setTimeout(() => { resetConfig(); }, 100);
-        return () => clearTimeout(timer);
-    }, [selectedNode?.id, selectedNode, config, workflowEditorDispatch]);
-
-    useEffect(() => {
-        const selectedId = selectedNode?.id;
-        if (!selectedId) {
-            editingIdRef.current = null;
-            return;
-        }
-        if (JSON.stringify(selectedNode?.data) !== JSON.stringify(currentNode?.config)) return;
-        if (editingIdRef.current !== selectedId) {
-            editingIdRef.current = selectedId;
-            const data: Record<string, unknown> = { ...selectedNode?.data || {} };
-            if (data.headers && !Array.isArray(data.headers)) {
-                data.headers = headerObjectToArray(data.headers as Record<string, string>);
+    const selectedNodeId = useStore(uiStore, (state) => state.selectedNodeId);
+    const updateNode = useStore(graphStore, (state) => state.updateNode);
+    // Subscribe only to the selected node's configuration, not the full graph.
+    // Position changes and edits to other nodes therefore do not invalidate this panel.
+    const selectedNodeParts = useStore(
+        graphStore,
+        useShallow((state) => {
+            const node = selectedNodeId ? state.graph.nodes[selectedNodeId] : null;
+            return node ? [node.id, node.type, node.config] as const : null;
+        }),
+    );
+    const currentNodeConfig = selectedNodeParts?.[2];
+    const selectedNode = useMemo(
+        () => selectedNodeParts
+            ? {
+                id: selectedNodeParts[0],
+                type: selectedNodeParts[1],
+                data: selectedNodeParts[2] as unknown as Record<string, unknown>,
             }
-            setValues(data);
-        }
-    }, [selectedNode?.id, selectedNode, setValues, config, currentNode?.config]);
+            : null,
+        [selectedNodeParts],
+    );
+
+    // The config hook owns the local draft and debounces the single graph write.
+    // Avoid mirroring the same draft in another state object or re-applying it
+    // from an effect, which previously caused duplicate graph/history updates.
+    const handleConfigChange = useCallback((newConfig: Record<string, unknown>) => {
+        if (selectedNode?.id) updateNode(selectedNode.id, newConfig);
+    }, [updateNode, selectedNode]);
+
+    const { values, updateValue } = useNodeConfigState({
+        initialValues: selectedNode?.data ?? EMPTY_CONFIG,
+        onChange: handleConfigChange,
+    });
 
     const nodeDef = useMemo(() =>
             nodeCatalog.find(n => n.type === selectedNode?.type)?.schema,
-        [selectedNode?.type, nodeCatalog]);
+        [selectedNode?.type]);
 
     const handleUpdate = useCallback((path: string, value: unknown) => {
         updateValue(path, value);
     }, [updateValue]);
 
-    if (!selectedNode || !nodeDef || !currentNode) {
+    if (!selectedNode || !nodeDef || !currentNodeConfig) {
         return (
-            <div className="flex flex-col items-center justify-center h-64 text-neutral-600">
+            <div className="flex h-64 flex-col items-center justify-center text-muted-foreground">
                 <Settings2 className="mb-4 opacity-20" size={32} />
                 <p className="text-xs font-medium uppercase tracking-widest">No Node Selected</p>
             </div>
@@ -111,33 +80,33 @@ export default function NodeConfigPanel() {
     return (
         <div className="flex h-full flex-col bg-transparent">
             {/* Header with Expand Trigger */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.04] bg-neutral-950/20">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/30">
                 <div className="flex items-center gap-2">
-                    <div className="w-1.5 h-1.5 rounded-full bg-white/20" />
-                    <span className="text-[10px] font-bold tracking-[0.2em] text-neutral-400 uppercase">
-                        Advance
+                    <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/40" />
+                    <span className="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase">
+                        Configuration
                     </span>
                 </div>
 
                 <Dialog open={isExpanded} onOpenChange={setIsExpanded}>
                     <DialogTrigger asChild>
-                        <button className="p-1.5 rounded-md text-neutral-600 hover:text-white hover:bg-white/[0.05] transition-all group">
+                        <button className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-all group">
                             <Maximize2 size={12} className="group-hover:scale-110 transition-transform" />
                         </button>
                     </DialogTrigger>
 
-                    <DialogContent className="max-w-[91vw] w-[1200px] h-[85vh] p-0 bg-neutral-950 border-neutral-900 border-2 shadow-2xl rounded-2xl! flex flex-col no-scrollbar! overflow-hidden">
+                    <DialogContent className="max-w-[91vw] w-[1200px] h-[85vh] p-0 bg-popover border-border border shadow-2xl rounded-2xl! flex flex-col no-scrollbar! overflow-hidden">
                         {/* Themed Dialog Header */}
-                        <DialogHeader className="px-8 py-4.5 border-b border-white/[0.04] flex-row items-center justify-between space-y-0 shrink-0">
+                        <DialogHeader className="px-8 py-4.5 border-b border-border flex-row items-center justify-between space-y-0 shrink-0">
                             <div className="flex items-center gap-4">
-                                <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-white/[0.03] border border-white/[0.06] text-white">
+                                <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-muted border border-border text-foreground">
                                     <Sparkles size={18} strokeWidth={1.5} />
                                 </div>
                                 <div>
-                                    <DialogTitle className="text-sm font-bold tracking-tight text-white">
-                                        {selectedNode?.data?.meta?.name || selectedNode?.type}
+                                    <DialogTitle className="text-sm font-bold tracking-tight text-foreground">
+                                        {((selectedNode.data as Record<string, unknown>).meta as { name?: string } | undefined)?.name || selectedNode.type}
                                     </DialogTitle>
-                                    <p className="text-[11px] text-neutral-500 mt-0.5">Advanced Configurations</p>
+                                    <p className="text-[11px] text-muted-foreground mt-0.5">Advanced Configurations</p>
                                 </div>
                             </div>
                         </DialogHeader>
@@ -154,10 +123,10 @@ export default function NodeConfigPanel() {
                         </div>
 
                         {/* Dialog Footer */}
-                        <div className="px-8 py-2.5 bg-white/[0.01] border-t border-white/[0.04] flex justify-end">
+                        <div className="px-8 py-2.5 bg-muted/30 border-t border-border flex justify-end">
                             <button
                                 onClick={() => setIsExpanded(false)}
-                                className="px-6 py-2 rounded-lg bg-white text-black text-[11px] font-bold uppercase tracking-widest hover:bg-neutral-200 active:scale-[0.97] shadow-[0_0_20px_-5px_rgba(255,255,255,0.4)] transition-colors"
+                                className="px-6 py-2 rounded-lg bg-primary text-primary-foreground text-[11px] font-bold uppercase tracking-widest hover:bg-primary/90 active:scale-[0.97] shadow-sm transition-colors"
                             >
                                 Done
                             </button>
@@ -179,17 +148,17 @@ export default function NodeConfigPanel() {
             </div>
 
             {/* Technical Metadata Footer */}
-            <div className="shrink-0 p-4 bg-neutral-950/40 border-t border-white/[0.04]">
+            <div className="shrink-0 p-4 bg-muted/30 border-t border-border">
                 <div className="flex items-center justify-between opacity-50 hover:opacity-100 transition-opacity">
                     <div className="flex items-center gap-3">
-                        <Hash size={10} className="text-neutral-500" />
-                        <span className="text-[9px] font-mono text-neutral-400 uppercase tracking-wider">
+                        <Hash size={10} className="text-muted-foreground" />
+                        <span className="text-[9px] font-mono text-muted-foreground uppercase tracking-wider">
                             {selectedNode.id.split('-')[0]}
                         </span>
                     </div>
                     <div className="flex items-center gap-2">
-                        <Cpu size={9} className="text-neutral-500" />
-                        <span className="text-[9px] font-semibold text-neutral-400 uppercase tracking-wider">
+                        <Cpu size={9} className="text-muted-foreground" />
+                        <span className="text-[9px] font-semibold text-muted-foreground uppercase tracking-wider">
                             {selectedNode.type}
                         </span>
                     </div>

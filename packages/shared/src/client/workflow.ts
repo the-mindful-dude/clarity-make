@@ -13,6 +13,8 @@ import {z} from "zod";
 export const workflowSchema = z.object({
     id: z.string().min(1),
     name: z.string().min(1),
+    userId: z.string().optional(),
+    workspaceId: z.string().nullable().optional(),
     description: z.string().optional(),
     isActive: z.boolean().default(true),
     status: z.enum(["draft", "active", "archived"]).default("draft"),
@@ -47,3 +49,5 @@ export type WorkflowV1 = z.infer<typeof workflowSchema>;
  * Narrows the workflow to its base shape without type-specific extensions.
  */
 export type BaseWorkflowV1 = WorkflowV1 extends {nodes: infer N; edges: infer E} ? {nodes: N; edges: E} : never;
+/** Create input accepted by the workflow API. */
+export type NewWorkflowV1 = Partial<WorkflowV1> & Pick<WorkflowV1, "name">;

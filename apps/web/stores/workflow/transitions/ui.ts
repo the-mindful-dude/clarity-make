@@ -20,6 +20,7 @@ export function createInitialUIState(): UIState {
     selectedNodeId: null,
     selectedHandle: null,
     isDeployWorkflowDialogOpen: false,
+    isWorkflowSettingsDialogOpen: false,
   };
 }
 
@@ -83,6 +84,13 @@ export function setDeployDialogOpen(
   isDeployWorkflowDialogOpen: boolean
 ): UIState {
   return { ...state, isDeployWorkflowDialogOpen };
+}
+
+export function setWorkflowSettingsDialogOpen(
+  state: UIState,
+  isWorkflowSettingsDialogOpen: boolean
+): UIState {
+  return { ...state, isWorkflowSettingsDialogOpen };
 }
 
 /** UI reset is full but is the only place that clears panel history. */
