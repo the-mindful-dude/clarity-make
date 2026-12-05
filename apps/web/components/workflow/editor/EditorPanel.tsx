@@ -50,7 +50,7 @@ export function EditorPanel({
     children,
     position = 'Top Right',
     className,
-    width = 'w-[380px]',
+    width = 'w-[min(380px,calc(100vw-24px))]',
     withOverlay = false,
 }: InspectorProps) {
     return (
@@ -84,7 +84,7 @@ export function EditorPanel({
                         exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}
                         onClick={(event) => event.stopPropagation()}
                         className={cn(
-                            'fixed z-[9999] flex max-h-[min(80dvh,760px)] min-h-0 w-[min(380px,calc(100vw-24px))] flex-col overflow-hidden',
+                            'pointer-events-auto fixed z-[9999] flex max-h-[min(80dvh,760px)] min-h-0 flex-col overflow-hidden',
                             'rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl shadow-black/20 backdrop-blur-2xl',
                             positionClasses[position],
                             width,
