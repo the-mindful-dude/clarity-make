@@ -29,7 +29,6 @@ export default function DynamicNode(node: NodeProps) {
     const { id, selected, data, type } = node;
 
     const nodeStatus = useStore(runtimeStore, (state) => state.nodeStatus[id]);
-    const nodeErrorStatus = useStore(runtimeStore, (state) => state.nodeErrors?.[id]);
     const deleteNode = useStore(graphStore, (state) => state.deleteNode);
     const selectNode = useStore(uiStore, (state) => state.selectNode);
     const setActivePanel = useStore(uiStore, (state) => state.setActivePanel);
@@ -49,7 +48,7 @@ export default function DynamicNode(node: NodeProps) {
     );
 
     const color = getNodeColor(type);
-    const status = nodeStatus ?? nodeErrorStatus ?? 'idle';
+    const status = nodeStatus ?? 'idle';
     const statusClass = getNodeStatusStyles(status as NodeExecutionStatus);
 
     const handleMenuClick = (action: string) => {
