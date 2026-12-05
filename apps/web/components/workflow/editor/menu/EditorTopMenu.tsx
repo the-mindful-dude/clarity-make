@@ -248,7 +248,7 @@ function EditorTopMenuComponent() {
 
       if (event.shiftKey && key === 'a' && !commandModifier) {
         event.preventDefault();
-        const canvas = document.querySelector<HTMLElement>('[data-editor-canvas-context]');
+        const canvas = document.querySelector<HTMLElement>('.react-flow__pane');
         canvas?.dispatchEvent(new MouseEvent('contextmenu', {
           bubbles: true,
           cancelable: true,
