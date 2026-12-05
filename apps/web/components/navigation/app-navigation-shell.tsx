@@ -306,6 +306,9 @@ export function AppNavigationShell({ children }: { children: React.ReactNode }) 
           </Link>
 
           <div className="mx-1 hidden h-7 w-px bg-border sm:block" />
+          <span className="min-w-0 flex-1 truncate text-xs font-semibold text-muted-foreground md:hidden">
+            {breadcrumbs[breadcrumbs.length - 1]?.label ?? 'Workspace'}
+          </span>
           <nav aria-label="Breadcrumb" className="hidden min-w-0 flex-1 items-center gap-2 overflow-hidden md:flex">
             {breadcrumbs.map((crumb, index) => (
               <span key={crumb.href} className="flex min-w-0 items-center gap-2">
