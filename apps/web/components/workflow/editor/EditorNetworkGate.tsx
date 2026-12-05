@@ -110,8 +110,17 @@ export function EditorNetworkGate({ children }: EditorNetworkGateProps) {
       if (document.visibilityState === 'visible') void probeConnection();
     };
 
-    if (navigator.onLine === false) handleOffline();
-    else void probeConnection();
+    let initialBlockTimer: number | undefined;
+    if (navigator.onLine === false) {
+      const current = sessionStore.getState();
+      sessionStore.getState().setNetworkState(false, current.isOfflineMode);
+      if (!current.isOfflineMode) {
+        // Defer the React state transition out of the effect body.
+        initialBlockTimer = window.setTimeout(() => setIsBlocked(true), 0);
+      }
+    } else {
+      void probeConnection();
+    }
 
     // Some devices retain Wi-Fi while losing Internet routing and never emit
     // an offline event, so periodically check while the tab is visible.
@@ -124,6 +133,9 @@ export function EditorNetworkGate({ children }: EditorNetworkGateProps) {
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
+      if (initialBlockTimer !== undefined) {
+        window.clearTimeout(initialBlockTimer);
+      }
       window.clearInterval(intervalId);
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
