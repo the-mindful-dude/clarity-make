@@ -68,8 +68,12 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     }, [user, token]);
 
     useEffect(() => {
-        void refreshSecrets();
+        const refreshTimer = window.setTimeout(() => {
+            void refreshSecrets();
+        }, 0);
+
         return () => {
+            window.clearTimeout(refreshTimer);
             requestVersion.current += 1;
         };
     }, [refreshSecrets]);
