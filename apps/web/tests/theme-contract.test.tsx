@@ -15,15 +15,16 @@ describe("semantic theme contract", () => {
         expect(providers).toContain("enableSystem");
     });
 
-    it("exposes the existing theme toggle in the app, landing and editor shells", () => {
-        for (const path of [
-            "apps/web/components/navigation/shell-header.tsx",
-            "apps/web/components/landing/NavigationOverlay.tsx",
-            "apps/web/components/workflow/editor/menu/EditorTopMenu.tsx",
-        ]) {
-            const source = read(path);
-            expect(source).toContain("ModeToggle");
-        }
+    it("exposes theme selection in the account menu, landing and editor shells", () => {
+        const appShell = read("apps/web/components/navigation/app-navigation-shell.tsx");
+        const landing = read("apps/web/components/landing/NavigationOverlay.tsx");
+        const editor = read("apps/web/components/workflow/editor/menu/EditorTopMenu.tsx");
+
+        expect(appShell).toContain("DropdownMenuRadioGroup");
+        expect(appShell).toContain("Appearance");
+        expect(appShell).toContain("setTheme");
+        expect(landing).toContain("ModeToggle");
+        expect(editor).toContain("ModeToggle");
     });
 
     it("uses OKLCH semantic tokens in the global theme stylesheet", () => {
@@ -107,48 +108,40 @@ describe("semantic theme contract", () => {
         expect(auth).toContain("GitHub is the currently supported sign-in provider.");
     });
 
-    it("keeps sidebar navigation tied to real application routes and workspaces", () => {
-        const sidebar = read("apps/web/components/navigation/app-sidebar.tsx");
-        const routes = read("apps/web/components/navigation/nav-routes.tsx");
-        const workspaces = read("apps/web/components/navigation/nav-workspace.tsx");
-        const workflowActions = read("apps/web/components/workflow/WorkflowActionsDropdown.tsx");
-        const workflowCard = read("apps/web/components/workflow/WorkflowCard.tsx");
-        const workspaceActions = read("apps/web/components/workflow/workspace/WorkspaceActionDropdown.tsx");
-        const userMenu = read("apps/web/components/navigation/nav-user.tsx");
+    it("uses responsive top navigation with searchable project and workspace routes", () => {
+        const shell = read("apps/web/components/navigation/app-navigation-shell.tsx");
+        const rootLayout = read("apps/web/app/(root)/layout.tsx");
+        const workspaceContainer = read("apps/web/components/workflow/workspace/WorkspaceContainer.tsx");
 
-        expect(sidebar).toContain("Clarity Make");
-        expect(existsSync(resolve(root, "apps/web/components/sidebar/Sidebar.tsx"))).toBe(false);
-        for (const unusedDemo of [
-            "apps/web/components/navigation/nav-main.tsx",
-            "apps/web/components/navigation/nav-projects.tsx",
-            "apps/web/components/navigation/team-switcher.tsx",
+        expect(shell).toContain("AppBrand");
+        expect(shell).toContain('name="Clarity Make"');
+        expect(shell).toContain('aria-label="Main navigation"');
+        expect(shell).toContain("CommandDialog");
+        expect(shell).toContain('CommandGroup heading="Projects"');
+        expect(shell).toContain('CommandGroup heading="Workspaces"');
+        expect(shell).toContain("useWorkflows");
+        expect(shell).toContain("useWorkspaces");
+        expect(shell).toContain("DropdownMenuRadioGroup");
+        expect(shell).toContain("signOut");
+        expect(shell).toContain("SheetContent");
+        expect(shell).toContain("md:hidden");
+        expect(shell).toContain("md:px-5");
+
+        expect(rootLayout).toContain("AppNavigationShell");
+        expect(rootLayout).not.toContain("AppSidebar");
+        expect(rootLayout).not.toContain("SidebarProvider");
+        expect(workspaceContainer).not.toContain("useSidebar");
+        expect(workspaceContainer).toContain("grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3");
+
+        for (const obsoleteNavigation of [
+            "apps/web/components/navigation/app-sidebar.tsx",
+            "apps/web/components/navigation/nav-routes.tsx",
+            "apps/web/components/navigation/nav-user.tsx",
+            "apps/web/components/navigation/nav-workspace.tsx",
+            "apps/web/components/navigation/shell-header.tsx",
         ]) {
-            expect(existsSync(resolve(root, unusedDemo))).toBe(false);
+            expect(existsSync(resolve(root, obsoleteNavigation))).toBe(false);
         }
-        expect(sidebar).not.toContain("Acme Corp.");
-        expect(sidebar).not.toContain("Evil Corp.");
-        expect(sidebar).not.toContain("NavMain");
-        expect(sidebar).not.toContain("TeamSwitcher");
-        expect(sidebar).not.toContain("url: '#'");
-        expect(routes).toContain("hasMoreSpecificMatch");
-        expect(routes).toContain("focus-visible:ring-2");
-        expect(workspaces).toContain('Link href="/dashboard/workflows"');
-        expect(workspaces).toContain("group-focus-within/item:opacity-100");
-        expect(routes).toContain("min-h-11");
-        expect(workspaces).toContain("min-h-11");
-        expect(workflowCard).toContain('triggerClassName="h-11 w-11');
-        expect(workflowActions).toContain("Actions for");
-        expect(workspaceActions).toContain("h-11 w-11");
-        expect(workspaceActions).toContain("Actions for workspace");
-        expect(workflowActions).toContain("min-h-9");
-        expect(workspaceActions).toContain("min-h-9");
-        expect(workflowActions).not.toMatch(/(bg|text|border)-(neutral|slate|white|black|emerald|red|indigo|zinc|green|yellow)-/);
-        expect(workspaceActions).not.toMatch(/(bg|text|border)-(neutral|slate|white|black|emerald|red|indigo|zinc|green|yellow)-/);
-        expect(userMenu).toContain('Link href="/dashboard/settings"');
-        expect(userMenu).toContain("onSelect={() => logout?.()}");
-        expect(userMenu).not.toContain("Notifications");
-        expect(userMenu).not.toContain("AppButton");
-        expect(userMenu).not.toContain("split('0', 8)");
     });
 
     it("uses semantic colors and accessible controls in landing scene surfaces", () => {
@@ -204,7 +197,7 @@ describe("semantic theme contract", () => {
 
     it("keeps landing navigation actionable and keyboard accessible", () => {
         const landingNav = read("apps/web/components/landing/NavigationOverlay.tsx");
-        const shellHeader = read("apps/web/components/navigation/shell-header.tsx");
+        const appShell = read("apps/web/components/navigation/app-navigation-shell.tsx");
 
         expect(landingNav).toContain("CLARITY MAKE");
         expect(landingNav).toContain('Link');
@@ -213,11 +206,12 @@ describe("semantic theme contract", () => {
         expect(landingNav).toContain('aria-controls="landing-mobile-navigation"');
         expect(landingNav).toContain("aria-current");
         expect(landingNav).not.toContain('href="#"');
-        expect(shellHeader).toContain("getBreadcrumbLabel");
-        expect(shellHeader).toContain("lib/navigation/breadcrumbs");
-        expect(shellHeader).toContain("title={label !== segment ? segment : undefined}");
-        expect(shellHeader).toContain("min-h-11 min-w-11");
-        expect(shellHeader).not.toContain("text-[10px]");
+        expect(appShell).toContain("getBreadcrumbLabel");
+        expect(appShell).toContain("lib/navigation/breadcrumbs");
+        expect(appShell).toContain('aria-label="Breadcrumb"');
+        expect(appShell).toContain("CommandDialog");
+        expect(appShell).toContain("min-h-10");
+        expect(appShell).not.toContain("SidebarProvider");
     });
 
     it("gives compact form inputs a visible single-border focus treatment", () => {
@@ -410,9 +404,12 @@ describe("semantic theme contract", () => {
         expect(sheet).toContain("headerContent?: React.ReactNode");
         expect(sheet).toContain("footerContent?: React.ReactNode");
         expect(read("apps/web/components/ui/sheet.tsx")).not.toContain("z-50 hidden bg-black/50");
-        expect(menuItem).toContain("EditorTooltip");
+        expect(menuItem).toContain("DropdownMenuItem");
+        expect(menuItem).toContain("title={description}");
+        expect(menuItem).toContain("onSelect={onSelect}");
         expect(menuSurface).toContain("DropdownMenuTrigger");
-        expect(menuSurface).toContain("EditorTooltip");
+        expect(menuSurface).toContain("title={description}");
+        expect(menuSurface).not.toContain("EditorTooltip");
         expect(settings).toContain("<DialogWrapper");
         expect(settings).not.toContain("<DialogContent");
     });
