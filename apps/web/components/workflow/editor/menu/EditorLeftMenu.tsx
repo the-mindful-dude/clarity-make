@@ -12,6 +12,7 @@ function EditorLeftMenuComponent() {
   const selectNode = useStore(uiStore, (state) => state.selectNode);
   const setSelectedHandle = useStore(uiStore, (state) => state.setSelectedHandle);
   const openPanel = useStore(uiStore, (state) => state.openPanel);
+  const activeLeftPanel = useStore(uiStore, (state) => state.activeLeftPanel);
   const setWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.setWorkflowSettingsDialogOpen);
   const [helpOpen, setHelpOpen] = useState(false);
   const addComponent = editorActionRegistry.addComponent;
@@ -26,6 +27,7 @@ function EditorLeftMenuComponent() {
             icon={addComponent.icon}
             label={addComponent.label}
             description={addComponent.description}
+            pressed={activeLeftPanel === 'node-library'}
             onClick={() => {
               selectNode(null);
               setSelectedHandle(null);
@@ -36,6 +38,7 @@ function EditorLeftMenuComponent() {
             icon={graphNavigator.icon}
             label={graphNavigator.label}
             description={graphNavigator.description}
+            pressed={activeLeftPanel === 'graph-navigator'}
             onClick={() => dispatchEditorAction('graphNavigator', { openPanel })}
           />
         </div>
