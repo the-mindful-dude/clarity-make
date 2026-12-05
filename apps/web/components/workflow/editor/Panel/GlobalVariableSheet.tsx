@@ -123,7 +123,7 @@ function GlobalVariables() {
                     <Button
                         onClick={handleSaveNew}
                         disabled={!draft.key}
-                        className="h-8 w-full bg-primary text-xs font-medium text-primary-foreground hover:bg-neutral-200"
+                        className="h-8 w-full bg-primary text-xs font-medium text-primary-foreground hover:bg-primary/90"
                     >
                         Add Variable
                     </Button>
