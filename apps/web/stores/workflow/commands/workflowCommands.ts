@@ -238,28 +238,34 @@ export function createWorkflowCommands(deps: WorkflowCommandDeps) {
           // Refresh the local recovery point after uploading the in-memory
           // revision. The server copy is still safe when IndexedDB is down,
           // but offline continuation remains disabled.
+          let persistedRevision: number | null = null;
           try {
-            const persistedRevision = await deps.draft.put(
+            persistedRevision = await deps.draft.put(
               workflowId,
               graphSnapshot,
               globalVariablesSnapshot
             );
-            const markedSynced = await deps.draft.markSynced(
-              workflowId,
-              persistedRevision
-            );
             deps.session.getState().setLocalPersistenceAvailable(true);
-            if (!markedSynced) {
-              throw new Error(
-                'A newer local graph revision was written during sync; retrying.'
-              );
-            }
           } catch (persistenceError) {
             deps.session.getState().setLocalPersistenceAvailable(false);
             console.error(
               'The server received the workflow, but the local recovery copy could not be updated.',
               persistenceError
             );
+          }
+
+          if (persistedRevision !== null) {
+            const markedSynced = await deps.draft.markSynced(
+              workflowId,
+              persistedRevision
+            );
+            if (!markedSynced) {
+              // Another edit won the local revision race. Keep it unsynced and
+              // retry instead of claiming the newer graph reached the server.
+              throw new Error(
+                'A newer local graph revision was written during sync; retrying.'
+              );
+            }
           }
         } else {
           const markedSynced = await deps.draft.markSynced(
