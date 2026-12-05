@@ -54,9 +54,8 @@ export function UpstreamNodePicker({
 
   return (
     <Command
-      id={'hide-scrollbar'}
       style={{
-          zIndex: 1000
+          zIndex: 2147483000
       }}
       className={cn(
         'animate-in z-150! fade-in zoom-in-95 w-72 overflow-hidden rounded-md border border-neutral-700/70 bg-neutral-900! p-0.5 shadow-3xl transition-all duration-100',
@@ -85,7 +84,6 @@ export function UpstreamNodePicker({
       />
 
       <CommandList
-        id={'hide-scrollbar'}
         className="no-scrollbar mask-fade-bottom max-h-64 py-1"
       >
         <CommandEmpty className="py-6 text-center font-mono text-[10px] text-neutral-600 italic">
@@ -101,7 +99,6 @@ export function UpstreamNodePicker({
             {/* 1. PRIORITY: UPSTREAM NODES */}
             {nodes.length > 0 && (
               <CommandGroup
-                id={'hide-scrollbar'}
                 heading={
                   <div className="mb-1 flex items-center gap-1.5 text-[9px] font-bold tracking-wider text-neutral-600 uppercase">
                     <Cpu className="h-3 w-3" /> Upstream Nodes
@@ -136,8 +133,7 @@ export function UpstreamNodePicker({
             {/* 2. PRIORITY: GLOBAL REGISTRY */}
             {globalVariables && Object.keys(globalVariables).length > 0 && (
               <CommandGroup
-                id={'hide-scrollbar'}
-                heading={
+                  heading={
                   <div className="mt-2 mb-1 flex items-center gap-1.5 text-[9px] font-bold tracking-wider text-neutral-600 uppercase">
                     <Variable className="h-3 w-3" /> Global Variables
                   </div>
@@ -164,7 +160,7 @@ export function UpstreamNodePicker({
             {/* 3. PRIORITY: SECRETS VAULT */}
             {secrets.length > 0 && (
               <CommandGroup
-                id={'hide-scrollbar'}
+  
                 heading={
                   <div className="mt-2 mb-1 flex items-center gap-1.5 text-[9px] font-bold tracking-wider text-neutral-600 uppercase">
                     <ShieldCheck className="h-3 w-3" /> Security Vault
