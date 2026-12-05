@@ -475,3 +475,81 @@ describe("semantic theme contract", () => {
     });
 
 });
+
+
+describe("editor interaction and settings contracts", () => {
+    it("keeps interactive hover and focus states neutral while preserving decorative signal color", () => {
+        const css = read("apps/web/app/globals.css");
+        const button = read("apps/web/components/ui/button.tsx");
+        const input = read("apps/web/components/ui/input.tsx");
+        const dropdown = read("apps/web/components/ui/dropdown-menu.tsx");
+        const select = read("apps/web/components/ui/select.tsx");
+
+        expect(css).toContain("--accent: oklch(0.925 0 0)");
+        expect(css).toContain("--ring: oklch(0.34 0 0)");
+        expect(css).toContain("--signal: oklch(");
+        expect(button).toContain("hover:bg-accent");
+        expect(input).toContain("focus-visible:border-ring");
+        expect(dropdown).toContain("focus:bg-accent");
+        expect(select).toContain("focus:bg-accent");
+        expect(css).not.toMatch(/--(?:accent|ring):[^;]*\b(?:245|250)\b/);
+    });
+
+    it("portals nested dropdown content above its parent menu", () => {
+        const dropdown = read("apps/web/components/ui/dropdown-menu.tsx");
+        expect(dropdown).toContain("function DropdownMenuSubContent");
+        expect(dropdown).toContain("z-[120]");
+        expect(dropdown).toContain("<DropdownMenuPrimitive.Portal>");
+    });
+
+    it("uses an explicit canvas drop target and a visible portal drag overlay", () => {
+        const editor = read("apps/web/components/workflow/editor/Editor.tsx");
+        const dnd = read("packages/ui/src/components/drag-and-drop/DndProvider.tsx");
+        const droppable = read("packages/ui/src/components/drag-and-drop/DroppableWrapper.tsx");
+
+        expect(editor).toContain('id="editor-canvas"');
+        expect(editor).toContain("data-editor-canvas-surface");
+        expect(editor).toContain("project({");
+        expect(editor).toContain("renderOverlay");
+        expect(dnd).toContain("<DragOverlay");
+        expect(dnd).toContain("createPortal");
+        expect(dnd).toContain("getDropPoint");
+        expect(droppable).toContain("border-foreground/40");
+    });
+
+    it("does not fake reveal or copy capabilities for write-only vault secrets", () => {
+        const vaultPage = read("apps/web/app/(root)/dashboard/(settings)/settings/vault/page.tsx");
+        const vaultController = read("apps/api/src/controllers/vault.controllers.ts");
+        const provider = read("apps/web/providers/VaultProvider.tsx");
+
+        expect(vaultPage).toContain("Write-only");
+        expect(vaultPage).toContain("AES-256-GCM");
+        expect(vaultPage).toContain("AlertDialogAction");
+        expect(vaultPage).not.toContain("sk_live_v1_");
+        expect(vaultPage).not.toContain("navigator.clipboard");
+        expect(vaultPage).not.toContain("<Eye");
+        expect(vaultController).toContain("res.json({ name: secret.name })");
+        expect(provider).toContain("Promise<boolean>");
+    });
+
+    it("shows only real connector catalog entries and labels incomplete connection flows", () => {
+        const integrations = read("apps/web/app/(root)/dashboard/(settings)/settings/integrations/page.tsx");
+
+        expect(integrations).toContain("SUPPORTED_PLATFORMS");
+        expect(integrations).toContain("Connection flow not enabled yet");
+        expect(integrations).toContain("Connection setup planned");
+        expect(integrations).toContain("No managed connections");
+        expect(integrations).toContain("Planned");
+        expect(integrations).not.toContain("MOCK_ACTIVE_CONNECTIONS");
+        expect(integrations).not.toContain("Personal GitHub Repo");
+        expect(integrations).not.toContain("Lazarus Production API");
+    });
+
+    it("isolates editor panel failures and provides a retry path", () => {
+        const panel = read("apps/web/components/workflow/editor/layout/panels/PanelContainer.tsx");
+        expect(panel).toContain("class PanelErrorBoundary");
+        expect(panel).toContain("getDerivedStateFromError");
+        expect(panel).toContain("Retry panel");
+        expect(panel).toContain("componentDidCatch");
+    });
+});
