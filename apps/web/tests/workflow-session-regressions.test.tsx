@@ -178,7 +178,7 @@ afterEach(() => {
 });
 
 describe('T-122 composition regressions', () => {
-  it('loads in legacy order without draft writes or autosave during bootstrap', async () => {
+  it('loads cloud state and caches a durable local snapshot without autosaving', async () => {
     const order: string[] = [];
     const session = sessionStore.getState();
     const beginBootstrap = session.beginBootstrap;
@@ -240,7 +240,10 @@ describe('T-122 composition regressions', () => {
     ]);
     expect(sessionStore.getState().bootstrapStatus).toBe('ready');
     expect(graphStore.getState().isDirty).toBe(false);
-    expect(mocks.draftPut).not.toHaveBeenCalled();
+    expect(mocks.draftPut).toHaveBeenCalledTimes(1);
+    expect(mocks.draftPut).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'wf-1', synced: false })
+    );
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3500);
