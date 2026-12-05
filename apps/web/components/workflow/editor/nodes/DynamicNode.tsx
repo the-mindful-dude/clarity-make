@@ -72,7 +72,9 @@ export default function DynamicNode(node: NodeProps) {
                 <Card
                     onContextMenu={(e) => e.stopPropagation()}
                     className={cn(
-                        'group relative flex h-fit w-[200px] flex-col gap-1.5 rounded-2xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur-sm transition-all hover:border-foreground/30 hover:bg-muted/90',
+                        'group relative flex h-fit w-[200px] flex-col gap-1.5 rounded-2xl border bg-card/95 p-3 shadow-sm backdrop-blur-sm transition-all hover:border-foreground/40 hover:bg-muted/90',
+                        color.border,
+                        color.bg,
                         statusClass,
                         nodeError && validationStyles,
                         selected && 'border-foreground/60! border-2 ring-1 ring-foreground/15 shadow-lg',
