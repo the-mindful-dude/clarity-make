@@ -4,6 +4,7 @@ import React from 'react';
 import { Box } from 'lucide-react';
 import { ObjectFieldSchema } from "@neuron/shared";
 import { ConfigFieldRenderer } from "../ConfigFieldRenderer";
+import { getValueAtPath } from "@/lib/config/path";
 import { getLayoutClass } from "../Layout";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +13,11 @@ export function ObjectField({ field, values, onChange }: {
     values: Record<string, unknown>;
     onChange: (path: string, value: unknown) => void
 }) {
+    const nestedValue = getValueAtPath<unknown>(values, field.path, {});
+    const visibilityValues = nestedValue && typeof nestedValue === 'object' && !Array.isArray(nestedValue)
+        ? { ...values, ...(nestedValue as Record<string, unknown>) }
+        : values;
+
     return (
         <div className="w-full flex flex-col gap-4">
             {/* Header Section with Divider */}
@@ -48,7 +54,7 @@ export function ObjectField({ field, values, onChange }: {
                                     : `${field.path}.${subField.path}`,
                             }}
                             values={values}
-                            visibilityValues={values}
+                            visibilityValues={visibilityValues}
                             onChange={onChange}
                         />
                     ))}
