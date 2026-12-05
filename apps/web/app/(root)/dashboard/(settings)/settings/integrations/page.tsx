@@ -79,13 +79,13 @@ export default function IntegrationPage() {
                         <TabsList className="h-12 border border-border bg-card/70 p-1">
                             <TabsTrigger
                                 value="discover"
-                                className="gap-2 px-6 text-[11px] font-bold tracking-widest uppercase data-[state=active]:bg-white data-[state=active]:text-black"
+                                className="gap-2 px-6 text-[11px] font-bold tracking-widest uppercase data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                             >
                                 <LayoutGrid className="h-4 w-4" /> Discover
                             </TabsTrigger>
                             <TabsTrigger
                                 value="active"
-                                className="gap-2 px-6 text-[11px] font-bold tracking-widest uppercase data-[state=active]:bg-white data-[state=active]:text-black"
+                                className="gap-2 px-6 text-[11px] font-bold tracking-widest uppercase data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                             >
                                 <Link2 className="h-4 w-4" /> Managed{' '}
                                 <Badge className="ml-1 h-4 border-none bg-accent px-1 text-signal">
@@ -247,7 +247,7 @@ function ConnectionSheet({
                             className="h-12 w-12"
                             style={{ color: platform.color }}
                         />
-                        <div className="absolute -right-1 -bottom-1 rounded-full border-4 border-neutral-950 bg-emerald-500 p-1.5">
+                        <div className="absolute -right-1 -bottom-1 rounded-full border-4 border-background bg-emerald-500 p-1.5">
                             <ShieldCheck className="h-3 w-3 text-foreground" />
                         </div>
                     </div>
@@ -275,7 +275,7 @@ function ConnectionSheet({
                                 </div>
                             </div>
                             <Button
-                                className="h-12 w-full bg-white text-sm font-bold text-black transition-all hover:bg-primary/90"
+                                className="h-12 w-full bg-primary text-sm font-bold text-primary-foreground transition-all hover:bg-primary/90"
                                 onClick={() =>
                                     (window.location.href = `/api/auth/${platform.id}`)
                                 }
@@ -294,7 +294,7 @@ function ConnectionSheet({
                                 <Input
                                     type="password"
                                     placeholder="sk_live_..."
-                                    className="h-11 border-border bg-card/70 focus:border-white/20"
+                                    className="h-11 border-border bg-card/70 focus:border-ring"
                                 />
                             </div>
                             <div className="space-y-2">
@@ -306,7 +306,7 @@ function ConnectionSheet({
                                     className="h-11 border-border bg-card/70"
                                 />
                             </div>
-                            <Button className="h-12 w-full bg-white text-sm font-bold text-black hover:bg-primary/90">
+                            <Button className="h-12 w-full bg-primary text-sm font-bold text-primary-foreground hover:bg-primary/90">
                                 Save Connection
                             </Button>
                         </div>
