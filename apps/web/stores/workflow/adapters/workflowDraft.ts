@@ -18,7 +18,7 @@ export interface WorkflowDraftAdapter {
     id: string,
     graph: WorkflowDefinition,
     globalVariables: Record<string, GlobalVariable>
-  ): Promise<unknown>;
+  ): Promise<number>;
   markSynced(id: string, expectedUpdatedAt?: number): Promise<boolean>;
 }
 
@@ -50,13 +50,15 @@ export function createWorkflowDraftAdapter(
     put: (id, graph, globalVariables) =>
       enqueueWrite(async () => {
         const previous = await table.get(id);
-        return table.put({
+        const row: DraftRow = {
           id,
           graph,
           globalVariables,
           updatedAt: Math.max(now(), (previous?.updatedAt ?? 0) + 1),
           synced: false,
-        });
+        };
+        await table.put(row);
+        return row.updatedAt;
       }),
     markSynced: (id, expectedUpdatedAt) =>
       enqueueWrite(async () => {
