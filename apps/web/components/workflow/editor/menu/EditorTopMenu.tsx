@@ -462,9 +462,9 @@ function EditorTopMenuComponent() {
               <EditorMenuItem icon={Download} label="Export project" description="Download the graph and global variables as a versioned JSON file." onSelect={() => dispatchAction('exportWorkflow')} />
               <EditorMenuItem icon={FileUp} label="Import workflow" description="Replace the current graph and variables from a valid Clarity Make export." onSelect={() => dispatchAction('importWorkflow')} />
             </SurfaceMenu>
-            <EditorTooltip label="Change appearance" description="Choose light, dark, or system appearance.">
-              <span className="inline-flex"><ModeToggle /></span>
-            </EditorTooltip>
+            <span className="inline-flex" title="Change appearance">
+              <ModeToggle />
+            </span>
           </div>
         </div>
       </PanelWrapper>
