@@ -33,11 +33,12 @@ describe('workflow draft persistence adapter', () => {
     };
     const adapter = createWorkflowDraftAdapter(table, () => 100);
 
-    await Promise.all([
+    const revisions = await Promise.all([
       adapter.put('wf-1', makeGraph('first'), {}),
       adapter.put('wf-1', makeGraph('latest'), {}),
     ]);
 
+    expect(revisions).toEqual([100, 101]);
     expect(row?.graph).toEqual(makeGraph('latest'));
     expect(row?.updatedAt).toBe(101);
     expect(row?.synced).toBe(false);
@@ -55,13 +56,12 @@ describe('workflow draft persistence adapter', () => {
       },
     };
     const adapter = createWorkflowDraftAdapter(table, () => 200);
-    await adapter.put('wf-1', makeGraph(), {});
-    const uploaded = await adapter.get('wf-1');
+    const uploadedRevision = await adapter.put('wf-1', makeGraph(), {});
 
     await adapter.put('wf-1', makeGraph('newer revision'), {});
 
     await expect(
-      adapter.markSynced('wf-1', uploaded?.updatedAt)
+      adapter.markSynced('wf-1', uploadedRevision)
     ).resolves.toBe(false);
     expect((await adapter.get('wf-1'))?.synced).toBe(false);
 
