@@ -5,7 +5,7 @@ import { TooltipPreferencesSettings } from '@/components/settings/TooltipPrefere
 
 export default function SettingsPage() {
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 md:px-8">
+    <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-0">
       <header className="flex items-center gap-3">
         <div className="flex size-10 items-center justify-center rounded-xl border border-border bg-card">
           <Settings2 className="size-5 text-muted-foreground" />
