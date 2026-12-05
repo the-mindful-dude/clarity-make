@@ -153,11 +153,10 @@ export function createWorkflowCommands(deps: WorkflowCommandDeps) {
             mapped.graph,
             mapped.globalVariables
           );
-          const snapshotSynced = await deps.draft.markSynced(
-            workflowId,
-            persistedRevision
-          );
-          deps.session.getState().setLocalPersistenceAvailable(snapshotSynced);
+          deps.session.getState().setLocalPersistenceAvailable(true);
+          // If another tab wrote while bootstrap was caching this response,
+          // compare-and-mark refuses to mark that newer revision as synced.
+          await deps.draft.markSynced(workflowId, persistedRevision);
         } catch (persistenceError) {
           deps.session.getState().setLocalPersistenceAvailable(false);
           console.error(
