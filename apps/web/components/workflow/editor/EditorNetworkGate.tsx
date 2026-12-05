@@ -78,6 +78,11 @@ export function EditorNetworkGate({ children }: EditorNetworkGateProps) {
         }
 
         const current = sessionStore.getState();
+        if (current.isOfflineMode && !current.localPersistenceAvailable) {
+          // Keep the storage-failure dialog open after reconnect. The user
+          // must acknowledge the recovered connection explicitly.
+          setIsBlocked(true);
+        }
         if (!current.isOnline || current.isOfflineMode) {
           sessionStore.getState().setNetworkState(true, false);
         }
