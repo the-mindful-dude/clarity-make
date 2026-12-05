@@ -5,7 +5,6 @@ import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
 import { DraggableWorkflowWrapper } from '../DraggableWorkflowWrapper';
 import { WorkflowCard } from '../WorkflowCard';
 import { cn } from '@/lib/utils';
-import { useSidebar } from '@/components/ui/sidebar';
 import {
     DndContext,
     DragEndEvent,
@@ -32,7 +31,6 @@ export const WorkspaceContainer = ({
                                        onCardClick,
                                    }: WorkspaceContainerProps) => {
     const { workspaces, assignWorkflow } = useWorkspaces();
-    const { open } = useSidebar();
 
     /** * 1. SENSOR CONFIGURATION
      * This is the fix for the click issue. We require 8px of movement
@@ -101,10 +99,7 @@ export const WorkspaceContainer = ({
                     </section>
                 ) : (
                     <>
-                        <div className={cn(
-                            "grid grid-cols-1 gap-6 md:px-4 sm:grid-cols-2 lg:grid-cols-3 transition-all duration-300",
-                            open && "lg:grid-cols-2 xl:grid-cols-3"
-                        )}>
+                        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                             {Object.values(workspaces).map((workspace) => (
                                 <WorkspaceCard
                                     key={workspace.id}
