@@ -151,17 +151,17 @@ describe('runtime transitions', () => {
       logs: { l1: makeLog('l1') },
     };
 
-    expect(resetNodeStatus(state)).toEqual({
+    const resetExpected = {
       ...state,
       nodeStatus: {},
       nodeErrors: {},
       nodeOutputs: null,
-    });
-    expect(resetFlowVisuals(state)).toEqual({
-      ...state,
-      nodeStatus: {},
       activeEdges: {},
-    });
+    };
+    expect(resetNodeStatus(state)).toEqual(resetExpected);
+    expect(resetFlowVisuals(state)).toEqual(resetExpected);
+    expect(resetFlowVisuals(state).executions).toBe(state.executions);
+    expect(resetFlowVisuals(state).logs).toBe(state.logs);
     expect(clearRuntime()).toEqual(createInitialRuntimeState());
   });
 
