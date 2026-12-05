@@ -35,58 +35,64 @@ export function EditorNetworkGate({ children }: EditorNetworkGateProps) {
   const [isChecking, setIsChecking] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLElement | null>(null);
-  const probeInFlightRef = useRef(false);
+  const probeInFlightRef = useRef<Promise<boolean> | null>(null);
 
   const canContinueOffline =
     bootstrapStatus === 'ready' && localPersistenceAvailable;
 
-  const probeConnection = useCallback(async (): Promise<boolean> => {
-    if (probeInFlightRef.current) return sessionStore.getState().isOnline;
+  const probeConnection = useCallback((): Promise<boolean> => {
+    if (probeInFlightRef.current) return probeInFlightRef.current;
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       const current = sessionStore.getState();
       sessionStore.getState().setNetworkState(false, current.isOfflineMode);
       if (!current.isOfflineMode) setIsBlocked(true);
-      return false;
+      return Promise.resolve(false);
     }
 
-    probeInFlightRef.current = true;
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(
-      () => controller.abort(),
-      CONNECTION_PROBE_TIMEOUT_MS
-    );
-
-    try {
-      // navigator.onLine only reflects interface state. This uncached,
-      // same-origin request also verifies that the app server is reachable.
-      const response = await fetch(
-        `${window.location.origin}/favicon.ico?connection-check=${Date.now()}`,
-        {
-          method: 'HEAD',
-          cache: 'no-store',
-          signal: controller.signal,
-        }
+    const probe = (async (): Promise<boolean> => {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(
+        () => controller.abort(),
+        CONNECTION_PROBE_TIMEOUT_MS
       );
 
-      if (response.status >= 500) {
-        throw new Error('The application server is not responding.');
-      }
+      try {
+        // navigator.onLine only reflects interface state. This uncached,
+        // same-origin request also verifies that the app server is reachable.
+        const response = await fetch(
+          `${window.location.origin}/favicon.ico?connection-check=${Date.now()}`,
+          {
+            method: 'HEAD',
+            cache: 'no-store',
+            signal: controller.signal,
+          }
+        );
 
-      const current = sessionStore.getState();
-      if (!current.isOnline || current.isOfflineMode) {
-        sessionStore.getState().setNetworkState(true, false);
+        // A request started before a disconnect must not win a race against
+        // the browser's offline event and restore a stale online state.
+        if (navigator.onLine === false || response.status >= 500) {
+          throw new Error('The application server is not reachable.');
+        }
+
+        const current = sessionStore.getState();
+        if (!current.isOnline || current.isOfflineMode) {
+          sessionStore.getState().setNetworkState(true, false);
+        }
+        return true;
+      } catch {
+        const current = sessionStore.getState();
+        sessionStore.getState().setNetworkState(false, current.isOfflineMode);
+        if (!current.isOfflineMode) setIsBlocked(true);
+        return false;
+      } finally {
+        window.clearTimeout(timeoutId);
+        probeInFlightRef.current = null;
       }
-      return true;
-    } catch {
-      const current = sessionStore.getState();
-      sessionStore.getState().setNetworkState(false, current.isOfflineMode);
-      if (!current.isOfflineMode) setIsBlocked(true);
-      return false;
-    } finally {
-      window.clearTimeout(timeoutId);
-      probeInFlightRef.current = false;
-    }
+    })();
+
+    probeInFlightRef.current = probe;
+    return probe;
   }, []);
 
   useEffect(() => {
