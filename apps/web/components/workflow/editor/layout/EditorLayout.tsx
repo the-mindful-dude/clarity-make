@@ -22,7 +22,7 @@ function EditorLayoutComponent({ children }: EditorLayoutProps) {
                     {children}
                 </main>
 
-                <div className="z-50 h-full shrink-0">
+                <div className="pointer-events-auto relative z-50 h-full shrink-0">
                     <EditorRightMenu />
                 </div>
 
