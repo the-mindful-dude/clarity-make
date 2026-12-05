@@ -34,6 +34,16 @@ import { DeploymentPanel } from '@/components/workflow/editor/Panel/deployment/D
 import { WorkflowSettingsDialog } from '@/components/workflow/WorkflowSettingsDialog';
 import { useWorkflows } from '@/hooks/workflow/useWorkflows';
 import { WorkflowActionType } from '@/constants';
+import { Blocks, Layers, ShieldCheck, XCircle } from 'lucide-react';
+import {
+    ContextMenu,
+    ContextMenuContent,
+    ContextMenuItem,
+    ContextMenuLabel,
+    ContextMenuSeparator,
+    ContextMenuShortcut,
+    ContextMenuTrigger,
+} from '@/components/ui/context-menu';
 
 const snapGrid: [number, number] = [80, 80];
 
@@ -200,6 +210,13 @@ export function Editor() {
         [deleteGraphEdge, setGraphEdges]
     );
 
+    const handleNodeClick = useCallback(
+        (_event: unknown, node: Node) => {
+            selectNode(node.id);
+        },
+        [selectNode]
+    );
+
     const handleNodeDoubleClick = useCallback(
         (_event: unknown, node: Node) => {
             selectNode(node.id);
@@ -242,7 +259,10 @@ export function Editor() {
                 <DndProvider onMove={handleDnd}>
                     <DroppableZone className="screen" id={null}>
                         <EditorLayout>
-                            <ReactFlow
+                        <ContextMenu modal={false}>
+                            <ContextMenuTrigger asChild>
+                                <div data-editor-canvas-context className="h-full w-full">
+                                    <ReactFlow
                                 className="container-full"
                                 nodes={graphNodes}
                                 edges={graphEdges}
@@ -251,6 +271,7 @@ export function Editor() {
                                 onEdgesChange={handleEdgesChange}
                                 onNodeDragStop={onNodeDragStop}
                                 onConnect={onConnect}
+                                onNodeClick={handleNodeClick}
                                 onNodeDoubleClick={handleNodeDoubleClick}
                                 fitView
                                 snapToGrid
@@ -276,8 +297,44 @@ export function Editor() {
                                     onOpenChange={setDeployDialogOpen}
                                     workflowName={workflowName}
                                 />
-                            </ReactFlow>
-                        </EditorLayout>
+                                    </ReactFlow>
+                                </div>
+                            </ContextMenuTrigger>
+                            <ContextMenuContent className="w-56 rounded-xl border-border bg-popover/95 shadow-2xl backdrop-blur-xl">
+                                <ContextMenuLabel className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                                    Canvas
+                                </ContextMenuLabel>
+                                <ContextMenuItem onSelect={handleAddNode} className="rounded-lg text-xs">
+                                    <Blocks className="mr-2 size-4" />
+                                    Add component
+                                    <ContextMenuShortcut>Shift + A</ContextMenuShortcut>
+                                </ContextMenuItem>
+                                <ContextMenuSeparator />
+                                <ContextMenuItem
+                                    onSelect={() => uiStore.getState().openPanel('graph-navigator')}
+                                    className="rounded-lg text-xs"
+                                >
+                                    <Layers className="mr-2 size-4" />
+                                    Graph navigator
+                                </ContextMenuItem>
+                                <ContextMenuItem
+                                    onSelect={() => uiStore.getState().openPanel('workflow-inspector')}
+                                    className="rounded-lg text-xs"
+                                >
+                                    <ShieldCheck className="mr-2 size-4" />
+                                    Workflow checks
+                                </ContextMenuItem>
+                                <ContextMenuItem
+                                    onSelect={() => selectNode(null)}
+                                    disabled={!selectedNodeId}
+                                    className="rounded-lg text-xs"
+                                >
+                                    <XCircle className="mr-2 size-4" />
+                                    Clear selection
+                                </ContextMenuItem>
+                            </ContextMenuContent>
+                        </ContextMenu>
+                    </EditorLayout>
                     </DroppableZone>
                 </DndProvider>
             )}
