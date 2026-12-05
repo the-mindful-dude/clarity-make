@@ -83,23 +83,23 @@ export function DeploymentPanel({
 
                 <DialogContent
                     className={cn(
-                        "z-[9999]! p-0 gap-0 overflow-hidden border-2 border-neutral-900 bg-neutral-950 shadow-2xl",
+                        "z-[9999]! p-0 gap-0 overflow-hidden border-2 border-border bg-background shadow-2xl",
                         "h-[85vh] w-full max-w-[850px] flex flex-col no-scrollbar",
                         "fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
                     )}
                 >
                     {/* Header Section - Matches your EditorPanel exactly */}
-                    <header className="flex flex-col gap-1 border-b border-neutral-800/50 p-6">
+                    <header className="flex flex-col gap-1 border-b border-border/50 p-6">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-4">
-                                <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-primary">
+                                <div className="rounded-2xl border border-border bg-muted/50 p-3 text-primary">
                                     <Rocket size={18} />
                                 </div>
                                 <div className="flex flex-col">
-                                    <DialogTitle className="text-sm font-semibold tracking-tight text-neutral-100">
+                                    <DialogTitle className="text-sm font-semibold tracking-tight text-foreground">
                                         Mesh Orchestration
                                     </DialogTitle>
-                                    <DialogDescription className="text-[11px] leading-relaxed text-neutral-500 mt-1">
+                                    <DialogDescription className="text-[11px] leading-relaxed text-muted-foreground mt-1">
                                         Deploy and manage production-grade instances of your workflow.
                                     </DialogDescription>
                                 </div>
@@ -109,7 +109,7 @@ export function DeploymentPanel({
                     </header>
 
                     <Tabs defaultValue="deploy" className="w-full flex flex-col flex-1 overflow-hidden">
-                        <TabsList className="bg-white/[0.02] border border-white/[0.05] p-1 h-12 self-start ml-6 mt-4 mb-2">
+                        <TabsList className="bg-muted/40 border border-white/[0.05] p-1 h-12 self-start ml-6 mt-4 mb-2">
                             <TabsTrigger value="deploy" className="gap-2 px-6 data-[state=active]:bg-white/[0.05] text-[11px] font-bold uppercase tracking-wider">
                                 <Rocket size={14} /> Deploy
                             </TabsTrigger>
@@ -130,25 +130,25 @@ export function DeploymentPanel({
                                     <div className="md:col-span-3 space-y-8">
                                         <section className="space-y-4">
                                             <div className="flex items-center gap-2 mb-4">
-                                                <Settings2 size={14} className="text-neutral-500" />
-                                                <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-neutral-400">Environment Setup</h3>
+                                                <Settings2 size={14} className="text-muted-foreground" />
+                                                <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Environment Setup</h3>
                                             </div>
 
-                                            <div className="space-y-4 bg-white/[0.01] border border-white/[0.03] p-6 rounded-2xl">
+                                            <div className="space-y-4 bg-muted/30 border border-border/50 p-6 rounded-2xl">
                                                 <div className="flex items-center justify-between">
                                                     <div className="space-y-1">
-                                                        <Label className="text-sm font-semibold text-white">Security Protocol</Label>
-                                                        <p className="text-[11px] text-neutral-500">Enable private execution for production APIs.</p>
+                                                        <Label className="text-sm font-semibold text-foreground">Security Protocol</Label>
+                                                        <p className="text-[11px] text-muted-foreground">Enable private execution for production APIs.</p>
                                                     </div>
                                                     <Switch checked={isPrivate} onCheckedChange={setIsPrivate} />
                                                 </div>
 
                                                 {isPrivate && (
-                                                    <div className="pt-4 border-t border-white/[0.04] space-y-4">
+                                                    <div className="pt-4 border-t border-border/60 space-y-4">
                                                         <div className="flex items-center justify-between">
-                                                            <Label className="text-[10px] font-black uppercase tracking-widest text-neutral-600">Access Token</Label>
+                                                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Access Token</Label>
                                                             {secretKey && (
-                                                                <Button variant={'default'} size={'sm'} onClick={() => setShowKey(!showKey)} className="text-neutral-500 hover:text-white transition-colors">
+                                                                <Button variant={'default'} size={'sm'} onClick={() => setShowKey(!showKey)} className="text-muted-foreground hover:text-foreground transition-colors">
                                                                     {showKey ? <EyeOff size={12} /> : <Eye size={12} />}
                                                                 </Button>
                                                             )}
@@ -159,20 +159,20 @@ export function DeploymentPanel({
                                                                 value={secretKey || ''}
                                                                 readOnly
                                                                 placeholder="No key generated..."
-                                                                className="bg-black/40 border-white/5 font-mono text-xs text-primary"
+                                                                className="bg-background/40 border-border/60 font-mono text-xs text-primary"
                                                             />
                                                             {!secretKey ? (
-                                                                <AppButton label="Generate" onClick={generateKey} className="bg-white text-black px-4 text-[10px] uppercase font-bold" />
+                                                                <AppButton label="Generate" onClick={generateKey} className="bg-primary text-primary-foreground px-4 text-[10px] uppercase font-bold" />
                                                             ) : (
                                                                 <AppButton
                                                                     icon={<Copy size={14}/>}
                                                                     onClick={() => {navigator.clipboard.writeText(secretKey || '')}}
-                                                                    className="bg-white/5 border border-white/10 px-4"
+                                                                    className="bg-muted/50 border border-border px-4"
                                                                 />
                                                             )}
                                                         </div>
                                                         <div className="flex gap-3 items-center p-3 rounded-lg bg-amber-500/5 border border-amber-500/10">
-                                                            <AlertTriangle size={14} className="text-amber-500 shrink-0" />
+                                                            <AlertTriangle size={14} className="text-warning shrink-0" />
                                                             <p className="text-[10px] text-amber-200/50 leading-tight">Key cannot be recovered after this session. Copy and store it in your secrets vault immediately.</p>
                                                         </div>
                                                     </div>
@@ -199,7 +199,7 @@ export function DeploymentPanel({
                                                 loading={isDeploying}
                                                 disabled={isDeploying || (isPrivate && !secretKey)}
                                                 onClick={() => void handleDeploy()}
-                                                className="w-full h-12 mt-4 bg-white text-black font-black uppercase tracking-[0.2em] text-[10px] rounded-xl hover:scale-[1.02] transition-transform"
+                                                className="w-full h-12 mt-4 bg-primary text-primary-foreground font-black uppercase tracking-[0.2em] text-[10px] rounded-xl hover:scale-[1.02] transition-transform"
                                             />
                                         </div>
                                     </div>
@@ -209,14 +209,14 @@ export function DeploymentPanel({
                             <TabsContent value="history" className="m-0 focus-visible:outline-none">
                                 <div className="space-y-4">
                                     <div className="flex items-center gap-2 mb-4 ml-1">
-                                        <History size={14} className="text-neutral-500" />
-                                        <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-neutral-400">Live Active Instances</h3>
+                                        <History size={14} className="text-muted-foreground" />
+                                        <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Live Active Instances</h3>
                                     </div>
 
                                     {deploymentsArray.length === 0 ? (
-                                        <div className="flex flex-col items-center justify-center py-20 border border-dashed border-white/5 rounded-3xl">
-                                            <Rocket size={40} className="text-neutral-800 mb-4" />
-                                            <p className="text-[11px] font-bold text-neutral-600 uppercase tracking-widest">No active deployments found</p>
+                                        <div className="flex flex-col items-center justify-center py-20 border border-dashed border-border/60 rounded-3xl">
+                                            <Rocket size={40} className="text-muted-foreground/70 mb-4" />
+                                            <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">No active deployments found</p>
                                         </div>
                                     ) : (
                                         <Accordion type="multiple" className="space-y-3">
@@ -242,8 +242,8 @@ export function DeploymentPanel({
 function SummaryItem({ label, value }: { label: string, value: string | number }) {
     return (
         <div className="flex justify-between items-center py-1">
-            <span className="text-[10px] text-neutral-500 font-bold uppercase">{label}</span>
-            <span className="text-xs font-mono text-white">{value}</span>
+            <span className="text-[10px] text-muted-foreground font-bold uppercase">{label}</span>
+            <span className="text-xs font-mono text-foreground">{value}</span>
         </div>
     );
 }
