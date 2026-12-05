@@ -417,8 +417,8 @@ export function AppNavigationShell({ children }: { children: React.ReactNode }) 
       </nav>
 
       <main className="mx-auto w-full max-w-[1920px] px-0 pb-6 md:px-5 md:pt-5 lg:px-8 lg:pb-8">
-        <div className="app-content-frame min-h-[calc(100dvh-9.5rem)] overflow-hidden rounded-none border-0 md:rounded-[1.75rem] md:border md:border-border/80">
-          <div className="min-h-[calc(100dvh-9.5rem)] p-4 sm:p-5 md:p-6 lg:p-7">
+        <div className="app-content-frame min-h-[calc(100dvh-4.25rem)] md:min-h-[calc(100dvh-9.5rem)] overflow-hidden rounded-none border-0 md:rounded-[1.75rem] md:border md:border-border/80">
+          <div className="min-h-[calc(100dvh-4.25rem)] md:min-h-[calc(100dvh-9.5rem)] p-4 sm:p-5 md:p-6 lg:p-7">
             {children}
           </div>
         </div>
