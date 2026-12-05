@@ -22,7 +22,7 @@ class PanelErrorBoundary extends React.Component<PanelErrorBoundaryProps, PanelE
     state: PanelErrorBoundaryState = { error: null, retryCount: 0 };
 
     static getDerivedStateFromError(error: Error): PanelErrorBoundaryState {
-        return { error };
+        return { error, retryCount: 0 };
     }
 
     componentDidCatch(error: Error, info: React.ErrorInfo) {
