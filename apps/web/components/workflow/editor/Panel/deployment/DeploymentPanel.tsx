@@ -109,14 +109,14 @@ export function DeploymentPanel({
                     </header>
 
                     <Tabs defaultValue="deploy" className="w-full flex flex-col flex-1 overflow-hidden">
-                        <TabsList className="bg-muted/40 border border-white/[0.05] p-1 h-12 self-start ml-6 mt-4 mb-2">
-                            <TabsTrigger value="deploy" className="gap-2 px-6 data-[state=active]:bg-white/[0.05] text-[11px] font-bold uppercase tracking-wider">
+                        <TabsList className="bg-muted/40 border border-border p-1 h-12 self-start ml-6 mt-4 mb-2">
+                            <TabsTrigger value="deploy" className="gap-2 px-6 data-[state=active]:bg-accent/70 text-[11px] font-bold uppercase tracking-wider">
                                 <Rocket size={14} /> Deploy
                             </TabsTrigger>
-                            <TabsTrigger value="history" className="gap-2 px-6 data-[state=active]:bg-white/[0.05] text-[11px] font-bold uppercase tracking-wider">
+                            <TabsTrigger value="history" className="gap-2 px-6 data-[state=active]:bg-accent/70 text-[11px] font-bold uppercase tracking-wider">
                                 <History size={14} /> Deployment History
                                 {deploymentsArray.length > 0 && (
-                                    <span className="ml-1 bg-primary text-black px-1.5 py-0.5 rounded-full text-[8px]">
+                                    <span className="ml-1 bg-primary text-primary-foreground px-1.5 py-0.5 rounded-full text-[8px]">
                                         {deploymentsArray.length}
                                     </span>
                                 )}
