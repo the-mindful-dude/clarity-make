@@ -6,7 +6,6 @@ import {
     DndContext,
     DragEndEvent,
     DragStartEvent,
-    DragCancelEvent,
     DragOverlay,
     PointerSensor,
     useSensor,
@@ -80,7 +79,7 @@ export function DndProvider({ children, onMove, renderOverlay }: DndProviderProp
         if (targetId) onMove(id, targetId, data, point);
     }
 
-    function handleDragCancel(_event: DragCancelEvent) {
+    function handleDragCancel() {
         setActiveDrag(null);
     }
 
