@@ -135,8 +135,8 @@ export interface ReactFlowEdgeView extends WorkflowEdge {
 
 /**
  * Derives the canvas view from the graph plus the two slice-owned inputs.
- * The stroke values are the pre-existing editor values and are intentionally
- * unchanged in this migration phase.
+ * Runtime states use neutral primary for in-progress edges and semantic
+ * success/error colors for completed or failed paths.
  */
 const nodeViewCache = new WeakMap<WorkflowNode, Map<boolean, ReactFlowNodeView>>();
 const edgeViewCache = new WeakMap<WorkflowEdge, Map<NodeStatus, ReactFlowEdgeView>>();
