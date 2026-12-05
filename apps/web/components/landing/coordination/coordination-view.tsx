@@ -61,7 +61,7 @@ export function CoordinationView() {
     }, [])
 
     return (
-        <section ref={containerRef} className="relative w-full h-full flex flex-col items-center justify-center overflow-hidden bg-transparent px-4 pt-24! md:px-6 py-6">
+        <section ref={containerRef} className="relative flex min-h-[100svh] w-full flex-col items-center justify-center bg-transparent px-4 pt-24 pb-10 md:px-6 md:pt-28 md:pb-12">
             {/* Header Section - Compact for viewport fit */}
             <div className="mb-7 md:mb-10 flex flex-col items-center text-center max-w-3xl">
 
@@ -71,7 +71,7 @@ export function CoordinationView() {
                     transition={{ delay: 0.1 }}
                     className="mt-3 md:mt-4 text-2xl md:text-4xl lg:text-5xl font-bold tracking-tight text-foreground"
                 >
-                    {DATA.heading.split(' ')[0]} <span className="text-foreground/20">{DATA.heading.split(' ')[1]}</span>
+                    {DATA.heading.split(' ')[0]} <span className="text-foreground/55">{DATA.heading.split(' ')[1]}</span>
                 </motion.h2>
 
                 {/* Concepts Grid - Responsive */}
@@ -84,7 +84,7 @@ export function CoordinationView() {
                     {DATA.concepts.map((c) => (
                         <div key={c.title} className="flex flex-col items-center">
                             <span className="text-xs md:text-sm font-bold text-foreground/80">{c.title}</span>
-                            <span className="mt-1 text-[9px] md:text-[10px] uppercase tracking-wider text-foreground/20">{c.description}</span>
+                            <span className="mt-1 text-[9px] md:text-[10px] uppercase tracking-wider text-foreground/55">{c.description}</span>
                         </div>
                     ))}
                 </motion.div>
@@ -107,7 +107,7 @@ export function CoordinationView() {
                         const absOffset = Math.abs(offset)
 
                         // Scale for smaller viewport
-                        const xTranslation = offset * 160
+                        const xTranslation = offset * (typeof window !== 'undefined' && window.innerWidth < 768 ? 112 : 160)
                         const scale = isActive ? 1 : 1 - absOffset * 0.15
                         const zIndex = 10 - absOffset
                         const opacity = isActive ? 1 : 0.5 - absOffset * 0.1
@@ -139,7 +139,7 @@ export function CoordinationView() {
                                 )}
                             >
                                 {/* Protocol ID */}
-                                <div className="absolute top-4 md:top-6 text-[9px] md:text-[10px] font-bold tracking-[0.2em] md:tracking-[0.3em] text-foreground/20">
+                                <div className="absolute top-4 md:top-6 text-[9px] md:text-[10px] font-bold tracking-[0.2em] md:tracking-[0.3em] text-foreground/55">
                                     {stage.id}
                                 </div>
 
@@ -148,7 +148,7 @@ export function CoordinationView() {
                                     className={cn(
                                         'flex items-center justify-center rounded-lg md:rounded-xl border transition-all duration-700',
                                         'h-12 w-12 md:h-16 md:w-16',
-                                        isActive ? 'border-foreground/40 bg-foreground text-background' : 'border-foreground/10 bg-foreground/5 text-foreground/40'
+                                        isActive ? 'border-foreground/40 bg-foreground text-background' : 'border-foreground/10 bg-foreground/5 text-foreground/65'
                                     )}
                                 >
                                     <Icon className="h-6 w-6 md:h-8 md:w-8" />
@@ -197,7 +197,7 @@ export function CoordinationView() {
                 <div className="flex items-center gap-4">
                     <button
                         onClick={() => setActive(getIndex(active - 1))}
-                        className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-full border border-foreground/5 bg-foreground/2 text-foreground/40 transition-all hover:border-foreground/20 hover:text-foreground"
+                        className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-full border border-foreground/5 bg-foreground/2 text-foreground/65 transition-all hover:border-foreground/20 hover:text-foreground"
                     >
                         <ChevronLeft className="h-5 w-5 md:h-6 md:w-6" />
                     </button>
@@ -217,7 +217,7 @@ export function CoordinationView() {
 
                     <button
                         onClick={() => setActive(getIndex(active + 1))}
-                        className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-full border border-foreground/5 bg-foreground/[0.02] text-foreground/40 transition-all hover:border-foreground/20 hover:text-foreground"
+                        className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-full border border-foreground/5 bg-foreground/[0.02] text-foreground/65 transition-all hover:border-foreground/20 hover:text-foreground"
                     >
                         <ChevronRight className="h-5 w-5 md:h-6 md:w-6" />
                     </button>
