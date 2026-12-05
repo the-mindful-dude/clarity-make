@@ -83,7 +83,7 @@ describe('selectors', () => {
       id: 'e1',
       runtimeStatus: 'running',
       animated: true,
-      style: { stroke: '#3b82f6', strokeWidth: 3.5, strokeDasharray: '8 5' },
+      style: { stroke: 'var(--primary)', strokeWidth: 3.5, strokeDasharray: '8 5' },
     });
 
     const failed = deriveReactFlowView(graph, null, { e1: true }, {
