@@ -26,6 +26,9 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
 
     const refreshSecrets = useCallback(async (): Promise<boolean> => {
         const currentRequest = ++requestVersion.current;
+        // Yield once so callers can trigger refresh from an effect without
+        // synchronously cascading state updates in the effect body.
+        await Promise.resolve();
 
         if (!user || !token) {
             setSecrets([]);
