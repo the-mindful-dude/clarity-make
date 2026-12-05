@@ -124,7 +124,7 @@ export default function DynamicNode(node: NodeProps) {
                     <Card
                         className={cn(
                             'container-full flex h-full flex-col rounded-xl border-0 p-2 transition',
-                            'border border-border/70 bg-muted/55 group-hover:bg-muted/80',
+                            'border border-border/70 bg-transparent group-hover:bg-foreground/[0.04]',
                                 selected && 'bg-accent/70!',
                         )}
                     >
