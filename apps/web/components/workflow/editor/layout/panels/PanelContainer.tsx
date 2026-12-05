@@ -15,10 +15,11 @@ interface PanelErrorBoundaryProps {
 
 interface PanelErrorBoundaryState {
     error: Error | null;
+    retryCount: number;
 }
 
 class PanelErrorBoundary extends React.Component<PanelErrorBoundaryProps, PanelErrorBoundaryState> {
-    state: PanelErrorBoundaryState = { error: null };
+    state: PanelErrorBoundaryState = { error: null, retryCount: 0 };
 
     static getDerivedStateFromError(error: Error): PanelErrorBoundaryState {
         return { error };
@@ -43,7 +44,7 @@ class PanelErrorBoundary extends React.Component<PanelErrorBoundaryProps, PanelE
                     </div>
                     <button
                         type="button"
-                        onClick={() => this.setState({ error: null })}
+                        onClick={() => this.setState((state) => ({ error: null, retryCount: state.retryCount + 1 }))}
                         className="min-h-9 rounded-lg border border-border bg-muted px-3 text-xs font-semibold text-foreground transition-colors hover:bg-accent"
                     >
                         Retry panel
@@ -52,7 +53,7 @@ class PanelErrorBoundary extends React.Component<PanelErrorBoundaryProps, PanelE
             );
         }
 
-        return this.props.children;
+        return <React.Fragment key={this.state.retryCount}>{this.props.children}</React.Fragment>;
     }
 }
 
