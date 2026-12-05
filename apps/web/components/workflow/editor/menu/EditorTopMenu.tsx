@@ -62,7 +62,7 @@ import {
 
 function EditorTopMenuComponent() {
   const { isValid } = useValidation();
-  const { fitView } = useReactFlow();
+  const { fitView, getNodes } = useReactFlow();
   const workflowId = useStore(graphStore, (state) => state.workflowId);
   const workflowName = useStore(graphStore, (state) => state.workflow.name);
   const isRunning = useStore(sessionStore, (state) => state.isRunning);
@@ -242,18 +242,50 @@ function EditorTopMenuComponent() {
         return;
       }
       if (isEditing) return;
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+
+      const commandModifier = event.metaKey || event.ctrlKey;
+      const key = event.key.toLowerCase();
+
+      if (event.shiftKey && key === 'a' && !commandModifier) {
+        event.preventDefault();
+        const canvas = document.querySelector<HTMLElement>('[data-editor-canvas-context]');
+        canvas?.dispatchEvent(new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          view: window,
+          clientX: Math.round(window.innerWidth / 2),
+          clientY: Math.round(window.innerHeight / 2),
+        }));
+        return;
+      }
+
+      if (commandModifier && event.altKey && key === 'f') {
+        event.preventDefault();
+        const selectedNodes = getNodes().filter((node) => node.selected);
+        if (selectedNodes.length > 0) {
+          void fitView({ nodes: selectedNodes, padding: 0.24, duration: 280 });
+        }
+        return;
+      }
+
+      if (commandModifier && !event.altKey && key === 'f') {
+        event.preventDefault();
+        void fitView({ padding: 0.18, duration: 280 });
+        return;
+      }
+
+      if (commandModifier && key === 'z') {
         event.preventDefault();
         if (event.shiftKey) handleRedo();
         else handleUndo();
-      } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'y') {
+      } else if (commandModifier && key === 'y') {
         event.preventDefault();
         handleRedo();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleUndo, handleRedo]);
+  }, [handleUndo, handleRedo, fitView, getNodes]);
 
   return (
     <>
