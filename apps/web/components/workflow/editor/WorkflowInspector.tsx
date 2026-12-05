@@ -31,8 +31,8 @@ export default function WorkflowInspector() {
                     className={cn(
                         'relative overflow-hidden rounded-2xl border p-4 transition-all duration-500',
                         isValid
-                            ? 'border-emerald-500/20 bg-white/[0.02]'
-                            : 'border-amber-500/20 bg-white/[0.02]'
+                            ? 'border-success/20 bg-muted/40'
+                            : 'border-warning/20 bg-muted/40'
                     )}
                 >
                     <div
@@ -47,17 +47,17 @@ export default function WorkflowInspector() {
                             className={cn(
                                 'flex h-10 w-10 items-center justify-center rounded-xl border',
                                 isValid
-                                    ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
-                                    : 'border-amber-500/20 bg-amber-500/10 text-amber-400'
+                                    ? 'border-success/20 bg-success/10 text-success'
+                                    : 'border-warning/20 bg-warning/10 text-warning'
                             )}
                         >
                             {isValid ? <ShieldCheck size={20} /> : <Zap size={20} />}
                         </div>
                         <div className="flex-1">
-                            <h4 className="text-[13px] font-semibold tracking-tight text-neutral-100">
+                            <h4 className="text-[13px] font-semibold tracking-tight text-foreground">
                                 {isValid ? 'Graph Verified' : 'Logic Anomalies'}
                             </h4>
-                            <p className="text-[11px] leading-relaxed font-medium text-neutral-500">
+                            <p className="text-[11px] leading-relaxed font-medium text-muted-foreground">
                                 {isValid
                                     ? 'All neural pathways optimized.'
                                     : `${nodeIdsWithErrors.length} nodes require adjustment.`}
@@ -69,15 +69,15 @@ export default function WorkflowInspector() {
                 {/* Detailed Diagnostics List */}
                 <div className="space-y-3">
                     <div className="flex items-center justify-between px-1">
-                        <p className="text-[10px] font-bold tracking-[0.2em] text-neutral-600 uppercase">
+                        <p className="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase">
                             Neural Diagnostics
                         </p>
                     </div>
 
                     {nodeIdsWithErrors.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-12 text-center border border-dashed border-white/5 rounded-2xl">
-                            <CheckCircle2 className="h-6 w-6 text-neutral-800 mb-2" />
-                            <p className="text-[11px] font-medium text-neutral-600 italic">
+                        <div className="flex flex-col items-center justify-center py-12 text-center border border-dashed border-border/60 rounded-2xl">
+                            <CheckCircle2 className="h-6 w-6 text-muted-foreground/70 mb-2" />
+                            <p className="text-[11px] font-medium text-muted-foreground italic">
                                 Logic is sound.
                             </p>
                         </div>
@@ -90,7 +90,7 @@ export default function WorkflowInspector() {
                                 return (
                                     <Collapsible
                                         key={nodeId}
-                                        className="group overflow-hidden rounded-xl border border-white/[0.04] bg-white/[0.01] hover:bg-white/[0.03]"
+                                        className="group overflow-hidden rounded-xl border border-border/60 bg-muted/30 hover:bg-muted/50"
                                     >
                                         <CollapsibleTrigger className="flex w-full items-center justify-between p-3 text-left">
                                             <div className="flex items-center gap-3">
@@ -98,20 +98,20 @@ export default function WorkflowInspector() {
                                                     'h-1.5 w-1.5 rounded-full',
                                                     hasCritical ? 'bg-red-500' : 'bg-amber-400'
                                                 )} />
-                                                <span className="truncate text-[12px] font-medium text-neutral-300">
+                                                <span className="truncate text-[12px] font-medium text-foreground/80">
                             {nodeDiagnostic?.meta?.label || 'Untitled Node'}
                         </span>
                                             </div>
-                                            <ChevronRight className="h-3 w-3 text-neutral-600 transition-transform group-data-[state=open]:rotate-90" />
+                                            <ChevronRight className="h-3 w-3 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
                                         </CollapsibleTrigger>
 
                                         <CollapsibleContent className="px-3 pb-3 space-y-2">
                                             {nodeDiagnostic.errors.map((error, idx) => (
-                                                <div key={idx} className="flex gap-2 rounded-lg bg-black/20 p-2.5 border border-white/[0.02]">
-                                                    <AlertCircle className={cn("h-3 w-3 mt-0.5", error.level === 'error' ? "text-red-500" : "text-amber-500")} />
+                                                <div key={idx} className="flex gap-2 rounded-lg bg-background/70 p-2.5 border border-border/40">
+                                                    <AlertCircle className={cn("h-3 w-3 mt-0.5", error.level === 'error' ? "text-red-500" : "text-warning")} />
                                                     <div className="flex-1">
-                                                        <p className="text-[11px] text-neutral-400 leading-snug">{error.message}</p>
-                                                        <p className="text-[8px] mt-1 uppercase tracking-tighter text-neutral-600 font-bold">{error.field}</p>
+                                                        <p className="text-[11px] text-muted-foreground leading-snug">{error.message}</p>
+                                                        <p className="text-[8px] mt-1 uppercase tracking-tighter text-muted-foreground font-bold">{error.field}</p>
                                                     </div>
                                                 </div>
                                             ))}
