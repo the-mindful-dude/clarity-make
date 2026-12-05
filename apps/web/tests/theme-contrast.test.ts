@@ -82,6 +82,9 @@ describe('semantic theme contrast', () => {
         const mutedForeground = readThemeToken(theme, 'muted-foreground');
         const primary = readThemeToken(theme, 'primary');
         const primaryForeground = readThemeToken(theme, 'primary-foreground');
+        const accent = readThemeToken(theme, 'accent');
+        const accentForeground = readThemeToken(theme, 'accent-foreground');
+        const ring = readThemeToken(theme, 'ring');
         const success = readThemeToken(theme, 'success');
         const warning = readThemeToken(theme, 'warning');
         const destructive = readThemeToken(theme, 'destructive');
@@ -89,6 +92,9 @@ describe('semantic theme contrast', () => {
         expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);
         expect(contrastRatio(mutedForeground, background)).toBeGreaterThanOrEqual(4.5);
         expect(contrastRatio(primaryForeground, primary)).toBeGreaterThanOrEqual(4.5);
+        expect(accent[1]).toBe(0);
+        expect(accentForeground[1]).toBe(0);
+        expect(ring[1]).toBe(0);
         expect(contrastRatio(success, background)).toBeGreaterThanOrEqual(4.5);
         expect(contrastRatio(warning, background)).toBeGreaterThanOrEqual(4.5);
         expect(contrastRatio(destructive, background)).toBeGreaterThanOrEqual(4.5);
