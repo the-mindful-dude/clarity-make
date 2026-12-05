@@ -26,4 +26,6 @@ export function EditorMenuItem({
     >
       <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <span>{label}</span>
-    </DropdownMenuItem>}
+    </DropdownMenuItem>
+  );
+}
