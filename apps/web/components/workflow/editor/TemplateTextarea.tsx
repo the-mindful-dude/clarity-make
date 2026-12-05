@@ -174,11 +174,7 @@ export function TemplateTextarea({
       />
 
       {query !== null && filtered.length > 0 && (
-        <div
-          onClick={() => setQuery(null)}
-          className={'screen center absolute z-68 bg-transparent'}
-        />
-      )}
+          )}
 
       {query !== null && filtered.length > 0 && (
         <FloatingPortal>
@@ -188,9 +184,9 @@ export function TemplateTextarea({
             position: strategy,
             top: y ?? 0,
             left: x ?? 0,
-            zIndex: 1500
+            zIndex: 2147483000
           }}
-          className="w-64"
+          className="z-[2147483000] w-64"
         >
           <UpstreamNodePicker
             nodes={variables}
