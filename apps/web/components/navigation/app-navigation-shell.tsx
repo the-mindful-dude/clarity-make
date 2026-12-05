@@ -27,6 +27,7 @@ import {
 
 import { useAuth } from '@/hooks/useAuth';
 import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
+import { useWorkflows } from '@/hooks/workflow/useWorkflows';
 import { getBreadcrumbLabel } from '@/lib/navigation/breadcrumbs';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -93,6 +94,7 @@ export function AppNavigationShell({ children }: { children: React.ReactNode }) 
   const router = useRouter();
   const { user, signOut } = useAuth();
   const { workspaces, isLoading: workspacesLoading } = useWorkspaces();
+  const { workflows } = useWorkflows();
   const { theme, setTheme } = useTheme();
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -446,6 +448,20 @@ export function AppNavigationShell({ children }: { children: React.ReactNode }) 
               <Settings2 />Settings
             </CommandItem>
           </CommandGroup>
+          {workflows.length > 0 && (
+            <CommandGroup heading="Projects">
+              {workflows.map((workflow) => (
+                <CommandItem
+                  key={workflow.id}
+                  value={`${workflow.name || 'Untitled project'} project`}
+                  onSelect={() => navigate(`/editor/${workflow.id}`)}
+                >
+                  <Workflow />{workflow.name || 'Untitled project'}
+                  <CommandShortcut>Project</CommandShortcut>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
           {workspaceList.length > 0 && (
             <CommandGroup heading="Workspaces">
               {workspaceList.map((workspace) => (
