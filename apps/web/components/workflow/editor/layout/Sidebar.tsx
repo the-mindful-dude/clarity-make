@@ -34,14 +34,16 @@ function EditorSidebarComponent({ position, className }: SidebarProps) {
                     exit={{ opacity: 0, x: position === 'left' ? -20 : 20 }}
                     transition={{ type: 'spring', damping: 25, stiffness: 200 }}
                     className={cn(
-                        'absolute top-1/2 z-40 h-[calc(100%-1rem)] -translate-y-1/2 shrink-0 overflow-hidden rounded-xl border border-border bg-card shadow-2xl backdrop-blur-2xl',
+                        'pointer-events-auto absolute top-1/2 z-[60] h-[calc(100%-1rem)] -translate-y-1/2 shrink-0 overflow-hidden rounded-xl border border-border bg-card shadow-2xl backdrop-blur-2xl',
                         // Don't cover the menu buttons
                         position === 'left'
                             ? 'left-[48px]'
                             : 'right-[48px]',
                         className
                     )}
-                    style={{ width }}
+                    aria-label={`${position === 'left' ? 'Left' : 'Right'} editor panel`}
+                    data-panel-side={position}
+                    style={{ width: `min(${width}px, calc(100vw - 112px))` }}
                 >
                     <div className="h-full w-full rounded-xl bg-card/95">
                         {activePanelId && (
