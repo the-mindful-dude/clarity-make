@@ -71,6 +71,9 @@ export const selectSessionFlags = (state: SessionState) => ({
   isDeploying: state.isDeploying,
   isLogsLoading: state.isLogsLoading,
   lastError: state.lastError,
+  isOnline: state.isOnline,
+  isOfflineMode: state.isOfflineMode,
+  localPersistenceAvailable: state.localPersistenceAvailable,
 });
 
 /** Plain selected-node view: identity plus domain fields, no framework type. */
@@ -120,9 +123,11 @@ export interface ReactFlowNodeView {
 export interface ReactFlowEdgeView extends WorkflowEdge {
   type: 'default';
   animated: boolean;
+  runtimeStatus: NodeStatus;
   style: {
     stroke: string;
     strokeWidth: number;
+    strokeDasharray?: string;
     transition: string;
     opacity: number;
   };
@@ -134,7 +139,50 @@ export interface ReactFlowEdgeView extends WorkflowEdge {
  * unchanged in this migration phase.
  */
 const nodeViewCache = new WeakMap<WorkflowNode, Map<boolean, ReactFlowNodeView>>();
-const edgeViewCache = new WeakMap<WorkflowEdge, Map<boolean, ReactFlowEdgeView>>();
+const edgeViewCache = new WeakMap<WorkflowEdge, Map<NodeStatus, ReactFlowEdgeView>>();
+
+const EDGE_RUNTIME_STYLES: Record<
+  NodeStatus,
+  {
+    stroke: string;
+    strokeWidth: number;
+    strokeDasharray?: string;
+    animated: boolean;
+    opacity: number;
+  }
+> = {
+  idle: { stroke: '#989898', strokeWidth: 2, opacity: 0.78, animated: false },
+  running: {
+    stroke: '#3b82f6',
+    strokeWidth: 3.5,
+    strokeDasharray: '8 5',
+    opacity: 1,
+    animated: true,
+  },
+  success: { stroke: '#10b981', strokeWidth: 2.8, opacity: 1, animated: false },
+  error: { stroke: '#ef4444', strokeWidth: 3.5, opacity: 1, animated: false },
+};
+
+function getEdgeRuntimeStatus(
+  edge: WorkflowEdge,
+  activeEdges: Record<string, boolean>,
+  nodeStatus: Record<string, NodeStatus>
+): NodeStatus {
+  const sourceStatus = nodeStatus[edge.source] ?? 'idle';
+  const targetStatus = nodeStatus[edge.target] ?? 'idle';
+
+  // Errors take precedence over active state so failed paths are explicit.
+  if (sourceStatus === 'error' || targetStatus === 'error') return 'error';
+  if (
+    activeEdges[edge.id] ||
+    sourceStatus === 'running' ||
+    targetStatus === 'running'
+  ) {
+    return 'running';
+  }
+  if (sourceStatus === 'success' && targetStatus === 'success') return 'success';
+  return 'idle';
+}
 
 function getReactFlowNodeView(
   node: WorkflowNode,
@@ -161,28 +209,33 @@ function getReactFlowNodeView(
 
 function getReactFlowEdgeView(
   edge: WorkflowEdge,
-  active: boolean,
+  runtimeStatus: NodeStatus,
 ): ReactFlowEdgeView {
   let variants = edgeViewCache.get(edge);
   if (!variants) {
-    variants = new Map<boolean, ReactFlowEdgeView>();
+    variants = new Map<NodeStatus, ReactFlowEdgeView>();
     edgeViewCache.set(edge, variants);
   }
-  const cached = variants.get(active);
+  const cached = variants.get(runtimeStatus);
   if (cached) return cached;
 
+  const runtimeStyle = EDGE_RUNTIME_STYLES[runtimeStatus];
   const view: ReactFlowEdgeView = {
     ...edge,
     type: 'default',
-    animated: active,
+    runtimeStatus,
+    animated: runtimeStyle.animated,
     style: {
-      stroke: active ? '#ffffff' : '#c8c8c8',
-      strokeWidth: active ? 5 : 4,
-      transition: 'stroke 0.4s ease, stroke-width 0.4s ease',
-      opacity: 1,
+      stroke: runtimeStyle.stroke,
+      strokeWidth: runtimeStyle.strokeWidth,
+      ...(runtimeStyle.strokeDasharray
+        ? { strokeDasharray: runtimeStyle.strokeDasharray }
+        : {}),
+      transition: 'stroke 0.25s ease, stroke-width 0.25s ease, opacity 0.25s ease',
+      opacity: runtimeStyle.opacity,
     },
   };
-  variants.set(active, view);
+  variants.set(runtimeStatus, view);
   return view;
 }
 
@@ -195,14 +248,15 @@ function getReactFlowEdgeView(
 export function deriveReactFlowView(
   graph: WorkflowDefinition,
   selectedNodeId: string | null,
-  activeEdges: Record<string, boolean>
+  activeEdges: Record<string, boolean>,
+  nodeStatus: Record<string, NodeStatus> = {}
 ): { nodes: ReactFlowNodeView[]; edges: ReactFlowEdgeView[] } {
   const nodes = Object.values(graph.nodes).map((node) =>
     getReactFlowNodeView(node, selectedNodeId === node.id)
   );
 
   const edges = Object.values(graph.edges).map((edge) =>
-    getReactFlowEdgeView(edge, !!activeEdges[edge.id])
+    getReactFlowEdgeView(edge, getEdgeRuntimeStatus(edge, activeEdges, nodeStatus))
   );
 
   return { nodes, edges };
