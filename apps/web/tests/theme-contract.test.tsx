@@ -514,7 +514,7 @@ describe("editor interaction and settings contracts", () => {
         expect(dnd).toContain("<DragOverlay");
         expect(dnd).toContain("createPortal");
         expect(dnd).toContain("getDropPoint");
-        expect(droppable).toContain("border-foreground/40");
+        expect(droppable).toContain("border-primary/50");
     });
 
     it("does not fake reveal or copy capabilities for write-only vault secrets", () => {
