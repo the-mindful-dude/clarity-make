@@ -62,7 +62,7 @@ export function ViewIndicator({ activeSection, onSectionChange }: ViewIndicatorP
                   </motion.button>
                   <motion.span
                     animate={{ opacity: active ? 0.85 : 0, x: active ? -22 : -18 }}
-                    className="pointer-events-none absolute left-0 whitespace-nowrap text-[10px] font-mono text-muted-foreground"
+                    className="pointer-events-none absolute left-0 whitespace-nowrap text-xs font-mono text-muted-foreground"
                     aria-hidden="true"
                   >
                     0{index + 1}
