@@ -22,12 +22,14 @@ export function useNodeConfigState<T extends Record<string, unknown>>({
     const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const pendingRef = useRef<PendingConfigUpdate<T> | null>(null);
     const onChangeRef = useRef(onChange);
+    const valuesRef = useRef(values);
 
     // When the selected node changes, discard the local draft only after
     // committing any pending edit to the callback captured for that node.
     // This prevents a fast node switch from silently losing a final keystroke.
     if (initialValues !== prevInitialValues) {
         setPrevInitialValues(initialValues);
+        valuesRef.current = initialValues;
         setLocalValues(initialValues);
     }
 
@@ -51,36 +53,34 @@ export function useNodeConfigState<T extends Record<string, unknown>>({
     }, [initialValues, flushPending]);
 
     const setValues = useCallback((newValues: T) => {
+        valuesRef.current = newValues;
         setLocalValues(newValues);
     }, []);
 
     const updateValue = useCallback((path: string, value: unknown) => {
-        setLocalValues((prev) => {
-            const next = setValueAtPath({ ...prev }, path, value);
+        const next = setValueAtPath({ ...valuesRef.current }, path, value);
+        valuesRef.current = next;
+        setLocalValues(next);
 
-            if (timeoutRef.current) clearTimeout(timeoutRef.current);
-            pendingRef.current = {
-                values: next,
-                commit: onChangeRef.current,
-            };
-            timeoutRef.current = setTimeout(() => {
-                timeoutRef.current = null;
-                const pending = pendingRef.current;
-                pendingRef.current = null;
-                pending?.commit?.(pending.values);
-            }, 150);
-
-            return next;
-        });
+        if (timeoutRef.current) clearTimeout(timeoutRef.current);
+        pendingRef.current = {
+            values: next,
+            commit: onChangeRef.current,
+        };
+        timeoutRef.current = setTimeout(() => {
+            timeoutRef.current = null;
+            const pending = pendingRef.current;
+            pendingRef.current = null;
+            pending?.commit?.(pending.values);
+        }, 150);
     }, []);
 
     const removeValue = useCallback((path: string) => {
         flushPending();
-        setLocalValues((prev) => {
-            const next = removeValueByPath({ ...prev }, path);
-            onChangeRef.current?.(next);
-            return next;
-        });
+        const next = removeValueByPath({ ...valuesRef.current }, path);
+        valuesRef.current = next;
+        setLocalValues(next);
+        onChangeRef.current?.(next);
     }, [flushPending]);
 
     const getValue = useCallback(<TValue = unknown>(path: string): TValue | undefined => {
@@ -89,6 +89,7 @@ export function useNodeConfigState<T extends Record<string, unknown>>({
 
     const reset = useCallback(() => {
         flushPending();
+        valuesRef.current = initialValues;
         setLocalValues(initialValues);
         onChangeRef.current?.(initialValues);
     }, [flushPending, initialValues]);
