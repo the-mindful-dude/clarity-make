@@ -39,6 +39,8 @@ export function EditorNetworkGate({ children }: EditorNetworkGateProps) {
 
   const canContinueOffline =
     bootstrapStatus === 'ready' && localPersistenceAvailable;
+  const showDialog =
+    isBlocked || (isOfflineMode && !localPersistenceAvailable);
 
   const probeConnection = useCallback((): Promise<boolean> => {
     if (probeInFlightRef.current) return probeInFlightRef.current;
@@ -144,7 +146,7 @@ export function EditorNetworkGate({ children }: EditorNetworkGateProps) {
   }, [probeConnection]);
 
   useEffect(() => {
-    if (!isBlocked) return;
+    if (!showDialog) return;
 
     const firstAvailableAction =
       dialogRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)');
@@ -156,7 +158,7 @@ export function EditorNetworkGate({ children }: EditorNetworkGateProps) {
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [isBlocked, isOnline, canContinueOffline]);
+  }, [showDialog, isOnline, canContinueOffline]);
 
   const checkConnection = async () => {
     if (isChecking) return;
@@ -227,7 +229,7 @@ export function EditorNetworkGate({ children }: EditorNetworkGateProps) {
     }
   };
 
-  const dialog = isBlocked ? (
+  const dialog = showDialog ? (
     <div className="fixed inset-0 z-[200]">
       <div
         aria-hidden="true"
@@ -262,15 +264,21 @@ export function EditorNetworkGate({ children }: EditorNetworkGateProps) {
                 id="editor-network-dialog-title"
                 className="mt-1 text-lg font-semibold text-foreground"
               >
-                {isOnline ? 'Connection restored' : 'You’re offline'}
+                {isOfflineMode && !localPersistenceAvailable
+                  ? 'Local save unavailable'
+                  : isOnline
+                    ? 'Connection restored'
+                    : 'You’re offline'}
               </h2>
               <p
                 id="editor-network-dialog-description"
                 className="mt-2 text-sm leading-6 text-muted-foreground"
               >
-                {canContinueOffline
-                  ? 'Your connection is unavailable. You can continue editing from this browser. Changes are saved on this device and automatically queued for sync when your connection returns. Running and deploying workflows require an internet connection.'
-                  : 'This workflow cannot safely be edited offline in the current browser session because a durable local copy is not available. Reconnect and load the workflow before continuing.'}
+                {isOfflineMode && !localPersistenceAvailable
+                  ? 'The browser could not save your latest workflow change locally. Your most recent edit may only exist in this open tab. Reconnect now, keep this tab open, and do not refresh or close it until the server has received your changes.'
+                  : canContinueOffline
+                    ? 'Your connection is unavailable. You can continue editing from this browser. Changes are saved on this device and automatically queued for sync when your connection returns. Running and deploying workflows require an internet connection.'
+                    : 'This workflow cannot safely be edited offline in the current browser session because a durable local copy is not available. Reconnect and load the workflow before continuing.'}
               </p>
             </div>
           </div>
@@ -343,8 +351,9 @@ export function EditorNetworkGate({ children }: EditorNetworkGateProps) {
             ? 'h-full min-h-0 w-full pointer-events-none select-none'
             : 'h-full min-h-0 w-full'
         }
-        aria-hidden={isBlocked}
-        onKeyDownCapture={isBlocked ? handleBlockedKeyDown : undefined}
+        aria-hidden={showDialog}
+        className={showDialog ? 'pointer-events-none select-none' : undefined}
+        onKeyDownCapture={showDialog ? handleBlockedKeyDown : undefined}
       >
         {children}
       </div>
