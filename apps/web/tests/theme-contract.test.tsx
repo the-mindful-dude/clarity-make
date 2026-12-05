@@ -163,7 +163,7 @@ describe("semantic theme contract", () => {
             expect(source).not.toMatch(/text-\[(9|10|11)px\]/);
         }
 
-        expect(indicator).toContain("aria-pressed={isActive}");
+        expect(indicator).toContain("aria-pressed={active}");
         expect(indicator).toContain("min-h-11 min-w-11");
         expect(headline).toContain('href="/auth"');
         expect(headline).toContain("Documentation coming soon");
@@ -172,6 +172,34 @@ describe("semantic theme contract", () => {
         expect(elasticity).toContain("do not represent live infrastructure telemetry");
         expect(elasticity).toContain('role="meter"');
         expect(elasticity).toContain("Run reconciliation demo");
+    });
+
+    it("uses native scroll sections with scroll-aware navigation and animated section entry", () => {
+        const page = read("apps/web/app/page.tsx");
+        const navigation = read("apps/web/components/landing/NavigationOverlay.tsx");
+        const indicator = read("apps/web/components/landing/ViewIndicator.tsx");
+        const background = read("apps/web/components/landing/background.tsx");
+
+        expect(page).toContain('id="identity"');
+        expect(page).toContain('id="coordination"');
+        expect(page).toContain('id="infrastructure"');
+        expect(page).toContain('id="system-elasticity"');
+        expect(page).toContain("<motion.section");
+        expect(page).toContain("whileInView");
+        expect(page).toContain("scrollIntoView");
+        expect(page).not.toContain("ScrollRuntimeProvider");
+        expect(page).not.toContain("SceneRuntime");
+        expect(page).not.toContain("SceneView");
+
+        expect(navigation).toContain("useScroll");
+        expect(navigation).toContain("NavigationFlyout");
+        expect(navigation).toContain("onMouseEnter");
+        expect(navigation).toContain("aria-expanded={open}");
+        expect(navigation).toContain("lg:hidden");
+        expect(indicator).toContain("activeSection");
+        expect(indicator).toContain("system-elasticity");
+        expect(background).toContain("useScroll");
+        expect(background).not.toContain("useSceneRuntimeContext");
     });
 
     it("keeps landing navigation actionable and keyboard accessible", () => {
@@ -183,7 +211,7 @@ describe("semantic theme contract", () => {
         expect(landingNav).toContain('href="/auth"');
         expect(landingNav).toContain("aria-expanded={isMobileMenuOpen}");
         expect(landingNav).toContain('aria-controls="landing-mobile-navigation"');
-        expect(landingNav).toContain("aria-pressed={isActive}");
+        expect(landingNav).toContain("aria-current");
         expect(landingNav).not.toContain('href="#"');
         expect(shellHeader).toContain("getBreadcrumbLabel");
         expect(shellHeader).toContain("lib/navigation/breadcrumbs");
