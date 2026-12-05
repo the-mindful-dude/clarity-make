@@ -37,7 +37,19 @@ function applyEditorUIAction(
   state: UIState,
   action: EditorUIAction
 ): UIState {
-  return { ...state, ...editorUIReducer(toEditorUIState(state), action) };
+  const previous = toEditorUIState(state);
+  const next = editorUIReducer(previous, action);
+
+  if (
+    next.activeLeftPanel === previous.activeLeftPanel &&
+    next.activeRightPanel === previous.activeRightPanel &&
+    next.leftPanelHistory === previous.leftPanelHistory &&
+    next.rightPanelHistory === previous.rightPanelHistory
+  ) {
+    return state;
+  }
+
+  return { ...state, ...next };
 }
 
 export function openPanel(state: UIState, panelId: PanelId): UIState {
