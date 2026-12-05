@@ -114,6 +114,15 @@ export function WorkflowSessionBootstrap({
         }
       } catch (error) {
         console.error('Unable to resume workflow sync after reconnecting.', error);
+        // Reading the draft can fail for the same quota/IndexedDB reasons as
+        // writing it. If the in-memory graph is still dirty, attempt its cloud
+        // save directly rather than letting the local-storage failure strand it.
+        if (
+          sessionStore.getState().isOnline &&
+          graphStore.getState().isDirty
+        ) {
+          await workflowCommands.saveGraph(workflowId);
+        }
       }
     };
 
