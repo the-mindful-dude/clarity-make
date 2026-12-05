@@ -269,7 +269,7 @@ export function AppNavigationShell({ children }: { children: React.ReactNode }) 
               <div className="flex-1 overflow-y-auto p-3">
                 <MobileNavGroup title="Workspace">
                   {primaryRoutes.map(({ label, href, icon: Icon }) => (
-                    <MobileNavLink key={href} href={href} active={isRouteActive(pathname, href)} onClick={() => navigate(href)}>
+                    <MobileNavLink key={href} href={href} active={isRouteActive(pathname, href)} onClick={() => setMobileOpen(false)}>
                       <Icon className="size-4" />{label}
                     </MobileNavLink>
                   ))}
@@ -281,7 +281,7 @@ export function AppNavigationShell({ children }: { children: React.ReactNode }) 
                       <Icon className="size-4" />{label}
                     </MobileNavLink>
                   ))}
-                  <MobileNavLink href="/dashboard/settings" active={isRouteActive(pathname, '/dashboard/settings')} onClick={() => navigate('/dashboard/settings')}>
+                  <MobileNavLink href="/dashboard/settings" active={isRouteActive(pathname, '/dashboard/settings')} onClick={() => setMobileOpen(false)}>
                     <Settings2 className="size-4" />Settings
                   </MobileNavLink>
                 </MobileNavGroup>
