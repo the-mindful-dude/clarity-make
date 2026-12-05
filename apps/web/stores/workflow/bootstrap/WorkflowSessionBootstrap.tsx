@@ -38,6 +38,7 @@ export function WorkflowSessionBootstrap({
   draftTable,
 }: WorkflowSessionBootstrapProps) {
   const setRunId = useStore(sessionStore, (state) => state.setRunId);
+  const bootstrapStatus = useStore(sessionStore, (state) => state.bootstrapStatus);
   const draftAdapter = useMemo(
     () => createWorkflowDraftAdapter(draftTable ?? db.drafts),
     [draftTable]
@@ -78,25 +79,78 @@ export function WorkflowSessionBootstrap({
     const unsubscribe = graphStore.subscribe((state) => {
       if (!workflowId || !state.isDirty) return;
       if (sessionStore.getState().bootstrapStatus === 'loading') return;
-      void draftAdapter.put(workflowId, state.graph, state.globalVariables);
+
+      void draftAdapter
+        .put(workflowId, state.graph, state.globalVariables)
+        .then(() => sessionStore.getState().setLocalPersistenceAvailable(true))
+        .catch((error: unknown) => {
+          sessionStore.getState().setLocalPersistenceAvailable(false);
+          const message = error instanceof Error ? error.message : String(error);
+          sessionStore.getState().setError(
+            `Unable to save the local workflow copy: ${message}`
+          );
+          console.error('Unable to persist the local workflow draft.', error);
+        });
     });
     return unsubscribe;
   }, [workflowId, draftAdapter]);
 
   useEffect(() => {
-    if (!workflowId || !hasUnsyncedDraft) return;
-    // Preserve the legacy suppression window for drafts that were already
-    // unsynced when the cloud load started.
-    if (sessionStore.getState().bootstrapStatus === 'loading') return;
+    if (!workflowId) return;
+
+    const syncPendingDraft = async () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if (!sessionStore.getState().isOnline) return;
+      try {
+        const draft = await draftAdapter.get(workflowId);
+        if (draft && !draft.synced) {
+          await workflowCommands.saveGraph(workflowId);
+        }
+      } catch (error) {
+        console.error('Unable to resume workflow sync after reconnecting.', error);
+      }
+    };
+
+    let wasOnline = sessionStore.getState().isOnline;
+    const unsubscribeNetwork = sessionStore.subscribe((state) => {
+      if (!wasOnline && state.isOnline) void syncPendingDraft();
+      wasOnline = state.isOnline;
+    });
+
+    const handleOffline = () => {
+      const current = sessionStore.getState();
+      sessionStore.getState().setNetworkState(false, current.isOfflineMode);
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void syncPendingDraft();
+    };
+
+    const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+    if (!online) {
+      const current = sessionStore.getState();
+      sessionStore.getState().setNetworkState(false, current.isOfflineMode);
+    }
+    window.addEventListener('offline', handleOffline);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      unsubscribeNetwork();
+      window.removeEventListener('offline', handleOffline);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [workflowId, draftAdapter]);
+
+  useEffect(() => {
+    if (!workflowId || !hasUnsyncedDraft || bootstrapStatus !== 'ready') return;
 
     const autosave = timers.autosave(() => {
-      if (sessionStore.getState().bootstrapStatus === 'loading') return;
+      if (sessionStore.getState().bootstrapStatus !== 'ready') return;
       void workflowCommands.saveGraph(workflowId);
     });
 
     autosave();
     return () => autosave.cancel();
-  }, [workflowId, hasUnsyncedDraft, timers]);
+  }, [workflowId, hasUnsyncedDraft, timers, bootstrapStatus]);
 
   return <>{children}</>;
 }
