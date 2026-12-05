@@ -99,6 +99,8 @@ export function Editor() {
     const selectedNodeId = useStore(uiStore, (state) => state.selectedNodeId);
     const activeEdges = useStore(runtimeStore, (state) => state.activeEdges);
     const nodeStatus = useStore(runtimeStore, (state) => state.nodeStatus);
+    const isRunning = useStore(sessionStore, (state) => state.isRunning);
+    const resetFlowVisuals = useStore(runtimeStore, (state) => state.resetFlowVisuals);
     const isWorkflowLoading = useStore(sessionStore, (state) => state.isWorkflowLoading);
     const isDeployWorkflowDialogOpen = useStore(uiStore, (state) => state.isDeployWorkflowDialogOpen);
     const workflowName = useStore(graphStore, (state) => state.workflow.name);
@@ -212,6 +214,10 @@ export function Editor() {
         [deleteGraphEdge, setGraphEdges]
     );
 
+    const handleCanvasClear = useCallback(() => {
+        if (!isRunning) resetFlowVisuals();
+    }, [isRunning, resetFlowVisuals]);
+
     const handleNodeClick = useCallback(
         (_event: unknown, node: Node) => {
             selectNode(node.id);
@@ -285,6 +291,8 @@ export function Editor() {
                                 onConnect={onConnect}
                                 onNodeClick={handleNodeClick}
                                 onNodeDoubleClick={handleNodeDoubleClick}
+                                onPaneClick={handleCanvasClear}
+                                onPaneDoubleClick={handleCanvasClear}
                                 fitView
                                 snapToGrid
                                 snapGrid={snapGrid}
