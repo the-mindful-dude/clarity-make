@@ -94,7 +94,7 @@ export function ArrayField({ field, values, onChange }: {
                                     className={cn(
                                         "flex items-center justify-center p-1.5 rounded-lg transition-all",
                                         "text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                        "opacity-0 group-hover:opacity-100"
+                                        "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
                                     )}
                                 >
                                     <Trash2 size={11} />
@@ -126,6 +126,7 @@ export function ArrayField({ field, values, onChange }: {
                 {items.length === 0 && (
                     <button
                         type="button"
+                        aria-label={`Add first ${field.itemLabel || field.label || 'item'}`}
                         onClick={addItem}
                         className={cn(
                             "flex flex-col items-center justify-center rounded-xl border border-dashed py-8 transition-all group",
