@@ -200,31 +200,84 @@ export function createWorkflowCommands(deps: WorkflowCommandDeps) {
         session.setSaving(true);
 
         const token = await deps.getAccessToken();
+        const currentGraph = deps.graph.getState();
         const draft = await deps.draft.get(workflowId);
-        if (!draft) {
+        const useCurrentGraph = currentGraph.isDirty || !draft;
+        if (!draft && !currentGraph.isDirty) {
           deps.session.getState().setSaveStatus('idle');
           return 'no-draft';
         }
 
+        // The in-memory graph is authoritative while dirty. This recovers
+        // edits if IndexedDB temporarily rejected a local write.
+        const graphSnapshot = useCurrentGraph ? currentGraph.graph : draft!.graph;
+        const globalVariablesSnapshot = useCurrentGraph
+          ? currentGraph.globalVariables
+          : draft!.globalVariables;
+
         const [, error] = await deps.workflowClient.saveGraph(workflowId, token, {
           graph: {
-            nodes: Object.values(draft.graph.nodes),
-            edges: Object.values(draft.graph.edges),
+            nodes: Object.values(graphSnapshot.nodes),
+            edges: Object.values(graphSnapshot.edges),
           },
-          globalVariables: Object.values(draft.globalVariables),
+          globalVariables: Object.values(globalVariablesSnapshot),
         });
         if (error) throw error;
 
-        const markedSynced = await deps.draft.markSynced(
-          workflowId,
-          draft.updatedAt
-        );
-        if (!markedSynced) {
+        if (useCurrentGraph) {
+          const currentAfterUpload = deps.graph.getState();
+          if (
+            currentAfterUpload.graph !== graphSnapshot ||
+            currentAfterUpload.globalVariables !== globalVariablesSnapshot
+          ) {
+            throw new Error(
+              'The workflow changed during sync; retrying with the latest in-memory revision.'
+            );
+          }
+
+          // Refresh the local recovery point after uploading the in-memory
+          // revision. The server copy is still safe when IndexedDB is down,
+          // but offline continuation remains disabled.
+          try {
+            await deps.draft.put(
+              workflowId,
+              graphSnapshot,
+              globalVariablesSnapshot
+            );
+            const persistedDraft = await deps.draft.get(workflowId);
+            const markedSynced = persistedDraft
+              ? await deps.draft.markSynced(workflowId, persistedDraft.updatedAt)
+              : false;
+            deps.session.getState().setLocalPersistenceAvailable(markedSynced);
+          } catch (persistenceError) {
+            deps.session.getState().setLocalPersistenceAvailable(false);
+            console.error(
+              'The server received the workflow, but the local recovery copy could not be updated.',
+              persistenceError
+            );
+          }
+        } else {
+          const markedSynced = await deps.draft.markSynced(
+            workflowId,
+            draft!.updatedAt
+          );
+          if (!markedSynced) {
+            throw new Error(
+              'The workflow changed during sync; retrying with the latest local revision.'
+            );
+          }
+        }
+
+        const latestGraph = deps.graph.getState();
+        if (
+          latestGraph.graph !== graphSnapshot ||
+          latestGraph.globalVariables !== globalVariablesSnapshot
+        ) {
           throw new Error(
-            'The workflow changed during sync; retrying with the latest local revision.'
+            'The workflow changed during sync; retrying with the latest revision.'
           );
         }
-        deps.graph.getState().markClean();
+        latestGraph.markClean();
         deps.session.getState().setSaveStatus('saved');
         deps.session.getState().setRetryCount(0);
         setTimeout(() => {
