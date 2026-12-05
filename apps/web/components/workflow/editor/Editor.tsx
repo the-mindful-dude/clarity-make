@@ -260,7 +260,16 @@ export function Editor() {
                     <DroppableZone className="screen" id={null}>
                         <EditorLayout>
                         <ContextMenu modal={false}>
-                            <ContextMenuTrigger asChild>
+                            <ContextMenuTrigger
+                                asChild
+                                onContextMenu={(event) => {
+                                    const target = event.target as HTMLElement;
+                                    if (!target.closest('.react-flow__pane')) {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                    }
+                                }}
+                            >
                                 <div data-editor-canvas-context className="h-full w-full">
                                     <ReactFlow
                                 className="container-full"
