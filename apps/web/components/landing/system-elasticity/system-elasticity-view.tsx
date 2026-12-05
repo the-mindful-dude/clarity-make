@@ -50,7 +50,7 @@ export function SystemElasticityView() {
 
     return (
         // Locked height to viewport, pt-24 clears the floating navbar
-        <div className="w-full h-screen pt-20 pb-6 px-4 md:px-6 flex flex-col items-center justify-center max-w-5xl mx-auto overflow-hidden">
+        <div className="w-full min-h-[100svh] pt-20 pb-20 px-4 md:px-6 flex flex-col items-center justify-center max-w-5xl mx-auto overflow-x-clip">
 
             {/* Centered Header */}
             <header className="text-center mb-6 md:mb-10 shrink-0">
