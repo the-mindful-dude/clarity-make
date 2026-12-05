@@ -48,18 +48,18 @@ export default function ExecutionTrace({
         <div className={cn("flex h-full flex-col bg-transparent", className)}>
             <Tabs defaultValue="outputs" className="flex h-full flex-col">
                 {/* Header with Sub-Navigation */}
-                <div className="flex flex-col gap-4 border-b border-white/[0.05] p-4">
+                <div className="flex flex-col gap-4 border-b border-border p-4">
                     <div className="flex items-center justify-between">
-                        <TabsList className="h-8 border border-white/[0.05] bg-card/70 p-1">
+                        <TabsList className="h-8 border border-border bg-card/70 p-1">
                             <TabsTrigger
                                 value="outputs"
-                                className="px-3 text-[10px] font-bold uppercase data-[state=active]:bg-white/[0.05] data-[state=active]:text-signal"
+                                className="px-3 text-[10px] font-bold uppercase data-[state=active]:bg-accent/70 data-[state=active]:text-signal"
                             >
                                 <Database className="mr-2 h-3 w-3" /> Outputs
                             </TabsTrigger>
                             <TabsTrigger
                                 value="errors"
-                                className="px-3 text-[10px] font-bold uppercase data-[state=active]:bg-white/[0.05] data-[state=active]:text-red-400"
+                                className="px-3 text-[10px] font-bold uppercase data-[state=active]:bg-accent/70 data-[state=active]:text-destructive"
                             >
                                 <AlertCircle className="mr-2 h-3 w-3" /> Errors
                             </TabsTrigger>
