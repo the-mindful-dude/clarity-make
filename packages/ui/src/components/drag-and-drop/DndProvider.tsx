@@ -42,7 +42,16 @@ interface ActiveDrag {
 }
 
 function getDropPoint(event: DragEndEvent): DragDropPoint | undefined {
-    const rect = event.active.rect.current.translated;
+    const translated = event.active.rect.current.translated;
+    const initial = event.active.rect.current.initial;
+    const rect = translated ?? (initial
+        ? {
+            left: initial.left + event.delta.x,
+            top: initial.top + event.delta.y,
+            width: initial.width,
+            height: initial.height,
+        }
+        : undefined);
     if (!rect) return undefined;
 
     return {
