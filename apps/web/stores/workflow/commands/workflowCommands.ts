@@ -104,7 +104,7 @@ export function createWorkflowCommands(deps: WorkflowCommandDeps) {
       let localDraft: Awaited<ReturnType<WorkflowDraftAdapter['get']>>;
       try {
         localDraft = await deps.draft.get(workflowId);
-        deps.session.getState().setLocalPersistenceAvailable(true);
+        deps.session.getState().setLocalPersistenceAvailable(Boolean(localDraft));
       } catch (draftError) {
         localDraft = undefined;
         deps.session.getState().setLocalPersistenceAvailable(false);
@@ -143,6 +143,29 @@ export function createWorkflowCommands(deps: WorkflowCommandDeps) {
         graph.updateGlobalVars(mapped.globalVariables);
         deps.runtime.getState().setExecutions(mapped.executions);
         await loadDeployment(workflowId);
+
+        // Cache a known-good server snapshot before declaring offline editing
+        // safe. If IndexedDB is unavailable/quota-limited, online editing still
+        // works, but the offline continuation action stays disabled.
+        try {
+          await deps.draft.put(
+            workflowId,
+            mapped.graph,
+            mapped.globalVariables
+          );
+          const persistedDraft = await deps.draft.get(workflowId);
+          const snapshotSynced = persistedDraft
+            ? await deps.draft.markSynced(workflowId, persistedDraft.updatedAt)
+            : false;
+          deps.session.getState().setLocalPersistenceAvailable(snapshotSynced);
+        } catch (persistenceError) {
+          deps.session.getState().setLocalPersistenceAvailable(false);
+          console.error(
+            'Unable to cache a local workflow snapshot for offline editing.',
+            persistenceError
+          );
+        }
+
         deps.graph.getState().markClean();
         deps.session.getState().setError(null);
         deps.session.getState().completeBootstrap();
