@@ -26,7 +26,7 @@ interface InspectorProps {
     position?: PanelPosition;
     className?: string;
     width?: string;
-    withOverlay?: boolean; // New prop for the overlay
+    withOverlay?: boolean;
 }
 
 const positionClasses: Record<PanelPosition, string> = {
@@ -37,100 +37,102 @@ const positionClasses: Record<PanelPosition, string> = {
     'Top Center': 'top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2',
     'Bottom Center': 'bottom-4 left-1/2 -translate-x-1/2',
     'Left Center': 'left-[110px] top-1/2 -translate-y-1/2',
-    'Right Center': 'right-4 top-[80px] ',
+    'Right Center': 'right-4 top-[80px]',
 };
 
 export function EditorPanel({
-                                open,
-                                icon,
-                                onOpenChange,
-                                title,
-                                description,
-                                tabs,
-                                children,
-                                position = 'Top Right',
-                                className,
-                                width = 'w-[380px]',
-                                withOverlay = false,
-                            }: InspectorProps) {
+    open,
+    icon,
+    onOpenChange,
+    title,
+    description,
+    tabs,
+    children,
+    position = 'Top Right',
+    className,
+    width = 'w-[380px]',
+    withOverlay = false,
+}: InspectorProps) {
     return (
         <AnimatePresence>
             {open && (
                 <>
-                    {/* Overlay Layer */}
                     {withOverlay && (
-                        <motion.div
+                        <motion.button
+                            type="button"
+                            aria-label="Close editor panel"
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
                             onClick={() => onOpenChange(false)}
-                            className="fixed inset-0 z-[998]! bg-black/40 backdrop-blur-[2px]"
+                            className="fixed inset-0 z-[998] cursor-default bg-black/35 backdrop-blur-[2px]"
                         />
                     )}
 
-                    <motion.div
+                    <motion.aside
+                        data-editor-panel
+                        role="dialog"
+                        aria-modal={withOverlay}
+                        aria-label={title || 'Inspector'}
                         initial={{
                             opacity: 0,
-                            scale: 0.95,
+                            scale: 0.97,
                             y: 10,
                             x: position.includes('Right') ? 20 : -20,
                         }}
                         animate={{ opacity: 1, scale: 1, y: 0, x: 0 }}
-                        exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.15 } }}
-                        // Bumped Z-index to 9999 to sit above the overlay and all other UI
+                        exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}
+                        onClick={(event) => event.stopPropagation()}
                         className={cn(
-                            'fixed z-[9999]! flex h-[80dvh] w-[300px] flex-col overflow-hidden',
-                            'rounded-xl border border-neutral-800 bg-neutral-900/60 shadow-2xl backdrop-blur-2xl',
+                            'fixed z-[9999] flex max-h-[min(80dvh,760px)] min-h-0 w-[min(380px,calc(100vw-24px))] flex-col overflow-hidden',
+                            'rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl shadow-black/20 backdrop-blur-2xl',
                             positionClasses[position],
                             width,
                             className
                         )}
-                        style={{
-                            zIndex: 9999
-                        }}
+                        style={{ zIndex: 9999, pointerEvents: 'auto' }}
                     >
-                        {/* Header Section */}
-                        <header className="flex flex-col gap-1 border-b border-neutral-800/50 p-4">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-4">
+                        <header className="flex shrink-0 flex-col gap-1 border-b border-border/80 bg-card/70 p-4">
+                            <div className="flex items-center justify-between gap-3">
+                                <div className="flex min-w-0 items-center gap-3">
                                     {icon && (
-                                        <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-indigo-400">
+                                        <div className="shrink-0 rounded-xl border border-border bg-accent/70 p-2.5 text-signal">
                                             {icon}
                                         </div>
                                     )}
-                                    <h3 className="text-sm font-semibold tracking-tight text-neutral-100">
+                                    <h3 className="truncate text-sm font-semibold tracking-tight text-foreground">
                                         {title || 'Inspector'}
                                     </h3>
                                 </div>
                                 <button
+                                    type="button"
+                                    aria-label="Close panel"
                                     onClick={() => onOpenChange(false)}
-                                    className="rounded-md p-1 text-neutral-500 transition-colors hover:bg-neutral-800 hover:text-neutral-200"
+                                    className="shrink-0 rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                     <X className="h-4 w-4" />
                                 </button>
                             </div>
                             {description && (
-                                <p className="text-[11px] leading-relaxed text-neutral-500">
+                                <p className="text-xs leading-relaxed text-muted-foreground">
                                     {description}
                                 </p>
                             )}
                         </header>
 
-                        {/* Tabs Slot */}
                         {tabs && (
-                            <div className="flex gap-2 border-b border-neutral-800/50 bg-neutral-900/30 px-4 py-2">
+                            <div className="flex shrink-0 flex-wrap gap-2 border-b border-border/80 bg-muted/40 px-4 py-2">
                                 {tabs}
                             </div>
                         )}
 
-                        {/* Content Section */}
                         <div
-                            className="custom-scrollbar container-full flex-1 overflow-y-auto p-3"
-                            id={'hide-scrollbar'}
+                            className="custom-scrollbar min-h-0 w-full flex-1 overflow-x-hidden overflow-y-auto p-3"
+                            data-scrollbar="hidden"
                         >
                             {children}
                         </div>
-                    </motion.div>
+                    </motion.aside>
                 </>
             )}
         </AnimatePresence>
