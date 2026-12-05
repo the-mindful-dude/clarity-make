@@ -21,7 +21,9 @@ export const conditionNodeExecutor: NodeExecutor = async ({
       result = Number(leftValue) < Number(rightValue);
       break;
     case "contains":
-      result = String(leftValue ?? "").includes(String(rightValue ?? ""));
+      result = rightValue !== undefined
+        && rightValue !== null
+        && String(leftValue ?? "").includes(String(rightValue));
       break;
     case "exists":
       result = leftValue !== undefined && leftValue !== null;
