@@ -25,7 +25,7 @@ export default function WorkflowPage() {
     }, [deleteWorkflow, removeWorkflowFromWorkspaces]);
 
     return (
-        <div className="flex flex-1 flex-col gap-5 p-4 pt-0! lg:p-5">
+        <div className="flex min-h-full flex-1 flex-col gap-5 p-0">
             <WorkflowsHeader />
 
             {isLoading ? (
