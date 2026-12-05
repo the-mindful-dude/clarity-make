@@ -486,9 +486,7 @@ button, [role='button'], [role='menuitem'] { -webkit-tap-highlight-color: transp
 /* Premium application workspace frame */
 .app-shell {
   min-height: 100dvh;
-  background:
-    radial-gradient(ellipse at 82% 0%, color-mix(in oklch, var(--signal) 5%, transparent), transparent 34rem),
-    var(--background);
+  background: var(--background);
 }
 .app-content-frame {
   background-color: var(--card);
