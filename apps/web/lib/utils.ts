@@ -119,18 +119,14 @@ export function nodePropsToReactflowNode(node: NodeProps) {
 export function getNodeStatusStyles(status?: NodeExecutionStatus) {
   switch (status) {
     case 'running':
-      return 'border-neutral-400! border-2 border-neutral-400 bg-neutral-500/20 shadow-[0_0_12px_rgba(200,200,200,0.25)]';
-
+      return 'border-primary/60! border-2 bg-primary/10 shadow-[0_0_14px_color-mix(in_oklch,var(--primary)_12%,transparent)]';
     case 'success':
-      return 'border-neutral-500! border-2 border-green-500! bg-green-500/20 shadow-[0_0_10px_rgba(220,220,220,0.25)]';
-
+      return 'border-success/70! border-2 bg-success/10 shadow-[0_0_12px_color-mix(in_oklch,var(--success)_16%,transparent)]';
     case 'error':
-      return 'border-red-500!  border-2 border-red-500! bg-red-500/20 shadow-[0_0_12px_rgba(255,0,0,0.25)]';
-
+      return 'border-destructive/70! border-2 bg-destructive/10 shadow-[0_0_14px_color-mix(in_oklch,var(--destructive)_16%,transparent)]';
     case 'idle':
-      return 'border-0  ring-0';
     default:
-      return 'border-transparent!';
+      return 'border-border ring-0';
   }
 }
 
@@ -149,57 +145,71 @@ export const getPreviousNode = (
 };
 
 export const getNodeColor = (type: NodeType | string) => {
-  const colors: Record<
-    string,
-    { border: string; bg: string; text: string; primary: string }
-  > = {
+  const normalized = String(type).toLowerCase();
+
+  const colors = {
     trigger: {
-      border: 'border-emerald-500/50',
-      bg: 'bg-emerald-500/5',
-      text: 'text-emerald-400',
-      primary: '#10b981', // emerald-500
+      border: 'border-emerald-700/30 dark:border-emerald-300/25',
+      bg: 'bg-emerald-500/12 dark:bg-emerald-400/10',
+      text: 'text-emerald-800 dark:text-emerald-300',
+      primary: '#047857',
     },
-    httpNode: {
-      border: 'border-blue-500/50',
-      bg: 'bg-blue-500/5',
-      text: 'text-blue-400',
-      primary: '#3b82f6', // blue-500
+    network: {
+      border: 'border-sky-700/30 dark:border-sky-300/25',
+      bg: 'bg-sky-500/12 dark:bg-sky-400/10',
+      text: 'text-sky-800 dark:text-sky-300',
+      primary: '#0369a1',
     },
-    condition: {
-      border: 'border-amber-500/50',
-      bg: 'bg-amber-500/5',
-      text: 'text-amber-400',
-      primary: '#f59e0b', // amber-500
+    logic: {
+      border: 'border-amber-700/30 dark:border-amber-300/25',
+      bg: 'bg-amber-500/12 dark:bg-amber-400/10',
+      text: 'text-amber-800 dark:text-amber-300',
+      primary: '#b45309',
+    },
+    decision: {
+      border: 'border-violet-700/30 dark:border-violet-300/25',
+      bg: 'bg-violet-500/12 dark:bg-violet-400/10',
+      text: 'text-violet-800 dark:text-violet-300',
+      primary: '#6d28d9',
     },
     transform: {
-      border: 'border-purple-500/50',
-      bg: 'bg-purple-500/5',
-      text: 'text-purple-400',
-      primary: '#a855f7', // purple-500
+      border: 'border-indigo-700/30 dark:border-indigo-300/25',
+      bg: 'bg-indigo-500/12 dark:bg-indigo-400/10',
+      text: 'text-indigo-800 dark:text-indigo-300',
+      primary: '#4338ca',
     },
-    delay: {
-      border: 'border-slate-500/50',
-      bg: 'bg-slate-500/5',
-      text: 'text-slate-400',
-      primary: '#64748b', // slate-500
+    utility: {
+      border: 'border-stone-600/30 dark:border-stone-300/25',
+      bg: 'bg-stone-500/12 dark:bg-stone-400/10',
+      text: 'text-stone-800 dark:text-stone-300',
+      primary: '#57534e',
     },
     debug: {
-      border: 'border-rose-500/50',
-      bg: 'bg-rose-500/5',
-      text: 'text-rose-400',
-      primary: '#f43f5e', // rose-500
+      border: 'border-rose-700/30 dark:border-rose-300/25',
+      bg: 'bg-rose-500/12 dark:bg-rose-400/10',
+      text: 'text-rose-800 dark:text-rose-300',
+      primary: '#be123c',
+    },
+    neutral: {
+      border: 'border-border',
+      bg: 'bg-muted/70',
+      text: 'text-muted-foreground',
+      primary: '#737373',
     },
   };
 
-  // Fallback for unknown node types
-  return (
-    colors[type] || {
-      border: 'border-neutral-700',
-      bg: 'bg-neutral-800/50',
-      text: 'text-neutral-400',
-      primary: '#525252',
-    }
-  );
+  if (normalized.includes('trigger')) return colors.trigger;
+  if (normalized.includes('http') || normalized.includes('network') || normalized.includes('integration')) {
+    return colors.network;
+  }
+  if (normalized.includes('decision')) return colors.decision;
+  if (normalized.includes('condition') || normalized.includes('logic')) return colors.logic;
+  if (normalized.includes('transform') || normalized.includes('llm')) return colors.transform;
+  if (normalized.includes('debug')) return colors.debug;
+  if (normalized.includes('utility') || normalized.includes('context') || normalized.includes('delay')) {
+    return colors.utility;
+  }
+  return colors.neutral;
 };
 
 export function getVariableQuery(text: string, cursor: number) {
