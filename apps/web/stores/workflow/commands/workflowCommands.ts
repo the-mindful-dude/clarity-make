@@ -148,15 +148,15 @@ export function createWorkflowCommands(deps: WorkflowCommandDeps) {
         // safe. If IndexedDB is unavailable/quota-limited, online editing still
         // works, but the offline continuation action stays disabled.
         try {
-          await deps.draft.put(
+          const persistedRevision = await deps.draft.put(
             workflowId,
             mapped.graph,
             mapped.globalVariables
           );
-          const persistedDraft = await deps.draft.get(workflowId);
-          const snapshotSynced = persistedDraft
-            ? await deps.draft.markSynced(workflowId, persistedDraft.updatedAt)
-            : false;
+          const snapshotSynced = await deps.draft.markSynced(
+            workflowId,
+            persistedRevision
+          );
           deps.session.getState().setLocalPersistenceAvailable(snapshotSynced);
         } catch (persistenceError) {
           deps.session.getState().setLocalPersistenceAvailable(false);
@@ -239,16 +239,21 @@ export function createWorkflowCommands(deps: WorkflowCommandDeps) {
           // revision. The server copy is still safe when IndexedDB is down,
           // but offline continuation remains disabled.
           try {
-            await deps.draft.put(
+            const persistedRevision = await deps.draft.put(
               workflowId,
               graphSnapshot,
               globalVariablesSnapshot
             );
-            const persistedDraft = await deps.draft.get(workflowId);
-            const markedSynced = persistedDraft
-              ? await deps.draft.markSynced(workflowId, persistedDraft.updatedAt)
-              : false;
-            deps.session.getState().setLocalPersistenceAvailable(markedSynced);
+            const markedSynced = await deps.draft.markSynced(
+              workflowId,
+              persistedRevision
+            );
+            deps.session.getState().setLocalPersistenceAvailable(true);
+            if (!markedSynced) {
+              throw new Error(
+                'A newer local graph revision was written during sync; retrying.'
+              );
+            }
           } catch (persistenceError) {
             deps.session.getState().setLocalPersistenceAvailable(false);
             console.error(
