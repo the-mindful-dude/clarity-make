@@ -32,7 +32,6 @@ export function EditorNetworkGate({ children }: EditorNetworkGateProps) {
   const bootstrapStatus = useStore(sessionStore, (state) => state.bootstrapStatus);
   const workflowId = useStore(graphStore, (state) => state.workflowId);
   const [isBlocked, setIsBlocked] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLElement | null>(null);
@@ -91,8 +90,6 @@ export function EditorNetworkGate({ children }: EditorNetworkGateProps) {
   }, []);
 
   useEffect(() => {
-    setMounted(true);
-
     const handleOffline = () => {
       const current = sessionStore.getState();
       sessionStore.getState().setNetworkState(false, current.isOfflineMode);
@@ -333,7 +330,7 @@ export function EditorNetworkGate({ children }: EditorNetworkGateProps) {
       >
         {children}
       </div>
-      {mounted && typeof document !== 'undefined'
+      {typeof document !== 'undefined'
         ? createPortal(
             <>
               {dialog}
