@@ -55,6 +55,24 @@ export interface WorkflowCommandDeps {
 }
 
 export function createWorkflowCommands(deps: WorkflowCommandDeps) {
+  const isBrowserOffline = (): boolean =>
+    typeof navigator !== 'undefined' && navigator.onLine === false;
+  const isConnectionUnavailable = (): boolean =>
+    isBrowserOffline() || !deps.session.getState().isOnline;
+
+  const restoreLocalDraft = (
+    workflowId: string,
+    draft: Awaited<ReturnType<WorkflowDraftAdapter['get']>>
+  ): void => {
+    if (!draft) return;
+    const graph = deps.graph.getState();
+    graph.setWorkflowId(workflowId);
+    graph.setGraph(draft.graph);
+    graph.updateGlobalVars(draft.globalVariables);
+    graph.markClean();
+    deps.runtime.getState().clearRuntime();
+  };
+
   const reportError = (error: unknown, context: string): void => {
     deps.session.getState().setError(
       error instanceof Error ? error.message : String(error)
@@ -81,6 +99,39 @@ export function createWorkflowCommands(deps: WorkflowCommandDeps) {
   return {
     async loadGraph(workflowId: string): Promise<void> {
       deps.session.getState().beginBootstrap();
+      deps.graph.getState().setWorkflowId(workflowId);
+
+      let localDraft: Awaited<ReturnType<WorkflowDraftAdapter['get']>>;
+      try {
+        localDraft = await deps.draft.get(workflowId);
+        deps.session.getState().setLocalPersistenceAvailable(true);
+      } catch (draftError) {
+        localDraft = undefined;
+        deps.session.getState().setLocalPersistenceAvailable(false);
+        if (isConnectionUnavailable()) {
+          const message =
+            'The local workflow copy could not be read. Reconnect to load this workflow.';
+          deps.session.getState().failBootstrap(message);
+          reportError(draftError, 'loadGraph');
+          return;
+        }
+      }
+
+      // A pending local revision is newer user work; never replace it with
+      // the last server snapshot during bootstrap.
+      if (localDraft && (isConnectionUnavailable() || !localDraft.synced)) {
+        restoreLocalDraft(workflowId, localDraft);
+        deps.session.getState().completeBootstrap();
+        return;
+      }
+
+      if (isConnectionUnavailable()) {
+        deps.session.getState().failBootstrap(
+          'This workflow has not been loaded in this browser yet. Reconnect and open it once before editing offline.'
+        );
+        return;
+      }
+
       try {
         const token = await deps.getAccessToken();
         const [data, error] = await deps.workflowClient.getGraph(workflowId, token);
@@ -88,14 +139,20 @@ export function createWorkflowCommands(deps: WorkflowCommandDeps) {
 
         const mapped = mapGraphResponse(data as GraphResponseRow);
         const graph = deps.graph.getState();
-        graph.setWorkflowId(workflowId);
         graph.setGraph(mapped.graph);
         graph.updateGlobalVars(mapped.globalVariables);
         deps.runtime.getState().setExecutions(mapped.executions);
         await loadDeployment(workflowId);
         deps.graph.getState().markClean();
+        deps.session.getState().setError(null);
         deps.session.getState().completeBootstrap();
       } catch (error) {
+        if (localDraft) {
+          restoreLocalDraft(workflowId, localDraft);
+          deps.session.getState().completeBootstrap();
+          reportError(error, 'loadGraph');
+          return;
+        }
         deps.session.getState().failBootstrap(
           error instanceof Error ? error.message : String(error)
         );
@@ -104,7 +161,16 @@ export function createWorkflowCommands(deps: WorkflowCommandDeps) {
     },
 
     async saveGraph(workflowId: string): Promise<boolean> {
+      if (isConnectionUnavailable()) {
+        deps.session.getState().setSaving(false);
+        deps.session.getState().setSaveStatus('idle');
+        return false;
+      }
+
       const result = await runWithRetry(async (attempt) => {
+        if (isConnectionUnavailable()) {
+          throw new Error('The browser is offline; the workflow remains queued locally.');
+        }
         const session = deps.session.getState();
         session.setRetryCount(attempt);
         session.setSaveStatus(attempt > 0 ? 'retrying' : 'saving');
@@ -126,7 +192,15 @@ export function createWorkflowCommands(deps: WorkflowCommandDeps) {
         });
         if (error) throw error;
 
-        await deps.draft.markSynced(workflowId);
+        const markedSynced = await deps.draft.markSynced(
+          workflowId,
+          draft.updatedAt
+        );
+        if (!markedSynced) {
+          throw new Error(
+            'The workflow changed during sync; retrying with the latest local revision.'
+          );
+        }
         deps.graph.getState().markClean();
         deps.session.getState().setSaveStatus('saved');
         deps.session.getState().setRetryCount(0);
@@ -134,6 +208,8 @@ export function createWorkflowCommands(deps: WorkflowCommandDeps) {
           deps.session.getState().setSaveStatus('idle');
         }, SAVED_STATUS_RESET_MS);
         return 'saved';
+      }, {
+        shouldRetry: () => !isConnectionUnavailable(),
       });
 
       deps.session.getState().setSaving(false);
@@ -145,6 +221,7 @@ export function createWorkflowCommands(deps: WorkflowCommandDeps) {
     },
 
     async runWorkflow(workflowId: string): Promise<boolean> {
+      if (isConnectionUnavailable()) return false;
       deps.runtime.getState().resetNodeStatus();
       deps.session.getState().setRunning(true);
       try {
@@ -164,6 +241,7 @@ export function createWorkflowCommands(deps: WorkflowCommandDeps) {
       workflowId: string,
       data: { private: boolean; secretKey: string }
     ): Promise<boolean> {
+      if (isConnectionUnavailable()) return false;
       const state = deps.graph.getState();
       const nodes = Object.values(state.graph.nodes);
       if (nodes.length === 0) return false;
@@ -197,6 +275,7 @@ export function createWorkflowCommands(deps: WorkflowCommandDeps) {
     },
 
     async deleteDeployment(workflowId: string): Promise<boolean> {
+      if (isConnectionUnavailable()) return false;
       try {
         const token = await deps.getAccessToken();
         const [, error] = await deps.workflowClient.deleteDeployment(
