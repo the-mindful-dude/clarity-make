@@ -12,13 +12,12 @@ interface SurfaceMenuProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   align?: 'start' | 'center' | 'end';
-  side?: 'top' | 'right' | 'bottom' | 'left';
   contentClassName?: string;
 }
 
 export function SurfaceMenu({
   trigger, label, description, children, open, onOpenChange,
-  align = 'end', side = 'bottom', contentClassName,
+  align = 'end', contentClassName,
 }: SurfaceMenuProps) {
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
