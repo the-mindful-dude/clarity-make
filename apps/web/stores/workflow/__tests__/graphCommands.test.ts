@@ -39,6 +39,26 @@ describe('insertTemplateNode', () => {
     });
   });
 
+  it('uses the supplied canvas drop position when inserting a palette node', () => {
+    const addNode = vi.fn<(node: WorkflowNode) => void>();
+    const addEdge = vi.fn<(edge: WorkflowEdge) => void>();
+
+    const result = insertTemplateNode(
+      { addNode, addEdge },
+      template,
+      undefined,
+      () => 'node-at-drop',
+      null,
+      { x: 640, y: 360 },
+    );
+
+    expect(result).toEqual({ nodeId: 'node-at-drop', edgeId: null });
+    expect(addNode).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'node-at-drop', position: { x: 640, y: 360 } }),
+    );
+    expect(addEdge).not.toHaveBeenCalled();
+  });
+
   it('does not insert a partial node when the edge ID cannot be allocated', () => {
     const addNode = vi.fn<(node: WorkflowNode) => void>();
     const addEdge = vi.fn<(edge: WorkflowEdge) => void>();
