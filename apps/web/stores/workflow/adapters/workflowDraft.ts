@@ -19,23 +19,54 @@ export interface WorkflowDraftAdapter {
     graph: WorkflowDefinition,
     globalVariables: Record<string, GlobalVariable>
   ): Promise<unknown>;
-  markSynced(id: string): Promise<unknown>;
+  markSynced(id: string, expectedUpdatedAt?: number): Promise<boolean>;
 }
 
 export function createWorkflowDraftAdapter(
   table: DraftTable,
   now: () => number = Date.now
 ): WorkflowDraftAdapter {
+  // Serialize writes so rapid edits cannot complete out of order and let an
+  // older graph snapshot overwrite a newer one in IndexedDB.
+  let writeQueue: Promise<unknown> = Promise.resolve();
+
+  const enqueueWrite = <T,>(operation: () => Promise<T>): Promise<T> => {
+    const next = writeQueue.then(operation, operation);
+    writeQueue = next.then(() => undefined, () => undefined);
+    return next;
+  };
+
   return {
-    get: (id) => table.get(id),
+    get: async (id) => {
+      await writeQueue;
+      return table.get(id);
+    },
     put: (id, graph, globalVariables) =>
-      table.put({
-        id,
-        graph,
-        globalVariables,
-        updatedAt: now(),
-        synced: false,
+      enqueueWrite(async () => {
+        const previous = await table.get(id);
+        return table.put({
+          id,
+          graph,
+          globalVariables,
+          updatedAt: Math.max(now(), (previous?.updatedAt ?? 0) + 1),
+          synced: false,
+        });
       }),
-    markSynced: (id) => table.update(id, { synced: true, updatedAt: now() }),
+    markSynced: (id, expectedUpdatedAt) =>
+      enqueueWrite(async () => {
+        const current = await table.get(id);
+        if (
+          !current ||
+          (expectedUpdatedAt !== undefined &&
+            current.updatedAt !== expectedUpdatedAt)
+        ) {
+          return false;
+        }
+        await table.update(id, {
+          synced: true,
+          updatedAt: Math.max(now(), current.updatedAt + 1),
+        });
+        return true;
+      }),
   };
 }
