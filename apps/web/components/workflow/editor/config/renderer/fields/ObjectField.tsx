@@ -41,8 +41,14 @@ export function ObjectField({ field, values, onChange }: {
                     {field.fields.map((subField, index) => (
                         <ConfigFieldRenderer
                             key={`${subField.path}-${index}`}
-                            field={subField}
+                            field={{
+                                ...subField,
+                                path: subField.path.startsWith(`${field.path}.`)
+                                    ? subField.path
+                                    : `${field.path}.${subField.path}`,
+                            }}
                             values={values}
+                            visibilityValues={values}
                             onChange={onChange}
                         />
                     ))}
