@@ -111,13 +111,13 @@ let EditorProvider: typeof import('../app/(editor)/Provider')['EditorProvider'];
 
 const roots: Root[] = [];
 
-function draft(): DraftRow {
+function draft(synced = true): DraftRow {
   return {
     id: 'wf-1',
     graph: { nodes: {}, edges: {} },
     globalVariables: {},
     updatedAt: 1,
-    synced: false,
+    synced,
   };
 }
 
@@ -171,6 +171,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   document.body.innerHTML = '';
   roots.length = 0;
@@ -229,8 +230,8 @@ describe('T-122 composition regressions', () => {
 
     expect(order).toEqual([
       'beginBootstrap',
-      'getGraph',
       'setWorkflowId',
+      'getGraph',
       'setGraph',
       'updateGlobalVars',
       'getAllDeployment',
@@ -249,6 +250,7 @@ describe('T-122 composition regressions', () => {
   });
 
   it('logs load failures without showing a toast', async () => {
+    mocks.draftGet.mockResolvedValueOnce(undefined);
     mocks.workflows.getGraph.mockResolvedValueOnce([null, new Error('load failed')]);
 
     await renderEditor();
@@ -257,6 +259,26 @@ describe('T-122 composition regressions', () => {
     expect(sessionStore.getState().lastError).toBe('load failed');
     expect(mocks.toastError).not.toHaveBeenCalled();
     expect(mocks.consoleError).toHaveBeenCalledWith('load failed');
+  });
+
+  it('restores an unsynced IndexedDB revision instead of overwriting it with cloud state', async () => {
+    mocks.draftGet.mockResolvedValueOnce(draft(false));
+
+    await renderEditor();
+
+    expect(sessionStore.getState().bootstrapStatus).toBe('ready');
+    expect(sessionStore.getState().localPersistenceAvailable).toBe(true);
+    expect(graphStore.getState().workflowId).toBe('wf-1');
+    expect(graphStore.getState().isDirty).toBe(false);
+    expect(mocks.workflows.getGraph).not.toHaveBeenCalled();
+    expect(mocks.draftPut).not.toHaveBeenCalled();
+  });
+
+  it('returns save to the local queue without contacting cloud while offline', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    await expect(saveGraph('wf-1')).resolves.toBe(false);
+    expect(mocks.workflows.saveGraph).not.toHaveBeenCalled();
+    expect(sessionStore.getState().saveStatus).toBe('idle');
   });
 
   it('logs execution-log failures without showing a toast', async () => {
@@ -314,6 +336,7 @@ describe('D3 module command API', () => {
   });
 
   it('logs exported loadGraph and getExecutionLogs failures without toasts', async () => {
+    mocks.draftGet.mockResolvedValueOnce(undefined);
     mocks.workflows.getGraph.mockResolvedValueOnce([
       null,
       new Error('api load failed'),
