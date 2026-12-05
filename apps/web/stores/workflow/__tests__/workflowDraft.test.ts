@@ -32,10 +32,11 @@ describe('workflow draft persistence adapter', () => {
       },
     };
     const adapter = createWorkflowDraftAdapter(table, () => 100);
+    const bootstrapAdapter = createWorkflowDraftAdapter(table, () => 100);
 
     const revisions = await Promise.all([
       adapter.put('wf-1', makeGraph('first'), {}),
-      adapter.put('wf-1', makeGraph('latest'), {}),
+      bootstrapAdapter.put('wf-1', makeGraph('latest'), {}),
     ]);
 
     expect(revisions).toEqual([100, 101]);
