@@ -35,6 +35,7 @@ import { WorkflowSettingsDialog } from '@/components/workflow/WorkflowSettingsDi
 import { useWorkflows } from '@/hooks/workflow/useWorkflows';
 import { WorkflowActionType } from '@/constants';
 import { Blocks, Layers, ShieldCheck, XCircle } from 'lucide-react';
+import { EditorNetworkGate } from '@/components/workflow/editor/EditorNetworkGate';
 import {
     ContextMenu,
     ContextMenuContent,
@@ -97,6 +98,7 @@ export function Editor() {
     const graph = useStore(graphStore, (state) => state.graph);
     const selectedNodeId = useStore(uiStore, (state) => state.selectedNodeId);
     const activeEdges = useStore(runtimeStore, (state) => state.activeEdges);
+    const nodeStatus = useStore(runtimeStore, (state) => state.nodeStatus);
     const isWorkflowLoading = useStore(sessionStore, (state) => state.isWorkflowLoading);
     const isDeployWorkflowDialogOpen = useStore(uiStore, (state) => state.isDeployWorkflowDialogOpen);
     const workflowName = useStore(graphStore, (state) => state.workflow.name);
@@ -112,8 +114,8 @@ export function Editor() {
     const addGraphNode = useStore(graphStore, (state) => state.addNode);
 
     const view = useMemo(
-        () => deriveReactFlowView(graph, selectedNodeId, activeEdges),
-        [graph, selectedNodeId, activeEdges]
+        () => deriveReactFlowView(graph, selectedNodeId, activeEdges, nodeStatus),
+        [graph, selectedNodeId, activeEdges, nodeStatus]
     );
     const rfNodes = view.nodes as Node[];
     const rfEdges = view.edges as Edge[];
@@ -252,6 +254,7 @@ export function Editor() {
     );
 
     return (
+        <EditorNetworkGate>
         <>
             {isWorkflowLoading ? (
                 <EditorLoader />
@@ -349,5 +352,6 @@ export function Editor() {
             )}
             {isWorkflowSettingsDialogOpen ? <EditorWorkflowSettingsDialog /> : null}
         </>
+        </EditorNetworkGate>
     );
 }
