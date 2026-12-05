@@ -83,9 +83,12 @@ describe('ui transitions', () => {
     expect(state.activeRightPanel).toBeNull();
     expect(state.activeLeftPanel).toBe('node-library');
 
+    state = openPanel(state, 'graph-navigator');
+    expect(state.activeLeftPanel).toBe('graph-navigator');
+    expect(state.leftPanelHistory).toContain('node-library');
+
     state = openPanel(state, 'workflow-inspector');
     expect(state.activeRightPanel).toBe('workflow-inspector');
-    expect(state.leftPanelHistory).toContain('node-library');
     expect(state.rightPanelHistory).toEqual([]);
   });
 
