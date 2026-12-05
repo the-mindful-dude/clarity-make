@@ -481,3 +481,41 @@ button, [role='button'], [role='menuitem'] { -webkit-tap-highlight-color: transp
 .workflow-card:hover {
   border-color: color-mix(in oklch, var(--ring) 42%, var(--border));
 }
+
+
+/* Premium application workspace frame */
+.app-shell {
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse at 82% 0%, color-mix(in oklch, var(--signal) 5%, transparent), transparent 34rem),
+    var(--background);
+}
+.app-content-frame {
+  background-color: var(--card);
+  background-image:
+    radial-gradient(ellipse at 100% 0%, color-mix(in oklch, var(--signal) 7%, transparent), transparent 34rem),
+    linear-gradient(145deg,
+      color-mix(in oklch, var(--card) 96%, var(--foreground) 4%) 0%,
+      var(--card) 54%,
+      color-mix(in oklch, var(--card) 96%, var(--signal) 4%) 100%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--foreground) 5%, transparent),
+    0 18px 50px -36px oklch(0 0 0 / 0.28);
+}
+.dark .app-content-frame {
+  background-image:
+    radial-gradient(ellipse at 100% 0%, color-mix(in oklch, var(--signal) 8%, transparent), transparent 34rem),
+    linear-gradient(145deg,
+      color-mix(in oklch, var(--card) 94%, white 6%) 0%,
+      var(--card) 52%,
+      color-mix(in oklch, var(--card) 96%, var(--signal) 4%) 100%);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 5%),
+    0 24px 64px -42px oklch(0 0 0 / 0.8);
+}
+@media (max-width: 767px) {
+  .app-content-frame {
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
