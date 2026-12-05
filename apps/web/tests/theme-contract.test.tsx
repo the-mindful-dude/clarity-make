@@ -125,6 +125,8 @@ describe("semantic theme contract", () => {
         expect(shell).toContain("signOut");
         expect(shell).toContain("SheetContent");
         expect(shell).toContain("md:hidden");
+        expect(shell).toContain("hidden border-b border-border/60 bg-background/80 backdrop-blur-xl md:block");
+        expect(shell).toContain("min-h-[calc(100dvh-4.25rem)] md:min-h-[calc(100dvh-9.5rem)]");
         expect(shell).toContain("md:px-5");
 
         expect(rootLayout).toContain("AppNavigationShell");
