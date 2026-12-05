@@ -22,10 +22,10 @@ export function PanelWrapper({
   width = 'w-64',
 }: PanelWrapperProps) {
   return (
-    <Panel position={position} className={cn('m-2 p-0!', className)}>
+    <Panel position={position} className={cn('pointer-events-auto m-2 p-0!', className)}>
       <div
         className={cn(
-          'flex flex-col rounded-xl border border-border',
+          'pointer-events-auto flex flex-col rounded-xl border border-border',
           'bg-card/90 shadow-2xl backdrop-blur-md',
           'transition-all duration-200',
           width
