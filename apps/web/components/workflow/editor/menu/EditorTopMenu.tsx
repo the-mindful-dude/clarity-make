@@ -67,6 +67,7 @@ function EditorTopMenuComponent() {
   const workflowName = useStore(graphStore, (state) => state.workflow.name);
   const isRunning = useStore(sessionStore, (state) => state.isRunning);
   const isSaving = useStore(sessionStore, (state) => state.isWorkflowSaving);
+  const isOnline = useStore(sessionStore, (state) => state.isOnline);
   const setDeployDialogOpen = useStore(uiStore, (state) => state.setDeployDialogOpen);
   const setWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.setWorkflowSettingsDialogOpen);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -82,15 +83,23 @@ function EditorTopMenuComponent() {
   const { setWorkflowInWorkspace } = useWorkspaces();
 
   const handleRunWorkflow = useCallback(async () => {
+    if (!isOnline) {
+      toast.message('Connect to the internet to run this workflow. Your edits remain saved locally.');
+      return;
+    }
     toast.message('Starting workflow execution…');
     const ok = await runWorkflow(workflowId);
     if (ok) toast.success('Execution completed.');
-  }, [workflowId]);
+  }, [workflowId, isOnline]);
 
   const handleSave = useCallback(async () => {
+    if (!isOnline) {
+      toast.message('Your changes are saved on this device and will sync when your connection returns.');
+      return;
+    }
     const ok = await saveGraph(workflowId);
     if (ok) toast.success('Workflow saved.');
-  }, [workflowId]);
+  }, [workflowId, isOnline]);
 
   const openPanel = useCallback((panelId: PanelId) => {
     uiStore.getState().openPanel(panelId);
@@ -174,7 +183,7 @@ function EditorTopMenuComponent() {
   }, []);
 
   const handleDuplicate = useCallback(async () => {
-    if (!session?.access_token || !workflowId || isDuplicating) return;
+    if (!isOnline || !session?.access_token || !workflowId || isDuplicating) return;
     setIsDuplicating(true);
     try {
       const [duplicated, error] = await workflowClient.duplicate(workflowId, session.access_token);
@@ -196,7 +205,7 @@ function EditorTopMenuComponent() {
     } finally {
       setIsDuplicating(false);
     }
-  }, [session, workflowId, isDuplicating, workflowsDispatcher, setWorkflowInWorkspace]);
+  }, [session, workflowId, isDuplicating, isOnline, workflowsDispatcher, setWorkflowInWorkspace]);
 
   const handleCopyPrivateLink = useCallback(async () => {
     try {
@@ -314,11 +323,16 @@ function EditorTopMenuComponent() {
                 </Button>
               </span>
             </EditorTooltip>
-            <EditorTooltip label="Run project" description="Execute this workflow using its current saved configuration.">
+            <EditorTooltip
+              label={isOnline ? 'Run project' : 'Connect to run'}
+              description={isOnline
+                ? 'Execute this workflow using its current saved configuration.'
+                : 'Workflow execution requires an internet connection.'}
+            >
               <span className="inline-flex" tabIndex={isRunning ? 0 : undefined}>
                 <Button
                   onClick={() => void handleRunWorkflow()}
-                  disabled={isRunning}
+                  disabled={isRunning || !isOnline}
                   variant="ghost"
                   className="h-8 gap-2 rounded-lg px-3 text-xs text-muted-foreground hover:text-foreground"
                 >
@@ -328,12 +342,16 @@ function EditorTopMenuComponent() {
               </span>
             </EditorTooltip>
             <EditorTooltip
-              label={isValid ? 'Deploy project' : 'Resolve validation issues'}
-              description={isValid ? 'Configure deployment access and publish this workflow.' : 'Deployment is unavailable until validation issues are resolved.'}
+              label={!isOnline ? 'Connect to deploy' : isValid ? 'Deploy project' : 'Resolve validation issues'}
+              description={!isOnline
+                ? 'Deployment requires an internet connection.'
+                : isValid
+                  ? 'Configure deployment access and publish this workflow.'
+                  : 'Deployment is unavailable until validation issues are resolved.'}
             >
               <span className="inline-flex" tabIndex={!isValid ? 0 : undefined}>
                 <Button
-                  disabled={!isValid}
+                  disabled={!isValid || !isOnline}
                   onClick={() => dispatchEditorAction('deployment', {
                     openPanel: (panelId) => uiStore.getState().openPanel(panelId),
                     openDialog: () => openDeployment(),
@@ -482,12 +500,12 @@ function EditorTopMenuComponent() {
               </CommandItem>
             </EditorTooltip>
             <EditorTooltip label="Run project" description="Execute the current workflow." side="right">
-              <CommandItem onSelect={() => { setCommandPaletteOpen(false); void handleRunWorkflow(); }}>
+              <CommandItem disabled={!isOnline} onSelect={() => { setCommandPaletteOpen(false); void handleRunWorkflow(); }}>
                 <Play /> Run project
               </CommandItem>
             </EditorTooltip>
             <EditorTooltip label="Duplicate project" description="Create an independent copy of the graph and global variables." side="right">
-              <CommandItem disabled={isDuplicating} onSelect={() => { setCommandPaletteOpen(false); dispatchAction('duplicateWorkflow'); }}>
+              <CommandItem disabled={!isOnline || isDuplicating} onSelect={() => { setCommandPaletteOpen(false); dispatchAction('duplicateWorkflow'); }}>
                 <Copy /> Duplicate project
               </CommandItem>
             </EditorTooltip>
@@ -498,7 +516,7 @@ function EditorTopMenuComponent() {
             </EditorTooltip>
             <EditorTooltip label="Deploy project" description={isValid ? "Configure deployment access and publish this workflow." : "Resolve validation errors before deployment."} side="right">
               <span className="inline-flex w-full">
-                <CommandItem disabled={!isValid} onSelect={() => { setCommandPaletteOpen(false); openDeployment(); }}>
+                <CommandItem disabled={!isValid || !isOnline} onSelect={() => { setCommandPaletteOpen(false); openDeployment(); }}>
                   <Rocket /> Deploy project
                 </CommandItem>
               </span>
