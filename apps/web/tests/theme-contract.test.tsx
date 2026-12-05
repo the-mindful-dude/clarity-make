@@ -551,7 +551,7 @@ describe("editor interaction and settings contracts", () => {
         const triggerNode = read("apps/web/components/workflow/editor/nodes/TriggerNode.tsx");
 
         expect(utilities).toContain("border-emerald-700/30 dark:border-emerald-300/25");
-        expect(utilities).toContain("bg-sky-500/12 dark:bg-sky-400/10");
+        expect(utilities).toContain("bg-sky-500/20 dark:bg-sky-400/10");
         expect(utilities).toContain("text-amber-800 dark:text-amber-300");
         expect(dynamicNode).toContain("color.border");
         expect(dynamicNode).toContain("color.bg");
