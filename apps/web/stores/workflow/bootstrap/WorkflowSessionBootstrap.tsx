@@ -64,6 +64,7 @@ export function WorkflowSessionBootstrap({
   );
 
   const hasUnsyncedDraft = Boolean(localDraft && !localDraft.synced);
+  const localDraftRevision = localDraft?.updatedAt ?? null;
 
   useEffect(() => {
     setRunId(workflowId);
@@ -150,7 +151,7 @@ export function WorkflowSessionBootstrap({
 
     autosave();
     return () => autosave.cancel();
-  }, [workflowId, hasUnsyncedDraft, timers, bootstrapStatus]);
+  }, [workflowId, hasUnsyncedDraft, localDraftRevision, timers, bootstrapStatus]);
 
   return <>{children}</>;
 }
