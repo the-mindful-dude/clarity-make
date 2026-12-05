@@ -14,7 +14,7 @@ export function MetricCard({
   return (
     <div
       className={cn(
-        'bg-muted/70 transition-200 min-h-[140px] rounded-2xl border border-border p-5 backdrop-blur-xl hover:bg-white/[0.10]',
+        'bg-muted/70 transition-200 min-h-[140px] rounded-2xl border border-border p-5 backdrop-blur-xl hover:bg-muted',
         className
       )}
     >
