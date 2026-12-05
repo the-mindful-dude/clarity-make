@@ -280,8 +280,8 @@ export function createWorkflowCommands(deps: WorkflowCommandDeps) {
 
         const latestGraph = deps.graph.getState();
         if (
-          latestGraph.graph !== graphSnapshot ||
-          latestGraph.globalVariables !== globalVariablesSnapshot
+          latestGraph.graph !== currentGraph.graph ||
+          latestGraph.globalVariables !== currentGraph.globalVariables
         ) {
           throw new Error(
             'The workflow changed during sync; retrying with the latest revision.'
