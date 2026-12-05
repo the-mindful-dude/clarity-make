@@ -36,7 +36,7 @@ export function DecisionNodeHandlesRenderer({
               node={node}
               type="source"
               position={Position.Right}
-              id={rule.id}
+              id={rule.id || `case-${index + 1}`}
             />
 
             {/* Label preview next to handle */}
