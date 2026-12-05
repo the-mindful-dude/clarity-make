@@ -54,7 +54,7 @@ export default function Dashboard() {
             variants={containerVars}
             initial="initial"
             animate="animate"
-            className="min-h-screen bg-background p-4 font-sans text-foreground lg:p-8"
+            className="min-h-full bg-transparent p-0 font-sans text-foreground"
         >
             <header className="mb-6 flex flex-col justify-between gap-4 border-b border-border/80 pb-5 md:flex-row md:items-center">
                 <div>
