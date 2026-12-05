@@ -20,6 +20,7 @@ const inspectorActions = [
 
 function EditorRightMenuComponent() {
   const openPanel = useStore(uiStore, (state) => state.openPanel);
+  const activeRightPanel = useStore(uiStore, (state) => state.activeRightPanel);
   const { isValid, errors } = useValidation();
   const errorCount = Object.keys(errors).length;
 
@@ -39,13 +40,13 @@ function EditorRightMenuComponent() {
             description={action.description}
             side="left"
             disabled={!action.enabled}
+            pressed={activeRightPanel === action.panelId || (isIntegrity && !isValid)}
             onClick={() => {
               dispatchEditorAction(action.id as EditorActionId, {
                 openPanel,
               });
             }}
             className={isIntegrity && !isValid ? 'text-warning' : undefined}
-            pressed={isIntegrity && !isValid}
           />
         );
       })}
