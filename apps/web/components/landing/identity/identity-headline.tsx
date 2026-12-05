@@ -42,14 +42,7 @@ export function IdentityHeadline({ headlines, activeIndex }: HeroContentProps) {
               `}
                         >
                             <h1
-                                className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight pb-6 leading-[1.1]"
-                                style={{
-                                    backgroundImage: 'linear-gradient(135deg, var(--muted-foreground) 0%, var(--foreground) 40%, var(--muted) 60%, var(--muted-foreground) 100%)',
-                                    backgroundClip: 'text',
-                                    WebkitBackgroundClip: 'text',
-                                    WebkitTextFillColor: 'transparent',
-                                    filter: 'drop-shadow(0px 2px 10px color-mix(in oklch, var(--foreground) 15%, transparent))'
-                                }}
+                                className="text-silver-gradient pb-6 text-4xl leading-[1.1] font-bold tracking-tight sm:text-5xl md:text-6xl lg:text-7xl"
                             >
                                 {item.title}
                             </h1>
