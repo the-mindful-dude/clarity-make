@@ -113,6 +113,10 @@ export function EditorNetworkGate({ children }: EditorNetworkGateProps) {
     };
 
     let initialBlockTimer: number | undefined;
+    const initialProbeTimer =
+      navigator.onLine === false
+        ? undefined
+        : window.setTimeout(() => void probeConnection(), 0);
     if (navigator.onLine === false) {
       const current = sessionStore.getState();
       sessionStore.getState().setNetworkState(false, current.isOfflineMode);
@@ -120,8 +124,6 @@ export function EditorNetworkGate({ children }: EditorNetworkGateProps) {
         // Defer the React state transition out of the effect body.
         initialBlockTimer = window.setTimeout(() => setIsBlocked(true), 0);
       }
-    } else {
-      void probeConnection();
     }
 
     // Some devices retain Wi-Fi while losing Internet routing and never emit
@@ -137,6 +139,9 @@ export function EditorNetworkGate({ children }: EditorNetworkGateProps) {
     return () => {
       if (initialBlockTimer !== undefined) {
         window.clearTimeout(initialBlockTimer);
+      }
+      if (initialProbeTimer !== undefined) {
+        window.clearTimeout(initialProbeTimer);
       }
       window.clearInterval(intervalId);
       window.removeEventListener('offline', handleOffline);
