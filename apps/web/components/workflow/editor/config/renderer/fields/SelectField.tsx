@@ -2,7 +2,6 @@
 
 import React, { memo } from 'react';
 import { motion } from 'motion/react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
 import {
     Select,
     SelectContent,
@@ -69,8 +68,8 @@ export function SelectField({
                                     className={cn(
                                         "relative flex cursor-pointer items-center rounded-lg py-2.5 pl-3 pr-8 outline-none transition-all",
                                         "text-[11px] font-medium",
-                                        "focus:bg-background focus:text-white",
-                                        "data-[state=checked]:bg-background data-[state=checked]:text-white"
+                                        "focus:bg-accent focus:text-accent-foreground",
+                                        "data-[state=checked]:bg-muted data-[state=checked]:text-foreground"
                                     )}
                                 >
                                     <div className="flex flex-col gap-0.5 mr-2">
@@ -84,10 +83,6 @@ export function SelectField({
                                         )}
                                     </div>
 
-                                    <ChevronRight 
-                                        size={12} 
-                                        className="absolute right-2 text-muted-foreground ml-auto data-[state=checked]:text-white transition-colors" 
-                                    />
                                 </SelectItem>
                             ))}
                         </div>
