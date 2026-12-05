@@ -8,6 +8,8 @@ import {
   flip,
   shift,
   autoUpdate,
+  useDismiss,
+  useInteractions,
   FloatingPortal,
 } from '@floating-ui/react';
 
@@ -42,11 +44,20 @@ export function TemplateTextarea({
   const [query, setQuery] = useState<string | null>(null);
   const [startIndex, setStartIndex] = useState<number | null>(null);
 
-  const { x, y, strategy, refs, update } = useFloating({
+  const { x, y, strategy, refs, update, context } = useFloating({
+    open: query !== null && variables.length > 0,
+    onOpenChange: (open) => {
+      if (!open) {
+        setQuery(null);
+        setStartIndex(null);
+      }
+    },
     placement: 'bottom-start',
     strategy: 'fixed',
-    middleware: [offset(6), flip(), shift()],
+    middleware: [offset(6), flip({ padding: 12 }), shift({ padding: 12 })],
   });
+  const dismiss = useDismiss(context, { outsidePress: true, escapeKey: true });
+  const { getFloatingProps } = useInteractions([dismiss]);
 
   useEffect(() => {
     if (!refs.reference.current || !refs.floating.current) return;
@@ -176,6 +187,7 @@ export function TemplateTextarea({
       {query !== null && filtered.length > 0 && (
         <FloatingPortal>
         <div
+          {...getFloatingProps()}
           ref={setFloatingRef}
           style={{
             position: strategy,
