@@ -25,7 +25,7 @@ export const ContextMenuWrapper = ({
       <ContextMenuTrigger asChild>{trigger}</ContextMenuTrigger>
       <ContextMenuContent
         className={cn(
-          'nopan nodrag rounded-md border border-neutral-700 bg-neutral-900 p-1 text-xs text-neutral-100 shadow-md',
+          'nopan nodrag rounded-lg border border-border bg-popover p-1 text-xs text-popover-foreground shadow-xl',
           className
         )}
       >
