@@ -11,6 +11,7 @@ import {
     useEdgesState,
     useNodesState,
     useOnSelectionChange,
+    useReactFlow,
 } from 'reactflow';
 import type { Connection, Edge, EdgeChange, Node, NodeChange } from 'reactflow';
 import type { WorkflowEdge } from '@neuron/shared';
@@ -104,6 +105,7 @@ export function Editor() {
     const isWorkflowLoading = useStore(sessionStore, (state) => state.isWorkflowLoading);
     const isDeployWorkflowDialogOpen = useStore(uiStore, (state) => state.isDeployWorkflowDialogOpen);
     const workflowName = useStore(graphStore, (state) => state.workflow.name);
+    const { project } = useReactFlow();
     const isWorkflowSettingsDialogOpen = useStore(uiStore, (state) => state.isWorkflowSettingsDialogOpen);
 
     const updateNodePosition = useStore(graphStore, (state) => state.updateNodePosition);
@@ -239,24 +241,38 @@ export function Editor() {
     );
 
     const handleDnd = useCallback(
-        (templateId: string, targetId: string | null, dragData: Record<string, unknown> | undefined) => {
+        (
+            templateId: string,
+            targetId: string | null,
+            dragData: Record<string, unknown> | undefined,
+            dropPoint?: { x: number; y: number },
+        ) => {
+            // The canvas is the only drop target. Inspector panels and menus
+            // must never accept a workflow component drop.
+            if (targetId !== 'editor-canvas' || !dropPoint || !dragData?.template) return;
+
             const templateNode = nodeCatalog?.find(
                 (candidate) => candidate.template.key === templateId
             );
-            if (!templateNode || !dragData?.template) return;
+            const canvas = document.querySelector<HTMLElement>('[data-editor-canvas-surface]');
+            if (!templateNode || !canvas) return;
 
-            const targetNode = targetId ? graph.nodes[targetId] : undefined;
+            const bounds = canvas.getBoundingClientRect();
+            const flowPosition = project({
+                x: dropPoint.x - bounds.left,
+                y: dropPoint.y - bounds.top,
+            });
             const inserted = insertTemplateNode(
                 { addNode: addGraphNode, addEdge: addGraphEdge },
                 templateNode,
-                targetNode
-                    ? { id: targetNode.id, position: targetNode.position }
-                    : undefined,
-                () => crypto.randomUUID()
+                undefined,
+                () => crypto.randomUUID(),
+                null,
+                flowPosition,
             );
             if (inserted) selectNode(null);
         },
-        [addGraphNode, addGraphEdge, graph.nodes, selectNode]
+        [addGraphNode, addGraphEdge, project, selectNode]
     );
 
     return (
@@ -265,8 +281,24 @@ export function Editor() {
             {isWorkflowLoading ? (
                 <EditorLoader />
             ) : (
-                <DndProvider onMove={handleDnd}>
-                    <DroppableZone className="screen" id={null}>
+                <DndProvider
+                    onMove={handleDnd}
+                    renderOverlay={(id, data) => {
+                        const template = data?.template as { label?: string; description?: string; category?: string } | undefined;
+                        return (
+                            <div className="pointer-events-none flex w-64 items-center gap-3 rounded-xl border border-foreground/25 bg-card/95 p-3 text-foreground shadow-2xl backdrop-blur-xl">
+                                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted">
+                                    <Blocks className="size-4 text-foreground" />
+                                </span>
+                                <span className="min-w-0">
+                                    <span className="block truncate text-xs font-semibold">{template?.label || id}</span>
+                                    <span className="block truncate text-[10px] text-muted-foreground">{template?.category || 'Workflow component'} · Drop on canvas</span>
+                                </span>
+                            </div>
+                        );
+                    }}
+                >
+                    <div className="screen">
                         <EditorLayout>
                         <ContextMenu modal={false}>
                             <ContextMenuTrigger
@@ -280,6 +312,8 @@ export function Editor() {
                                 }}
                             >
                                 <div data-editor-canvas-context className="h-full w-full">
+                                    <DroppableZone id="editor-canvas" className="h-full w-full">
+                                    <div data-editor-canvas-surface className="h-full w-full">
                                     <ReactFlow
                                 className="container-full"
                                 nodes={graphNodes}
@@ -318,6 +352,8 @@ export function Editor() {
                                     workflowName={workflowName}
                                 />
                                     </ReactFlow>
+                                    </div>
+                                    </DroppableZone>
                                 </div>
                             </ContextMenuTrigger>
                             <ContextMenuContent className="w-56 rounded-xl border-border bg-popover/95 shadow-2xl backdrop-blur-xl">
@@ -355,7 +391,7 @@ export function Editor() {
                             </ContextMenuContent>
                         </ContextMenu>
                     </EditorLayout>
-                    </DroppableZone>
+                    </div>
                 </DndProvider>
             )}
             {isWorkflowSettingsDialogOpen ? <EditorWorkflowSettingsDialog /> : null}
