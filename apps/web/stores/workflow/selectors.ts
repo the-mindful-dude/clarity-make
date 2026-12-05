@@ -153,7 +153,7 @@ const EDGE_RUNTIME_STYLES: Record<
 > = {
   idle: { stroke: '#989898', strokeWidth: 2, opacity: 0.78, animated: false },
   running: {
-    stroke: '#3b82f6',
+    stroke: 'var(--primary)',
     strokeWidth: 3.5,
     strokeDasharray: '8 5',
     opacity: 1,
