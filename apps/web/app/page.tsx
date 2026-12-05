@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { motion } from 'motion/react';
+import { motion, type Variants } from 'motion/react';
 import { IdentityView } from '@/components/landing/identity/identity-view';
 import { CoordinationView } from '@/components/landing/coordination/coordination-view';
 import { InfrastructureView } from '@/components/landing/infrastructure/infrastructure-view';
@@ -17,13 +17,13 @@ const LANDING_SECTIONS = [
   { id: 'system-elasticity', label: 'System Elasticity' },
 ] as const;
 
-const sectionMotion = {
+const sectionMotion: Variants = {
   hidden: { opacity: 0, y: 34, scale: 0.99 },
   visible: {
     opacity: 1,
     y: 0,
     scale: 1,
-    transition: { duration: 0.75, ease: [0.16, 1, 0.3, 1] },
+    transition: { duration: 0.75, ease: [0.16, 1, 0.3, 1] as const },
   },
 };
 
