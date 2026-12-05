@@ -262,7 +262,7 @@ export function AppNavigationShell({ children }: { children: React.ReactNode }) 
             <SheetContent side="left" className="w-[min(88vw,360px)] gap-0 border-r-border bg-background p-0 md:hidden">
               <SheetHeader className="border-b border-border px-5 py-5 text-left">
                 <SheetTitle className="flex items-center gap-3 text-sm">
-                  <AppBrand name="Clarity Make" size="lg" variant="compact" showDescriptor={false} logoClassName="size-4" textClassName="text-sm" />
+                  <AppBrand name="Clarity Make" size="sm" variant="compact" showDescriptor={false} logoClassName="size-3.5" textClassName="text-xs" />
                 </SheetTitle>
                 <SheetDescription>Navigate your workspace and platform</SheetDescription>
               </SheetHeader>
@@ -302,7 +302,7 @@ export function AppNavigationShell({ children }: { children: React.ReactNode }) 
           </Sheet>
 
           <Link href="/dashboard" className="flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <AppBrand name="Clarity Make" size="lg" variant="compact" showDescriptor={false} logoClassName="size-4" textClassName="text-sm" />
+            <AppBrand name="Clarity Make" size="sm" variant="compact" showDescriptor={false} logoClassName="size-3.5" textClassName="text-xs" />
           </Link>
 
           <div className="mx-1 hidden h-7 w-px bg-border sm:block" />
@@ -337,7 +337,7 @@ export function AppNavigationShell({ children }: { children: React.ReactNode }) 
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="size-10 border-border/80" aria-label="Open global menu">
+                <Button variant="outline" size="icon" className="hidden size-10 border-border/80 sm:inline-flex" aria-label="Open global menu">
                   <MoreHorizontal className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
