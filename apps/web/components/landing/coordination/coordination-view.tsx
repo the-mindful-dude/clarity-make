@@ -44,8 +44,17 @@ const DATA = {
 
 export function CoordinationView() {
     const [active, setActive] = useState(0)
+    const [compactLayout, setCompactLayout] = useState(false)
     const containerRef = useRef(null)
     const isInView = useInView(containerRef, { once: true, margin: '-100px' })
+
+    useEffect(() => {
+        const media = window.matchMedia('(max-width: 767px)')
+        const updateLayout = () => setCompactLayout(media.matches)
+        updateLayout()
+        media.addEventListener('change', updateLayout)
+        return () => media.removeEventListener('change', updateLayout)
+    }, [])
 
     // Handle infinite loop indexing
     const getIndex = (index: number) => {
@@ -107,7 +116,7 @@ export function CoordinationView() {
                         const absOffset = Math.abs(offset)
 
                         // Scale for smaller viewport
-                        const xTranslation = offset * (typeof window !== 'undefined' && window.innerWidth < 768 ? 112 : 160)
+                        const xTranslation = offset * (compactLayout ? 112 : 160)
                         const scale = isActive ? 1 : 1 - absOffset * 0.15
                         const zIndex = 10 - absOffset
                         const opacity = isActive ? 1 : 0.5 - absOffset * 0.1
