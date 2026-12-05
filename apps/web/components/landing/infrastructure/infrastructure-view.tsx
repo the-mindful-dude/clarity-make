@@ -77,14 +77,14 @@ export function InfrastructureView() {
     }, [])
 
     return (
-        <div className="w-full min-h-[calc(100vh-6rem)] flex flex-col items-center justify-center pt-20 px-6 max-w-6xl mx-auto overflow-hidden">
+        <div className="mx-auto flex min-h-[100svh] w-full max-w-6xl flex-col items-center justify-center overflow-x-clip px-4 py-24 sm:px-6 md:py-28">
 
             {/* Header */}
             <div className="text-center mb-10">
                 <h1 className="text-4xl md:text-5xl font-bold text-silver-gradient mb-3">
                     Integration Architecture
                 </h1>
-                <p className="text-neutral-400 text-sm md:text-base max-w-lg mx-auto">
+                <p className="mx-auto max-w-lg text-sm text-muted-foreground md:text-base">
                     The Runtime Kernel treats infrastructure as composable, deterministic execution nodes.
                 </p>
             </div>
@@ -100,16 +100,16 @@ export function InfrastructureView() {
                         initial="hidden"
                         animate="visible"
                         exit="exit"
-                        className="w-full md:w-96 md:h-76 p-8 rounded-3xl border border-white/10 bg-neutral-900/50 backdrop-blur-md flex flex-col justify-between"
+                        className="flex w-full flex-col justify-between rounded-3xl border border-border bg-card/85 p-6 backdrop-blur-md md:h-auto md:min-h-[19rem] md:w-96 md:p-8"
                     >
                         <div>
                             <div className="flex items-center gap-4 mb-6">
-                                <div className="p-3 bg-white/5 rounded-xl">
-                                    <activeTab.icon className="text-white" size={28} />
+                                <div className="rounded-xl border border-border bg-accent/60 p-3">
+                                    <activeTab.icon className="text-signal" size={28} />
                                 </div>
-                                <h2 className="text-2xl font-bold text-white">{activeTab.title}</h2>
+                                <h2 className="text-2xl font-bold text-foreground">{activeTab.title}</h2>
                             </div>
-                            <p className="text-neutral-400 text-sm leading-relaxed">
+                            <p className="text-sm leading-relaxed text-muted-foreground">
                                 {activeTab.description}
                             </p>
                         </div>
@@ -118,9 +118,9 @@ export function InfrastructureView() {
 
                 {/* Center: Simplified Flow Diagram */}
                 <div className="hidden md:flex relative w-45 h-45 items-center justify-center shrink-0">
-                    <div className="absolute inset-0 rounded-full border border-white/10 animate-spin-slow" />
-                    <div className="w-20 h-20 rounded-full bg-neutral-950 flex items-center justify-center border border-white/5 shadow-2xl">
-                        <Activity className="text-purple-500 animate-pulse" size={24} />
+                    <div className="absolute inset-0 animate-spin-slow rounded-full border border-border" />
+                    <div className="flex h-20 w-20 items-center justify-center rounded-full border border-border bg-card shadow-2xl">
+                        <Activity className="animate-pulse text-signal" size={24} />
                     </div>
                     {/* Decorative nodes */}
                     <motion.div
@@ -128,8 +128,8 @@ export function InfrastructureView() {
                         transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
                         className="absolute inset-0"
                     >
-                        <div className="absolute top-0 left-1/2 w-3 h-3 bg-white/30 rounded-full -translate-x-1/2" />
-                        <div className="absolute bottom-0 left-1/2 w-3 h-3 bg-white/30 rounded-full -translate-x-1/2" />
+                        <div className="absolute top-0 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full bg-signal/60" />
+                        <div className="absolute bottom-0 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full bg-signal/60" />
                     </motion.div>
                 </div>
 
@@ -142,9 +142,9 @@ export function InfrastructureView() {
                         initial="hidden"
                         animate="visible"
                         exit="exit"
-                        className="w-full md:w-96 md:h-76 p-8 rounded-3xl border border-white/5 bg-black/20 flex flex-col"
+                        className="flex w-full flex-col rounded-3xl border border-border bg-card/70 p-6 backdrop-blur-md md:h-auto md:min-h-[19rem] md:w-96 md:p-8"
                     >
-                        <h3 className="text-xs font-bold text-white/40 uppercase tracking-widest mb-6">Runtime Properties</h3>
+                        <h3 className="mb-6 text-xs font-bold uppercase tracking-widest text-muted-foreground">Runtime Properties</h3>
                         <motion.div
                             variants={listVariants}
                             initial="hidden"
@@ -155,10 +155,10 @@ export function InfrastructureView() {
                                 <motion.div
                                     key={m}
                                     variants={itemVariants}
-                                    className="flex items-center gap-3 px-4 py-3 rounded-xl bg-white/5 border border-white/5"
+                                    className="flex items-center gap-3 rounded-xl border border-border bg-muted/70 px-4 py-3"
                                 >
                                     <ShieldCheck size={16} className="text-emerald-500/50" />
-                                    <span className="text-sm text-neutral-300 font-mono">{m}</span>
+                                    <span className="font-mono text-sm text-foreground">{m}</span>
                                 </motion.div>
                             ))}
                         </motion.div>
