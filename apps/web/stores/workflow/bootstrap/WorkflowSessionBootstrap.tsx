@@ -76,6 +76,12 @@ export function WorkflowSessionBootstrap({
     return subscribeToWorkflowRealtime(realtime, workflowId, dispatchers);
   }, [workflowId, realtime, dispatchers]);
 
+  const saveGraphOnRemoteIfPossible = (id: string) => {
+    if (sessionStore.getState().isOnline) {
+      void workflowCommands.saveGraph(id);
+    }
+  };
+
   useEffect(() => {
     const unsubscribe = graphStore.subscribe((state) => {
       if (!workflowId || !state.isDirty) return;
@@ -91,6 +97,9 @@ export function WorkflowSessionBootstrap({
             `Unable to save the local workflow copy: ${message}`
           );
           console.error('Unable to persist the local workflow draft.', error);
+
+          // Don't strand a dirty in-memory graph when the app is online.
+          saveGraphOnRemoteIfPossible(workflowId);
         });
     });
     return unsubscribe;
@@ -104,7 +113,7 @@ export function WorkflowSessionBootstrap({
       if (!sessionStore.getState().isOnline) return;
       try {
         const draft = await draftAdapter.get(workflowId);
-        if (draft && !draft.synced) {
+        if ((draft && !draft.synced) || graphStore.getState().isDirty) {
           await workflowCommands.saveGraph(workflowId);
         }
       } catch (error) {
