@@ -168,7 +168,7 @@ export function CoordinationView() {
                                     <h4
                                         className={cn(
                                             'text-base md:text-lg font-bold tracking-tight transition-colors duration-500',
-                                            isActive ? 'text-foreground' : 'text-foreground/30'
+                                            isActive ? 'text-foreground' : 'text-foreground/60'
                                         )}
                                     >
                                         {stage.title}
