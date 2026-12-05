@@ -347,12 +347,11 @@ export function EditorNetworkGate({ children }: EditorNetworkGateProps) {
     <>
       <div
         className={
-          isBlocked
+          showDialog
             ? 'h-full min-h-0 w-full pointer-events-none select-none'
             : 'h-full min-h-0 w-full'
         }
         aria-hidden={showDialog}
-        className={showDialog ? 'pointer-events-none select-none' : undefined}
         onKeyDownCapture={showDialog ? handleBlockedKeyDown : undefined}
       >
         {children}
