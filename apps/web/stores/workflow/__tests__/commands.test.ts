@@ -98,6 +98,27 @@ describe('command helpers', () => {
     expect(errors).toEqual([0, 1]);
   });
 
+  it('stops bounded retries immediately when the operation becomes non-retryable', async () => {
+    let calls = 0;
+    const sleep = vi.fn(async () => undefined);
+    const result = await runWithRetry(
+      async () => {
+        calls += 1;
+        throw new Error('offline');
+      },
+      {
+        maxAttempts: 5,
+        delaysMs: [1, 1, 1, 1, 1],
+        sleep,
+        shouldRetry: () => false,
+      }
+    );
+
+    expect(result).toMatchObject({ ok: false, attempts: 1 });
+    expect(calls).toBe(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
   it('creates debounced timers and graph sync timer factories', () => {
     const callbacks: Array<() => void> = [];
     const timers = {
