@@ -174,9 +174,6 @@ export function TemplateTextarea({
       />
 
       {query !== null && filtered.length > 0 && (
-          )}
-
-      {query !== null && filtered.length > 0 && (
         <FloatingPortal>
         <div
           ref={setFloatingRef}
