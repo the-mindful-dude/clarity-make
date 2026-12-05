@@ -545,6 +545,21 @@ describe("editor interaction and settings contracts", () => {
         expect(integrations).not.toContain("Lazarus Production API");
     });
 
+    it("uses readable category-specific node surfaces in both themes", () => {
+        const utilities = read("apps/web/lib/utils.ts");
+        const dynamicNode = read("apps/web/components/workflow/editor/nodes/DynamicNode.tsx");
+        const triggerNode = read("apps/web/components/workflow/editor/nodes/TriggerNode.tsx");
+
+        expect(utilities).toContain("border-emerald-700/30 dark:border-emerald-300/25");
+        expect(utilities).toContain("bg-sky-500/12 dark:bg-sky-400/10");
+        expect(utilities).toContain("text-amber-800 dark:text-amber-300");
+        expect(dynamicNode).toContain("color.border");
+        expect(dynamicNode).toContain("color.bg");
+        expect(triggerNode).toContain("getNodeColor('Trigger.Webhook')");
+        expect(triggerNode).not.toContain("bg-neutral-900/70");
+        expect(triggerNode).not.toContain("border-neutral-800");
+    });
+
     it("isolates editor panel failures and provides a retry path", () => {
         const panel = read("apps/web/components/workflow/editor/layout/panels/PanelContainer.tsx");
         expect(panel).toContain("class PanelErrorBoundary");
