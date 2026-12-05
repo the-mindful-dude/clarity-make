@@ -144,7 +144,7 @@ function CreateSecretDialog({
               placeholder="OPENAI_API_KEY"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="border-border bg-card text-xs focus:ring-1 focus:ring-neutral-700"
+              className="border-border bg-card text-xs focus:ring-1 focus-visible:ring-ring"
             />
           </div>
           <div className="space-y-2">
@@ -156,7 +156,7 @@ function CreateSecretDialog({
               placeholder="sk-xxxxxxxxxxxxxxxx"
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              className="border-border bg-card text-xs focus:ring-1 focus:ring-neutral-700"
+              className="border-border bg-card text-xs focus:ring-1 focus-visible:ring-ring"
             />
           </div>
         </div>
@@ -191,7 +191,7 @@ export default function VaultPage() {
     if (isLoading) {
         return (
             <div className="flex min-h-[420px] items-center justify-center bg-transparent">
-                <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-neutral-100" />
+                <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-foreground" />
             </div>
         );
     }
