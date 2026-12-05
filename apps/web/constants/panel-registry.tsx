@@ -32,7 +32,7 @@ export type PanelRegistryRecord = Record<PanelId, Omit<PanelDefinition, 'id'>>;
 
 export const panelRegistry: PanelRegistryRecord = {
     'node-library': {
-        position: 'right',
+        position: 'left',
         label: 'Components',
         icon: Plus,
         component: NodeTemplatePanelLazy,
