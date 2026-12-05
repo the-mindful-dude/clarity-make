@@ -1,18 +1,17 @@
 'use client';
 
-import { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuTrigger,
-} from '@radix-ui/react-context-menu';
+} from '@/components/ui/context-menu';
 import { cn } from '@/lib/utils';
 
 interface ContextMenuWrapperProps {
   trigger: ReactNode;
   children: ReactNode;
   className?: string;
-  open?: boolean;
 }
 
 export const ContextMenuWrapper = ({
