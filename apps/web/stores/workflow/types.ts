@@ -96,6 +96,9 @@ export interface SessionState {
   isDeploying: boolean;
   isLogsLoading: boolean;
   lastError: string | null;
+  isOnline: boolean;
+  isOfflineMode: boolean;
+  localPersistenceAvailable: boolean;
 }
 
 /**
