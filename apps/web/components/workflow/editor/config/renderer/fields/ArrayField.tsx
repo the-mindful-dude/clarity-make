@@ -21,9 +21,14 @@ export function ArrayField({ field, values, onChange }: {
 
     const addItem = (e: React.MouseEvent) => {
         e.preventDefault();
+        const itemId = generateId();
+        const defaults = field.defaultItem && typeof field.defaultItem === 'object'
+            ? field.defaultItem as Record<string, unknown>
+            : {};
         const newItem = {
-            ...field.defaultItem,
-            _id: generateId()
+            ...defaults,
+            ...(Object.prototype.hasOwnProperty.call(defaults, 'id') ? { id: itemId } : {}),
+            _id: itemId,
         };
         onChange(field.path, [...items, newItem]);
     };
@@ -102,9 +107,12 @@ export function ArrayField({ field, values, onChange }: {
                                         field={{
                                             ...subField,
                                             // Ensure path uses index for data binding
-                                            path: `${field.path}.${index}.${subField.path}`
+                                            path: subField.path.startsWith(`${field.path}.${index}.`)
+                                                ? subField.path
+                                                : `${field.path}.${index}.${subField.path}`
                                         }}
                                         values={values}
+                                        visibilityValues={{ ...values, ...item }}
                                         onChange={onChange}
                                     />
                                 ))}
