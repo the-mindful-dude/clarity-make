@@ -407,12 +407,10 @@ function EditorTopMenuComponent() {
               <EditorMenuItem icon={Settings2} label="Project settings" description="Edit project details, lifecycle, and template availability." onSelect={openSettings} />
               <EditorMenuItem icon={Save} label="Save changes" description="Persist the current graph and global variables." disabled={isSaving} onSelect={() => void handleSave()} />
               <DropdownMenuSub>
-                <EditorTooltip label="Duplicate and share" description="Create an independent project copy or copy its private URL." side="left">
-                  <DropdownMenuSubTrigger>
-                    <Copy className="mr-2 size-4" />
-                    Duplicate and share
-                  </DropdownMenuSubTrigger>
-                </EditorTooltip>
+                <DropdownMenuSubTrigger title="Create an independent project copy or copy its private URL.">
+                  <Copy className="mr-2 size-4" />
+                  Duplicate and share
+                </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
                   <EditorMenuItem icon={Copy} label="Duplicate project" description="Create an independent copy of this workflow and its global variables." disabled={isDuplicating} onSelect={() => dispatchAction('duplicateWorkflow')} side="right" />
                   <EditorMenuItem icon={Copy} label="Copy private project link" description="Copy the current URL. The recipient must already have access." onSelect={() => dispatchAction('copyPrivateWorkflowLink')} side="right" />
