@@ -105,6 +105,34 @@ describe('workflow settings and templates', () => {
     expect(section).toContain('getValueAtPath(values, field.path)');
   });
 
+  it('supports canvas context menus, node selection and graph keyboard shortcuts', () => {
+    const editor = read('apps/web/components/workflow/editor/Editor.tsx');
+    const topMenu = read('apps/web/components/workflow/editor/menu/EditorTopMenu.tsx');
+
+    expect(editor).toContain('<ContextMenu modal={false}>');
+    expect(editor).toContain('<ContextMenuTrigger');
+    expect(editor).toContain("target.closest('.react-flow__pane')");
+    expect(editor).toContain('onNodeClick={handleNodeClick}');
+    expect(editor).toContain('onNodeDoubleClick={handleNodeDoubleClick}');
+    expect(editor).toContain("setActivePanel('node-config', 'right')");
+    expect(topMenu).toContain("event.shiftKey && key === 'a'");
+    expect(topMenu).toContain("commandModifier && event.altKey && key === 'f'");
+    expect(topMenu).toContain("getNodes().filter((node) => node.selected)");
+    expect(topMenu).toContain("commandModifier && !event.altKey && key === 'f'");
+  });
+
+  it('keeps the template variable picker above editor panels and overlays', () => {
+    const textarea = read('apps/web/components/workflow/editor/TemplateTextarea.tsx');
+    const picker = read('apps/web/components/workflow/editor/UpstreamNodePicker.tsx');
+
+    expect(textarea).toContain('<FloatingPortal>');
+    expect(textarea).toContain('zIndex: 2147483000');
+    expect(textarea).toContain('z-[2147483000]');
+    expect(textarea).not.toContain('screen center absolute');
+    expect(picker).toContain('zIndex: 2147483000');
+    expect(picker).not.toContain("id={'hide-scrollbar'}");
+  });
+
   it('persists template snapshots and instantiates fresh graph identities', () => {
     const schema = read('packages/db/src/schemas/workflowTemplateSchema.ts');
     const repository = read('packages/db/src/repository/workflow.repository.ts');
