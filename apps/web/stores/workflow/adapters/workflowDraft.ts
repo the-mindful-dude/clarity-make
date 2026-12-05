@@ -22,23 +22,29 @@ export interface WorkflowDraftAdapter {
   markSynced(id: string, expectedUpdatedAt?: number): Promise<boolean>;
 }
 
+const draftWriteQueues = new WeakMap<DraftTable, Promise<unknown>>();
+
 export function createWorkflowDraftAdapter(
   table: DraftTable,
   now: () => number = Date.now
 ): WorkflowDraftAdapter {
-  // Serialize writes so rapid edits cannot complete out of order and let an
-  // older graph snapshot overwrite a newer one in IndexedDB.
-  let writeQueue: Promise<unknown> = Promise.resolve();
-
+  // Multiple composition roots use this adapter (bootstrap + command API).
+  // Share the write queue by table instance so their read/modify/write
+  // operations cannot race and overwrite a newer local revision.
   const enqueueWrite = <T,>(operation: () => Promise<T>): Promise<T> => {
-    const next = writeQueue.then(operation, operation);
-    writeQueue = next.then(() => undefined, () => undefined);
+    const current = draftWriteQueues.get(table) ?? Promise.resolve();
+    const next = current.then(operation, operation);
+    draftWriteQueues.set(table, next.then(() => undefined, () => undefined));
     return next;
+  };
+
+  const waitForWrites = async (): Promise<void> => {
+    await draftWriteQueues.get(table);
   };
 
   return {
     get: async (id) => {
-      await writeQueue;
+      await waitForWrites();
       return table.get(id);
     },
     put: (id, graph, globalVariables) =>
