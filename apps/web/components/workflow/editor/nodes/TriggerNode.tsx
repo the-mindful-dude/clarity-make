@@ -76,7 +76,7 @@ export default function TriggerNode(node: NodeProps) {
           <Card
             className={cn(
               'flex h-full w-full flex-col items-center justify-center rounded-full border-0 p-0 transition',
-              'border border-border/70 bg-card/80 group-hover:bg-muted/80'
+              'border border-border/70 bg-transparent group-hover:bg-foreground/[0.04]'
             )}
           >
             <CardContent className="flex flex-col items-center justify-center gap-1 p-0">
