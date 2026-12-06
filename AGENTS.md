@@ -6,9 +6,9 @@ These rules are the repository-wide implementation contract. Follow them for all
 
 Before changing the repository, read:
 
-1. `docs/VISION.md
-2. `docs/architecture/TARGET_ARCHITECTURE.md
-3. `todos/TODO.md
+1. `docs/VISION.md`
+2. `docs/architecture/TARGET_ARCHITECTURE.md`
+3. `todos/TODO.md`
 
 Use the architecture document as the source of truth for dependency direction. If source code contradicts the target architecture, do not silently expand the contradiction; record the migration boundary and implement the smallest safe step.
 
@@ -17,35 +17,39 @@ Use the architecture document as the source of truth for dependency direction. I
 - Clarity is a visual studio and control plane around Neuron.
 - Neuron is the sole Assembly compiler and workflow execution runtime.
 - Do not implement, extend, or optimize the legacy Clarity Runtime or node executor as a parallel product runtime.
+- Do not implement nested Assembly/subassembly composition, flattening, expansion, or emulation until Neuron provides native nested-Assembly support.
 - Keep Neuron access behind a typed core port and adapter. Use only documented/public Neuron contracts.
-- Keep Eve (or any other agent framework) behind an AgentService port. The agent coordinates project work; Neuron executes user Assemblies.
+- Eve is the selected agent orchestration framework and must remain behind the core `AgentService` port and a server-only adapter. Eve SDK types must not leak into domain modules, application contracts, or the web app. The agent coordinates project work; Neuron executes user Assemblies.
 
 ## Repository boundaries
 
 ### Product modules
 
-- New product/domain logic belongs in `modules/<domain>/, not in `apps/web, `apps/api, or `packages/.
-- Use `modules/core for shared contracts, ports, events, registration primitives, and replaceable workspace-package adapters.
+- New product/domain logic belongs in `modules/<domain>/`, not in `apps/web`, `apps/api`, or `packages/`.
+- Use `modules/core` for shared contracts, ports, events, registration primitives, and replaceable workspace-package adapters.
 - A domain module must not import another domain module. Communicate through core contracts, ports, and events.
+- Each domain module exposes a deliberate public registration contract. `modules/application` imports those registrations and wires them through the generic registry/port/event contracts in `modules/core`.
 - A domain module must not import workspace packages directly. Only core adapter entry points may do so.
 - Packages must never import modules.
-- The only composition exception is `modules/application, which wires module registration contracts and exposes stable web/API application facades. It must not become a domain-logic dumping ground.
+- The only composition exception is `modules/application`, which wires public module registrations through the generic registration and port contracts in `modules/core` and exposes stable web/API application facades. It must not become a domain-logic dumping ground.
 
 ### Frontend
 
-- `apps/web is a presentation and route shell.
-- Feature behavior, domain data access, query keys, mutation logic, and domain state must come from `modules/application/web.
-- Do not import domain modules, workspace packages, database code, or API client packages directly from the web app.
+- `apps/web` is a presentation and route shell.
+- Its sole Clarity-owned workspace dependency is `modules/application/web`. Feature behavior, domain data access, query keys, mutation logic, and domain state must come from that facade.
+- Do not import domain modules, `modules/core`, or any workspace package directly from the web app, including `packages/ui` and `packages/api-client`.
+- Local app files may import other local app files. Next.js/React and required framework/runtime imports remain host-level dependencies only; they must not provide a path to Clarity domain logic or infrastructure.
+- No UI package exception is permitted under the current strict boundary.
 - Each domain module owns its relevant TanStack Query definitions and local state. Do not create a global store that owns another module's domain state.
-- React/Next.js, approved presentation dependencies, icons, and static assets remain presentation dependencies; they are not a route around the module boundary.
+- React/Next.js and required framework/runtime imports remain host-level dependencies. Keep reusable UI components local to `apps/web`; do not import a workspace UI package or another domain module.
 
 ### API
 
-- `apps/api is an HTTP transport shell.
+- `apps/api` is an HTTP transport shell.
 - It may own server bootstrap, route wiring, middleware, transport parsing/validation, and response mapping.
-- All business operations go through `modules/application/api.
+- All business operations go through `modules/application/api`.
 - Do not place domain use cases, database access, provider coordination, or persistence orchestration in route handlers/controllers.
-- Do not import workspace packages directly from `apps/api.
+- Do not import workspace packages directly from `apps/api`.
 
 ### Core and adapters
 
@@ -61,6 +65,14 @@ Use the architecture document as the source of truth for dependency direction. I
 - Persisted events need stable IDs/cursors and explicit replay/idempotency semantics.
 - Agent session events, project change events, and Neuron execution events are distinct streams.
 - Guard concurrent project edits with revision checks. Do not overwrite a newer revision with an agent or user patch based on stale state.
+
+## Authorization and ownership
+
+- Organization roles are Owner, Admin, and Member.
+- Workspace roles are Admin, Editor, and Viewer.
+- Projects inherit access from their containing workspace. Do not introduce project-specific roles, ACLs, or membership overrides in the initial model.
+- Organization membership alone does not silently grant access to every workspace or project. Enforce the role-to-action matrix server-side and fail closed where the matrix is not yet defined.
+- Record owner-only operations, organization administration, workspace administration, invitation behavior, and role inheritance in the FND-022 implementation contract.
 
 ## UI, design system, and theme
 
