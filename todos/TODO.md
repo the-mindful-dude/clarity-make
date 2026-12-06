@@ -40,14 +40,14 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 ### FND-002 — Shared contracts and module conventions
 
-- **Status:** Not started
+- **Status:** In progress — conventions and fixture implemented; executable verification pending
 - **Depends on:** FND-001.
 
-- [ ] Define module naming, public entry-point, versioning, error/result, request-context, authorization-context, port, and event conventions.
-- [ ] Define when a module needs `domain`, `application`, `queries`, `state`, and `tests`; do not create empty boilerplate directories.
-- [ ] Define browser-safe and server-only export boundaries.
+- [x] Define module naming, public entry-point, versioning, error/result, request-context, authorization-context, port, and event conventions.
+- [x] Define when a module needs `domain`, `application`, `queries`, `state`, and `tests`; do not create empty boilerplate directories.
+- [x] Define browser-safe and server-only export boundaries.
 - [ ] **Acceptance:** a sample domain module passes typecheck/tests and demonstrates allowed imports
-- [ ] **Acceptance:** contracts are consumed through public exports only.
+- [x] **Acceptance:** contracts are consumed through public exports only (fixture imports its declared root and server subpath).
 
 ## Phase 1 — Establish the module skeleton and enforceable boundaries
 

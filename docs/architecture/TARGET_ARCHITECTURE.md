@@ -11,7 +11,7 @@ The repository must distinguish two concepts:
 
 A product domain such as organization management belongs in `modules/organization`, not `packages/organization`.
 
-The current repository has not completed this migration. The [current-to-target migration map](CURRENT_TO_TARGET_MAP.md) records the baseline ownership/dependency inventory; the foundation backlog in [`todos/TODO.md`](../../todos/TODO.md) is the implementation plan for reaching this target. Do not assume the target directories or boundaries already exist.
+The current repository has not completed this migration. The [current-to-target migration map](../../.agents/context/CURRENT_TO_TARGET_MAP.md) records the baseline ownership/dependency inventory; the foundation backlog in [`todos/TODO.md`](../../todos/TODO.md) is the implementation plan for reaching this target. Do not assume the target directories or boundaries already exist.
 
 ## 2. Repository shape
 
@@ -115,7 +115,75 @@ Core owns the generic registration contract and infrastructure mechanics; it doe
 
 Domain modules must not import, register, or invoke peer modules directly. They provide and consume ports/events declared through core contracts. The application composition root connects the implementations.
 
-### 3.4 Frontend shell
+### 3.4 Module conventions
+
+#### Naming and package identity
+
+- Use lowercase kebab-case for module directory names: modules/<domain-name>/.
+- Use the scoped package identity @clarity/<module-name> for a module that needs package-manager resolution or independent package metadata. The package name must match the directory name.
+- Keep domain logic in modules/; do not place product domains in packages/.
+- A module has one intentional public root entry point. Consumers import from that root, never from private source paths.
+- Do not add workspace packages, module manifests, or empty module directories before the workspace is established by FND-010.
+
+#### Public API and versioning
+
+- Declare public exports explicitly with a package exports map. Do not use wildcard exports that expose internal files.
+- Keep browser-safe exports at the package root (or a clearly named browser/client subpath) and server-only exports behind an explicit ./server subpath. The browser entry point must not re-export server modules, database clients, credentials, or Node-only adapters.
+- Use semantic versioning for a contract/package that is independently released or consumed across independently deployed components. A private, lockstep workspace module does not need artificial independent release churn; its compatibility is governed by the repository change and integration checks.
+- Persisted or externally exchanged event schemas use an explicit positive integer schemaVersion. Increment it when the serialized contract changes incompatibly; additive changes still require compatibility review and tests against supported readers. Do not treat a package version as an event schema version.
+- Do not infer a payload version from its shape. Validate against an explicit versioned schema at the transport or persistence boundary.
+
+#### Results and errors
+
+- Use a discriminated result type for expected operation outcomes: { ok: true, value: T } or { ok: false, error: E }. Do not use exceptions for ordinary validation, authorization denial, not-found, or conflict outcomes.
+- Unexpected infrastructure/programming failures may throw and must be handled at the application/transport boundary; do not silently convert unknown failures into success or generic validation errors.
+- Error contracts use stable, namespaced machine-readable codes (for example, projects.not_found or auth.forbidden), a safe human-readable message, and optional structured field/metadata details.
+- Do not expose stack traces, provider response bodies, SQL details, credentials, or internal causes in public errors. Preserve internal causes only in server-side logs with appropriate redaction.
+- Keep domain validation errors distinct from transport/HTTP status mapping. The API shell maps application errors to protocol responses.
+
+#### Request and authorization context
+
+- Keep request metadata separate from authenticated actor identity. Request metadata may include a request ID, correlation ID, locale, and received timestamp; it is not proof of identity or permission.
+- Represent actor identity explicitly and derive it only from verified server-side authentication. Never accept a client-provided actor, organization, workspace, or role as authoritative.
+- Authorization context contains the verified actor and the tenant/resource scope established by server-side authentication and membership lookup. Include organization/workspace identifiers and effective roles only after checking membership and resource relationships.
+- Pass context explicitly to application operations and ports that need it. Do not use ambient mutable global context, browser state, or untrusted request fields as an authorization source.
+- Fail closed when a role-to-action rule is not defined. Keep authorization policy in the owning application/domain boundary, not in a generic transport DTO.
+
+#### Ports and adapters
+
+- Define ports as small, typed interfaces at the boundary of the capability that consumes them. Keep them domain-neutral when shared across modules.
+- Domain modules depend on core contracts/ports, never concrete provider or workspace-package implementations.
+- Put package/provider-specific implementations in core adapters. Keep browser-safe and server-only implementations and exports separate.
+- Prefer capability-specific methods and typed inputs/outputs over generic any payloads or vendor SDK types. Do not leak provider types through public module contracts.
+- Use fakes for deterministic unit/contract tests; test real adapters separately against the supported provider contract.
+
+#### Events
+
+- Events are immutable, typed contracts. Each persisted/integration event envelope includes a stable event ID, event type, positive integer schema version, occurrence timestamp, and typed payload.
+- Include aggregate/resource identity and correlation/causation identifiers where they are needed to order, trace, or relate operations. Do not add fields without a defined consumer or operational purpose.
+- Define delivery semantics explicitly: whether the stream is at-most-once or at-least-once, how consumers deduplicate by event ID, how replay cursors are represented, and how ordering is scoped.
+- Consumers must be idempotent when delivery can repeat. A retry must not apply the same state transition twice.
+- Keep agent-session, project-change, and Neuron-execution events as distinct event domains; do not combine unrelated lifecycles into an untyped global event bus.
+
+#### Module directory selection
+
+Create only directories justified by actual responsibilities:
+
+| Directory | Create it when | Typical ownership |
+|---|---|---|
+| domain/ | The module has invariants, value objects, entities, or domain policies | Domain types and invariant rules |
+| application/ | The module has use cases coordinating domain behavior and ports | Commands, queries/use cases, orchestration |
+| queries/ | The module owns browser-facing server-state operations | TanStack Query keys, options, hooks, mutations and invalidation |
+| state/ | The module has transient client state that cannot be derived from server state | Module-owned store and state transitions |
+| tests/ | Tests benefit from a separate module-level test tree rather than colocated tests | Unit, contract and integration tests |
+
+A module may colocate small tests next to source instead of creating tests/. Do not create placeholder directories or split files solely to match this table. A typical module may contain domain/, application/, and a public index.ts; add query/state layers only when needed.
+
+#### Sample contract fixture
+
+FND-002 maintains a minimal, non-production sample under tests/fixtures/fnd-002/. It demonstrates a domain module's public package export, a typed result/error contract, explicit context separation, a port, and a typed/versioned event. It is a convention fixture, not the permanent modules/ workspace; FND-010 owns that workspace and its package-manager/build integration.
+
+### 3.5 Frontend shell
 
 `apps/web` owns routes, layout, visual components, accessibility, responsive behavior, and interaction presentation.
 
@@ -132,7 +200,7 @@ Local files owned by `apps/web` may import other local web-app files. Framework/
 
 The web app must not own duplicated domain state, API calls, query keys, or business rules. UI composition and presentation remain in the app shell; module-owned behavior is exposed by the application facade.
 
-### 3.5 API shell
+### 3.6 API shell
 
 `apps/api` is a transport boundary, not the implementation location for product use cases.
 
@@ -142,7 +210,7 @@ It must not import workspace packages, database repositories, domain module inte
 
 Business logic, persistence orchestration, and provider integration belong in modules and core adapters.
 
-### 3.6 Package restrictions
+### 3.7 Package restrictions
 
 - Packages must not import modules.
 - Domain modules must not import packages.

@@ -1,6 +1,25 @@
 version: 1
 updated: 2026-12-06
 tasks:
+  - id: FND-002
+    objective: Define shared module conventions and validate them with a minimal public-export sample domain fixture.
+    owner: coordinator
+    write_scope:
+      - docs/architecture/TARGET_ARCHITECTURE.md
+      - tests/fixtures/fnd-002/
+      - todos/TODO.md
+      - .agents/ledger.yaml
+      - .agents/handoffs/FND-002.md
+    dependencies:
+      - FND-001
+    acceptance:
+      - "Module naming, exports, versioning, result/error, request/auth context, ports, events, directory selection, and browser/server boundaries are documented."
+      - "A sample domain fixture typechecks and its tests pass."
+      - "Consumers use declared public exports rather than private source paths."
+    status: in_progress
+    evidence:
+      - "Architecture conventions and fixture committed; typecheck and tests not run in this environment."
+    handoff: .agents/handoffs/FND-002.md
   - id: DOC-001
     objective: Reorder the foundation backlog into an evidence-driven checklist and establish repository agent operating rules.
     owner: coordinator
