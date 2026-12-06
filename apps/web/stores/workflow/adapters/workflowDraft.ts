@@ -18,24 +18,63 @@ export interface WorkflowDraftAdapter {
     id: string,
     graph: WorkflowDefinition,
     globalVariables: Record<string, GlobalVariable>
-  ): Promise<unknown>;
-  markSynced(id: string): Promise<unknown>;
+  ): Promise<number>;
+  markSynced(id: string, expectedUpdatedAt?: number): Promise<boolean>;
 }
+
+const draftWriteQueues = new WeakMap<DraftTable, Promise<unknown>>();
 
 export function createWorkflowDraftAdapter(
   table: DraftTable,
   now: () => number = Date.now
 ): WorkflowDraftAdapter {
+  // Multiple composition roots use this adapter (bootstrap + command API).
+  // Share the write queue by table instance so their read/modify/write
+  // operations cannot race and overwrite a newer local revision.
+  const enqueueWrite = <T,>(operation: () => Promise<T>): Promise<T> => {
+    const current = draftWriteQueues.get(table) ?? Promise.resolve();
+    const next = current.then(operation, operation);
+    draftWriteQueues.set(table, next.then(() => undefined, () => undefined));
+    return next;
+  };
+
+  const waitForWrites = async (): Promise<void> => {
+    await draftWriteQueues.get(table);
+  };
+
   return {
-    get: (id) => table.get(id),
+    get: async (id) => {
+      await waitForWrites();
+      return table.get(id);
+    },
     put: (id, graph, globalVariables) =>
-      table.put({
-        id,
-        graph,
-        globalVariables,
-        updatedAt: now(),
-        synced: false,
+      enqueueWrite(async () => {
+        const previous = await table.get(id);
+        const row: DraftRow = {
+          id,
+          graph,
+          globalVariables,
+          updatedAt: Math.max(now(), (previous?.updatedAt ?? 0) + 1),
+          synced: false,
+        };
+        await table.put(row);
+        return row.updatedAt;
       }),
-    markSynced: (id) => table.update(id, { synced: true, updatedAt: now() }),
+    markSynced: (id, expectedUpdatedAt) =>
+      enqueueWrite(async () => {
+        const current = await table.get(id);
+        if (
+          !current ||
+          (expectedUpdatedAt !== undefined &&
+            current.updatedAt !== expectedUpdatedAt)
+        ) {
+          return false;
+        }
+        await table.update(id, {
+          synced: true,
+          updatedAt: Math.max(now(), current.updatedAt + 1),
+        });
+        return true;
+      }),
   };
 }

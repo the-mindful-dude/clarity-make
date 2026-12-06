@@ -1,0 +1,32 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
+
+interface SurfaceMenuProps {
+  trigger: ReactNode;
+  label: string;
+  description: string;
+  children: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  align?: 'start' | 'center' | 'end';
+  contentClassName?: string;
+}
+
+export function SurfaceMenu({
+  trigger, label, description, children, open, onOpenChange,
+  align = 'end', contentClassName,
+}: SurfaceMenuProps) {
+  return (
+    <DropdownMenu open={open} onOpenChange={onOpenChange}>
+      <DropdownMenuTrigger asChild aria-label={label} title={description}>
+        {trigger}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align={align} className={cn('border-border bg-popover text-popover-foreground', contentClassName)}>
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

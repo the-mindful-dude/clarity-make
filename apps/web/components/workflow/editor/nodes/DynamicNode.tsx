@@ -10,11 +10,12 @@ import {
     getNodeColor,
     getNodeStatusStyles,
     getNodeValidationStyles,
-    nodePropsToReactflowNode,
 } from '@/lib/utils';
 import { Cpu } from 'lucide-react';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
-import { WorkflowEditorActionType } from '@/constants';
+import { useStore } from 'zustand';
+import { graphStore } from '@/stores/workflow/graphStore';
+import { runtimeStore } from '@/stores/workflow/runtimeStore';
+import { uiStore } from '@/stores/workflow/uiStore';
 import { ContextMenuWrapper } from '@/components/workflow/editor/ContextMenuWrapper';
 import { NodeStatusIndicator } from '@/components/workflow/editor/nodes/NodeStatusIndicator';
 import { DecisionNodeHandlesRenderer } from '@/components/workflow/editor/nodes/DecisionNodeHandlesRenderer';
@@ -27,8 +28,10 @@ import {ExecutionHandlesRenderer} from "@/components/workflow/editor/nodes/Execu
 export default function DynamicNode(node: NodeProps) {
     const { id, selected, data, type } = node;
 
-    const { editorState, workflowEditorDispatch, setSheetOpen, setSelectedNode } =
-        useWorkflowEditor();
+    const nodeStatus = useStore(runtimeStore, (state) => state.nodeStatus[id]);
+    const deleteNode = useStore(graphStore, (state) => state.deleteNode);
+    const selectNode = useStore(uiStore, (state) => state.selectNode);
+    const setActivePanel = useStore(uiStore, (state) => state.setActivePanel);
     const { getNodeErrors } = useValidation();
 
     const shouldUseExecutionHandles =
@@ -45,24 +48,18 @@ export default function DynamicNode(node: NodeProps) {
     );
 
     const color = getNodeColor(type);
-    const status =
-        editorState.runtime?.nodeStatus?.[id] ??
-        editorState.runtime?.nodeErrors?.[id] ??
-        'idle';
+    const status = nodeStatus ?? 'idle';
     const statusClass = getNodeStatusStyles(status as NodeExecutionStatus);
 
     const handleMenuClick = (action: string) => {
         switch (action) {
             case 'delete':
-                workflowEditorDispatch({
-                    type: WorkflowEditorActionType.DELETE_NODE,
-                    id,
-                });
+                deleteNode(id);
                 break;
 
             case 'edit':
-                setSelectedNode(nodePropsToReactflowNode(node));
-                setSheetOpen(true);
+                selectNode(id);
+                setActivePanel('node-config', 'right');
                 break;
         }
     };
@@ -74,20 +71,22 @@ export default function DynamicNode(node: NodeProps) {
                 <Card
                     onContextMenu={(e) => e.stopPropagation()}
                     className={cn(
-                        'group relative flex h-fit w-[200px] ring-0! flex-col gap-1.5 rounded-2xl border-0 bg-neutral-800/35 p-3 backdrop-blur-sm transition-all',
+                        'group relative flex h-fit w-[200px] flex-col gap-1.5 rounded-2xl border bg-card/95 p-3 shadow-sm backdrop-blur-sm transition-all hover:border-foreground/40 hover:bg-muted/90',
+                        color.border,
+                        color.bg,
                         statusClass,
                         nodeError && validationStyles,
-                        selected && 'border-neutral-700! border-3!',
+                        selected && 'border-foreground/60! border-2 ring-1 ring-foreground/15 shadow-lg',
                         node.type === NODE_KIND.UTILITY_CONTEXT  && 'w-[250px]'
                     )}
                 >
                     {nodeError && (
                         <div
                             className={cn(
-                                'absolute -top-1 -right-1 h-3 w-3 rounded-full border-2 border-black',
+                                'absolute -top-1 -right-1 h-3 w-3 rounded-full border-2 border-card',
                                 nodeError.errors.some((e) => e.level === 'error')
-                                    ? 'bg-red-500'
-                                    : 'bg-amber-500'
+                                    ? 'bg-destructive'
+                                    : 'bg-warning'
                             )}
                         />
                     )}
@@ -98,8 +97,8 @@ export default function DynamicNode(node: NodeProps) {
                         config={node.data}
                         isVisible={selected}
                         onSettingsClick={() => {
-                            setSelectedNode(nodePropsToReactflowNode(node));
-                            setSheetOpen(true);
+                            selectNode(id);
+                            setActivePanel('node-config', 'right');
                         }}
                     />
 
@@ -124,25 +123,25 @@ export default function DynamicNode(node: NodeProps) {
                     <Card
                         className={cn(
                             'container-full flex h-full flex-col rounded-xl border-0 p-2 transition',
-                            'bg-neutral-900/60 group-hover:bg-neutral-800',
-                                selected && 'bg-neutral-700!',
+                            'border border-border/70 bg-transparent group-hover:bg-foreground/[0.04]',
+                                selected && 'bg-accent/70!',
                         )}
                     >
                         <CardContent className="flex flex-grow items-center justify-start gap-2.5 p-0">
                             {/* UPDATED ICON LOGIC: Using Registry for dynamic icons and styles */}
-                            <div className={cn("p-2 rounded-lg shrink-0", nodeDef?.styles.bgClass)}>
+                            <div className={cn('shrink-0 rounded-lg border border-border/70 p-2', color.bg)}>
                                 <Icon
                                     size={24}
-                                    className={cn('m-0', nodeDef?.styles.iconClass || color.text)}
+                                    className={cn('m-0', color.text)}
                                 />
                             </div>
 
                             <div className="flex flex-col">
-                <span className="text-[10px] font-bold tracking-wider text-neutral-400 uppercase">
+                <span className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
                   {node.type?.replace('_', ' ')}
                 </span>
                                 <div className={'flex items-center gap-1.5'}>
-                  <span className={'text-neutral-500 text-[10px] uppercase font-mono opacity-70'}>
+                  <span className={'text-muted-foreground text-[10px] uppercase font-mono opacity-80'}>
                     {status}
                   </span>
                                     <NodeStatusIndicator status={status as NodeExecutionStatus} />
@@ -154,15 +153,15 @@ export default function DynamicNode(node: NodeProps) {
                     <Card
                         className={cn(
                             'flex h-full flex-col rounded-xl border-0 p-2 transition',
-                            'bg-neutral-900/60 group-hover:bg-neutral-800',
-                            selected && 'bg-neutral-700!',
+                            'border border-border/70 bg-muted/55 group-hover:bg-muted/80',
+                            selected && 'bg-accent/70!',
                             node.type === NODE_KIND.UTILITY_CONTEXT && 'h-[100px]',
                             node.type === NODE_KIND.LOGIC_DECISION && 'h-[50px]',
                             (node.type === 'httpNode' || node.type === 'debug') && 'hidden'
                         )}
                     >
                         <CardContent className="mt-2 flex min-h-[60px] flex-grow items-center justify-start p-0">
-              <span className="text-[11px] font-medium text-neutral-300">
+              <span className="text-[11px] font-medium text-foreground">
                 {data?.label || ''}
               </span>
                         </CardContent>
@@ -171,13 +170,13 @@ export default function DynamicNode(node: NodeProps) {
                     <Card
                         className={cn(
                             'container-full flex h-full flex-col rounded-xl border-0 p-2 transition',
-                            'bg-neutral-900/50 group-hover:bg-neutral-800',
-                            selected && 'bg-neutral-700!',
+                            'border border-border/70 bg-muted/55 group-hover:bg-muted/80',
+                            selected && 'bg-accent/70!',
                             color.bg
                         )}
                     >
                         <CardContent className="mt-2 flex flex-grow items-center justify-start p-0">
-              <span className="text-[11px] font-medium text-neutral-300">
+              <span className="text-[11px] font-medium text-foreground">
                 {node.data?.meta?.label || 'Untitled Node'}
               </span>
                         </CardContent>

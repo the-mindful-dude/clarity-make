@@ -7,18 +7,25 @@ import { useWorkspaces } from '@/hooks/workspace/useWorkspace'; // New
 import { WorkflowsHeader } from '@/components/workflow/WorkflowsHeader';
 import { WorkspaceContainer } from '@/components/workflow/workspace/WorkspaceContainer';
 import { useRouter } from 'next/navigation';
+import { useCallback } from 'react';
 
 export default function WorkflowPage() {
     const router = useRouter();
-    const { isLoading } = useWorkspaces();
+    const { isLoading, removeWorkflowFromWorkspaces } = useWorkspaces();
+    const handleProjectOpen = useCallback((id: string) => router.push(`/editor/${id}`), [router]);
     const {
         workflows,
         workflowErrors,
         deleteWorkflow,
     } = useWorkflows();
 
+    const handleProjectDelete = useCallback(async (id: string) => {
+        const deleted = await deleteWorkflow(id);
+        if (deleted) removeWorkflowFromWorkspaces(id);
+    }, [deleteWorkflow, removeWorkflowFromWorkspaces]);
+
     return (
-        <div className="flex flex-1 flex-col gap-5 p-4 pt-0! lg:p-5">
+        <div className="flex min-h-full flex-1 flex-col gap-5 p-0">
             <WorkflowsHeader />
 
             {isLoading ? (
@@ -28,8 +35,8 @@ export default function WorkflowPage() {
             ) : (
                 <WorkspaceContainer
                     workflows={workflows}
-                    deleteWorkflow={deleteWorkflow}
-                    onCardClick={(id) => router.push(`/editor/${id}`)}
+                    deleteWorkflow={handleProjectDelete}
+                    onCardClick={handleProjectOpen}
                 />
             )}
         </div>

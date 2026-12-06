@@ -21,6 +21,9 @@ export function createInitialSessionState(): SessionState {
     isDeploying: false,
     isLogsLoading: false,
     lastError: null,
+    isOnline: true,
+    isOfflineMode: false,
+    localPersistenceAvailable: false,
   };
 }
 
@@ -100,6 +103,21 @@ export function setLogsLoading(
 
 export function setError(state: SessionState, lastError: string | null): SessionState {
   return { ...state, lastError };
+}
+
+export function setNetworkState(
+  state: SessionState,
+  isOnline: boolean,
+  isOfflineMode: boolean
+): SessionState {
+  return { ...state, isOnline, isOfflineMode };
+}
+
+export function setLocalPersistenceAvailable(
+  state: SessionState,
+  localPersistenceAvailable: boolean
+): SessionState {
+  return { ...state, localPersistenceAvailable };
 }
 
 /** Session reset is full and returns an independent initial state object. */

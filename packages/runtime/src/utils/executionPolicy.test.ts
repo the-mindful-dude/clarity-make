@@ -1,16 +1,14 @@
 import { describe, it, expect } from "vitest";
 import { normalizeExecutionPolicy } from "./executionPolicy";
 import { NormalizedExecutionPolicy } from "@neuron/shared";
-import { BaseNodeConfig } from "@neuron/shared";
+import { BaseNode, BaseNodeConfig } from "@neuron/shared";
 
 describe("normalizeExecutionPolicy", () => {
-    const defaultConfig: BaseNodeConfig = {
+    const defaultConfig: BaseNode = {
         id: "test-node",
         type: "Trigger.Webhook",
-        meta: {
-            label: "Test Node",
-        },
         config: {
+            meta: { label: "Test Node" },
             input: undefined,
             output: undefined,
             outputSchema: "",

@@ -17,11 +17,13 @@ export function DecisionNodeHandlesRenderer({
   if (!node) return null;
 
   const {
-    data: { rules, includeDefault },
+    data: { rules: configuredRules, includeDefault },
   } = node;
+  const rules = Array.isArray(configuredRules) ? configuredRules as DecisionRule[] : [];
+  const shouldIncludeDefault = includeDefault ?? true;
 
-  // We only render source handles if there are rules
-  if (!rules || !Array.isArray(rules) || rules.length === 0) return null;
+  // The default route remains available even when the rule list is empty.
+  if (rules.length === 0 && !shouldIncludeDefault) return null;
 
   return (
     <div className="pointer-events-none absolute top-0 right-0 bottom-0 flex flex-col justify-around py-4">
@@ -36,11 +38,11 @@ export function DecisionNodeHandlesRenderer({
               node={node}
               type="source"
               position={Position.Right}
-              id={rule.id}
+              id={rule.id || `case-${index + 1}`}
             />
 
             {/* Label preview next to handle */}
-            <span className="absolute left-[50px] rounded border border-neutral-800 bg-neutral-900/80 px-1.5 py-0.5 text-[9px] font-bold tracking-tighter whitespace-nowrap text-neutral-500 uppercase opacity-0 transition-opacity group-hover:opacity-100">
+            <span className="absolute left-[50px] whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-[10px] font-semibold uppercase tracking-tight text-popover-foreground shadow-lg opacity-0 transition-opacity group-hover:opacity-100">
               {rule.label || `Case ${index + 1}`}
             </span>
           </div>
@@ -48,9 +50,9 @@ export function DecisionNodeHandlesRenderer({
       })}
 
       {/* DEFAULT / ELSE HANDLE */}
-      {includeDefault && (
-        <div className="group pointer-events-auto relative mt-auto flex items-center justify-end border pt-4">
-          <span className={cn("absolute -right-[250%] text-[9px] font-bold tracking-tighter bg-neutral-900 border-white/15 text-neutral-300 shadow-2xl uppercase",
+      {shouldIncludeDefault && (
+        <div className="group pointer-events-auto relative mt-auto flex items-center justify-end border-t border-border pt-4">
+          <span className={cn("absolute -right-[250%] rounded-md border border-border bg-popover px-2 py-1 text-[10px] font-semibold tracking-tight text-popover-foreground shadow-lg uppercase",
               "opacity-0 scale-95 group-hover/handle:opacity-100 group-hover/handle:scale-100 transition-all duration-150"
           )}>
             Default

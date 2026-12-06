@@ -1,52 +1,158 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock3,
+  Database,
+  KeyRound,
+  LockKeyhole,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
+
+import { useVault } from '@/hooks/useVault';
+import type { Vault as Secret } from '@neuron/shared/client';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-  DialogFooter,
 } from '@/components/ui/dialog';
 import {
   AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogFooter,
   AlertDialogAction,
   AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Copy, Eye, EyeOff, Key, Trash2, Plus, Search } from 'lucide-react';
-import { useVault } from '@/hooks/useVault';
-import type { Vault as Secret } from '@neuron/shared/client';
 
-function maskSecret() {
-  return '••••••••••••••••';
-}
+function CreateSecretDialog({
+  onCreate,
+}: {
+  onCreate: (name: string, value: string) => Promise<boolean>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [value, setValue] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
-function VaultHeader() {
+  const resetForm = () => {
+    setName('');
+    setValue('');
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (isSaving) return;
+    setOpen(nextOpen);
+    if (!nextOpen) resetForm();
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSaving || !name.trim() || !value.trim()) return;
+
+    setIsSaving(true);
+    try {
+      const saved = await onCreate(name, value);
+      if (saved) {
+        resetForm();
+        setOpen(false);
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   return (
-    <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-neutral-800 bg-neutral-900 shadow-inner">
-          <Key size={18} className="text-neutral-400" />
-        </div>
-        <div>
-          <h1 className="text-sm font-semibold tracking-tight text-neutral-100">
-            Secrets Vault
-          </h1>
-          <p className="text-[11px] text-neutral-500">
-            Securely store API keys and credentials used by your workflow nodes.
-          </p>
-        </div>
-      </div>
-    </div>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogTrigger asChild>
+        <Button className="min-h-10 gap-2 px-4">
+          <Plus className="size-4" />
+          Add secret
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="border-border bg-popover sm:max-w-lg">
+        <DialogHeader>
+          <div className="mb-2 flex size-10 items-center justify-center rounded-xl border border-border bg-muted text-foreground">
+            <KeyRound className="size-5" />
+          </div>
+          <DialogTitle className="text-base font-semibold">Add a vault secret</DialogTitle>
+          <DialogDescription className="text-sm leading-relaxed">
+            Add a credential for use by workflow integrations. The value is encrypted before storage and cannot be revealed again from this page.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+          <div className="space-y-2">
+            <label htmlFor="vault-secret-name" className="text-xs font-medium text-foreground">
+              Secret name
+            </label>
+            <Input
+              id="vault-secret-name"
+              autoComplete="off"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="e.g. OPENAI_API_KEY"
+              maxLength={100}
+              required
+              className="h-10 border-input bg-background font-mono text-xs"
+            />
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              Use a clear identifier. Avoid including the secret value in its name.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <label htmlFor="vault-secret-value" className="text-xs font-medium text-foreground">
+              Secret value
+            </label>
+            <Input
+              id="vault-secret-value"
+              type="password"
+              autoComplete="new-password"
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              placeholder="Paste your API key or credential"
+              required
+              className="h-10 border-input bg-background font-mono text-xs"
+            />
+          </div>
+
+          <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/50 p-3">
+            <LockKeyhole className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              For security, plaintext values are write-only in the dashboard. Keep a secure source copy so you can rotate or replace the credential later.
+            </p>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} disabled={isSaving}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isSaving || !name.trim() || !value.trim()}>
+              {isSaving ? <RefreshCw className="size-4 animate-spin" /> : <Plus className="size-4" />}
+              {isSaving ? 'Saving…' : 'Save secret'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -55,216 +161,269 @@ function SecretRow({
   onDelete,
 }: {
   secret: Secret;
-  onDelete: (id: string) => void;
+  onDelete: (secret: Secret) => void;
 }) {
-  const [visible, setVisible] = useState(false);
-
   return (
-    <div className="group flex items-center justify-between rounded-lg border border-neutral-800 bg-neutral-950 px-4 py-3 transition-all duration-200 hover:border-neutral-700 hover:bg-neutral-900/50">
-      <div className="flex flex-col gap-0.5">
-        <span className="text-[11px] font-medium tracking-wider text-neutral-200 uppercase">
-          {secret.name}
-        </span>
-        <span className="font-mono text-[10px] text-neutral-500">
-          {visible ? 'sk_live_v1_8823...9901' : maskSecret()}
-        </span>
+    <div className="group flex flex-col gap-4 rounded-xl border border-border bg-background/75 p-4 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-muted text-muted-foreground">
+          <KeyRound className="size-4" />
+        </div>
+        <div className="min-w-0 space-y-1">
+          <p className="truncate text-sm font-semibold text-foreground">{secret.name}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[10px] text-muted-foreground">
+              ID · {secret.id.slice(0, 8)}
+            </span>
+            <span className="text-muted-foreground/50">·</span>
+            <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+              <LockKeyhole className="size-3" />
+              Value hidden
+            </span>
+          </div>
+        </div>
       </div>
 
-      <div className="flex items-center gap-1 opacity-80 transition-opacity group-hover:opacity-100">
+      <div className="flex items-center justify-between gap-3 sm:justify-end">
+        <Badge variant="outline" className="gap-1.5 border-border bg-muted/40 text-[10px] font-medium text-muted-foreground">
+          <CheckCircle2 className="size-3 text-success" />
+          Stored
+        </Badge>
         <Button
+          type="button"
           variant="ghost"
           size="icon"
-          className="h-8 w-8 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200"
-          onClick={() => setVisible((v) => !v)}
+          aria-label={`Delete secret ${secret.name}`}
+          title="Delete secret"
+          onClick={() => onDelete(secret)}
+          className="size-9 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
         >
-          {visible ? <EyeOff size={14} /> : <Eye size={14} />}
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200"
-        >
-          <Copy size={14} />
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 text-rose-500/70 transition-colors hover:bg-rose-500/10 hover:text-rose-400"
-          onClick={() => onDelete(secret.id)}
-        >
-          <Trash2 size={14} />
+          <Trash2 className="size-4" />
         </Button>
       </div>
     </div>
   );
 }
 
-function CreateSecretDialog({
-  onCreate,
-}: {
-  onCreate: (name: string, value: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [value, setValue] = useState('');
-
-  function submit() {
-    if (!name.trim() || !value.trim()) return;
-    onCreate(name, value);
-    setName('');
-    setValue('');
-    setOpen(false);
-  }
-
+function EmptyVault({ hasSearch }: { hasSearch: boolean }) {
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          size="sm"
-          className="h-9 gap-2 px-4 text-[11px] font-bold tracking-wider uppercase"
-        >
-          <Plus size={14} />
-          Add New Secret
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="border-neutral-800 bg-neutral-950 sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle className="text-sm font-bold tracking-widest text-neutral-100 uppercase">
-            Create Secret
-          </DialogTitle>
-        </DialogHeader>
-        <div className="space-y-4 pt-4">
-          <div className="space-y-2">
-            <label className="text-[10px] font-bold tracking-widest text-neutral-500 uppercase">
-              Secret Name
-            </label>
-            <Input
-              placeholder="OPENAI_API_KEY"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="border-neutral-800 bg-neutral-900 text-xs focus:ring-1 focus:ring-neutral-700"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-[10px] font-bold tracking-widest text-neutral-500 uppercase">
-              Secret Value
-            </label>
-            <Input
-              type="password"
-              placeholder="sk-xxxxxxxxxxxxxxxx"
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              className="border-neutral-800 bg-neutral-900 text-xs focus:ring-1 focus:ring-neutral-700"
-            />
-          </div>
+    <div className="flex min-h-72 flex-col items-center justify-center px-6 py-12 text-center">
+      <div className="mb-4 flex size-14 items-center justify-center rounded-2xl border border-border bg-muted text-muted-foreground">
+        {hasSearch ? <Search className="size-6" /> : <KeyRound className="size-6" />}
+      </div>
+      <h2 className="text-sm font-semibold text-foreground">
+        {hasSearch ? 'No matching secrets' : 'Your vault is empty'}
+      </h2>
+      <p className="mt-2 max-w-sm text-xs leading-relaxed text-muted-foreground">
+        {hasSearch
+          ? 'Try another name or clear the search to see all stored credentials.'
+          : 'Add API keys and credentials here. They can be selected by supported workflow configuration fields when secret references are available.'}
+      </p>
+    </div>
+  );
+}
+
+function PlannedCapability({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: React.ElementType;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="flex items-start gap-3 rounded-xl border border-dashed border-border bg-card/50 p-4">
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground">
+        <Icon className="size-4" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-xs font-semibold text-foreground">{title}</h3>
+          <Badge variant="outline" className="border-border text-[9px] font-medium text-muted-foreground">Planned</Badge>
         </div>
-        <DialogFooter className="mt-6 gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setOpen(false)}
-            className="text-xs text-neutral-400"
-          >
-            Cancel
-          </Button>
-          <Button size="sm" onClick={submit} className="px-6 text-xs">
-            Save to Vault
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{description}</p>
+      </div>
+    </div>
   );
 }
 
 export default function VaultPage() {
-    const { secrets, isLoading, addSecret, removeSecret } = useVault();
+  const { secrets, isLoading, addSecret, removeSecret, refreshSecrets } = useVault();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<Secret | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
-    const [deleteId, setDeleteId] = useState<string | null>(null);
-    const [searchQuery, setSearchQuery] = useState('');
+  const filteredSecrets = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return secrets;
+    return secrets.filter((secret) => secret.name.toLowerCase().includes(query));
+  }, [secrets, searchQuery]);
 
-    const filteredSecrets = secrets.filter((s) =>
-        s.name.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-
-    if (isLoading) {
-        return (
-            <div className="flex h-screen items-center justify-center bg-[#030303]">
-                <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-neutral-100" />
-            </div>
-        );
+  const handleDelete = async () => {
+    if (!deleteTarget || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      const deleted = await removeSecret(deleteTarget.id);
+      if (deleted) setDeleteTarget(null);
+    } finally {
+      setIsDeleting(false);
     }
+  };
 
-    return (
-        /* 1. Fixed Height Container:
-          h-svh (Small Viewport Height) ensures it fits mobile and desktop perfectly
-        */
-        <div className="flex h-svh w-full flex-col overflow-hidden bg-[#030303] px-4 py-6 sm:px-8 sm:py-9">
-
-            {/* Header stays at the top */}
-            <VaultHeader />
-
-            {/* 2. Flex-1 Card:
-        The card now takes up all remaining space
-      */}
-            <Card className="flex flex-1 flex-col overflow-hidden border-neutral-800 bg-neutral-950/50 shadow-2xl backdrop-blur-sm">
-
-                {/* Toolbar stays fixed below header */}
-                <div className="flex shrink-0 flex-col items-center justify-between gap-4 border-b border-neutral-800 bg-neutral-900/20 p-5 sm:flex-row">
-                    <div className="relative w-full sm:w-64">
-                        <Search className="absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-neutral-600" />
-                        <Input
-                            placeholder="Search secrets..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="h-9 w-full border-neutral-800 bg-neutral-950 pl-9 text-xs focus:ring-0"
-                        />
-                    </div>
-                    <CreateSecretDialog onCreate={addSecret} />
-                </div>
-
-                {/* 3. Dynamic Scroll Area:
-          h-full inside a flex-1 container allows it to grow/shrink
-        */}
-                <div className="flex-1 overflow-hidden">
-                    <ScrollArea className="h-full w-full">
-                        <div className="space-y-3 px-5 py-5">
-                            {filteredSecrets.length === 0 ? (
-                                <div className="flex flex-col items-center justify-center gap-2 py-20 text-neutral-600">
-                                    <Search size={24} className="opacity-20" />
-                                    <p className="text-xs tracking-wide italic">
-                                        No secrets found in the vault
-                                    </p>
-                                </div>
-                            ) : (
-                                filteredSecrets.map((secret) => (
-                                    <SecretRow
-                                        key={secret.id}
-                                        secret={secret}
-                                        onDelete={(id) => setDeleteId(id)}
-                                    />
-                                ))
-                            )}
-                        </div>
-                    </ScrollArea>
-                </div>
-
-                {/* Optional: Footer stays fixed at the bottom of the card */}
-                <div className="flex shrink-0 items-center justify-between border-t border-neutral-800 bg-neutral-900/40 px-6 py-3">
-          <span className="text-[9px] font-black tracking-[0.2em] text-neutral-600 uppercase">
-            System Status: Encrypted
-          </span>
-                    <span className="text-[9px] font-black tracking-[0.2em] text-neutral-400 uppercase">
-            {filteredSecrets.length} Entries
-          </span>
-                </div>
-            </Card>
-
-            {/* Delete Alert - kept outside the flow */}
-            <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
-                {/* ... existing AlertDialog content ... */}
-            </AlertDialog>
+  return (
+    <div className="space-y-7 bg-transparent text-foreground">
+      <header className="flex flex-col justify-between gap-5 border-b border-border/70 pb-6 sm:flex-row sm:items-end">
+        <div className="max-w-2xl space-y-2">
+          <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            <ShieldCheck className="size-3.5" />
+            Security
+            <span className="text-muted-foreground/50">/</span>
+            Credentials
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Secrets vault</h1>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Store sensitive credentials centrally and keep plaintext values out of the dashboard after saving.
+          </p>
         </div>
-    );
+        <CreateSecretDialog onCreate={addSecret} />
+      </header>
+
+      <section aria-label="Vault overview" className="grid gap-3 sm:grid-cols-3">
+        <Card className="border-border bg-card/70 p-4 shadow-none">
+          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+            <Database className="size-4" /> Saved credentials
+          </div>
+          <p className="mt-3 text-2xl font-semibold tabular-nums text-foreground">{secrets.length}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Secrets associated with this account</p>
+        </Card>
+        <Card className="border-border bg-card/70 p-4 shadow-none">
+          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+            <LockKeyhole className="size-4" /> Storage model
+          </div>
+          <p className="mt-3 text-lg font-semibold text-foreground">Write-only</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Plaintext is not returned to the browser</p>
+        </Card>
+        <Card className="border-border bg-card/70 p-4 shadow-none">
+          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+            <ShieldCheck className="size-4" /> Encryption
+          </div>
+          <p className="mt-3 text-lg font-semibold text-foreground">AES-256-GCM</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Encrypted by the API before persistence</p>
+        </Card>
+      </section>
+
+      <Card className="overflow-hidden border-border bg-card/75 shadow-none">
+        <div className="flex flex-col gap-3 border-b border-border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <h2 className="text-sm font-semibold text-foreground">Stored credentials</h2>
+            <p className="text-[11px] text-muted-foreground">Manage names and lifecycle. Secret values remain hidden after creation.</p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search by secret name"
+                aria-label="Search secrets by name"
+                className="h-9 border-input bg-background pl-9 text-xs"
+              />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label="Refresh secrets"
+              title="Refresh secrets"
+              onClick={() => void refreshSecrets()}
+              disabled={isLoading}
+              className="size-9 shrink-0"
+            >
+              <RefreshCw className={`size-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            </Button>
+          </div>
+        </div>
+
+        <div className="p-4 sm:p-5">
+          {isLoading ? (
+            <div role="status" aria-live="polite" className="flex min-h-56 items-center justify-center gap-3 text-xs text-muted-foreground">
+              <RefreshCw className="size-4 animate-spin" />
+              Loading vault entries…
+            </div>
+          ) : filteredSecrets.length === 0 ? (
+            <EmptyVault hasSearch={Boolean(searchQuery.trim())} />
+          ) : (
+            <ScrollArea className="max-h-[min(560px,65dvh)]">
+              <div className="space-y-2 pr-3">
+                {filteredSecrets.map((secret) => (
+                  <SecretRow key={secret.id} secret={secret} onDelete={setDeleteTarget} />
+                ))}
+              </div>
+            </ScrollArea>
+          )}
+        </div>
+
+        <footer className="flex flex-col gap-1 border-t border-border bg-muted/25 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <span className="inline-flex items-center gap-2 text-[10px] font-medium text-muted-foreground">
+            <LockKeyhole className="size-3" />
+            Values are write-only in the dashboard
+          </span>
+          <span className="text-[10px] tabular-nums text-muted-foreground">
+            {filteredSecrets.length} of {secrets.length} shown
+          </span>
+        </footer>
+      </Card>
+
+      <section className="space-y-3">
+        <div className="space-y-1">
+          <h2 className="text-sm font-semibold text-foreground">Credential governance</h2>
+          <p className="text-xs leading-relaxed text-muted-foreground">Additional controls are planned for larger teams and production workflows.</p>
+        </div>
+        <div className="grid gap-3 md:grid-cols-3">
+          <PlannedCapability
+            icon={RefreshCw}
+            title="Rotation reminders"
+            description="Track expiry dates and plan safe credential rotation before integrations are interrupted."
+          />
+          <PlannedCapability
+            icon={Clock3}
+            title="Access history"
+            description="Review when credentials were last referenced and which workflow used them."
+          />
+          <PlannedCapability
+            icon={AlertTriangle}
+            title="Workspace policies"
+            description="Scope secrets to selected workspaces and enforce access rules for collaborators."
+          />
+        </div>
+      </section>
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && !isDeleting && setDeleteTarget(null)}>
+        <AlertDialogContent className="border-border bg-popover">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base">Delete this secret?</AlertDialogTitle>
+            <AlertDialogDescription className="text-sm leading-relaxed">
+              {deleteTarget
+                ? `“${deleteTarget.name}” will be permanently removed. Workflows that depend on this credential may stop working.`
+                : 'This secret will be permanently removed.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isDeleting}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleDelete();
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isDeleting ? 'Deleting…' : 'Delete secret'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
 }

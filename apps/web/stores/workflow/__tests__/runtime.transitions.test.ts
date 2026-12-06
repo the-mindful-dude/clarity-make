@@ -162,6 +162,8 @@ describe('runtime transitions', () => {
       nodeStatus: {},
       activeEdges: {},
     });
+    expect(resetFlowVisuals(state).executions).toBe(state.executions);
+    expect(resetFlowVisuals(state).logs).toBe(state.logs);
     expect(clearRuntime()).toEqual(createInitialRuntimeState());
   });
 

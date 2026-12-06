@@ -15,7 +15,8 @@
     "check-types": "tsc --noEmit --incremental false",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:push": "drizzle-kit push"
+    "db:push": "drizzle-kit push",
+    "db:audit-tenant-integrity": "node scripts/audit-tenant-integrity.mjs"
   },
   "dependencies": {
     "@neuron/auth": "workspace:*",

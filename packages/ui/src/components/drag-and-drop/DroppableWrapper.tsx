@@ -30,7 +30,7 @@ export const DroppableZone = ({
             className={cn(
                 "transition-all duration-300",
                 className,
-                isOver && (overClassName || "bg-muted/70 border-white/30 border-1")
+                isOver && (overClassName || "bg-primary/[0.04] border-primary/50 border-2 ring-1 ring-primary/10")
             )}
         >
             {children}

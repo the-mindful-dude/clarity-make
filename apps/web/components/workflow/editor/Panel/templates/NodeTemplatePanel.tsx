@@ -6,19 +6,45 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { NodeTemplateCard } from './NodeTemplateCard';
 import { SINGLETON_NODE_TYPES } from '@/constants';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
-import { NodeType } from '@neuron/shared';
+import { useStore } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
+import { nodeCatalog } from '@neuron/nodes/client';
+import { insertTemplateNode } from '@/stores/workflow/commands/graphCommands';
+import { graphStore } from '@/stores/workflow/graphStore';
+import { uiStore } from '@/stores/workflow/uiStore';
+import type { NodeType } from '@neuron/shared';
 
 const CATEGORIES = ['All', 'Trigger', 'Network', 'AI', 'Logic', 'Utility', 'Integration'];
 
 export default function NodeTemplatePanel() {
     const [search, setSearch] = useState('');
     const [activeCategory, setActiveCategory] = useState('All');
-    const { editorState, nodeCatalog, selectedNode, handleSelectTemplate } = useWorkflowEditor();
+    const addNode = useStore(graphStore, (state) => state.addNode);
+    const addEdge = useStore(graphStore, (state) => state.addEdge);
+    const selectedNodeId = useStore(uiStore, (state) => state.selectedNodeId);
+    const selectedNodePosition = useStore(
+        graphStore,
+        useShallow((state) => {
+            const node = selectedNodeId ? state.graph.nodes[selectedNodeId] : null;
+            return node ? [node.id, node.position] as const : null;
+        }),
+    );
+    const selectedNode = useMemo(
+        () => selectedNodePosition
+            ? { id: selectedNodePosition[0], position: selectedNodePosition[1] }
+            : null,
+        [selectedNodePosition],
+    );
+    const selectedHandle = useStore(uiStore, (state) => state.selectedHandle);
+    const selectNode = useStore(uiStore, (state) => state.selectNode);
+    const setSelectedHandle = useStore(uiStore, (state) => state.setSelectedHandle);
+    const closePanel = useStore(uiStore, (state) => state.closePanel);
 
-    const activeNodeTypes = useMemo(() =>
-            Object.values(editorState.graph.nodes)?.map((n) => n?.type),
-        [editorState.graph.nodes]);
+    // Ignore position and config edits: singleton availability only depends on node types.
+    const activeNodeTypes = useStore(
+        graphStore,
+        useShallow((state) => Object.values(state.graph.nodes).map((node) => node.type)),
+    );
 
     const filteredNodes = useMemo(() => {
         if (!nodeCatalog) return [];
@@ -36,14 +62,14 @@ export default function NodeTemplatePanel() {
     return (
         <div className="flex h-full flex-col p-0.5 bg-transparent overflow-hidden">
             {/* Compact Header */}
-            <div className="p-3 space-y-3 border-b border-white/[0.05]">
+            <div className="p-3 space-y-3 border-b border-border">
                 <div className="relative group">
-                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-600 transition-colors group-focus-within:text-neutral-400" />
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground transition-colors group-focus-within:text-foreground" />
                     <Input
                         placeholder="Search nodes..."
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        className="h-8 pl-8 bg-white/[0.03] border-white/5 rounded-md focus:border-white/10 transition-all text-[11px]"
+                        className="h-8 pl-8 bg-background border-input rounded-md focus:border-ring transition-all text-[11px]"
                     />
                 </div>
 
@@ -54,7 +80,7 @@ export default function NodeTemplatePanel() {
                                 <TabsTrigger
                                     key={cat}
                                     value={cat}
-                                    className="px-2.5 py-1 rounded-md border border-white/5 data-[state=active]:bg-white/10 data-[state=active]:text-white text-[9px] font-bold uppercase tracking-wider transition-all whitespace-nowrap"
+                                    className="px-2.5 py-1 rounded-md border border-border data-[state=active]:bg-accent data-[state=active]:text-accent-foreground text-[9px] font-bold uppercase tracking-wider transition-all whitespace-nowrap"
                                 >
                                     {cat}
                                 </TabsTrigger>
@@ -72,12 +98,27 @@ export default function NodeTemplatePanel() {
                             <NodeTemplateCard
                                 key={node?.template?.key}
                                 node={node}
-                                onSelect={() => handleSelectTemplate(node, selectedNode)}
+                                onSelect={() => {
+                                  const inserted = insertTemplateNode(
+                                      { addNode, addEdge },
+                                      node,
+                                      selectedNode
+                                          ? { id: selectedNode.id, position: selectedNode.position }
+                                          : undefined,
+                                      () => crypto.randomUUID(),
+                                      selectedHandle
+                                  );
+                                  if (inserted) {
+                                      selectNode(null);
+                                      setSelectedHandle(null);
+                                      closePanel('node-library');
+                                  }
+                              }}
                             />
                         ))}
                     </div>
                 ) : (
-                    <div className="flex flex-col items-center justify-center py-20 opacity-20 text-center">
+                    <div className="flex flex-col items-center justify-center py-20 text-center text-muted-foreground">
                         <SearchX className="h-8 w-8 mb-2 stroke-[1]" />
                         <p className="text-[10px] font-medium uppercase tracking-widest">Empty Workspace</p>
                     </div>

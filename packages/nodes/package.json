@@ -14,7 +14,6 @@
       "types": "./dist/server/index.d.ts"
     }
   },
-
   "scripts": {
     "build": "tsup src/client/index.ts src/server/index.ts --format esm --dts --clean",
     "check-types": "tsc --noEmit --incremental false"
@@ -24,6 +23,7 @@
     "@neuron/node-context": "workspace:*",
     "@neuron/node-debug": "workspace:*",
     "@neuron/node-decision": "workspace:*",
+    "@neuron/node-delay": "workspace:*",
     "@neuron/node-http-request": "workspace:*",
     "@neuron/node-integration": "workspace:*",
     "@neuron/node-llm": "workspace:*",

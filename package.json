@@ -8,9 +8,10 @@
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types --continue",
     "test": "vitest run",
-    "start:api": "node apps/api/dist/apps/api/src/index.js",
-    "start:web": "pnpm --filter frontend start",
-    "start": "node node apps/api/dist/apps/api/src/index.js && pnpm --filter frontend start"
+    "start:api": "dotenv -e .env -- turbo run start --filter=backend",
+    "start:web": "dotenv -e .env -- turbo run start --filter=frontend",
+    "start": "dotenv -e .env -- turbo run start",
+    "check-boundaries": "bash scripts/check-module-boundaries.sh"
   },
   "devDependencies": {
     "dotenv-cli": "^11.0.0",
@@ -22,6 +23,6 @@
   },
   "packageManager": "pnpm@9.0.0",
   "engines": {
-    "node": ">=18"
+    "node": ">=22 <23"
   }
 }

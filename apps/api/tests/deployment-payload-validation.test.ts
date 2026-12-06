@@ -26,7 +26,7 @@ vi.mock("@neuron/db", () => ({
     updateExecutionStatus: mocks.updateExecutionStatus,
 }));
 vi.mock("@neuron/auth", () => ({ supabase: { auth: { getUser: mocks.getUser } } }));
-vi.mock("@/engine/execution", () => ({ executeWorkflow: mocks.executeWorkflow }));
+vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: mocks.executeWorkflow }));
 vi.mock("@neuron/shared/server", () => ({
     encryptSecret: mocks.encryptSecret,
     decryptSecret: mocks.decryptSecret,
@@ -99,6 +99,32 @@ describe("deployment payload schema", () => {
         expect(deployPayloadSchema.safeParse(validPayload({ secretKey: 42 })).success).toBe(false);
     });
 
+    it("rejects prototype-sensitive node IDs", () => {
+        for (const id of ["__proto__", "constructor", "prototype"]) {
+            expect(deployPayloadSchema.safeParse(validPayload({
+                nodes: [{id, type: "Trigger.Manual"}]
+            })).success).toBe(false);
+        }
+    });
+
+    it("rejects duplicate node IDs before persistence", () => {
+        const payload = validPayload({
+            nodes: [
+                {id: "duplicate", type: "Trigger.Manual"},
+                {id: "duplicate", type: "Utility.Output"}
+            ]
+        });
+        const result = deployPayloadSchema.safeParse(payload);
+
+        expect(result.success).toBe(false);
+        if (!result.success) {
+            expect(result.error.issues).toContainEqual(expect.objectContaining({
+                path: ["nodes", 1, "id"],
+                message: "Node IDs must be unique within a workflow graph"
+            }));
+        }
+    });
+
     it("rejects edges that reference nodes absent from the graph", () => {
         const payload = validPayload({
             edges: [{ id: "e1", source: "n1", target: "missing-node" }],
@@ -107,22 +133,26 @@ describe("deployment payload schema", () => {
         expect(deployPayloadSchema.safeParse(payload).success).toBe(false);
     });
 
-    it("accepts an omitted private flag without inventing a secret requirement", () => {
-        const payload = validPayload();
-        delete payload.private;
+    it("defaults an omitted private flag to a private deployment", () => {
+        const result = deployPayloadSchema.safeParse(validPayload({ private: undefined }));
 
-        const result = deployPayloadSchema.safeParse(payload);
+        expect(result.success).toBe(false);
+        if (result.success) return;
+        expect(result.error.issues.some((issue) => issue.path.includes("secretKey"))).toBe(true);
 
-        expect(result.success).toBe(true);
-        if (!result.success) return;
-        expect(result.data.private).toBeUndefined();
+        const withKey = deployPayloadSchema.safeParse(
+            validPayload({ private: undefined, secretKey: "secret" }),
+        );
+        expect(withKey.success).toBe(true);
+        if (withKey.success) expect(withKey.data.private).toBe(true);
     });
 
-    it("requires a secret key only for an explicit private deployment", () => {
+    it("requires a secret key for private deployments but not public deployments", () => {
         expect(deployPayloadSchema.safeParse(validPayload({ private: true })).success).toBe(false);
         expect(
             deployPayloadSchema.safeParse(validPayload({ private: true, secretKey: "secret" })).success,
         ).toBe(true);
+        expect(deployPayloadSchema.safeParse(validPayload({ private: false })).success).toBe(true);
     });
 
     it("bounds oversized payloads", () => {
@@ -167,24 +197,41 @@ describe("deployment controller payload validation", () => {
         });
     });
 
-    it("stores an omitted private flag as private without an encrypted key", async () => {
+    it("rejects an omitted private flag when no secret key is supplied", async () => {
         const response = makeResponse();
         const payload = validPayload();
         delete payload.private;
 
         await deployWorkflowController(makeRequest(payload), response);
 
-        expect(response.statusCode).toBe(200);
-        expect(response.body).toEqual({ id: "deployment-1" });
+        expect(response.statusCode).toBe(400);
+        expect(mocks.saveDeployWorkflowData).not.toHaveBeenCalled();
         expect(mocks.encryptSecret).not.toHaveBeenCalled();
+    });
+
+    it("defaults an omitted private flag to private and encrypts its supplied key", async () => {
+        const response = makeResponse();
+        const payload = validPayload({ private: undefined, secretKey: "plaintext-secret" });
+
+        await deployWorkflowController(makeRequest(payload), response);
+
+        expect(response.statusCode).toBe(200);
+        expect(mocks.encryptSecret).toHaveBeenCalledWith("plaintext-secret");
         const [, data] = mocks.saveDeployWorkflowData.mock.calls[0];
         expect(data.private).toBe(true);
-        expect(data.secretKey).toBeNull();
-        expect(data).toMatchObject({
-            userId: "owner-1",
-            name: "Deployed",
-            isActive: true,
-        });
+        expect(data.secretKey).toBe("encrypted:plaintext-secret");
+    });
+
+    it("returns not found when the workflow is not owned by the authenticated user", async () => {
+        const response = makeResponse();
+        const ownershipError = new Error("Workflow not found or unauthorized");
+        ownershipError.name = "DeploymentOwnershipError";
+        mocks.saveDeployWorkflowData.mockRejectedValueOnce(ownershipError);
+
+        await deployWorkflowController(makeRequest(validPayload()), response);
+
+        expect(response.statusCode).toBe(404);
+        expect(response.body).toEqual({ error: "Workflow not found or unauthorized" });
     });
 
     it("encrypts the key for a valid private deployment", async () => {

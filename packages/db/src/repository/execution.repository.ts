@@ -1,9 +1,17 @@
-import {executions} from "../schemas/index.js";
+import {executions, executionLogs, workflows, workflowVersions} from "../schemas/index.js";
 import {db} from "../client.js";
 import {and, eq} from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import {workflowRuntimeBroadcast} from "../realtime/workflowBroadcast.js";
 import {RuntimeActionType} from "@neuron/shared";
+
+function executionWorkflowOwnerMatches(userId: string) {
+    return sql`exists (
+        select 1 from ${workflows}
+        where ${workflows.id} = ${executions.workflowId}
+          and ${workflows.userId} = ${userId}
+    )`;
+}
 
 type CreateExecutionInput = {
     workflowId: string;
@@ -11,31 +19,73 @@ type CreateExecutionInput = {
     userId: string;
 };
 
+export class ExecutionOwnershipError extends Error {
+    constructor(message = "Workflow not found or unauthorized") {
+        super(message);
+        this.name = "ExecutionOwnershipError";
+    }
+}
+
 export async function createExecution(input: CreateExecutionInput) {
+    const execution = await db.transaction(async (tx) => {
+        const [workflow] = await tx
+            .select({ id: workflows.id })
+            .from(workflows)
+            .where(and(
+                eq(workflows.id, input.workflowId),
+                eq(workflows.userId, input.userId),
+            ))
+            .limit(1);
+
+        if (!workflow) {
+            throw new ExecutionOwnershipError();
+        }
+
+        if (input.workflowVersionId) {
+            const [version] = await tx
+                .select({ id: workflowVersions.id })
+                .from(workflowVersions)
+                .where(and(
+                    eq(workflowVersions.id, input.workflowVersionId),
+                    eq(workflowVersions.workflowId, input.workflowId),
+                ))
+                .limit(1);
+
+            if (!version) {
+                throw new ExecutionOwnershipError("Workflow version not found or unauthorized");
+            }
+        }
+
+        const [created] = await tx
+            .insert(executions)
+            .values({
+                workflowId: input.workflowId,
+                workflowVersionId: input.workflowVersionId,
+                userId: input.userId,
+                status: "running",
+            })
+            .returning();
+
+        return created;
+    });
+
+    // Broadcast only after the ownership check and execution insert have committed.
     const { dispatch } = workflowRuntimeBroadcast(input.workflowId);
-
-    const [execution] = await db
-        .insert(executions)
-        .values({
-            workflowId: input.workflowId,
-            workflowVersionId: input.workflowVersionId,
-            userId: input.userId,
-            status: "running",
-        })
-        .returning();
-
-    await dispatch(RuntimeActionType.ADD_EXECUTION, {
-        execution
-    })
+    await dispatch(RuntimeActionType.ADD_EXECUTION, { execution });
     return execution;
 }
 
 export async function getExecutionsByUser(userId: string) {
     return await db.query.executions.findMany({
-        where: eq(executions.userId, userId),
+        where: and(
+            eq(executions.userId, userId),
+            executionWorkflowOwnerMatches(userId),
+        ),
         with: {
             workflow: true,
-            logs: true,
+            logs: {
+                where: eq(executionLogs.userId, userId),
+            },
         },
         orderBy: (exec: { startedAt: any; }, {desc}: any) => [desc(exec.startedAt)],
     });
@@ -46,7 +96,8 @@ export async function getExecutionsByWorkflow(userId: string, workflowId: string
     return await db.query.executions.findMany({
         where: and(
             eq(executions.userId, userId),
-            eq(executions.workflowId, workflowId)
+            eq(executions.workflowId, workflowId),
+            executionWorkflowOwnerMatches(userId),
         ),
         limit,
         orderBy: (exec: { startedAt: any; }, {desc}: any) => [desc(exec.startedAt)],
@@ -58,11 +109,14 @@ export async function getExecutionById(userId: string, executionId: string) {
     return await db.query.executions.findFirst({
         where: and(
             eq(executions.id, executionId),
-            eq(executions.userId, userId)
+            eq(executions.userId, userId),
+            executionWorkflowOwnerMatches(userId),
         ),
         with: {
             workflow: true,
-            logs: true,
+            logs: {
+                where: eq(executionLogs.userId, userId),
+            },
         },
     });
 }
@@ -82,6 +136,13 @@ export async function updateExecutionStatus(params: {
         ? workflowRuntimeBroadcast(workflowId)
         : undefined;
 
+    const ownershipConditions = [
+        eq(executions.id, params.executionId),
+        eq(executions.userId, params.userId),
+        executionWorkflowOwnerMatches(params.userId),
+    ];
+    if (workflowId) ownershipConditions.push(eq(executions.workflowId, workflowId));
+
     const [updated] = await db
         .update(executions)
         .set({
@@ -89,12 +150,7 @@ export async function updateExecutionStatus(params: {
             finishedAt: params.finishedAt,
             result: params.result,
         })
-        .where(
-            and(
-                eq(executions.id, params.executionId),
-                eq(executions.userId, params.userId)
-            )
-        )
+        .where(and(...ownershipConditions))
         .returning();
 
     if (!updated) {
@@ -122,7 +178,8 @@ export async function deleteExecution(userId: string, executionId: string) {
         .where(
             and(
                 eq(executions.id, executionId),
-                eq(executions.userId, userId)
+                eq(executions.userId, userId),
+                executionWorkflowOwnerMatches(userId),
             )
         )
         .returning();
@@ -137,7 +194,8 @@ export async function deleteExecutionsByWorkflow(userId: string, workflowId: str
         .where(
             and(
                 eq(executions.userId, userId),
-                eq(executions.workflowId, workflowId)
+                eq(executions.workflowId, workflowId),
+                executionWorkflowOwnerMatches(userId),
             )
         );
 }
@@ -152,7 +210,10 @@ export async function getExecutionMetrics(userId: string) {
             running: sql<number>`count(*) filter (where status = 'running')`,
         })
         .from(executions)
-        .where(eq(executions.userId, userId));
+        .where(and(
+            eq(executions.userId, userId),
+            executionWorkflowOwnerMatches(userId),
+        ));
 
     return metrics;
 }
@@ -160,7 +221,10 @@ export async function getExecutionMetrics(userId: string) {
 
 export async function getRecentExecutions(userId: string, limit = 20) {
     return await db.query.executions.findMany({
-        where: eq(executions.userId, userId),
+        where: and(
+            eq(executions.userId, userId),
+            executionWorkflowOwnerMatches(userId),
+        ),
         orderBy: (exec: { startedAt: any; }, {desc}: any) => [desc(exec.startedAt)],
         limit,
     });

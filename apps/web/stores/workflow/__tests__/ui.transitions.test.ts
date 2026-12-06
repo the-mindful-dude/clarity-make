@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { editorUIReducer } from '../../../constants/editor-panel';
+import { editorUIReducer, PANEL_IDS, PANEL_POSITION_MAP } from '../../../constants/editor-panel';
 import {
   closeAll,
   closePanel,
@@ -18,7 +18,7 @@ describe('ui transitions', () => {
   it('delegates panel behavior to the existing editorUIReducer', () => {
     let state = createInitialUIState();
     state = openPanel(state, 'node-library');
-    expect(state.activeRightPanel).toBe('node-library');
+    expect(state.activeLeftPanel).toBe('node-library');
 
     const expected = editorUIReducer(
       {
@@ -59,6 +59,45 @@ describe('ui transitions', () => {
     expect(state.activeLeftPanel).toBeNull();
     expect(state.activeRightPanel).toBeNull();
     expect(resetUI()).toEqual(createInitialUIState());
+  });
+
+  it('opens panels idempotently, routes them by registry, and reserves toggling for explicit toggle actions', () => {
+    let state = createInitialUIState();
+
+    state = openPanel(state, 'node-library');
+    const openedLeft = state;
+    state = openPanel(state, 'node-library');
+    expect(state).toBe(openedLeft);
+    expect(state.activeLeftPanel).toBe('node-library');
+    expect(state.activeRightPanel).toBeNull();
+
+    state = setActivePanel(state, 'node-config', 'left');
+    expect(state.activeLeftPanel).toBe('node-library');
+    expect(state.activeRightPanel).toBe('node-config');
+
+    const openedRight = state;
+    state = openPanel(state, 'node-config');
+    expect(state).toBe(openedRight);
+
+    state = togglePanel(state, 'node-config');
+    expect(state.activeRightPanel).toBeNull();
+    expect(state.activeLeftPanel).toBe('node-library');
+
+    state = openPanel(state, 'graph-navigator');
+    expect(state.activeLeftPanel).toBe('graph-navigator');
+    expect(state.leftPanelHistory).toContain('node-library');
+
+    state = openPanel(state, 'workflow-inspector');
+    expect(state.activeRightPanel).toBe('workflow-inspector');
+    expect(state.rightPanelHistory).toEqual([]);
+  });
+
+  it('routes component library and graph navigator to the left rail', () => {
+    expect(PANEL_POSITION_MAP['node-library']).toBe('left');
+    expect(PANEL_POSITION_MAP['graph-navigator']).toBe('left');
+    expect(PANEL_IDS).toContain('graph-navigator');
+    const next = uiReducer(createInitialUIState(), { type: 'OPEN_PANEL', panelId: 'graph-navigator' });
+    expect(next.activeLeftPanel).toBe('graph-navigator');
   });
 
   it('ui reducer ignores unknown actions', () => {

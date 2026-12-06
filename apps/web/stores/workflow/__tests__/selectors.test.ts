@@ -77,12 +77,41 @@ describe('selectors', () => {
       },
     };
 
-    const view = deriveReactFlowView(graph, 'n1', { e1: true });
+    const view = deriveReactFlowView(graph, 'n1', { e1: true }, { n1: 'running' });
     expect(view.nodes[0]).toMatchObject({ id: 'n1', selected: true, type: 'Utility.Debug' });
     expect(view.edges[0]).toMatchObject({
       id: 'e1',
+      runtimeStatus: 'running',
       animated: true,
-      style: { stroke: '#ffffff', strokeWidth: 5 },
+      style: { stroke: 'var(--primary)', strokeWidth: 3.5, strokeDasharray: '8 5' },
+    });
+
+    const failed = deriveReactFlowView(graph, null, { e1: true }, {
+      n1: 'error',
+    }).edges[0];
+    expect(failed).toMatchObject({
+      runtimeStatus: 'error',
+      animated: false,
+      style: { stroke: '#ef4444', strokeWidth: 3.5 },
+    });
+
+    const succeeded = deriveReactFlowView(
+      graph,
+      null,
+      {},
+      { n1: 'success', n2: 'success' }
+    ).edges[0];
+    expect(succeeded).toMatchObject({
+      runtimeStatus: 'success',
+      animated: false,
+      style: { stroke: '#10b981' },
+    });
+
+    const idle = deriveReactFlowView(graph, null, {}).edges[0];
+    expect(idle).toMatchObject({
+      runtimeStatus: 'idle',
+      animated: false,
+      style: { stroke: '#989898' },
     });
   });
 

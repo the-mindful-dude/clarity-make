@@ -1,8 +1,23 @@
 import {DeployedWorkflow, NewDeployedWorkflow} from "../types/index.js";
 import {db} from "../client.js";
-import {deployedWorkflows} from "../schemas/index.js";
-import {and, desc, eq} from "drizzle-orm";
+import {deployedWorkflows, workflows} from "../schemas/index.js";
+import {and, desc, eq, sql} from "drizzle-orm";
 
+
+function deploymentWorkflowOwnerMatches(userId: string) {
+    return sql`exists (
+        select 1 from ${workflows}
+        where ${workflows.id} = ${deployedWorkflows.workflowId}
+          and ${workflows.userId} = ${userId}
+    )`;
+}
+
+export class DeploymentOwnershipError extends Error {
+    constructor() {
+        super("Workflow not found or unauthorized");
+        this.name = "DeploymentOwnershipError";
+    }
+}
 
 export async function getDeploymentById(id: string): Promise<Partial<DeployedWorkflow>> {
 
@@ -21,7 +36,12 @@ export async function getDeploymentById(id: string): Promise<Partial<DeployedWor
         .where(
             and(
                 eq(deployedWorkflows.id, id),
-                eq(deployedWorkflows.isActive, true)
+                eq(deployedWorkflows.isActive, true),
+                sql`exists (
+                    select 1 from ${workflows}
+                    where ${workflows.id} = ${deployedWorkflows.workflowId}
+                      and ${workflows.userId} = ${deployedWorkflows.userId}
+                )`
             )
         )
         .limit(1);
@@ -29,24 +49,45 @@ export async function getDeploymentById(id: string): Promise<Partial<DeployedWor
     return deployment as Partial<DeployedWorkflow>;
 }
 
-export async function saveDeployWorkflowData(workflowId: string, data: any) {
-    const [newDeployment] = await db
-        .insert(deployedWorkflows)
-        .values({
-            ...data,
-            workflowId,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-        })
-        .returning();
+export async function saveDeployWorkflowData(workflowId: string, data: NewDeployedWorkflow) {
+    return db.transaction(async (tx) => {
+        const [workflow] = await tx
+            .select({ id: workflows.id })
+            .from(workflows)
+            .where(and(
+                eq(workflows.id, workflowId),
+                eq(workflows.userId, data.userId),
+            ))
+            .limit(1);
 
-    return newDeployment;
+        if (!workflow) {
+            throw new DeploymentOwnershipError();
+        }
+
+        const [newDeployment] = await tx
+            .insert(deployedWorkflows)
+            .values({
+                workflowId,
+                userId: data.userId,
+                name: data.name,
+                nodes: data.nodes,
+                edges: data.edges,
+                secretKey: data.secretKey,
+                private: data.private,
+                isActive: data.isActive,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            })
+            .returning();
+
+        return newDeployment;
+    });
 }
 
 
 export async function getDeploymentsByUserId(userId: string) {
     return await db.query.deployedWorkflows.findMany({
-        where: eq(deployedWorkflows.userId, userId),
+        where: and(eq(deployedWorkflows.userId, userId), deploymentWorkflowOwnerMatches(userId)),
         orderBy: (d: any, { desc }: {desc: any}) => [desc(d.createdAt)]
     })
 }
@@ -58,7 +99,8 @@ export async function getDeploymentByWorkflowId(workflowId: string, userId: stri
     return await db.query.deployedWorkflows.findFirst({
         where: and(
             eq(deployedWorkflows.workflowId, workflowId),
-            eq(deployedWorkflows.userId, userId)
+            eq(deployedWorkflows.userId, userId),
+            deploymentWorkflowOwnerMatches(userId),
         )
     })
 }
@@ -70,7 +112,8 @@ export async function getALLDeploymentByWorkflowId(workflowId: string, userId: s
     return await db.query.deployedWorkflows.findMany({
         where: and(
             eq(deployedWorkflows.workflowId, workflowId),
-            eq(deployedWorkflows.userId, userId)
+            eq(deployedWorkflows.userId, userId),
+            deploymentWorkflowOwnerMatches(userId),
         ),
         orderBy: [desc(deployedWorkflows.createdAt)]
     })
@@ -83,7 +126,8 @@ export async function deleteDeploymentByWorkflowId(workflowId: string, userId: s
         .where(
             and(
                 eq(deployedWorkflows.workflowId, workflowId),
-                eq(deployedWorkflows.userId, userId)
+                eq(deployedWorkflows.userId, userId),
+                deploymentWorkflowOwnerMatches(userId),
             )
         )
         .returning()
@@ -104,7 +148,8 @@ export async function deactivateDeployment(workflowId: string, userId: string) {
         .where(
             and(
                 eq(deployedWorkflows.workflowId, workflowId),
-                eq(deployedWorkflows.userId, userId)
+                eq(deployedWorkflows.userId, userId),
+                deploymentWorkflowOwnerMatches(userId),
             )
         )
         .returning()
@@ -125,7 +170,8 @@ export async function activateDeployment(workflowId: string, userId: string) {
         .where(
             and(
                 eq(deployedWorkflows.workflowId, workflowId),
-                eq(deployedWorkflows.userId, userId)
+                eq(deployedWorkflows.userId, userId),
+                deploymentWorkflowOwnerMatches(userId),
             )
         )
         .returning()

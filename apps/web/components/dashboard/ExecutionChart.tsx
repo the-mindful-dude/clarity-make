@@ -15,18 +15,18 @@ export function ExecutionChart({ data }: { data: Execution[] }) {
   }));
 
   return (
-    <div className="transition-200 bg-muted/50 h-[300px] rounded-2xl border border-white/10 p-4 hover:bg-white/[0.05]">
-      <p className="mb-4 text-sm text-white/60">Execution Activity</p>
+    <div className="transition-200 h-[300px] rounded-2xl border border-border bg-muted/50 p-4 hover:bg-muted/70">
+      <p className="mb-4 text-sm text-muted-foreground">Execution Activity</p>
 
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={chartData}>
-          <XAxis dataKey="name" stroke="#888" />
-          <YAxis stroke="#888" />
-          <Tooltip />
+          <XAxis dataKey="name" stroke="var(--muted-foreground)" />
+          <YAxis stroke="var(--muted-foreground)" />
+          <Tooltip contentStyle={{ backgroundColor: "var(--popover)", border: "1px solid var(--border)", borderRadius: "0.75rem", color: "var(--popover-foreground)" }} />
           <Line
             type="monotone"
             dataKey="value"
-            stroke="#ffffff"
+            stroke="var(--signal)"
             strokeWidth={2}
           />
         </LineChart>

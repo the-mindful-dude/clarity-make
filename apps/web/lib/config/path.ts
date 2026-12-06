@@ -2,7 +2,7 @@ import {
     ConfigField,
     ObjectFieldSchema
 } from "@neuron/shared";
-import set from 'lodash/set';
+import toPath from 'lodash/toPath';
 import get from 'lodash/get';
 import has from 'lodash/has';
 import cloneDeep from 'lodash/cloneDeep';
@@ -14,8 +14,36 @@ export function getValueAtPath<T = unknown>(obj: unknown, path: string, defaultV
 
 export function setValueAtPath<T extends Record<string, unknown>>(obj: T, path: string, value: unknown): T {
     if (!path) return obj;
-    const result = cloneDeep(obj);
-    set(result, path, value);
+
+    const keys = toPath(path);
+    if (keys.length === 0) return obj;
+
+    const cloneContainer = (source: unknown): Record<string, unknown> | unknown[] => {
+        if (Array.isArray(source)) return [...source];
+        if (source && typeof source === 'object') {
+            return { ...(source as Record<string, unknown>) };
+        }
+        return {};
+    };
+
+    // Clone only the containers along the updated path. Config edits usually
+    // touch one leaf; deep-cloning the entire node config on every keystroke
+    // created unnecessary allocations and made large forms noticeably sluggish.
+    const result = cloneContainer(obj) as T;
+    let source: unknown = obj;
+    let target: Record<string, unknown> | unknown[] = result;
+
+    for (const key of keys.slice(0, -1)) {
+        const sourceChild = source && typeof source === 'object'
+            ? (source as Record<string, unknown>)[key]
+            : undefined;
+        const nextTarget = cloneContainer(sourceChild);
+        (target as Record<string, unknown>)[key] = nextTarget;
+        target = nextTarget;
+        source = sourceChild;
+    }
+
+    (target as Record<string, unknown>)[keys[keys.length - 1]] = value;
     return result;
 }
 

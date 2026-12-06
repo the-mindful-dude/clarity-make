@@ -1,14 +1,14 @@
 'use client';
 
 import React from 'react';
-import { useRouter } from 'next/navigation';
-import { ChevronRight } from 'lucide-react';
-import { useDroppable } from '@dnd-kit/core';
+import Link from 'next/link';
+import { ChevronRight, FolderOpen } from 'lucide-react';
 import { WorkspaceGroup } from './WorkspaceGroup';
-import { WorkflowActionsDropdown } from "@/components/workflow/WorkflowActionsDropdown";
+import { WorkflowActionsDropdown } from '@/components/workflow/WorkflowActionsDropdown';
 import { DraggableWorkflowWrapper } from '../DraggableWorkflowWrapper';
+import type { WorkflowV1 as Workflow } from '@neuron/shared/client';
 import { cn } from '@/lib/utils';
-import type { WorkflowV1 } from '@neuron/shared/client';
+import { CreateWorkflowDialog } from '@/components/workflow/CreateWorkflowDialog';
 
 interface WorkspaceCardProps {
     workspace: {
@@ -20,103 +20,94 @@ interface WorkspaceCardProps {
     onDeleteWorkflow: (id: string) => Promise<void>;
 }
 
-export const WorkspaceCard = ({
-                                  workspace,
-                                  onWorkflowClick,
-                                  onDeleteWorkflow
-                              }: WorkspaceCardProps) => {
-    const router = useRouter();
+export const WorkspaceCard = React.memo(({
+    workspace,
+    onWorkflowClick,
+    onDeleteWorkflow,
+}: WorkspaceCardProps) => {
     const workflowList = Object.values(workspace.workflows);
     const workflowCount = workflowList.length;
-
-    // 1. Setup Droppable logic for this workspace
-    const { setNodeRef } = useDroppable({
-        id: workspace.id,
-    });
-
     return (
-        <div
-            ref={setNodeRef}
-            className={cn(
-                "relative rounded-xl transition-all duration-300"
-            )}
-        >
-            <WorkspaceGroup
-                id={workspace.id}
-                title={workspace.name}
-                count={workflowCount}
-            >
-                <div className="flex flex-col h-full">
-                    {/* 2. The 2x2 Mini Preview Grid */}
-                    <div className="grid grid-cols-2 grid-rows-2 gap-2 p-3 flex-grow">
-                        {workflowList.slice(0, 4).map((wf) => (
-                            <DraggableWorkflowWrapper
-                                key={wf.id}
-                                id={wf.id}
-                                workflow={wf}
-                            >
-                                <div
-                                    className={cn(
-                                        "group/wf relative flex flex-col justify-between overflow-hidden rounded-xl p-3 transition-all duration-300 cursor-pointer h-full w-full",
-                                        "bg-muted/65 border border-white/[0.05] hover:bg-neutral-800/60 hover:border-white/15 hover:shadow-lg"
-                                    )}
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        onWorkflowClick(wf.id);
-                                    }}
-                                >
-                                    <div className="flex items-start justify-between gap-2">
-                                        <span className="truncate text-[13px] font-semibold text-neutral-300 group-hover/wf:text-white">
-                                            {wf.name || 'Untitled'}
+        <div className="relative rounded-xl">
+            <WorkspaceGroup id={workspace.id} title={workspace.name} count={workflowCount}>
+                <div className="flex h-full min-h-0 flex-col">
+                    {workflowCount === 0 ? (
+                        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center">
+                            <div className="flex size-9 items-center justify-center rounded-lg border border-border bg-muted">
+                                <FolderOpen className="size-4 text-muted-foreground" aria-hidden="true" />
+                            </div>
+                            <p className="max-w-40 text-xs leading-relaxed text-muted-foreground">This workspace is ready for its first project.</p>
+                            <CreateWorkflowDialog workspaceId={workspace.id} />
+                        </div>
+                    ) : (
+                    <div className="grid flex-1 grid-cols-2 grid-rows-2 gap-2 p-3">
+                        {workflowList.slice(0, 4).map((workflow) => (
+                            <DraggableWorkflowWrapper key={workflow.id} id={workflow.id} workflow={workflow}>
+                                <div className="group/project relative flex min-h-20 min-w-0 flex-col justify-between overflow-hidden rounded-lg border border-border bg-card/80 p-3 transition-colors hover:border-primary/30 hover:bg-accent/60">
+                                    <button
+                                        type="button"
+                                        onClick={() => onWorkflowClick(workflow.id)}
+                                        className="flex min-w-0 flex-1 flex-col justify-between text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                                        aria-label={`Open project ${workflow.name || 'Untitled project'}`}
+                                    >
+                                        <span className="flex min-w-0 items-start justify-between gap-2">
+                                            <span className="truncate text-sm font-medium text-foreground">
+                                                {workflow.name || 'Untitled project'}
+                                            </span>
+                                            <span
+                                                className={cn(
+                                                    'mt-1.5 size-2 shrink-0 rounded-full',
+                                                    workflow.status === 'active' ? 'bg-success' : 'bg-muted-foreground/50'
+                                                )}
+                                                aria-hidden="true"
+                                            />
                                         </span>
-                                        <div className={cn(
-                                            "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full",
-                                            wf.status === 'active' ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" : "bg-neutral-600"
-                                        )} />
-                                    </div>
-
-                                    <div className="flex items-center justify-between">
-                                        <span className="text-[10px] font-medium text-neutral-500 uppercase">
-                                            {new Date(wf.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                                        <span className="mt-3 text-xs text-muted-foreground">
+                                            {new Date(workflow.createdAt).toLocaleDateString(undefined, {
+                                                month: 'short',
+                                                day: 'numeric',
+                                            })}
                                         </span>
-                                    </div>
+                                    </button>
 
-                                    {/* Inner Actions */}
                                     <div
-                                        className="absolute bottom-2 right-1 opacity-0 group-hover/wf:opacity-100 transition-opacity z-20"
-                                        onClick={(e) => e.stopPropagation()} // Prevent card click
+                                        className="absolute right-1 bottom-1 z-20 opacity-0 transition-opacity group-hover/project:opacity-100 group-focus-within/project:opacity-100"
+                                        onClick={(event) => event.stopPropagation()}
                                     >
                                         <WorkflowActionsDropdown
-                                            workflow={wf}
-                                            onDelete={() => onDeleteWorkflow(wf.id)}
-                                            triggerClassName="h-6 w-6 text-neutral-500 hover:text-white"
+                                            workflow={workflow}
+                                            onDelete={() => onDeleteWorkflow(workflow.id)}
+                                            triggerClassName="h-9 w-9 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
                                         />
                                     </div>
                                 </div>
                             </DraggableWorkflowWrapper>
                         ))}
 
-                        {/* Fillers for empty slots */}
-                        {Array.from({ length: Math.max(0, 4 - workflowCount) }).map((_, i) => (
-                            <div key={`empty-${i}`} className="rounded-xl border border-dashed border-white/[0.03] opacity-40 min-h-[80px]" />
+                        {Array.from({ length: Math.max(0, 4 - workflowCount) }, (_, index) => (
+                            <div
+                                key={`empty-${index}`}
+                                aria-hidden="true"
+                                className="min-h-20 rounded-lg border border-dashed border-border/70 bg-background/30"
+                            />
                         ))}
                     </div>
+                    )}
 
-                    {/* 3. Workspace Navigation Footer */}
-                    <div
-                        onClick={() => router.push(`/dashboard/workflows/${workspace.id}`)}
-                        className={cn(
-                            "group/nav flex items-center justify-between mx-3 mb-3 p-2.5 rounded-lg cursor-pointer transition-all",
-                            "bg-neutral-900/50 hover:bg-neutral-800 border border-white/[0.02] hover:border-white/5"
-                        )}
+                    <Link
+                        href={`/dashboard/workflows/${workspace.id}`}
+                        className="group/open mx-3 mb-3 flex min-h-11 items-center justify-between rounded-lg border border-border bg-muted/30 px-3 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                        <span className="text-[11px] font-bold uppercase tracking-widest text-neutral-500 group-hover/nav:text-neutral-200">
-                            Open Workspace
+                        <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground transition-colors group-hover/open:text-foreground">
+                            <FolderOpen className="size-4" aria-hidden="true" />
+                            View workspace
                         </span>
-                        <ChevronRight className="h-3.5 w-3.5 text-neutral-600 group-hover/nav:text-white transition-transform group-hover/nav:translate-x-0.5" />
-                    </div>
+                        <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover/open:translate-x-0.5 group-hover/open:text-foreground" aria-hidden="true" />
+                    </Link>
                 </div>
             </WorkspaceGroup>
         </div>
     );
-};
+});
+
+WorkspaceCard.displayName = 'WorkspaceCard';

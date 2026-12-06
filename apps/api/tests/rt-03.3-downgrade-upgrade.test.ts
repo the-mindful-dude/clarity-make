@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { workflowSchema, executionSchema, executionLogSchema } from "../../packages/shared/src/client";
-import { schemaVersion } from "../../packages/shared/src/client";
+import { workflowSchema, executionSchema, executionLogSchema } from "../../../packages/shared/src/client";
+import { schemaVersion } from "../../../packages/shared/src/client";
 
 vi.mock("@neuron/db", () => ({}));
 
@@ -17,7 +17,7 @@ describe("RT-03.3: versioned schema downgrade/upgrade", () => {
         if (result.success) {
             expect(result.data.id).toBe("wf-1");
             expect(result.data.name).toBe("Old Workflow");
-            expect(result.data.status).toBeUndefined(); // optional field absent is OK
+            expect(result.data.status).toBe("draft"); // schema default is applied to older payloads
         }
     });
 

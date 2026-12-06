@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronRight, Settings, Zap, Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { ChevronRight, Settings, Zap } from 'lucide-react';
 import { cn } from "@/lib/utils";
 import { getLayoutClass } from "./Layout";
 import { ConfigFieldRenderer } from "./ConfigFieldRenderer";
 import { DialogSectionRenderer } from "./sections/DialogSectionRenderer";
-import { NodeConfigSection } from "@neuron/shared";
+import type { NodeConfigSection } from "@neuron/shared";
 
 interface ConfigSectionProps {
     section: NodeConfigSection;
@@ -38,11 +38,11 @@ export function ConfigSectionRenderer({ section, values, onChange }: ConfigSecti
                <div className="relative flex flex-col w-full">
                    {/* Glass container */}
                    <div className={cn(
-                       "relative rounded-2xl border border-white/[0.04] bg-white/[0.02] backdrop-blur-sm transition-all duration-300",
-                       "hover:border-white/[0.08] hover:bg-white/[0.024]"
+                       "relative rounded-2xl border border-border bg-card/70 backdrop-blur-sm transition-all duration-300",
+                       "hover:border-ring/40 hover:bg-accent/40"
                    )}>
                        {/* Subtle inner glow */}
-                       <div className="absolute inset-0 bg-gradient-to-br from-white/[0.03] via-transparent to-neutral-950/30 pointer-events-none" />
+                       <div className="absolute inset-0 bg-gradient-to-br from-foreground/[0.025] via-transparent to-background/30 pointer-events-none" />
 
                        {/* Header */}
                        <button
@@ -54,8 +54,8 @@ export function ConfigSectionRenderer({ section, values, onChange }: ConfigSecti
                        >
                            {/* Icon badge */}
                            <div className={cn(
-                               "flex items-center justify-center w-7 h-7 rounded-lg bg-white/[0.04] border border-white/[0.06] transition-all duration-300",
-                               isCollapsed ? "text-neutral-500" : "text-white shadow-[0_0_12px_-4px_rgba(255,255,255,0.15)]"
+                               "flex items-center justify-center w-7 h-7 rounded-lg bg-muted border border-border transition-all duration-300",
+                               isCollapsed ? "text-muted-foreground" : "text-foreground shadow-sm"
                            )}>
                                 {usesExecutionIcon
                                     ? <Zap size={13} strokeWidth={1.5} />
@@ -65,15 +65,15 @@ export function ConfigSectionRenderer({ section, values, onChange }: ConfigSecti
                            {/* Title and description */}
                            <div className="flex flex-col items-start text-left flex-1">
                                <div className="flex items-center gap-2">
-                                   <h3 className="text-[11px] font-semibold tracking-wide text-neutral-300">
+                                   <h3 className="text-[11px] font-semibold tracking-wide text-foreground">
                                        {section.title}
                                    </h3>
                                     {section.fields?.some((field) => field.required) && (
-                                       <span className="text-[8px] font-bold text-red-400/60">REQUIRED</span>
+                                       <span className="text-[8px] font-bold text-destructive/70">REQUIRED</span>
                                    )}
                                </div>
                                {section.description && !isCollapsed && (
-                                   <p className="text-[10px] text-neutral-600 mt-0.5 line-clamp-1">{section.description}</p>
+                                   <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1">{section.description}</p>
                                )}
                            </div>
 
@@ -89,7 +89,7 @@ export function ConfigSectionRenderer({ section, values, onChange }: ConfigSecti
                            )}
 
                            {/* Divider line */}
-                           <div className="absolute bottom-0 left-4 right-4 h-px bg-white/[0.03]" />
+                           <div className="absolute bottom-0 left-4 right-4 h-px bg-border" />
                        </button>
 
                        {/* Content */}

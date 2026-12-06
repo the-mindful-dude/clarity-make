@@ -1,8 +1,11 @@
-import { BaseNodeConfig } from "@neuron/shared";
+import { BaseNode, BaseNodeConfig } from "@neuron/shared";
 import { NormalizedExecutionPolicy } from "@neuron/shared";
 
-export function normalizeExecutionPolicy(config?: BaseNodeConfig): NormalizedExecutionPolicy {
-    const exec = config?.executionConfig;
+export function normalizeExecutionPolicy(config?: BaseNodeConfig | BaseNode): NormalizedExecutionPolicy {
+    const nodeConfig: BaseNodeConfig | undefined = config && "config" in config
+        ? (config as BaseNode).config
+        : config as BaseNodeConfig | undefined;
+    const exec = nodeConfig?.executionConfig;
 
     return {
         retryEnabled: exec?.retry?.enabled ?? false,
