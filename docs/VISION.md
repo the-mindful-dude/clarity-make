@@ -14,7 +14,7 @@ Clarity is where people and teams describe what they want to build, compose reus
 - **Assembly** is the executable composition authored by a project and built for Neuron.
 - **Capability** is a typed logical operation that an Assembly can invoke.
 - **Capability Runtime** is the implementation and execution mechanism required by a Capability. It is a dependency of the Capability, not a visual workflow primitive.
-- **Reusable Assembly** is a versioned composition that can be included in another design through a supported composition strategy.
+- **Reusable Assembly** is a future versioned composition concept. Nested use is deferred until Neuron provides native nested-Assembly support; Clarity does not implement subassembly logic in the initial scope.
 - **Agent** is an authorized collaborator that can plan and carry out project work through explicit tools. It is not merely a question-answering interface.
 
 ## What Clarity provides
@@ -25,27 +25,29 @@ The editor makes Neuron Assemblies understandable and editable through a visual 
 
 Editor layout and presentation metadata are separate from the executable Assembly definition. An exported Assembly must remain usable without the Clarity editor.
 
-### Reusable building blocks
+### Capability catalogue and future Assembly reuse
 
-Clarity provides curated Capabilities and reusable Assemblies with versioned contracts, documentation, examples, and publisher information. Organizations can maintain private catalogues. Users can also build and publish custom components through a controlled development and review process.
+Clarity provides curated Capabilities with versioned contracts, documentation, examples, and publisher information. Organizations can maintain private Capability catalogues. Users can also build and publish custom Capabilities through a controlled development and review process.
+
+Reusable Assemblies remain a future catalogue concept. Clarity will not allow one Assembly to contain another, expose subassembly editor nodes, or emulate nested composition through expansion or flattening until Neuron provides native nested-Assembly support. The editor and application contracts must not imply that this capability is available before that dependency is met.
 
 ### AI-assisted engineering
 
-The Clarity agent can interpret a request, inspect project context, search catalogues, propose an implementation plan, edit an Assembly draft, validate it, build it, and report the outcome. It can later help create custom Capability implementations in an isolated development flow.
+The Eve-backed agent can interpret a request, inspect project context, search the Capability catalogue, propose an implementation plan, edit an Assembly draft, validate it, build it, and report the outcome. Eve is isolated behind the framework-neutral `AgentService` contract. It can later help create custom Capability implementations in an isolated development flow.
 
 Agent actions are bounded by the same organization, workspace, project, connection, and deployment permissions as human actions. Changes are observable, versioned, attributable, and reversible. Sensitive or consequential operations require approval.
 
 ### Collaboration
 
-Organizations contain members and workspaces. Workspaces contain projects and can define membership, access, and settings. Permissions are enforced by the application and data layer, not by hiding UI controls.
+Organizations contain Owner, Admin, and Member roles. Workspaces contain Admin, Editor, and Viewer roles and group projects. Project access inherits from the containing workspace; the initial model does not add project-specific role overrides. Permissions are enforced by the application and data layer, not by hiding UI controls.
 
 ### Source control and portability
 
-A user can connect GitHub, create or attach a repository to a project, and synchronize project source and Clarity editor metadata. A synchronized project remains ordinary source that can be reviewed and built independently.
+A user can connect GitHub and provision one dedicated repository for each Clarity project. Project source and Clarity editor metadata are synchronized to that repository. Repositories are not shared across projects in the initial model. A synchronized project remains ordinary source that can be reviewed and built independently.
 
 ### Deployment and operations
 
-Clarity manages deployment targets and versions while Neuron executes the built Assembly. Managed and self-hosted Neuron targets should use the same Clarity deployment contract. Execution history, events, logs, and results are presented through a consistent operations experience.
+Clarity manages deployment targets and versions while Neuron executes the built Assembly. The first supported target is a self-hosted Neuron instance on a VM/VPS, connected through a simple deployment and health-check flow. Clarity web/API hosting should remain straightforward and must not require Kubernetes or a multi-node control plane for the first self-hosted workflow. Execution history, events, logs, and results are presented through a consistent operations experience.
 
 ## Product principles
 
