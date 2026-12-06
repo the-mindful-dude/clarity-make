@@ -119,8 +119,8 @@ Domain modules must not import, register, or invoke peer modules directly. They 
 
 #### Naming and package identity
 
-- Use lowercase kebab-case for module directory names: modules/<domain-name>/.
-- Use the scoped package identity @clarity/<module-name> for a module that needs package-manager resolution or independent package metadata. The package name must match the directory name.
+- Use lowercase kebab-case for module directory names: `modules/<domain-name>/`.
+- Use the scoped package identity `@clarity/<module-name>` for a module that needs package-manager resolution or independent package metadata. The package name must match the directory name.
 - Keep domain logic in modules/; do not place product domains in packages/.
 - A module has one intentional public root entry point. Consumers import from that root, never from private source paths.
 - Do not add workspace packages, module manifests, or empty module directories before the workspace is established by FND-010.
@@ -135,7 +135,7 @@ Domain modules must not import, register, or invoke peer modules directly. They 
 
 #### Results and errors
 
-- Use a discriminated result type for expected operation outcomes: { ok: true, value: T } or { ok: false, error: E }. Do not use exceptions for ordinary validation, authorization denial, not-found, or conflict outcomes.
+- Use a discriminated result type for expected operation outcomes: `{ ok: true, value: T }` or `{ ok: false, error: E }`. Do not use exceptions for ordinary validation, authorization denial, not-found, or conflict outcomes.
 - Unexpected infrastructure/programming failures may throw and must be handled at the application/transport boundary; do not silently convert unknown failures into success or generic validation errors.
 - Error contracts use stable, namespaced machine-readable codes (for example, projects.not_found or auth.forbidden), a safe human-readable message, and optional structured field/metadata details.
 - Do not expose stack traces, provider response bodies, SQL details, credentials, or internal causes in public errors. Preserve internal causes only in server-side logs with appropriate redaction.
