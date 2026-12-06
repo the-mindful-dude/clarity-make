@@ -7,6 +7,8 @@ tasks:
     write_scope:
       - docs/architecture/TARGET_ARCHITECTURE.md
       - tests/fixtures/fnd-002/
+      - package.json
+      - .github/workflows/ci.yml
       - todos/TODO.md
       - .agents/ledger.yaml
       - .agents/handoffs/FND-002.md
@@ -18,7 +20,9 @@ tasks:
       - "Consumers use declared public exports rather than private source paths."
     status: in_progress
     evidence:
-      - "Architecture conventions and fixture committed; typecheck and tests not run in this environment."
+      - "Architecture conventions and public-export fixture are present."
+      - "Added a dedicated check-fnd-002 command and CI step for fixture typecheck and Vitest execution."
+      - "Local execution remains unavailable: pnpm is not installed and Corepack cannot reach the package registry; no test or typecheck result is claimed."
     handoff: .agents/handoffs/FND-002.md
   - id: DOC-001
     objective: Reorder the foundation backlog into an evidence-driven checklist and establish repository agent operating rules.

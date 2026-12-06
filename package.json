@@ -8,6 +8,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types --continue",
     "test": "vitest run",
+    "check-fnd-002": "tsc --noEmit -p tests/fixtures/fnd-002/tsconfig.json && vitest run tests/fixtures/fnd-002/fnd-002.test.ts",
     "start:api": "dotenv -e .env -- turbo run start --filter=backend",
     "start:web": "dotenv -e .env -- turbo run start --filter=frontend",
     "start": "dotenv -e .env -- turbo run start",

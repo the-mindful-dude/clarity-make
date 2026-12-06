@@ -7,6 +7,7 @@ import {
   type SampleRecordRepository,
   type Result,
 } from "@clarity/fnd-002-sample";
+import * as browserModule from "@clarity/fnd-002-sample";
 import { sampleRecordReader } from "@clarity/fnd-002-sample/server";
 
 describe("FND-002 sample module contract", () => {
@@ -17,6 +18,10 @@ describe("FND-002 sample module contract", () => {
       ok: true,
       value: { id: "record-1", name: "Example" },
     });
+  });
+
+  it("does not expose server-only behavior from the browser-safe root", () => {
+    expect(browserModule).not.toHaveProperty("sampleRecordReader");
   });
 
   it("returns a stable discriminated error for expected invalid input", () => {
@@ -76,10 +81,7 @@ describe("FND-002 sample module contract", () => {
   });
 
   it("supports generic result narrowing", () => {
-    const result: Result<string, { code: "sample.failure" }> = {
-      ok: true,
-      value: "ok",
-    };
+    const result = getSuccessfulResult();
 
     if (result.ok) {
       expect(result.value).toBe("ok");
@@ -88,3 +90,7 @@ describe("FND-002 sample module contract", () => {
     }
   });
 });
+
+function getSuccessfulResult(): Result<string, { code: "sample.failure" }> {
+  return { ok: true, value: "ok" };
+}
