@@ -1,0 +1,318 @@
+# Target Architecture
+
+## 1. Architecture objective
+
+Clarity is a modular application and control plane around Neuron. The architecture separates domain ownership, application composition, transport shells, and replaceable infrastructure packages.
+
+The repository must distinguish two concepts:
+
+- `modules/ contains product modules and application composition.
+- `packages/ contains reusable technical packages and vendor/provider adapters.
+
+A product domain such as organization management belongs in `modules/organization, not `packages/organization.
+
+The current repository has not completed this migration. The foundation backlog in [`todos/TODO.md](../../todos/TODO.md) is the implementation plan for reaching this target. Do not assume the target directories or boundaries already exist.
+
+## 2. Repository shape
+
+The intended structure is:
+
+~~~text
+apps/
+  web/                         # Next.js UI and route shell
+  api/                         # HTTP transport shell
+
+modules/
+  core/                        # Shared contracts, ports, events, infrastructure adapters
+  application/                 # Composition roots and app-facing facades
+  authentication/
+  organization/
+  workspace/
+  projects/
+  assemblies/
+  capabilities/
+  catalog/
+  agent/
+  integrations/
+  github/
+  deployments/
+  observability/
+
+packages/
+  api-client/                  # Typed transport client, created during foundation work
+  auth/                        # Existing or replacement auth technology package
+  db/                          # Database technology package
+  shared/                      # Low-level shared primitives only
+  ui/                          # Design-system package, if/when extracted
+  tooling/                     # Build, lint, test and code-generation tools
+
+docs/
+  VISION.md
+  architecture/
+    TARGET_ARCHITECTURE.md
+
+todos/
+  TODO.md
+~~~
+
+The actual module list may be adjusted during the inventory task, but each module must have one declared responsibility and an explicit public entry point.
+
+## 3. Dependency rules
+
+### 3.1 Domain-module isolation
+
+A domain module:
+
+- Owns its domain types, use cases, validation, state, query keys, query options, and tests.
+- May depend on contracts and ports exported by `modules/core.
+- Must not import another domain module, its internal files, or its state/query implementation.
+- Must not import a workspace package directly.
+- Must not reach into an application, API route, frontend component, or another module's database implementation.
+- Exposes a small, documented public API. Its internal file structure is private.
+
+Cross-domain collaboration is expressed through interfaces, events, and identifiers defined in `modules/core. The owning module implements its side of a port; application composition wires implementations. A module must not call a peer module by importing its concrete service.
+
+### 3.2 Core ownership
+
+`modules/core is the only module allowed to import workspace packages directly. It is the anti-corruption and infrastructure boundary around replaceable technology.
+
+Core owns:
+
+- Stable cross-module contracts, identifiers, DTOs, and result/error shapes.
+- Ports for persistence, authentication, HTTP/API access, Neuron, GitHub, model providers, deployment targets, events, and clock/ID services.
+- Typed event definitions and the event publication/subscription contract.
+- Dependency-injection or module-registration primitives used by application composition.
+- Browser-safe adapters and server-only adapters in separate entry points.
+
+Core must not become a god module. It must not own organization, project, Assembly, or other domain policy. It may wrap a package, but it must not re-export an entire vendor SDK as the product API.
+
+All package-backed adapters must be replaceable without forcing domain modules to change. For example, domain modules use a core project repository port; the core adapter may implement that port through `packages/db today and a different persistence package later.
+
+Keep browser and server exports separate. A server database adapter must never be reachable from a browser bundle.
+
+### 3.3 Application composition
+
+`modules/application is the only product-module composition root and the only business-logic surface imported by the application shells.
+
+Provide separate public entry points:
+
+- `modules/application/web for the browser-facing application facade.
+- `modules/application/api for the server/API-facing application facade.
+
+Application composition may register domain-module factories through their public registration contracts. This is wiring, not permission for domain modules to depend on one another. Application code coordinates use cases through core ports and module contracts; domain rules remain in the owning modules.
+
+### 3.4 Frontend shell
+
+`apps/web owns routes, layout, visual components, accessibility, responsive behavior, and interaction presentation.
+
+Feature and domain behavior must be obtained through `modules/application/web. The web app must not import:
+
+- `modules/organization or any other domain module directly.
+- `packages/api-client, `packages/auth, `packages/db, `packages/shared, or other workspace packages directly.
+- API implementation files or server-only adapters.
+
+Framework imports (React, Next.js), approved design-system primitives, icons, styling utilities, and static assets are presentation dependencies rather than domain dependencies. They do not grant access to module internals or infrastructure packages.
+
+The web app must not own duplicated domain state, API calls, query keys, or business rules.
+
+### 3.5 API shell
+
+`apps/api is a transport boundary, not the implementation location for product use cases.
+
+It may own HTTP server setup, route registration, middleware, request/response adaptation, transport-level validation, and protocol concerns. It must call `modules/application/api for application operations.
+
+It must not import workspace packages, database repositories, domain module internals, Neuron implementation internals, or UI modules. Controllers should be thin: authenticate/authorize at the appropriate boundary, validate transport input, invoke an application operation, and map the result to an HTTP response.
+
+Business logic, persistence orchestration, and provider integration belong in modules and core adapters.
+
+### 3.6 Package restrictions
+
+- Packages must not import modules.
+- Domain modules must not import packages.
+- Only core adapters may import workspace packages.
+- Apps must not import workspace packages for business behavior.
+- Cross-package imports must use declared package exports; relative imports across package roots are prohibited.
+- No circular module dependency is allowed.
+
+## 4. Module ownership and internal structure
+
+A domain module should use only the directories it needs. A typical structure is:
+
+~~~text
+modules/projects/
+  src/
+    domain/          # Project invariants and domain types
+    application/     # Project use cases and port requirements
+    queries/         # TanStack Query keys, options, hooks and invalidation
+    state/           # Module-owned Zustand or other local state
+    contracts/       # Public module contract, implemented through core types
+    index.ts         # Deliberate public exports only
+  tests/
+~~~
+
+Not every module needs both a client query layer and local state. Do not create empty boilerplate. When a module has browser-facing server state, it owns its TanStack Query keys, query options, mutation hooks, and invalidation rules. When it has transient client state, it owns that state store. Avoid one global cross-domain store.
+
+Each module must document:
+- What it owns.
+- Its public contract.
+- The core ports it consumes and provides.
+- Its events.
+- Its persistence and authorization assumptions.
+- How it is tested.
+
+## 5. Neuron boundary
+
+Neuron is the only workflow composition compiler and execution runtime.
+
+Clarity responsibilities:
+- Authoring a visual Assembly draft.
+- Maintaining project identity, revisions, editor layout, and metadata.
+- Discovering Capabilities and reusable Assemblies.
+- Requesting validation, build, registration, and execution through a Neuron adapter.
+- Presenting build results, execution events, logs, and results.
+- Managing deployment targets and authorization.
+
+Neuron responsibilities:
+- Canonical Assembly contracts and validation.
+- Assembly compilation and execution planning.
+- Capability Runtime resolution and version freezing.
+- Assembly registration, instance lifecycle, scheduling, and execution.
+- Execution persistence, event history, event streaming, results, cancellation, and signal delivery within its supported contract.
+
+The Clarity adapter uses Neuron's supported public CLI/API/SDK contracts. It must not import Neuron Go internals or duplicate N.O.R.E. semantics in TypeScript.
+
+Pin or record the Neuron tool/runtime version and the exact Assembly artifact hash used for each build/deployment. Compatibility checks must fail clearly on unsupported contracts.
+
+### Assembly document and editor layout
+
+Keep executable Assembly semantics separate from presentation metadata:
+
+- Assembly source: typed capability declarations, invocations, bindings, conditions, parameters, and result contract.
+- Clarity project metadata: project name, description, catalogue selections, ownership, and revision metadata.
+- Editor layout: node positions, viewport, groups, visual annotations, and other presentation-only data.
+
+An exported project must build without the Clarity frontend. Editor layout must never change runtime semantics.
+
+The current Neuron manifest demonstrates Capabilities and bindings, but does not yet establish a native nested-Assembly reference contract. Until Neuron explicitly supports that contract, reusable Assemblies must not be represented as fake Capability Runtime packages. A compile-time expansion strategy may be introduced only with validation, stable reference remapping, version pinning, and source maps that preserve parent/child execution identity. Treat first-class nested Assembly support as a Neuron compatibility decision.
+
+## 6. Agent architecture
+
+The agent is an application capability, not the workflow runtime.
+
+Keep an `AgentService port in core and an Eve-backed implementation behind the adapter boundary. Eve is the candidate orchestration framework; Clarity must not leak Eve SDK types into domain modules or the web UI.
+
+The agent operates through typed, permission-checked tools for:
+- Reading project and Assembly context.
+- Searching Capabilities and reusable Assemblies.
+- Proposing and applying revision-aware Assembly patches.
+- Validating and building through Neuron.
+- Managing GitHub synchronization and deployments when authorized.
+
+Keep two event domains distinct:
+
+1. Agent-session events: user-visible progress, messages, tool lifecycle, approval requests, and terminal status.
+2. Project-change events: revision, patch, validation, build, and deployment changes.
+
+Every write includes a base project revision. Reject or reconcile stale patches rather than overwriting concurrent human edits. Record actor, session, tool, patch, revision, validation outcome, and approval. Require approval for configured high-impact actions. Credentials and plaintext secrets are never included in model context or Assembly source.
+
+Model selection is provider-neutral. Provider credentials and routing policy are stored server-side and governed by organization settings. Model capabilities (tool calls, structured output, image input, streaming) must be checked before selection.
+
+Neuron executes user Assemblies. Eve coordinates agent work. Neither should take ownership of the other's lifecycle.
+
+## 7. Organization and authorization model
+
+Organization is the primary ownership boundary for collaborative resources.
+
+Target relationships:
+
+~~~text
+User
+  └── Organization membership
+        ├── Organization settings, connections and catalogue
+        └── Workspaces
+              ├── Workspace membership and settings
+              └── Projects
+                    ├── Project revisions and layouts
+                    ├── Agent sessions
+                    ├── GitHub synchronization
+                    └── Deployments
+~~~
+
+Authorization must be explicit and server-enforced.
+
+- Organization roles: Owner, Admin, Member.
+- Workspace roles: Admin, Editor, Viewer.
+- Project access: inherited from workspace by default, with deliberate exceptions only when required.
+- High-impact operations (secret access, provider management, publishing, GitHub administration, production deploy) have dedicated permissions.
+- Derive organization and actor identity from authenticated, authorized context. Never trust client-supplied owner IDs.
+- Enforce tenant consistency through repository predicates, transactions, foreign keys, and where appropriate composite constraints.
+- Organization/workspace connections and secrets are scoped and audited. Never share a credential merely because two projects reference the same provider name.
+
+The final role matrix and invitation behavior must be captured in an ADR before implementation.
+
+## 8. GitHub and deployment boundaries
+
+GitHub is a source-control adapter, not the source of truth for runtime execution.
+
+A project synchronization record should include repository identity, installation/owner context, branch, commit SHA, project revision, Assembly path, sync state, and conflict information. A per-project repository is the initial default, but repository layout should be configurable without changing the project domain contract.
+
+Repository synchronization is independent of deployment. A project may be committed without being deployed, and a validated Assembly may be deployed without making its source public.
+
+Deployment providers implement a core port. A target and release refer to an immutable Neuron build artifact, pinned dependencies, a target environment, and secret references. The first self-hosted target should run the supported Neuron project runtime on a managed VM/VPS or equivalent. Do not assume that planned Neuron container/remote Capability Runtime types are already supported.
+
+## 9. UI, styling and themes
+
+The current web application already defines semantic OKLCH tokens for both light (`:root`) and dark (`.dark`) themes in its global stylesheet. Preserve and extend this token contract instead of adding a separate module-specific palette.
+
+Every UI element must work in both themes:
+- Page, panel, menu, popover, dialog, sheet, card, input, select, table, tooltip, editor node, and empty/loading/error surfaces use semantic theme tokens.
+- Use tokens such as `bg-background`, `bg-card`, `bg-popover`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-primary`, `text-primary-foreground`, `bg-accent`, `text-accent-foreground`, `ring-ring`, and the semantic status tokens.
+- Do not hardcode raw hex/RGB values or use palette-specific Tailwind colors for product UI.
+- Blue or other saturated colors must not be used as menu, button, dropdown, input, focus, or ordinary hover-state colors. Interactive hover and pressed states use semantic `accent` / `primary` tokens. Accent gradients may be used decoratively when they do not change interaction semantics.
+- Focus rings use the theme's `ring` token and remain visible in both themes.
+- Status colors (success, warning, destructive, signal) communicate meaning and are not general decoration.
+- Do not hardcode light-theme-only or dark-theme-only surfaces in reusable components.
+- Respect reduced-motion preferences, keyboard navigation, focus order, and contrast.
+- New and changed UI components require visual checks in both light and dark modes.
+
+Keep component behavior and styling consistent with the existing design system. Extend semantic tokens centrally when a genuinely new visual role is needed; do not introduce one-off colors or duplicate token systems.
+
+## 10. Testing and enforcement
+
+Required checks for the foundation migration:
+
+- Unit tests for domain invariants and use cases.
+- Adapter contract tests for database, authentication, API client, Neuron, GitHub, model, and deployment boundaries.
+- Module tests for query keys/options, cache invalidation, and module-owned state.
+- Application composition tests with fakes for each core port.
+- API transport tests that exercise only the application facade.
+- Frontend tests that use the web application facade and do not import domain modules.
+- Integration tests for cross-module interactions through core ports/events.
+- Tenant-isolation and authorization tests for every organization-scoped operation.
+- Build tests proving client modules cannot import server adapters.
+- UI visual/accessibility regression checks in both themes.
+
+Add automated boundary checks to CI. Fail on:
+- Domain-module imports from sibling domain modules.
+- Workspace-package imports outside core adapters.
+- Business logic imported into apps/web or apps/api.
+- Server-only adapter imports in browser entry points.
+- Circular dependencies and cross-package relative imports.
+
+A boundary is not established by documentation alone; it must be enforced by tooling and verified in a clean checkout.
+
+## 11. Migration sequence
+
+1. Inventory current routes, providers, stores, repositories, API clients, shared contracts, and package dependencies. Record mappings from current owners to target modules.
+2. Establish module workspace/build/test conventions, core contracts, application composition roots, and dependency-boundary checks.
+3. Create replaceable adapters in core around current workspace packages. Add a dedicated typed API client package if the current client package does not meet the contract.
+4. Extract authentication, organization/workspace, and project domain logic one vertical slice at a time. Keep temporary compatibility facades only at application boundaries.
+5. Move browser queries and local state into their owning domain modules. Give each module its own TanStack Query definitions and state; remove duplicated provider/context ownership.
+6. Move API use cases and persistence orchestration out of apps/api. Leave thin route and middleware adapters.
+7. Establish the Clarity Assembly document contract and the Neuron adapter. Prove build, register, execute, stream, result retrieval, and cancellation against a supported Neuron revision.
+8. Migrate the editor and project revisions to Assembly source while preserving editor layout separately.
+9. Add organization tenancy and migrate existing user-owned data with explicit dry-run, integrity checks, safe backfill, and rollback plan.
+10. Integrate the agent, catalogues, GitHub synchronization, and deployment providers after the relevant contracts and permission boundaries are enforced.
+11. Retire legacy execution imports and data paths only after no active project or deployment depends on them and the replacement has passed migration verification.
+
+Do not combine this sequence into one repository-wide refactor. Each vertical slice must have a bounded owner, tests, and a revertible change set.
