@@ -10,6 +10,7 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 - No new product feature work begins until the foundation exit criteria are met.
 - Each task must include tests, migration safety where applicable, and boundary checks.
 - Do not extend the legacy Clarity Runtime or node execution model. Use it only as a temporary migration source until Neuron cutover is complete.
+- Do not implement nested Assembly/subassembly behavior, compile-time expansion, flattening, or emulation before Neuron provides native nested-Assembly support.
 - Do not mark a boundary complete based on folder layout alone. Enforce it in lint/build/CI and prove it with negative tests.
 - Keep old and new paths compatible only for the shortest verified migration window. Remove compatibility code after all consumers move.
 
@@ -43,8 +44,9 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 - Implement stable domain-neutral contracts for IDs, results/errors, request and actor context, access decisions, ports, events, and module registration.
 - Keep domain rules out of core.
+- Define the public module-registration descriptor/function contract and how application composition registers modules through the generic registry owned by `modules/core`.
 - Define how modules provide and consume ports without importing peer modules.
-- Acceptance: two example modules exchange a request/event through core contracts and application composition without a direct sibling import.
+- Acceptance: two example modules are registered by application composition through core and exchange a request/event through core contracts without a direct sibling import.
 
 ### FND-012 — Build replaceable package adapters in core
 
@@ -57,7 +59,8 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 ### FND-013 — Add automated dependency-boundary checks
 
 - Add a deterministic boundary checker to the repository's validation pipeline.
-- Enforce: domain modules cannot import sibling modules; only core adapters can import workspace packages; packages cannot import modules; apps/web feature logic can only enter modules through application/web; apps/api business operations can only enter through application/api.
+- Enforce: domain modules cannot import sibling modules; only core adapters can import workspace packages; packages cannot import modules; `apps/web` may import Clarity-owned code only through `modules/application/web`; `apps/api` business operations can only enter through `modules/application/api`.
+- Reject direct `apps/web` imports of any domain module, `modules/core`, or workspace package (including `packages/ui` and `packages/api-client`). Allow only app-local imports and the framework/runtime dependencies required by the Next.js shell.
 - Reject cross-package relative imports, server code in client bundles, circular dependencies, and private module-path imports.
 - Acceptance: negative fixtures intentionally violating each rule fail CI; approved imports pass; checks run in clean checkout.
 
@@ -66,7 +69,8 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 ### FND-020 — Establish the web application facade
 
 - Implement `modules/application/web` as the sole business-logic entry point for `apps/web`.
-- Wire domain module public registration contracts through core ports; keep application composition free of domain rules.
+- Import each domain module's public registration contract and wire it through the generic module registry/port/event contracts in `modules/core`; do not let domain modules import or invoke peers.
+- Keep application composition free of domain rules.
 - Expose typed operations, query options, event subscriptions, and commands needed by the UI.
 - Acceptance: web routes/components contain presentation and interaction only; all business data and operations are obtained through application/web.
 
@@ -80,9 +84,11 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 ### FND-022 — Extract organization and workspace domains
 
 - Create `modules/organization` and `modules/workspace` with isolated domain rules, membership/access contracts, query definitions, and state where needed.
-- Define organization membership and workspace membership policies through core contracts.
-- Keep cross-domain coordination in application composition.
-- Acceptance: modules do not import each other; operations require an authenticated access context and have tenant-isolation tests.
+- Implement the initial role vocabulary: Organization Owner/Admin/Member and Workspace Admin/Editor/Viewer.
+- Define the role-to-action matrix, owner-only operations, invitation behavior, and how organization administration interacts with workspace membership before enforcing permissions.
+- Projects inherit the workspace role. Do not add project-specific roles, ACLs, or membership overrides in the initial model.
+- Keep cross-domain coordination in application composition through core contracts.
+- Acceptance: modules do not import each other; project access resolves through workspace membership; role changes affect all projects in the workspace; tenant-isolation and negative authorization tests pass.
 
 ### FND-023 — Extract projects and Assembly authoring state
 
@@ -95,9 +101,10 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 ### FND-024 — Establish capability and catalogue domains
 
 - Create `modules/capabilities` and `modules/catalog`.
-- Define versioned Capability/Assembly catalogue contracts, trust metadata, input/output schemas, and publishing boundaries.
+- Define versioned Capability catalogue contracts, trust metadata, input/output schemas, and publishing boundaries. Assembly metadata may be represented as a standalone project/build artifact, but not as a nested composition primitive.
 - Keep Neuron Capability Runtime package identity distinct from a visual Capability entry.
-- Acceptance: editor/application consumers use catalog contracts; no catalogue module imports an Assembly/project implementation.
+- Do not add reusable Assembly nesting, subassembly nodes, flattening, expansion, or wrapper Capability logic. This work remains blocked on native Neuron nested-Assembly support and a separate architecture review.
+- Acceptance: editor/application consumers use Capability catalogue contracts; no catalogue module imports an Assembly/project implementation; no subassembly behavior exists.
 
 ## Phase 3 — API application boundary
 
@@ -133,7 +140,8 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 ### FND-041 — Implement the Neuron core adapter
 
 - Implement a typed core port and replaceable adapter around Neuron's supported CLI/API contracts.
-- Support build, validation, registration, instance/assembly addressing, execution, event history/streaming, result retrieval, cancellation, and signal operations only where supported.
+- Support build, validation, registration, Assembly addressing, execution, event history/streaming, result retrieval, cancellation, and signal operations only where supported by the pinned Neuron contract.
+- Explicitly exclude nested Assembly/subassembly composition and all emulation strategies until native Neuron support is released and reviewed.
 - Do not copy Neuron Go implementation code or reproduce N.O.R.E. execution semantics in Clarity.
 - Acceptance: an integration test builds, registers, executes, streams, and retrieves the result of one minimal Assembly against a pinned Neuron revision.
 
@@ -142,6 +150,29 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 - Separate agent-session events, project revision/change events, and Neuron execution events.
 - Define event IDs, cursors, sequence ordering, replay, reconnect, idempotency, and client projection behavior.
 - Acceptance: a reconnecting client can resume from a cursor without losing or duplicating a committed project revision or execution event.
+
+### FND-043 — Implement Eve behind the AgentService port
+
+- Define the stable, framework-neutral `AgentService` contract in core.
+- Implement the selected Eve integration in a server-only adapter; no other module or app imports Eve SDK types.
+- Expose typed, permission-checked tools for project context, Capability discovery, revision-aware Assembly edits, Neuron validation/build, GitHub, and deployment operations.
+- Keep agent-session events distinct from project-change and Neuron execution events; require base revisions for writes and approval for configured high-impact operations.
+- Acceptance: port contract tests pass with a fake implementation; Eve adapter integration tests cover tool lifecycle, authorization, stale-revision rejection, and approval gates; no Eve import escapes the adapter.
+
+### FND-044 — Establish one GitHub repository per project
+
+- Define the GitHub connection and synchronization contract in core.
+- Enforce a one-to-one Project-to-repository relationship; each project receives one dedicated repository.
+- Support organization-level GitHub App authorization while preserving project-specific repository identity, branch, commit, revision, and sync/conflict state.
+- Do not implement monorepository mode or multiple repository layouts in the foundation.
+- Acceptance: integration tests prove that a repository cannot be attached to multiple projects and that independent project sync states do not collide.
+
+### FND-045 — Deliver the first self-hosted Neuron VM/VPS target
+
+- Define the deployment target contract around a self-hosted Neuron endpoint on a VM/VPS.
+- Provide a simple reference setup, explicit health/connectivity checks, server-side credential handling, and an operational smoke test.
+- Keep Clarity web/API hosting conventional and straightforward; do not require Kubernetes, a multi-node control plane, or unsupported remote Capability Runtime features.
+- Acceptance: a clean self-hosted Neuron instance can be connected, validated, and used to build and execute a minimal Assembly using the documented VM/VPS path.
 
 ## Phase 5 — Foundation quality gates and legacy cutover
 
@@ -174,15 +205,16 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 ## Foundation exit criteria
 
-- `apps/web` imports product behavior only from `modules/application/web`.
+- `apps/web` imports Clarity-owned workspace code only from `modules/application/web`; no domain module, core module, or workspace package is imported directly.
 - `apps/api` imports application operations only from `modules/application/api`.
-- Domain modules have no direct sibling-module imports.
+- Domain modules have no direct sibling-module imports; application composition wires public registrations through core.
 - Only core adapters import workspace packages.
+- Organization and workspace role behavior is server-enforced; projects inherit workspace access without project-specific overrides.
 - Packages do not import modules.
 - Each module owns its state and TanStack Query implementation where relevant.
 - Domain data/business logic has been removed from both app shells.
-- Neuron handles Assembly compilation and execution.
-- Agent, GitHub, and deployment integrations have stable core ports.
+- Neuron handles Assembly compilation and execution; no subassembly logic exists before native Neuron support.
+- Eve is isolated behind the `AgentService` port; GitHub has one repository per project; the first deployment target is self-hosted Neuron on a VM/VPS.
 - Both dark and light themes have been verified for all UI surfaces.
 - Boundary rules are enforced by CI and have negative tests.
 
