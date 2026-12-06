@@ -155,7 +155,7 @@ The repository follows the shared agent workflow and specialist boundaries below
 - Use the smallest workflow that fits the task's scope and risk. Delegate or request independent review when it materially improves correctness; do not create unnecessary process for isolated changes.
 - Never bypass a permission denial or perform an equivalent restricted action through another tool.
 - Never read, print, copy, or edit real environment files, private keys, or credential files. Never include secret values in reports, logs, tests, or commits.
-- Hard resets, force pushes, recursive deletion, and destructive cleanup are prohibited unless a separately documented policy explicitly permits the operation; do not use them to resolve ordinary integration problems.
+- Hard resets, force pushes, recursive deletion, and destructive cleanup are prohibited; do not use them to resolve ordinary integration problems.
 - Do not push unless the user explicitly requests a push for the current task. Do not merge a pull request unless explicitly requested.
 - Commit only completed, reviewed work when requested. Verify the resulting commit and branch state.
 
