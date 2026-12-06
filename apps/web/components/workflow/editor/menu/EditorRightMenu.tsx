@@ -8,14 +8,13 @@ import { useValidation } from '@/hooks/useValidation';
 import {
   dispatchEditorAction,
   editorActionRegistry,
-  type EditorActionId,
 } from '@/constants/editor-action-registry';
 
 const inspectorActions = [
-  editorActionRegistry.liveInsights,
-  editorActionRegistry.executionHistory,
-  editorActionRegistry.globalVariables,
-  editorActionRegistry.workflowIntegrity,
+  { actionId: 'liveInsights', action: editorActionRegistry.liveInsights },
+  { actionId: 'executionHistory', action: editorActionRegistry.executionHistory },
+  { actionId: 'globalVariables', action: editorActionRegistry.globalVariables },
+  { actionId: 'workflowIntegrity', action: editorActionRegistry.workflowIntegrity },
 ] as const;
 
 function EditorRightMenuComponent() {
@@ -26,10 +25,10 @@ function EditorRightMenuComponent() {
 
   return (
     <nav aria-label="Editor inspectors" className="flex h-full w-11 flex-col items-center gap-2 overflow-y-auto rounded-xl border border-border bg-card/90 px-1.5 py-3 shadow-lg backdrop-blur-xl">
-      {inspectorActions.map((action) => {
-        const isIntegrity = action.id === 'workflow-integrity';
+      {inspectorActions.map(({ actionId, action }) => {
+        const isIntegrity = actionId === 'workflowIntegrity';
         const label = isIntegrity && !isValid
-          ? `Workflow issues: ${errorCount}`
+          ? 'Workflow issues: ' + errorCount
           : action.label;
 
         return (
@@ -42,9 +41,7 @@ function EditorRightMenuComponent() {
             disabled={!action.enabled}
             pressed={activeRightPanel === action.panelId || (isIntegrity && !isValid)}
             onClick={() => {
-              dispatchEditorAction(action.id as EditorActionId, {
-                openPanel,
-              });
+              dispatchEditorAction(actionId, { openPanel });
             }}
             className={isIntegrity && !isValid ? 'text-warning' : undefined}
           />
