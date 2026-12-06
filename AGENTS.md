@@ -19,6 +19,7 @@ Use the architecture document as the source of truth for dependency direction. I
 - Do not implement, extend, or optimize the legacy Clarity Runtime or node executor as a parallel product runtime.
 - Do not implement nested Assembly/subassembly composition, flattening, expansion, or emulation until Neuron provides native nested-Assembly support.
 - Keep Neuron access behind a typed core port and adapter. Use only documented/public Neuron contracts.
+- The initial hosting model is a Clarity-operated shared managed Neuron service behind an authenticated gateway; do not provision one VM/VPS per project. A single runtime process is multi-project only after tenant-isolation, concurrent-execution and restart-persistence tests pass. Otherwise isolate runtime instances behind the shared control plane. Use documented PostgreSQL-backed storage for durable state; never rely on ephemeral local disk.
 - Eve is the selected agent orchestration framework and must remain behind the core `AgentService` port and a server-only adapter. Eve SDK types must not leak into domain modules, application contracts, or the web app. The agent coordinates project work; Neuron executes user Assemblies.
 
 ## Repository boundaries
@@ -83,6 +84,7 @@ Use the architecture document as the source of truth for dependency direction. I
 - Do not hardcode dark-only or light-only surface colors in reusable components.
 - Maintain readable contrast, visible keyboard focus, responsive layouts, and reduced-motion support.
 - Check each changed UI in both themes. A compile/test pass is not visual theme verification.
+- Architecture and foundation work must not change existing UI styling, theme tokens, component styling, spacing, or layout unless the task explicitly requests a visual change.
 
 ## Engineering standards
 

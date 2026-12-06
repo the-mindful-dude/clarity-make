@@ -9,9 +9,9 @@ The repository must distinguish two concepts:
 - `modules/` contains product modules and application composition.
 - `packages/` contains reusable technical packages and vendor/provider adapters.
 
-A product domain such as organization management belongs in `modules/organization, not `packages/organization.
+A product domain such as organization management belongs in `modules/organization`, not `packages/organization`.
 
-The current repository has not completed this migration. The foundation backlog in [`todos/TODO.md`](../../todos/TODO.md) is the implementation plan for reaching this target. Do not assume the target directories or boundaries already exist.
+The current repository has not completed this migration. The [current-to-target migration map](CURRENT_TO_TARGET_MAP.md) records the baseline ownership/dependency inventory; the foundation backlog in [`todos/TODO.md`](../../todos/TODO.md) is the implementation plan for reaching this target. Do not assume the target directories or boundaries already exist.
 
 ## 2. Repository shape
 
@@ -65,7 +65,7 @@ The actual module list may be adjusted during the inventory task, but each modul
 - **Nested Assemblies:** defer all subassembly composition until Neuron provides native nested-Assembly support. Clarity implements no flattening, expansion, or emulation in the meantime.
 - **Agent:** Eve is the chosen orchestration framework and is accessed only behind the `AgentService` port.
 - **GitHub:** each Clarity project has one dedicated GitHub repository.
-- **Initial hosting:** the first Neuron deployment target is a self-hosted VM/VPS, with a deliberately simple Clarity hosting and connection model.
+- **Initial hosting:** Clarity operates a shared managed Neuron service behind an authenticated gateway; do not provision one VM/VPS per project. A single runtime process serves multiple projects only after tenant isolation, concurrency and restart-persistence tests pass. Otherwise, isolate runtime instances behind the same shared control plane. Use durable PostgreSQL-backed storage and keep hosting providers replaceable.
 
 ## 3. Dependency rules
 
@@ -280,9 +280,15 @@ The initial repository relationship is one-to-one: every Clarity project has exa
 
 A project synchronization record includes repository identity, installation/owner context, default branch, commit SHA, project revision, Assembly path, sync state, and conflict information. Repository synchronization is independent of deployment. A project may be committed without being deployed, and a validated Assembly may be deployed without making its source public.
 
-Deployment providers implement a core port. The first supported Neuron target is a self-hosted Neuron instance on a VM/VPS. Keep the initial topology deliberately simple: a single Neuron endpoint, explicit health/connectivity checks, server-side credentials, and a documented setup path. Clarity's web/API hosting should remain a conventional, straightforward application deployment and must not require Kubernetes or a multi-node control plane for the first self-hosted workflow.
+Deployment providers implement a core port. The first supported Neuron target is a **Clarity-operated managed Neuron service** shared by Clarity projects through an authenticated gateway. Do not provision one VM/VPS per project. Keep the early topology to one shared control plane/gateway and a small managed runtime service. The gateway authenticates callers, derives tenant/project identity from trusted Clarity auth context, authorizes access, and maps each project to its Neuron Assembly identity. The browser never receives an unauthenticated direct runtime endpoint or a service credential.
 
-A target and release refer to an immutable Neuron build artifact, pinned dependencies, a target environment, and secret references. Do not assume that planned Neuron container/remote Capability Runtime types are already supported. Do not add additional hosting targets or orchestration layers until the first VM/VPS path is operational and verified.
+A single Neuron runtime process may serve multiple projects only after the pinned Neuron contract passes integration tests for tenant isolation across Assembly registration/lookup, executions, events, results and administrative controls; concurrent execution; and restart persistence. Do not infer tenant isolation from CLI remote-endpoint support. If a single process cannot pass those tests, preserve the shared Clarity control plane but isolate runtime instances. Do not ship an unsafe shared process or make per-project VMs the default product model.
+
+Use Neuron's documented PostgreSQL storage provider for durable runtime state and managed PostgreSQL for Clarity data. Do not rely on ephemeral service filesystems or SQLite on ephemeral disk for durable production state. Local disk may hold disposable caches and temporary artifacts only. Verify backup/restore and restart behavior; do not promise in-memory execution resumption after a restart unless the pinned Neuron contract explicitly guarantees it.
+
+A low-cost reference deployment can run the API/gateway and Neuron service on Render with PostgreSQL on Neon. Render Free can support a prototype, but its web services sleep when idle and use ephemeral filesystems with resource limits; it is not a production availability guarantee. Move to an always-on paid compute tier when predictable alpha availability is needed, and benchmark CPU/memory before selecting an instance size. Re-check provider limits at deployment time because free-tier terms can change. Keep compute and database providers behind deployment configuration so they can be replaced without changing domain modules.
+
+A target and release refer to an immutable Neuron build artifact, pinned dependencies, a target environment, and secret references. Do not assume that planned Neuron container/remote Capability Runtime types are already supported. Do not add additional hosting targets or orchestration layers until the shared managed service path is operational and verified. Keep the initial service simple; Kubernetes and a multi-node control plane are not prerequisites.
 
 ## 9. UI, styling and themes
 
@@ -336,7 +342,7 @@ A boundary is not established by documentation alone; it must be enforced by too
 7. Establish the Clarity Assembly document contract and the Neuron adapter. Prove build, register, execute, stream, result retrieval, and cancellation against a supported Neuron revision.
 8. Migrate the editor and project revisions to Assembly source while preserving editor layout separately.
 9. Add organization tenancy and migrate existing user-owned data with explicit dry-run, integrity checks, safe backfill, and rollback plan.
-10. Integrate the Eve-backed `AgentService`, Capability catalogue, one-repository-per-project GitHub synchronization, and the self-hosted Neuron VM/VPS deployment path after the relevant contracts and permission boundaries are enforced. Keep nested Assembly/subassembly work deferred until Neuron's native contract is available.
+10. Integrate the Eve-backed `AgentService`, Capability catalogue, one-repository-per-project GitHub synchronization, and the shared managed Neuron service behind its authenticated gateway after the relevant contracts and permission boundaries are enforced. Keep nested Assembly/subassembly work deferred until Neuron's native contract is available.
 11. Retire legacy execution imports and data paths only after no active project or deployment depends on them and the replacement has passed migration verification.
 
 Do not combine this sequence into one repository-wide refactor. Each vertical slice must have a bounded owner, tests, and a revertible change set.

@@ -2,7 +2,7 @@
 
 This backlog contains only the engineering foundation required before Clarity feature development proceeds on the target architecture. It intentionally does not carry forward the legacy Runtime remediation tasks or the previous audit task IDs.
 
-The target contracts and boundaries are defined in [Target Architecture](../docs/architecture/TARGET_ARCHITECTURE.md). Product direction is in [Vision](../docs/VISION.md).
+The target contracts and boundaries are defined in [Target Architecture](../docs/architecture/TARGET_ARCHITECTURE.md). The baseline ownership/dependency inventory is recorded in [Current-to-target map](../docs/architecture/CURRENT_TO_TARGET_MAP.md). Product direction is in [Vision](../docs/VISION.md).
 
 ## Rules for this backlog
 
@@ -17,6 +17,8 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 ## Phase 0 — Inventory and contracts
 
 ### FND-001 — Current-to-target dependency inventory
+
+- Status: **Complete (initial baseline inventory)**. The checked-in [current-to-target map](../docs/architecture/CURRENT_TO_TARGET_MAP.md) records route, provider, hook, state, query/data-access, use-case, controller, repository, schema and provider-integration ownership, plus explicit gaps and unresolved migration constraints.
 
 - Inventory `apps/web`, `apps/api`, and current workspace packages.
 - Map routes, providers, stores, hooks, query/data access, use cases, controllers, repositories, schemas, and provider integrations to their intended owning module.
@@ -167,12 +169,14 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 - Do not implement monorepository mode or multiple repository layouts in the foundation.
 - Acceptance: integration tests prove that a repository cannot be attached to multiple projects and that independent project sync states do not collide.
 
-### FND-045 — Deliver the first self-hosted Neuron VM/VPS target
+### FND-045 — Deliver the first shared managed Neuron service
 
-- Define the deployment target contract around a self-hosted Neuron endpoint on a VM/VPS.
-- Provide a simple reference setup, explicit health/connectivity checks, server-side credential handling, and an operational smoke test.
-- Keep Clarity web/API hosting conventional and straightforward; do not require Kubernetes, a multi-node control plane, or unsupported remote Capability Runtime features.
-- Acceptance: a clean self-hosted Neuron instance can be connected, validated, and used to build and execute a minimal Assembly using the documented VM/VPS path.
+- Define the deployment target contract around a Clarity-operated managed Neuron service behind an authenticated gateway. Do not provision one VM/VPS per Clarity project.
+- Route project operations through the Clarity API/gateway. Derive tenant and project identity from trusted server-side auth context, authorize each operation, and map projects to isolated Neuron Assembly identities. Never expose a raw unauthenticated Neuron endpoint or service credential to the browser.
+- Permit one shared Neuron runtime process only after integration tests prove tenant isolation across registration, execution, events, results and administration; concurrent execution safety; and persistence across restarts. If the pinned Neuron contract cannot prove this, use isolated runtime instances behind the shared control plane rather than unsafe in-process multi-tenancy.
+- Use Neuron's documented PostgreSQL storage provider for durable runtime state and managed PostgreSQL for Clarity data. Treat local service filesystems as ephemeral; verify backups, restore and restart behavior. Do not claim that in-memory executions resume automatically after restart unless the pinned Neuron contract guarantees it.
+- Provide health/connectivity checks, server-side credentials, a documented reference deployment and an operational smoke test. Render plus Neon is the initial low-cost reference; free compute is prototype-only when cold starts and availability limits are acceptable. Keep provider selection replaceable and do not require Kubernetes, a multi-node control plane or unsupported remote/container Capability Runtime features.
+- Acceptance: a clean managed Neuron service can be connected through the gateway, validate/build/register/execute a minimal Assembly, isolate two projects under concurrent execution, preserve durable records through a restart, and pass negative tests proving that one project cannot inspect/control another project's data or executions. Deployment docs state the selected tier's availability and persistence limitations.
 
 ## Phase 5 — Foundation quality gates and legacy cutover
 
@@ -214,7 +218,7 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 - Each module owns its state and TanStack Query implementation where relevant.
 - Domain data/business logic has been removed from both app shells.
 - Neuron handles Assembly compilation and execution; no subassembly logic exists before native Neuron support.
-- Eve is isolated behind the `AgentService` port; GitHub has one repository per project; the first deployment target is self-hosted Neuron on a VM/VPS.
+- Eve is isolated behind the `AgentService` port; GitHub has one repository per project; the shared managed Neuron service is protected by tested tenant isolation and durable persistence.
 - Both dark and light themes have been verified for all UI surfaces.
 - Boundary rules are enforced by CI and have negative tests.
 
