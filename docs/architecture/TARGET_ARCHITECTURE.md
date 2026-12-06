@@ -184,7 +184,7 @@ Neuron is the only workflow composition compiler and execution runtime.
 Clarity responsibilities:
 - Authoring a visual Assembly draft.
 - Maintaining project identity, revisions, editor layout, and metadata.
-- Discovering Capabilities and reusable Assemblies.
+- Discovering and searching the Capability catalogue.
 - Requesting validation, build, registration, and execution through a Neuron adapter.
 - Presenting build results, execution events, logs, and results.
 - Managing deployment targets and authorization.
@@ -220,7 +220,7 @@ Keep the `AgentService` port in core and use Eve as the selected orchestration f
 
 The agent operates through typed, permission-checked tools for:
 - Reading project and Assembly context.
-- Searching Capabilities and reusable Assemblies.
+- Searching the Capability catalogue.
 - Proposing and applying revision-aware Assembly patches.
 - Validating and building through Neuron.
 - Managing GitHub synchronization and deployments when authorized.
