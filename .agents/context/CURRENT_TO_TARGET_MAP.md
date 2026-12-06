@@ -1,5 +1,7 @@
 # Current-to-target migration map
 
+> Agent working context. The canonical product direction and target contracts remain in `docs/VISION.md` and `docs/architecture/TARGET_ARCHITECTURE.md`; this inventory records observed baseline ownership and migration status.
+
 **Baseline:** `feat/clarity-foundation-modules-neuron` at `589a112ba899c8179fba414217d2fc4c16c4696a` (6 December 2026)  
 **Purpose:** Record current ownership and dependencies before extracting the target Clarity modules.  
 **Status:** Initial static inventory complete. This is a migration map, not a claim that target boundaries are already implemented.

@@ -116,3 +116,52 @@ A task is complete only when:
 - No unrelated files or stale tasks are carried into this change.
 
 Do not push unrelated work, merge a PR, or claim a validation that has not actually run.
+
+## 12. Agent operating model and `.agents/` context
+
+The repository follows the shared agent workflow and specialist boundaries below. These rules are part of this repository's engineering contract and apply to every agent or automation working here.
+
+### Evidence and truthfulness
+
+- Treat repository files, Git history, command output, connector responses, and external documentation as evidence; never invent missing facts.
+- Inspect relevant source before making implementation claims. Use real `path:line` references where practical.
+- Distinguish observed facts, inferences, assumptions, and recommendations.
+- Never fabricate paths, line numbers, commands, tool results, test results, or completed work.
+- Report a check as passing only after it has actually run and its result was observed.
+- If evidence is unavailable, state the limitation explicitly.
+
+### Coordinator and specialist responsibilities
+
+- The coordinator owns task decomposition, dependency ordering, path ownership, integration, verification, and reporting. It orchestrates work rather than becoming a second implementation agent.
+- Use a read-only explorer for repository discovery; use the architect for structural decisions; use the coder for implementation; use the bugfixer for reproduction-first defect repair; use the documenter for documentation; use the reviewer for independent review; use security, foundation, performance, or UI specialists when the risk warrants them.
+- Give every delegated task a bounded scope, exact writable paths, dependencies, acceptance criteria, and verification requirements.
+- Maintain one mutating owner per path. Parallel implementation is allowed only for independent tasks with disjoint write scopes.
+- Specialists must not spawn further agents. The coordinator integrates their work and verifies the actual diff and command results.
+- The coordinator may edit only `.agents/**` when operating under the coordinator permission profile. Documentation and source changes must be delegated to the specialist whose permission profile allows those paths. A user-approved, task-specific exception may override that restriction only for the explicitly named paths; it does not change the default rule.
+- The coder implements only its assigned scope, adds focused tests, and does not commit or push. The architect, reviewer, and security specialist are read-only except for explicitly authorized architecture decision records under `.agents/decisions/**`. The documenter edits documentation only and does not edit source, tests, manifests, or runtime configuration.
+
+### Task state and handoffs under `.agents/`
+
+- Keep durable agent working context under `.agents/`; do not place transient agent state in product documentation folders.
+- Use `.agents/ledger.yaml` as the concise source of truth for multi-step task state. Record task ID, objective, owner, write scope, dependencies, acceptance checks, status, evidence, and handoff path.
+- Create `.agents/ownership.yaml` only when concurrent agents have distinct write scopes that need explicit coordination.
+- Use `.agents/handoffs/<task-id>.md` when work spans sessions or may be interrupted. Record the objective, branch and base commit, completed work, changed paths, verification outcomes, remaining work, blockers, active ownership, and next action. Do not duplicate the full conversation.
+- Store repository observations and baseline inventories in `.agents/context/`. These are working context, not canonical architecture decisions. Keep product vision and target architecture in `docs/`.
+- Store architecture decision records in `.agents/decisions/` only when a decision changes a boundary, public contract, persistence model, concurrency model, or major structure.
+- Keep `.agents/` artifacts concise, factual, and current. Do not create ledgers, ownership files, handoffs, or decision records for trivial work.
+
+### Execution, permissions, and safety
+
+- Use the smallest workflow that fits the task's scope and risk. Delegate or request independent review when it materially improves correctness; do not create unnecessary process for isolated changes.
+- Never bypass a permission denial or perform an equivalent restricted action through another tool.
+- Never read, print, copy, or edit real environment files, private keys, or credential files. Never include secret values in reports, logs, tests, or commits.
+- Hard resets, force pushes, recursive deletion, and destructive cleanup are prohibited unless a separately documented policy explicitly permits the operation; do not use them to resolve ordinary integration problems.
+- Do not push unless the user explicitly requests a push for the current task. Do not merge a pull request unless explicitly requested.
+- Commit only completed, reviewed work when requested. Verify the resulting commit and branch state.
+
+### Completion and reporting
+
+- A task is complete only when its acceptance criteria are met, required checks have actually run, review findings are resolved or explicitly recorded, and the final diff is understood.
+- If a required check cannot run, record it as not run with the reason. Do not substitute a static inspection for an executed test.
+- Report changed paths, verification commands and exact outcomes, review findings, residual risks, blockers, and the next safe action.
+- Do not silently expand scope to fix unrelated pre-existing issues.

@@ -1,0 +1,25 @@
+version: 1
+updated: 2026-12-06
+tasks:
+  - id: DOC-001
+    objective: Reorder the foundation backlog into an evidence-driven checklist and establish repository agent operating rules.
+    owner: coordinator
+    write_scope:
+      - AGENTS.md
+      - todos/TODO.md
+      - docs/architecture/CURRENT_TO_TARGET_MAP.md
+      - .agents/context/CURRENT_TO_TARGET_MAP.md
+      - .agents/ledger.yaml
+      - .agents/handoffs/DOC-001.md
+    dependencies: []
+    acceptance:
+      - "All FND tasks and foundation exit criteria are represented as checkboxes."
+      - "Every FND task has an explicit status and dependency list."
+      - "The current-to-target inventory is moved under .agents/context/ and linked from the backlog."
+      - "AGENTS.md includes the repository .agents/ operating rules."
+      - "agent-workspace remains unchanged."
+    status: complete
+    evidence:
+      - "Updated files committed on the existing feature branch, based on the merged PR #2 commit."
+      - "GitHub tree and file contents re-read after commit."
+    handoff: .agents/handoffs/DOC-001.md

@@ -2,7 +2,7 @@
 
 This backlog contains only the engineering foundation required before Clarity feature development proceeds on the target architecture. It intentionally does not carry forward the legacy Runtime remediation tasks or the previous audit task IDs.
 
-The target contracts and boundaries are defined in [Target Architecture](../docs/architecture/TARGET_ARCHITECTURE.md). The baseline ownership/dependency inventory is recorded in [Current-to-target map](../docs/architecture/CURRENT_TO_TARGET_MAP.md). Product direction is in [Vision](../docs/VISION.md).
+The target contracts and boundaries are defined in [Target Architecture](../docs/architecture/TARGET_ARCHITECTURE.md). The baseline ownership/dependency inventory is maintained as agent context in [.agents/context/CURRENT_TO_TARGET_MAP.md](../.agents/context/CURRENT_TO_TARGET_MAP.md). Product direction is in [Vision](../docs/VISION.md).
 
 ## Rules for this backlog
 
@@ -14,212 +14,330 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 - Do not mark a boundary complete based on folder layout alone. Enforce it in lint/build/CI and prove it with negative tests.
 - Keep old and new paths compatible only for the shortest verified migration window. Remove compatibility code after all consumers move.
 
+## Execution order and dependency policy
+
+- Complete phases in ascending order. A task may start only when every listed dependency is complete.
+- Tasks within a phase may run in parallel only when their write scopes are disjoint and their dependencies are satisfied.
+- The application composition root, shared contracts, workspace manifests, schema barrels, root configuration, and migrations each have one mutating owner at a time.
+- A checkbox is complete only when its evidence exists in the repository and the required verification has actually run. A written plan or directory structure alone is not completion.
+- Status is tracked per task; acceptance checkboxes remain unchecked until verified, even when implementation work has started.
+
 ## Phase 0 — Inventory and contracts
 
 ### FND-001 — Current-to-target dependency inventory
 
-- Status: **Complete (initial baseline inventory)**. The checked-in [current-to-target map](../docs/architecture/CURRENT_TO_TARGET_MAP.md) records route, provider, hook, state, query/data-access, use-case, controller, repository, schema and provider-integration ownership, plus explicit gaps and unresolved migration constraints.
+- **Status:** Complete — initial baseline inventory only
+- **Depends on:** None.
 
-- Inventory `apps/web`, `apps/api`, and current workspace packages.
-- Map routes, providers, stores, hooks, query/data access, use cases, controllers, repositories, schemas, and provider integrations to their intended owning module.
-- Identify all direct workspace-package imports and all cross-domain dependencies.
-- Produce one checked-in migration map under `docs/architecture/` with file/path references only where they are needed for implementation.
-- Acceptance: every current business capability has one proposed owner; every package dependency has a planned core adapter; no unresolved ownership conflict is hidden in the move plan.
+
+- [x] Inventory `apps/web`, `apps/api`, and current workspace packages.
+- [x] Map routes, providers, stores, hooks, query/data access, use cases, controllers, repositories, schemas, and provider integrations to their intended owning module.
+- [x] Identify all direct workspace-package imports and all cross-domain dependencies.
+- [x] Produce one checked-in migration map under `.agents/context/` with file/path references only where they are needed for implementation.
+- [x] **Acceptance:** every current business capability has one proposed owner
+- [x] **Acceptance:** every package dependency has a planned core adapter
+- [x] **Acceptance:** no unresolved ownership conflict is hidden in the move plan.
 
 ### FND-002 — Shared contracts and module conventions
 
-- Define module naming, public entry-point, versioning, error/result, request-context, authorization-context, port, and event conventions.
-- Define when a module needs `domain`, `application`, `queries`, `state`, and `tests`; do not create empty boilerplate directories.
-- Define browser-safe and server-only export boundaries.
-- Acceptance: a sample domain module passes typecheck/tests and demonstrates allowed imports; contracts are consumed through public exports only.
+- **Status:** Not started
+- **Depends on:** FND-001.
+
+- [ ] Define module naming, public entry-point, versioning, error/result, request-context, authorization-context, port, and event conventions.
+- [ ] Define when a module needs `domain`, `application`, `queries`, `state`, and `tests`; do not create empty boilerplate directories.
+- [ ] Define browser-safe and server-only export boundaries.
+- [ ] **Acceptance:** a sample domain module passes typecheck/tests and demonstrates allowed imports
+- [ ] **Acceptance:** contracts are consumed through public exports only.
 
 ## Phase 1 — Establish the module skeleton and enforceable boundaries
 
+**Entry requirement:** FND-002 is complete. Establish contracts before creating the module workspace; boundary enforcement follows the skeleton and core contracts.
+
 ### FND-010 — Create the modules workspace
 
-- Establish `modules/core`, `modules/application`, and the first domain module roots under `modules/`.
-- Add package/workspace manifests, TypeScript project references, export maps, build ordering, and test discovery.
-- Keep product domain modules under `modules/`, never under `packages/`.
-- Acceptance: a clean install can build and typecheck the skeleton; every module has an explicit public entry point; no circular dependency exists.
+- **Status:** Not started
+- **Depends on:** FND-002.
+
+- [ ] Establish `modules/core`, `modules/application`, and the first domain module roots under `modules/`.
+- [ ] Add package/workspace manifests, TypeScript project references, export maps, build ordering, and test discovery.
+- [ ] Keep product domain modules under `modules/`, never under `packages/`.
+- [ ] **Acceptance:** a clean install can build and typecheck the skeleton
+- [ ] **Acceptance:** every module has an explicit public entry point
+- [ ] **Acceptance:** no circular dependency exists.
 
 ### FND-011 — Define core contracts and registration
 
-- Implement stable domain-neutral contracts for IDs, results/errors, request and actor context, access decisions, ports, events, and module registration.
-- Keep domain rules out of core.
-- Define the public module-registration descriptor/function contract and how application composition registers modules through the generic registry owned by `modules/core`.
-- Define how modules provide and consume ports without importing peer modules.
-- Acceptance: two example modules are registered by application composition through core and exchange a request/event through core contracts without a direct sibling import.
+- **Status:** Not started
+- **Depends on:** FND-010.
+
+- [ ] Implement stable domain-neutral contracts for IDs, results/errors, request and actor context, access decisions, ports, events, and module registration.
+- [ ] Keep domain rules out of core.
+- [ ] Define the public module-registration descriptor/function contract and how application composition registers modules through the generic registry owned by `modules/core`.
+- [ ] Define how modules provide and consume ports without importing peer modules.
+- [ ] **Acceptance:** two example modules are registered by application composition through core and exchange a request/event through core contracts without a direct sibling import.
 
 ### FND-012 — Build replaceable package adapters in core
 
-- Inventory current dependencies on `@neuron/*` and other workspace packages.
-- Add a typed `packages/api-client` where the current API client package does not provide the required stable contract.
-- Implement core adapters around API transport, authentication, persistence, realtime/event transport, and other required workspace package APIs.
-- Keep browser and server adapter exports separate.
-- Acceptance: only `modules/core` adapter code imports workspace packages; domain modules and apps do not.
+- **Status:** Not started
+- **Depends on:** FND-011.
+
+- [ ] Inventory current dependencies on `@neuron/*` and other workspace packages.
+- [ ] Add a typed `packages/api-client` where the current API client package does not provide the required stable contract.
+- [ ] Implement core adapters around API transport, authentication, persistence, realtime/event transport, and other required workspace package APIs.
+- [ ] Keep browser and server adapter exports separate.
+- [ ] **Acceptance:** only `modules/core` adapter code imports workspace packages
+- [ ] **Acceptance:** domain modules and apps do not.
 
 ### FND-013 — Add automated dependency-boundary checks
 
-- Add a deterministic boundary checker to the repository's validation pipeline.
-- Enforce: domain modules cannot import sibling modules; only core adapters can import workspace packages; packages cannot import modules; `apps/web` may import Clarity-owned code only through `modules/application/web`; `apps/api` business operations can only enter through `modules/application/api`.
-- Reject direct `apps/web` imports of any domain module, `modules/core`, or workspace package (including `packages/ui` and `packages/api-client`). Allow only app-local imports and the framework/runtime dependencies required by the Next.js shell.
-- Reject cross-package relative imports, server code in client bundles, circular dependencies, and private module-path imports.
-- Acceptance: negative fixtures intentionally violating each rule fail CI; approved imports pass; checks run in clean checkout.
+- **Status:** Not started
+- **Depends on:** FND-010, FND-011.
+
+- [ ] Add a deterministic boundary checker to the repository's validation pipeline.
+- [ ] Enforce: domain modules cannot import sibling modules; only core adapters can import workspace packages; packages cannot import modules; `apps/web` may import Clarity-owned code only through `modules/application/web`; `apps/api` business operations can only enter through `modules/application/api`.
+- [ ] Reject direct `apps/web` imports of any domain module, `modules/core`, or workspace package (including `packages/ui` and `packages/api-client`). Allow only app-local imports and the framework/runtime dependencies required by the Next.js shell.
+- [ ] Reject cross-package relative imports, server code in client bundles, circular dependencies, and private module-path imports.
+- [ ] **Acceptance:** negative fixtures intentionally violating each rule fail CI
+- [ ] **Acceptance:** approved imports pass
+- [ ] **Acceptance:** checks run in clean checkout.
 
 ## Phase 2 — Application facades and frontend extraction
 
+**Entry requirement:** FND-010 through FND-013 are complete. Establish the web facade before extracting domain ownership. Domain extractions may run in parallel only with separate path ownership.
+
 ### FND-020 — Establish the web application facade
 
-- Implement `modules/application/web` as the sole business-logic entry point for `apps/web`.
-- Import each domain module's public registration contract and wire it through the generic module registry/port/event contracts in `modules/core`; do not let domain modules import or invoke peers.
-- Keep application composition free of domain rules.
-- Expose typed operations, query options, event subscriptions, and commands needed by the UI.
-- Acceptance: web routes/components contain presentation and interaction only; all business data and operations are obtained through application/web.
+- **Status:** Not started
+- **Depends on:** FND-010, FND-011, FND-012, FND-013.
+
+- [ ] Implement `modules/application/web` as the sole business-logic entry point for `apps/web`.
+- [ ] Import each domain module's public registration contract and wire it through the generic module registry/port/event contracts in `modules/core`; do not let domain modules import or invoke peers.
+- [ ] Keep application composition free of domain rules.
+- [ ] Expose typed operations, query options, event subscriptions, and commands needed by the UI.
+- [ ] **Acceptance:** web routes/components contain presentation and interaction only
+- [ ] **Acceptance:** all business data and operations are obtained through application/web.
 
 ### FND-021 — Extract authentication and session ownership
 
-- Move auth use cases, session lifecycle, permissions context, and auth-related state/query definitions into `modules/authentication`.
-- Wrap current auth provider packages behind core adapters.
-- Keep route guards and page rendering in the web/API shells.
-- Acceptance: neither app nor another domain module imports the auth package directly; auth module tests cover session and permission behavior.
+- **Status:** Not started
+- **Depends on:** FND-020, FND-011, FND-012, FND-013.
+
+- [ ] Move auth use cases, session lifecycle, permissions context, and auth-related state/query definitions into `modules/authentication`.
+- [ ] Wrap current auth provider packages behind core adapters.
+- [ ] Keep route guards and page rendering in the web/API shells.
+- [ ] **Acceptance:** neither app nor another domain module imports the auth package directly
+- [ ] **Acceptance:** auth module tests cover session and permission behavior.
 
 ### FND-022 — Extract organization and workspace domains
 
-- Create `modules/organization` and `modules/workspace` with isolated domain rules, membership/access contracts, query definitions, and state where needed.
-- Implement the initial role vocabulary: Organization Owner/Admin/Member and Workspace Admin/Editor/Viewer.
-- Define the role-to-action matrix, owner-only operations, invitation behavior, and how organization administration interacts with workspace membership before enforcing permissions.
-- Projects inherit the workspace role. Do not add project-specific roles, ACLs, or membership overrides in the initial model.
-- Keep cross-domain coordination in application composition through core contracts.
-- Acceptance: modules do not import each other; project access resolves through workspace membership; role changes affect all projects in the workspace; tenant-isolation and negative authorization tests pass.
+- **Status:** Not started
+- **Depends on:** FND-020, FND-011, FND-012, FND-013.
+
+- [ ] Create `modules/organization` and `modules/workspace` with isolated domain rules, membership/access contracts, query definitions, and state where needed.
+- [ ] Implement the initial role vocabulary: Organization Owner/Admin/Member and Workspace Admin/Editor/Viewer.
+- [ ] Define the role-to-action matrix, owner-only operations, invitation behavior, and how organization administration interacts with workspace membership before enforcing permissions.
+- [ ] Projects inherit the workspace role. Do not add project-specific roles, ACLs, or membership overrides in the initial model.
+- [ ] Keep cross-domain coordination in application composition through core contracts.
+- [ ] **Acceptance:** modules do not import each other
+- [ ] **Acceptance:** project access resolves through workspace membership
+- [ ] **Acceptance:** role changes affect all projects in the workspace
+- [ ] **Acceptance:** tenant-isolation and negative authorization tests pass.
 
 ### FND-023 — Extract projects and Assembly authoring state
 
-- Create `modules/projects` and `modules/assemblies`.
-- Move project metadata/revisions and Assembly draft operations into their owning modules.
-- Keep canvas layout separate from executable Assembly semantics.
-- Each module owns its TanStack Query keys/options/mutations and local state.
-- Acceptance: no project or Assembly domain logic remains in apps/web providers/hooks or apps/api controllers; revision conflicts are tested.
+- **Status:** Not started
+- **Depends on:** FND-020, FND-011, FND-012, FND-013.
+
+- [ ] Create `modules/projects` and `modules/assemblies`.
+- [ ] Move project metadata/revisions and Assembly draft operations into their owning modules.
+- [ ] Keep canvas layout separate from executable Assembly semantics.
+- [ ] Each module owns its TanStack Query keys/options/mutations and local state.
+- [ ] **Acceptance:** no project or Assembly domain logic remains in apps/web providers/hooks or apps/api controllers
+- [ ] **Acceptance:** revision conflicts are tested.
 
 ### FND-024 — Establish capability and catalogue domains
 
-- Create `modules/capabilities` and `modules/catalog`.
-- Define versioned Capability catalogue contracts, trust metadata, input/output schemas, and publishing boundaries. Assembly metadata may be represented as a standalone project/build artifact, but not as a nested composition primitive.
-- Keep Neuron Capability Runtime package identity distinct from a visual Capability entry.
-- Do not add reusable Assembly nesting, subassembly nodes, flattening, expansion, or wrapper Capability logic. This work remains blocked on native Neuron nested-Assembly support and a separate architecture review.
-- Acceptance: editor/application consumers use Capability catalogue contracts; no catalogue module imports an Assembly/project implementation; no subassembly behavior exists.
+- **Status:** Not started
+- **Depends on:** FND-020, FND-011, FND-012, FND-013.
+
+- [ ] Create `modules/capabilities` and `modules/catalog`.
+- [ ] Define versioned Capability catalogue contracts, trust metadata, input/output schemas, and publishing boundaries. Assembly metadata may be represented as a standalone project/build artifact, but not as a nested composition primitive.
+- [ ] Keep Neuron Capability Runtime package identity distinct from a visual Capability entry.
+- [ ] Do not add reusable Assembly nesting, subassembly nodes, flattening, expansion, or wrapper Capability logic. This work remains blocked on native Neuron nested-Assembly support and a separate architecture review.
+- [ ] **Acceptance:** editor/application consumers use Capability catalogue contracts
+- [ ] **Acceptance:** no catalogue module imports an Assembly/project implementation
+- [ ] **Acceptance:** no subassembly behavior exists.
 
 ## Phase 3 — API application boundary
 
+**Entry requirement:** the web application facade and initial domain ownership slices are established. Keep API transport work behind the same core contracts.
+
 ### FND-030 — Establish the API application facade
 
-- Implement `modules/application/api` as the application entry point for API operations.
-- Move use cases, authorization decisions, persistence orchestration, and provider coordination out of `apps/api`.
-- Keep `apps/api` responsible for server setup, route registration, middleware, transport validation, and response mapping.
-- Acceptance: `apps/api` contains no business use cases, repository logic, or direct workspace-package imports.
+- **Status:** Not started
+- **Depends on:** FND-020, FND-021, FND-022, FND-023, FND-024, FND-011, FND-012, FND-013.
+
+- [ ] Implement `modules/application/api` as the application entry point for API operations.
+- [ ] Move use cases, authorization decisions, persistence orchestration, and provider coordination out of `apps/api`.
+- [ ] Keep `apps/api` responsible for server setup, route registration, middleware, transport validation, and response mapping.
+- [ ] **Acceptance:** `apps/api` contains no business use cases, repository logic, or direct workspace-package imports.
 
 ### FND-031 — Extract persistence and provider adapters
 
-- Move repository implementations behind core ports and core server adapters.
-- Ensure transaction and ownership checks live at the persistence/application boundary, not duplicated in route controllers.
-- Add adapter tests and tenant-consistency tests.
-- Acceptance: replacing the database/auth/API-client package changes core adapters only; domain and app modules compile without vendor imports.
+- **Status:** Not started
+- **Depends on:** FND-030, FND-011, FND-012.
+
+- [ ] Move repository implementations behind core ports and core server adapters.
+- [ ] Ensure transaction and ownership checks live at the persistence/application boundary, not duplicated in route controllers.
+- [ ] Add adapter tests and tenant-consistency tests.
+- [ ] **Acceptance:** replacing the database/auth/API-client package changes core adapters only
+- [ ] **Acceptance:** domain and app modules compile without vendor imports.
 
 ### FND-032 — Standardize API transport contracts
 
-- Define versioned request/response DTOs, structured errors, pagination, idempotency, and event cursor behavior.
-- Keep transport DTO mapping in the API shell and stable application contracts in core.
-- Acceptance: API route tests exercise the application facade with fakes; no route imports database repositories or Neuron internals.
+- **Status:** Not started
+- **Depends on:** FND-030, FND-031.
+
+- [ ] Define versioned request/response DTOs, structured errors, pagination, idempotency, and event cursor behavior.
+- [ ] Keep transport DTO mapping in the API shell and stable application contracts in core.
+- [ ] **Acceptance:** API route tests exercise the application facade with fakes
+- [ ] **Acceptance:** no route imports database repositories or Neuron internals.
 
 ## Phase 4 — Neuron and event integration foundation
 
+**Entry requirement:** core contracts, package adapters, boundary checks, initial domain ownership, and API application composition are in place. Neuron-specific work starts with the versioned Assembly document contract.
+
 ### FND-040 — Define the Assembly document contract
 
-- Define a versioned Clarity Assembly draft contract and a separate editor-layout contract.
-- Map typed invocations, parameters, bindings, conditions, and results to Neuron's canonical Assembly manifest.
-- Record the exact Neuron compatibility/version range for each supported build.
-- Acceptance: valid draft fixtures build into reproducible Neuron manifests; invalid mappings produce structured diagnostics; editor layout does not affect the build hash.
+- **Status:** Not started
+- **Depends on:** FND-011, FND-012, FND-013, FND-023, FND-024.
+
+- [ ] Define a versioned Clarity Assembly draft contract and a separate editor-layout contract.
+- [ ] Map typed invocations, parameters, bindings, conditions, and results to Neuron's canonical Assembly manifest.
+- [ ] Record the exact Neuron compatibility/version range for each supported build.
+- [ ] **Acceptance:** valid draft fixtures build into reproducible Neuron manifests
+- [ ] **Acceptance:** invalid mappings produce structured diagnostics
+- [ ] **Acceptance:** editor layout does not affect the build hash.
 
 ### FND-041 — Implement the Neuron core adapter
 
-- Implement a typed core port and replaceable adapter around Neuron's supported CLI/API contracts.
-- Support build, validation, registration, Assembly addressing, execution, event history/streaming, result retrieval, cancellation, and signal operations only where supported by the pinned Neuron contract.
-- Explicitly exclude nested Assembly/subassembly composition and all emulation strategies until native Neuron support is released and reviewed.
-- Do not copy Neuron Go implementation code or reproduce N.O.R.E. execution semantics in Clarity.
-- Acceptance: an integration test builds, registers, executes, streams, and retrieves the result of one minimal Assembly against a pinned Neuron revision.
+- **Status:** Not started
+- **Depends on:** FND-040, FND-011, FND-012, FND-013.
+
+- [ ] Implement a typed core port and replaceable adapter around Neuron's supported CLI/API contracts.
+- [ ] Support build, validation, registration, Assembly addressing, execution, event history/streaming, result retrieval, cancellation, and signal operations only where supported by the pinned Neuron contract.
+- [ ] Explicitly exclude nested Assembly/subassembly composition and all emulation strategies until native Neuron support is released and reviewed.
+- [ ] Do not copy Neuron Go implementation code or reproduce N.O.R.E. execution semantics in Clarity.
+- [ ] **Acceptance:** an integration test builds, registers, executes, streams, and retrieves the result of one minimal Assembly against a pinned Neuron revision.
 
 ### FND-042 — Define real-time event contracts
 
-- Separate agent-session events, project revision/change events, and Neuron execution events.
-- Define event IDs, cursors, sequence ordering, replay, reconnect, idempotency, and client projection behavior.
-- Acceptance: a reconnecting client can resume from a cursor without losing or duplicating a committed project revision or execution event.
+- **Status:** Not started
+- **Depends on:** FND-011, FND-040, FND-041.
+
+- [ ] Separate agent-session events, project revision/change events, and Neuron execution events.
+- [ ] Define event IDs, cursors, sequence ordering, replay, reconnect, idempotency, and client projection behavior.
+- [ ] **Acceptance:** a reconnecting client can resume from a cursor without losing or duplicating a committed project revision or execution event.
 
 ### FND-043 — Implement Eve behind the AgentService port
 
-- Define the stable, framework-neutral `AgentService` contract in core.
-- Implement the selected Eve integration in a server-only adapter; no other module or app imports Eve SDK types.
-- Expose typed, permission-checked tools for project context, Capability discovery, revision-aware Assembly edits, Neuron validation/build, GitHub, and deployment operations.
-- Keep agent-session events distinct from project-change and Neuron execution events; require base revisions for writes and approval for configured high-impact operations.
-- Acceptance: port contract tests pass with a fake implementation; Eve adapter integration tests cover tool lifecycle, authorization, stale-revision rejection, and approval gates; no Eve import escapes the adapter.
+- **Status:** Not started
+- **Depends on:** FND-011, FND-022, FND-030, FND-042.
+
+- [ ] Define the stable, framework-neutral `AgentService` contract in core.
+- [ ] Implement the selected Eve integration in a server-only adapter; no other module or app imports Eve SDK types.
+- [ ] Expose typed, permission-checked tools for project context, Capability discovery, revision-aware Assembly edits, Neuron validation/build, GitHub, and deployment operations.
+- [ ] Keep agent-session events distinct from project-change and Neuron execution events; require base revisions for writes and approval for configured high-impact operations.
+- [ ] **Acceptance:** port contract tests pass with a fake implementation
+- [ ] **Acceptance:** Eve adapter integration tests cover tool lifecycle, authorization, stale-revision rejection, and approval gates
+- [ ] **Acceptance:** no Eve import escapes the adapter.
 
 ### FND-044 — Establish one GitHub repository per project
 
-- Define the GitHub connection and synchronization contract in core.
-- Enforce a one-to-one Project-to-repository relationship; each project receives one dedicated repository.
-- Support organization-level GitHub App authorization while preserving project-specific repository identity, branch, commit, revision, and sync/conflict state.
-- Do not implement monorepository mode or multiple repository layouts in the foundation.
-- Acceptance: integration tests prove that a repository cannot be attached to multiple projects and that independent project sync states do not collide.
+- **Status:** Not started
+- **Depends on:** FND-011, FND-022, FND-030, FND-031.
+
+- [ ] Define the GitHub connection and synchronization contract in core.
+- [ ] Enforce a one-to-one Project-to-repository relationship; each project receives one dedicated repository.
+- [ ] Support organization-level GitHub App authorization while preserving project-specific repository identity, branch, commit, revision, and sync/conflict state.
+- [ ] Do not implement monorepository mode or multiple repository layouts in the foundation.
+- [ ] **Acceptance:** integration tests prove that a repository cannot be attached to multiple projects and that independent project sync states do not collide.
 
 ### FND-045 — Deliver the first shared managed Neuron service
 
-- Define the deployment target contract around a Clarity-operated managed Neuron service behind an authenticated gateway. Do not provision one VM/VPS per Clarity project.
-- Route project operations through the Clarity API/gateway. Derive tenant and project identity from trusted server-side auth context, authorize each operation, and map projects to isolated Neuron Assembly identities. Never expose a raw unauthenticated Neuron endpoint or service credential to the browser.
-- Permit one shared Neuron runtime process only after integration tests prove tenant isolation across registration, execution, events, results and administration; concurrent execution safety; and persistence across restarts. If the pinned Neuron contract cannot prove this, use isolated runtime instances behind the shared control plane rather than unsafe in-process multi-tenancy.
-- Use Neuron's documented PostgreSQL storage provider for durable runtime state and managed PostgreSQL for Clarity data. Treat local service filesystems as ephemeral; verify backups, restore and restart behavior. Do not claim that in-memory executions resume automatically after restart unless the pinned Neuron contract guarantees it.
-- Provide health/connectivity checks, server-side credentials, a documented reference deployment and an operational smoke test. Render plus Neon is the initial low-cost reference; free compute is prototype-only when cold starts and availability limits are acceptable. Keep provider selection replaceable and do not require Kubernetes, a multi-node control plane or unsupported remote/container Capability Runtime features.
-- Acceptance: a clean managed Neuron service can be connected through the gateway, validate/build/register/execute a minimal Assembly, isolate two projects under concurrent execution, preserve durable records through a restart, and pass negative tests proving that one project cannot inspect/control another project's data or executions. Deployment docs state the selected tier's availability and persistence limitations.
+- **Status:** Not started
+- **Depends on:** FND-022, FND-030, FND-031, FND-041, FND-042.
+
+- [ ] Define the deployment target contract around a Clarity-operated managed Neuron service behind an authenticated gateway. Do not provision one VM/VPS per Clarity project.
+- [ ] Route project operations through the Clarity API/gateway. Derive tenant and project identity from trusted server-side auth context, authorize each operation, and map projects to isolated Neuron Assembly identities. Never expose a raw unauthenticated Neuron endpoint or service credential to the browser.
+- [ ] Permit one shared Neuron runtime process only after integration tests prove tenant isolation across registration, execution, events, results and administration; concurrent execution safety; and persistence across restarts. If the pinned Neuron contract cannot prove this, use isolated runtime instances behind the shared control plane rather than unsafe in-process multi-tenancy.
+- [ ] Use Neuron's documented PostgreSQL storage provider for durable runtime state and managed PostgreSQL for Clarity data. Treat local service filesystems as ephemeral; verify backups, restore and restart behavior. Do not claim that in-memory executions resume automatically after restart unless the pinned Neuron contract guarantees it.
+- [ ] Provide health/connectivity checks, server-side credentials, a documented reference deployment and an operational smoke test. Render plus Neon is the initial low-cost reference; free compute is prototype-only when cold starts and availability limits are acceptable. Keep provider selection replaceable and do not require Kubernetes, a multi-node control plane or unsupported remote/container Capability Runtime features.
+- [ ] **Acceptance:** a clean managed Neuron service can be connected through the gateway, validate/build/register/execute a minimal Assembly, isolate two projects under concurrent execution, preserve durable records through a restart, and pass negative tests proving that one project cannot inspect/control another project's data or executions. Deployment docs state the selected tier's availability and persistence limitations.
 
 ## Phase 5 — Foundation quality gates and legacy cutover
 
+**Entry requirement:** the relevant domain extractions, web/API facades, and Neuron integration contracts are complete. Run query/state migration and cutover only against the approved facades and tested adapters.
+
 ### FND-050 — Migrate module-owned query and state behavior
 
-- Move browser server-state queries to TanStack Query definitions owned by each domain module.
-- Move transient state into each module's own store; avoid cross-domain global stores and duplicated state ownership.
-- Standardize query keys, cancellation, invalidation, stale-time policy, and optimistic updates per module.
-- Acceptance: apps/web has no domain data hooks/store implementations; every query is owned and tested by one module.
+- **Status:** Not started
+- **Depends on:** FND-020, FND-021, FND-022, FND-023, FND-024, FND-013.
+
+- [ ] Move browser server-state queries to TanStack Query definitions owned by each domain module.
+- [ ] Move transient state into each module's own store; avoid cross-domain global stores and duplicated state ownership.
+- [ ] Standardize query keys, cancellation, invalidation, stale-time policy, and optimistic updates per module.
+- [ ] **Acceptance:** apps/web has no domain data hooks/store implementations
+- [ ] **Acceptance:** every query is owned and tested by one module.
 
 ### FND-051 — Migrate UI and API shells to the new boundaries
 
-- Replace direct application-to-package and app-to-domain imports with the approved facades.
-- Keep `apps/web` as the UI shell and `apps/api` as the HTTP shell.
-- Acceptance: automated boundary checks report zero violations; feature flows continue through the facades.
+- **Status:** Not started
+- **Depends on:** FND-020, FND-021, FND-022, FND-023, FND-024, FND-030, FND-031, FND-032, FND-050.
+
+- [ ] Replace direct application-to-package and app-to-domain imports with the approved facades.
+- [ ] Keep `apps/web` as the UI shell and `apps/api` as the HTTP shell.
+- [ ] **Acceptance:** automated boundary checks report zero violations
+- [ ] **Acceptance:** feature flows continue through the facades.
 
 ### FND-052 — Retire legacy execution dependencies
 
-- Switch project build/deploy/execute paths to the Neuron adapter.
-- Remove old Runtime/node package dependencies from active app paths only after parity and migration checks pass.
-- Preserve an import/compatibility tool only if a documented migration requires it; do not maintain old execution behavior.
-- Acceptance: no active production path imports the old Runtime or node executor; representative legacy projects have a verified migration/export path.
+- **Status:** Not started
+- **Depends on:** FND-041, FND-045, FND-051.
+
+- [ ] Switch project build/deploy/execute paths to the Neuron adapter.
+- [ ] Remove old Runtime/node package dependencies from active app paths only after parity and migration checks pass.
+- [ ] Preserve an import/compatibility tool only if a documented migration requires it; do not maintain old execution behavior.
+- [ ] **Acceptance:** no active production path imports the old Runtime or node executor
+- [ ] **Acceptance:** representative legacy projects have a verified migration/export path.
 
 ### FND-053 — Foundation exit review
 
-- Run clean-install build, typecheck, lint, tests, boundary checks, adapter contract tests, and theme/accessibility checks.
-- Verify server/client package separation, tenant authorization, revision concurrency, and Neuron compatibility.
-- Reconcile docs with the code and remove temporary migration adapters that are no longer needed.
-- Acceptance: architecture review approves the boundary graph; all critical checks pass; only then is feature backlog creation authorized.
+- **Status:** Not started
+- **Depends on:** FND-001 through FND-052 (all applicable tasks).
+
+- [ ] Run clean-install build, typecheck, lint, tests, boundary checks, adapter contract tests, and theme/accessibility checks.
+- [ ] Verify server/client package separation, tenant authorization, revision concurrency, and Neuron compatibility.
+- [ ] Reconcile docs with the code and remove temporary migration adapters that are no longer needed.
+- [ ] **Acceptance:** architecture review approves the boundary graph
+- [ ] **Acceptance:** all critical checks pass
+- [ ] **Acceptance:** only then is feature backlog creation authorized.
 
 ## Foundation exit criteria
 
-- `apps/web` imports Clarity-owned workspace code only from `modules/application/web`; no domain module, core module, or workspace package is imported directly.
-- `apps/api` imports application operations only from `modules/application/api`.
-- Domain modules have no direct sibling-module imports; application composition wires public registrations through core.
-- Only core adapters import workspace packages.
-- Organization and workspace role behavior is server-enforced; projects inherit workspace access without project-specific overrides.
-- Packages do not import modules.
-- Each module owns its state and TanStack Query implementation where relevant.
-- Domain data/business logic has been removed from both app shells.
-- Neuron handles Assembly compilation and execution; no subassembly logic exists before native Neuron support.
-- Eve is isolated behind the `AgentService` port; GitHub has one repository per project; the shared managed Neuron service is protected by tested tenant isolation and durable persistence.
-- Both dark and light themes have been verified for all UI surfaces.
-- Boundary rules are enforced by CI and have negative tests.
+These are release gates, not a separate work phase. Keep every item unchecked until FND-053 records the evidence and review outcome.
+
+- [ ] `apps/web` imports Clarity-owned workspace code only from `modules/application/web`; no domain module, core module, or workspace package is imported directly.
+- [ ] `apps/api` imports application operations only from `modules/application/api`.
+- [ ] Domain modules have no direct sibling-module imports; application composition wires public registrations through core.
+- [ ] Only core adapters import workspace packages.
+- [ ] Organization and workspace role behavior is server-enforced; projects inherit workspace access without project-specific overrides.
+- [ ] Packages do not import modules.
+- [ ] Each module owns its state and TanStack Query implementation where relevant.
+- [ ] Domain data/business logic has been removed from both app shells.
+- [ ] Neuron handles Assembly compilation and execution; no subassembly logic exists before native Neuron support.
+- [ ] Eve is isolated behind the `AgentService` port; GitHub has one repository per project; the shared managed Neuron service is protected by tested tenant isolation and durable persistence.
+- [ ] Both dark and light themes have been verified for all UI surfaces.
+- [ ] Boundary rules are enforced by CI and have negative tests.
 
 This file deliberately does not contain future product feature tickets. Once the foundation passes, create a separate feature backlog from the approved vision and architecture.
