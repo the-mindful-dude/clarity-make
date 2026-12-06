@@ -6,12 +6,12 @@ Clarity is a modular application and control plane around Neuron. The architectu
 
 The repository must distinguish two concepts:
 
-- `modules/ contains product modules and application composition.
-- `packages/ contains reusable technical packages and vendor/provider adapters.
+- `modules/` contains product modules and application composition.
+- `packages/` contains reusable technical packages and vendor/provider adapters.
 
 A product domain such as organization management belongs in `modules/organization, not `packages/organization.
 
-The current repository has not completed this migration. The foundation backlog in [`todos/TODO.md](../../todos/TODO.md) is the implementation plan for reaching this target. Do not assume the target directories or boundaries already exist.
+The current repository has not completed this migration. The foundation backlog in [`todos/TODO.md`](../../todos/TODO.md) is the implementation plan for reaching this target. Do not assume the target directories or boundaries already exist.
 
 ## 2. Repository shape
 
@@ -57,6 +57,16 @@ todos/
 
 The actual module list may be adjusted during the inventory task, but each module must have one declared responsibility and an explicit public entry point.
 
+### Approved architecture decisions
+
+- **Frontend boundary:** `apps/web` consumes Clarity-owned business behavior only through `modules/application/web`. It does not import domain modules, `modules/core`, or workspace packages directly.
+- **Module composition:** application composition wires public domain-module registrations through the generic registration and port contracts owned by `modules/core`. Domain modules never import peer modules.
+- **Authorization:** organization roles are Owner, Admin, and Member; workspace roles are Admin, Editor, and Viewer. Project access inherits from the containing workspace; there are no project-specific role overrides in the initial model.
+- **Nested Assemblies:** defer all subassembly composition until Neuron provides native nested-Assembly support. Clarity implements no flattening, expansion, or emulation in the meantime.
+- **Agent:** Eve is the chosen orchestration framework and is accessed only behind the `AgentService` port.
+- **GitHub:** each Clarity project has one dedicated GitHub repository.
+- **Initial hosting:** the first Neuron deployment target is a self-hosted VM/VPS, with a deliberately simple Clarity hosting and connection model.
+
 ## 3. Dependency rules
 
 ### 3.1 Domain-module isolation
@@ -64,17 +74,17 @@ The actual module list may be adjusted during the inventory task, but each modul
 A domain module:
 
 - Owns its domain types, use cases, validation, state, query keys, query options, and tests.
-- May depend on contracts and ports exported by `modules/core.
+- May depend on contracts and ports exported by `modules/core`.
 - Must not import another domain module, its internal files, or its state/query implementation.
 - Must not import a workspace package directly.
 - Must not reach into an application, API route, frontend component, or another module's database implementation.
 - Exposes a small, documented public API. Its internal file structure is private.
 
-Cross-domain collaboration is expressed through interfaces, events, and identifiers defined in `modules/core. The owning module implements its side of a port; application composition wires implementations. A module must not call a peer module by importing its concrete service.
+Cross-domain collaboration is expressed through interfaces, events, and identifiers defined in `modules/core`. The owning module implements its side of a port; application composition wires implementations through the core registration and port contracts. A module must not call a peer module by importing its concrete service.
 
 ### 3.2 Core ownership
 
-`modules/core is the only module allowed to import workspace packages directly. It is the anti-corruption and infrastructure boundary around replaceable technology.
+`modules/core` is the only module allowed to import workspace packages directly. It is the anti-corruption and infrastructure boundary around replaceable technology.
 
 Core owns:
 
@@ -86,40 +96,47 @@ Core owns:
 
 Core must not become a god module. It must not own organization, project, Assembly, or other domain policy. It may wrap a package, but it must not re-export an entire vendor SDK as the product API.
 
-All package-backed adapters must be replaceable without forcing domain modules to change. For example, domain modules use a core project repository port; the core adapter may implement that port through `packages/db today and a different persistence package later.
+All package-backed adapters must be replaceable without forcing domain modules to change. For example, domain modules use a core project repository port; the core adapter may implement that port through `packages/db` today and a different persistence package later.
 
 Keep browser and server exports separate. A server database adapter must never be reachable from a browser bundle.
 
 ### 3.3 Application composition
 
-`modules/application is the only product-module composition root and the only business-logic surface imported by the application shells.
+`modules/application` is the only product-module composition root and the only business-logic surface imported by the application shells.
 
 Provide separate public entry points:
 
-- `modules/application/web for the browser-facing application facade.
-- `modules/application/api for the server/API-facing application facade.
+- `modules/application/web` for the browser-facing application facade.
+- `modules/application/api` for the server/API-facing application facade.
 
-Application composition may register domain-module factories through their public registration contracts. This is wiring, not permission for domain modules to depend on one another. Application code coordinates use cases through core ports and module contracts; domain rules remain in the owning modules.
+Each domain module exposes a deliberate public registration contract (for example, a module descriptor or registration function). Application composition imports those public registrations and wires them through the generic registry, port-binding, and event-registration APIs defined in `modules/core`.
+
+Core owns the generic registration contract and infrastructure mechanics; it does not decide domain policy or orchestrate domain-specific use cases. Application composition owns the wiring graph and invokes application operations through the registered module contracts and core ports. This is composition, not a permission for domain modules to depend on one another.
+
+Domain modules must not import, register, or invoke peer modules directly. They provide and consume ports/events declared through core contracts. The application composition root connects the implementations.
 
 ### 3.4 Frontend shell
 
-`apps/web owns routes, layout, visual components, accessibility, responsive behavior, and interaction presentation.
+`apps/web` owns routes, layout, visual components, accessibility, responsive behavior, and interaction presentation.
 
-Feature and domain behavior must be obtained through `modules/application/web. The web app must not import:
+The sole Clarity-owned workspace entry point available to the web application is `modules/application/web`. All business behavior, domain data access, query operations, commands, and application events must pass through that facade.
 
-- `modules/organization or any other domain module directly.
-- `packages/api-client, `packages/auth, `packages/db, `packages/shared, or other workspace packages directly.
-- API implementation files or server-only adapters.
+The web application must not import:
 
-Framework imports (React, Next.js), approved design-system primitives, icons, styling utilities, and static assets are presentation dependencies rather than domain dependencies. They do not grant access to module internals or infrastructure packages.
+- Any domain module (including its public entry point).
+- `modules/core` or core adapter implementations.
+- Any workspace package, including `packages/api-client`, `packages/auth`, `packages/db`, `packages/shared`, or `packages/ui`.
+- API implementation files, server-only adapters, or another app's implementation.
 
-The web app must not own duplicated domain state, API calls, query keys, or business rules.
+Local files owned by `apps/web` may import other local web-app files. Framework/runtime imports required to run the Next.js presentation shell (such as React and Next.js) remain host-level dependencies; they must not be used to reach Clarity domain behavior or infrastructure. Do not add a design-system package exception: any reusable presentation dependency must be exposed through the approved application boundary or remain local to the web app until an explicit architecture decision changes this rule.
+
+The web app must not own duplicated domain state, API calls, query keys, or business rules. UI composition and presentation remain in the app shell; module-owned behavior is exposed by the application facade.
 
 ### 3.5 API shell
 
-`apps/api is a transport boundary, not the implementation location for product use cases.
+`apps/api` is a transport boundary, not the implementation location for product use cases.
 
-It may own HTTP server setup, route registration, middleware, request/response adaptation, transport-level validation, and protocol concerns. It must call `modules/application/api for application operations.
+It may own HTTP server setup, route registration, middleware, request/response adaptation, transport-level validation, and protocol concerns. It must call `modules/application/api` for application operations.
 
 It must not import workspace packages, database repositories, domain module internals, Neuron implementation internals, or UI modules. Controllers should be thin: authenticate/authorize at the appropriate boundary, validate transport input, invoke an application operation, and map the result to an HTTP response.
 
@@ -193,13 +210,13 @@ Keep executable Assembly semantics separate from presentation metadata:
 
 An exported project must build without the Clarity frontend. Editor layout must never change runtime semantics.
 
-The current Neuron manifest demonstrates Capabilities and bindings, but does not yet establish a native nested-Assembly reference contract. Until Neuron explicitly supports that contract, reusable Assemblies must not be represented as fake Capability Runtime packages. A compile-time expansion strategy may be introduced only with validation, stable reference remapping, version pinning, and source maps that preserve parent/child execution identity. Treat first-class nested Assembly support as a Neuron compatibility decision.
+The current Neuron contract reviewed for this architecture does not establish native nested-Assembly support. **Subassembly composition is deferred until Neuron explicitly ships and documents native nested-Assembly support.** Until that gate is met, Clarity must not implement nested Assembly authoring or execution, compile-time flattening, expansion/inlining, fake Capability Runtime wrappers, or any other emulation. A later implementation requires a separate compatibility review against the supported Neuron contract; it is not part of the current foundation scope.
 
 ## 6. Agent architecture
 
 The agent is an application capability, not the workflow runtime.
 
-Keep an `AgentService port in core and an Eve-backed implementation behind the adapter boundary. Eve is the candidate orchestration framework; Clarity must not leak Eve SDK types into domain modules or the web UI.
+Keep the `AgentService` port in core and use Eve as the selected orchestration framework behind a server-side adapter. Clarity must not leak Eve SDK types into domain modules, application-facing contracts, or the web UI.
 
 The agent operates through typed, permission-checked tools for:
 - Reading project and Assembly context.
@@ -221,44 +238,51 @@ Neuron executes user Assemblies. Eve coordinates agent work. Neither should take
 
 ## 7. Organization and authorization model
 
-Organization is the primary ownership boundary for collaborative resources.
+Organization is the primary ownership and administration boundary. Workspaces provide the project-access boundary.
 
 Target relationships:
 
 ~~~text
 User
-  └── Organization membership
-        ├── Organization settings, connections and catalogue
+  └── Organization membership: Owner | Admin | Member
+        ├── Organization settings, connections and policies
         └── Workspaces
-              ├── Workspace membership and settings
+              ├── Workspace membership: Admin | Editor | Viewer
               └── Projects
                     ├── Project revisions and layouts
                     ├── Agent sessions
-                    ├── GitHub synchronization
+                    ├── GitHub repository (one per project)
                     └── Deployments
 ~~~
 
-Authorization must be explicit and server-enforced.
+The role vocabulary is fixed for the initial model:
 
-- Organization roles: Owner, Admin, Member.
-- Workspace roles: Admin, Editor, Viewer.
-- Project access: inherited from workspace by default, with deliberate exceptions only when required.
-- High-impact operations (secret access, provider management, publishing, GitHub administration, production deploy) have dedicated permissions.
-- Derive organization and actor identity from authenticated, authorized context. Never trust client-supplied owner IDs.
-- Enforce tenant consistency through repository predicates, transactions, foreign keys, and where appropriate composite constraints.
-- Organization/workspace connections and secrets are scoped and audited. Never share a credential merely because two projects reference the same provider name.
+- **Organization Owner:** owns the organization and its top-level administrative lifecycle.
+- **Organization Admin:** administers organization settings, membership, and workspace administration, subject to owner-only operations.
+- **Organization Member:** a member of the organization; membership alone does not grant access to every workspace or project.
+- **Workspace Admin:** administers workspace membership, settings, and projects.
+- **Workspace Editor:** can make authorized changes to projects and Assemblies in the workspace.
+- **Workspace Viewer:** has read-only access to projects in the workspace.
 
-The final role matrix and invitation behavior must be captured in an ADR before implementation.
+Project access is inherited from the containing workspace. The initial model has no project-specific role, ACL, or membership override. A change to a user's workspace role therefore changes that user's access to every project in that workspace.
+
+Authorization must be explicit and server-enforced. The exact action matrix (including whether organization Owner/Admin privileges bypass workspace membership for project content) must be settled before authorization implementation; until it is defined, fail closed rather than infer project access from organization membership. High-impact operations such as secret access, provider management, publishing, GitHub administration, and production deployment require explicit permissions.
+
+Derive organization and actor identity from authenticated, authorized context. Never trust client-supplied owner IDs. Enforce tenant consistency through repository predicates, transactions, foreign keys, and where appropriate composite constraints. Organization/workspace connections and secrets are scoped and audited. Never share a credential merely because two projects reference the same provider name.
+
+Record the detailed role-to-action matrix and invitation behavior as part of FND-022.
 
 ## 8. GitHub and deployment boundaries
 
 GitHub is a source-control adapter, not the source of truth for runtime execution.
 
-A project synchronization record should include repository identity, installation/owner context, branch, commit SHA, project revision, Assembly path, sync state, and conflict information. A per-project repository is the initial default, but repository layout should be configurable without changing the project domain contract.
+The initial repository relationship is one-to-one: every Clarity project has exactly one dedicated GitHub repository, and a repository is not shared by multiple Clarity projects. The organization may use a shared GitHub App installation/connection to authorize repository operations, but each project keeps its own repository identity and synchronization state. Do not implement organization monorepository mode or configurable multi-project repository layouts in the foundation.
 
-Repository synchronization is independent of deployment. A project may be committed without being deployed, and a validated Assembly may be deployed without making its source public.
+A project synchronization record includes repository identity, installation/owner context, default branch, commit SHA, project revision, Assembly path, sync state, and conflict information. Repository synchronization is independent of deployment. A project may be committed without being deployed, and a validated Assembly may be deployed without making its source public.
 
-Deployment providers implement a core port. A target and release refer to an immutable Neuron build artifact, pinned dependencies, a target environment, and secret references. The first self-hosted target should run the supported Neuron project runtime on a managed VM/VPS or equivalent. Do not assume that planned Neuron container/remote Capability Runtime types are already supported.
+Deployment providers implement a core port. The first supported Neuron target is a self-hosted Neuron instance on a VM/VPS. Keep the initial topology deliberately simple: a single Neuron endpoint, explicit health/connectivity checks, server-side credentials, and a documented setup path. Clarity's web/API hosting should remain a conventional, straightforward application deployment and must not require Kubernetes or a multi-node control plane for the first self-hosted workflow.
+
+A target and release refer to an immutable Neuron build artifact, pinned dependencies, a target environment, and secret references. Do not assume that planned Neuron container/remote Capability Runtime types are already supported. Do not add additional hosting targets or orchestration layers until the first VM/VPS path is operational and verified.
 
 ## 9. UI, styling and themes
 
@@ -312,7 +336,7 @@ A boundary is not established by documentation alone; it must be enforced by too
 7. Establish the Clarity Assembly document contract and the Neuron adapter. Prove build, register, execute, stream, result retrieval, and cancellation against a supported Neuron revision.
 8. Migrate the editor and project revisions to Assembly source while preserving editor layout separately.
 9. Add organization tenancy and migrate existing user-owned data with explicit dry-run, integrity checks, safe backfill, and rollback plan.
-10. Integrate the agent, catalogues, GitHub synchronization, and deployment providers after the relevant contracts and permission boundaries are enforced.
+10. Integrate the Eve-backed `AgentService`, Capability catalogue, one-repository-per-project GitHub synchronization, and the self-hosted Neuron VM/VPS deployment path after the relevant contracts and permission boundaries are enforced. Keep nested Assembly/subassembly work deferred until Neuron's native contract is available.
 11. Retire legacy execution imports and data paths only after no active project or deployment depends on them and the replacement has passed migration verification.
 
 Do not combine this sequence into one repository-wide refactor. Each vertical slice must have a bounded owner, tests, and a revertible change set.
