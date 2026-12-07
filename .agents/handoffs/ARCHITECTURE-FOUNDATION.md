@@ -68,7 +68,9 @@ The roadmap now separates foundational module/package enforcement from app-shell
 - Supabase SDK imports remain inside core adapters. Workflow broadcast publishing is owned by `@repo/application/server` and consumes the core server transport; `@neuron/db` remains independent of core and auth SDKs. Application shells, data packages, and domain modules do not import `@neuron/auth` directly.
 - API tests now stub `supabaseTokenAuthenticator` at the core server boundary rather than mocking the vendor SDK. Supabase API-client initialization is deferred until an actual server verification or broadcast operation.
 - Added lifecycle tests for initial reads, event-vs-read races, cleanup, and sign-in/sign-out failures.
-- The approved organization/workspace role-to-action model now exists in FND-022. Do not infer tenant permissions from Supabase user metadata. FND-021 can now bind trusted membership resolution into core AuthorizationContext using those contracts; do not add persistence before FND-031.
+- FND-021 now defines a server-only authorization-context resolver that accepts a verified principal and an injected trusted membership reader. Core carries opaque resource membership facts; organization/workspace modules retain role semantics. Supabase role and app/user metadata are not returned as authorization claims.
+- The resolver rejects mismatched actors, duplicate memberships, malformed roles/status and invalid parent references; source failures fail closed. An authenticated actor with no memberships receives an empty context.
+- No database membership reader or tenant migration is implemented. FND-031 remains the gate for trusted persistence and request-time database resolution.
 
 ## Organization and workspace domain progress
 
@@ -81,4 +83,4 @@ The roadmap now separates foundational module/package enforcement from app-shell
 
 ## Next safe action
 
-Continue FND-021 by wiring trusted organization/workspace membership resolution into core AuthorizationContext. Use the approved role-to-action model; never infer tenant authorization from Supabase user metadata. Keep tenant-scoped persistence behind FND-031. The API application facade remains gated on its listed domain prerequisites. Keep UI layout unchanged; domain query/state extraction remains under FND-050/FND-051.
+Run and verify the FND-021 CI workflow. Once complete, proceed to FND-023, whose dependencies are satisfied. Keep tenant-scoped persistence behind FND-031 and the API application facade behind its listed domain prerequisites. Keep UI layout unchanged; domain query/state extraction remains under FND-050/FND-051.

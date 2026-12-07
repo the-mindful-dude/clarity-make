@@ -45,15 +45,35 @@ export interface RequestMetadata {
 export interface ActorContext {
   readonly actorId: string;
   readonly actorType: "user" | "service";
-  readonly tenantId: string;
 }
 
 /**
- * Trusted authorization data created by the authenticated server boundary.
- * It must never be populated from client-supplied tenant or role claims.
+ * A membership fact loaded from a trusted server-side source. Role names remain
+ * opaque to core so domain modules retain ownership of role semantics.
+ */
+export interface AuthorizationMembership {
+  readonly resourceType: string;
+  readonly resourceId: string;
+  readonly actorId: string;
+  readonly role: string;
+  readonly status: "active" | "suspended";
+  readonly parent?: {
+    readonly resourceType: string;
+    readonly resourceId: string;
+  };
+}
+
+/**
+ * Immutable authorization snapshot created at the authenticated server
+ * boundary. Memberships and scopes must come from trusted server-side sources,
+ * never request bodies, user metadata, or unverified token claims.
+ *
+ * A principal may have zero or many organization memberships. There is no
+ * implicit tenant: each operation must select and authorize its target resource.
  */
 export interface AuthorizationContext {
   readonly actor: ActorContext;
+  readonly memberships: readonly AuthorizationMembership[];
   readonly scopes: readonly string[];
 }
 

@@ -7,14 +7,6 @@ import type {
 
 interface SupabaseUser {
   readonly id: string;
-  readonly role?: string;
-  readonly app_metadata?: object;
-}
-
-function readAppMetadataRole(metadata: object | undefined): string | undefined {
-  if (!metadata || !("role" in metadata)) return undefined;
-  const role = (metadata as { readonly role?: unknown }).role;
-  return typeof role === "string" ? role : undefined;
 }
 
 interface SupabaseAuthError {
@@ -34,8 +26,9 @@ export interface SupabaseTokenVerificationClient {
 
 /**
  * Adapts Supabase's remote JWT verification endpoint to a vendor-neutral port.
- * Only the verified subject and trusted role claims are returned; tenancy and
- * permissions must be resolved separately by trusted server-side logic.
+ * Only the verified subject is returned. Supabase user/app metadata is not an
+ * authorization source; tenant memberships and permissions must be resolved
+ * separately by trusted server-side logic.
  */
 export function createSupabaseTokenAuthenticator(
   client: SupabaseTokenVerificationClient,
@@ -77,12 +70,9 @@ export function createSupabaseTokenAuthenticator(
           });
         }
 
-        const appMetadataRole = readAppMetadataRole(data.user.app_metadata);
         const principal: AuthenticatedPrincipal = {
           actorId: data.user.id,
           issuer: "supabase",
-          ...(typeof data.user.role === "string" ? { role: data.user.role } : {}),
-          ...(appMetadataRole ? { appMetadataRole } : {}),
         };
 
         return ok(principal);

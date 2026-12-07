@@ -124,7 +124,7 @@ Strict `apps/web` and `apps/api` import enforcement follows the application faca
 
 ### FND-021 — Extract authentication and session ownership
 
-- **Status:** In progress — framework-neutral session lifecycle is implemented; permission context is sequenced after the workspace role model.
+- **Status:** In progress — framework-neutral session lifecycle and trusted authorization-context contract are implemented; CI verification is pending.
 - **Depends on:** FND-020, FND-011, FND-012, FND-013.
 
 - [x] Move authentication use cases and browser session lifecycle/state into `modules/authentication`; React consumes immutable session snapshots.
@@ -132,9 +132,9 @@ Strict `apps/web` and `apps/api` import enforcement follows the application faca
 - [x] Keep route guards, redirects, cookie storage, and page rendering in the web/API shells.
 - [x] **Acceptance:** application shells, data packages, and domain modules do not import `@neuron/auth` directly; vendor imports remain in core adapters.
 - [x] **Acceptance:** authentication module tests cover session initialization races, event subscriptions, cleanup, and sign-in/sign-out failures.
-- [ ] Define and test permission context only after FND-022 approves organization/workspace membership and role semantics. Never treat user metadata roles as tenant permissions.
+- [x] Define and test a server-only permission-context resolver using verified identity and trusted organization/workspace membership facts. Never treat user metadata roles as tenant permissions.
 
-The current auth context contains identity/session state, not an established tenant permission model. Permission context is intentionally deferred until FND-022 defines trusted membership and role resolution; no permissions are inferred from Supabase user metadata.
+The authorization context is a trusted, immutable per-request snapshot. Core stores opaque resource membership facts; organization/workspace modules own role semantics. The resolver is wired to an injected trusted membership reader, but the database-backed reader and tenant schema remain gated by FND-031. Authenticated identity alone grants no organization or workspace access.
 
 ### FND-022 — Extract organization and workspace domains
 

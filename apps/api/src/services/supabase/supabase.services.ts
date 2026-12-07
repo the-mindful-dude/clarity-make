@@ -1,11 +1,7 @@
 import { supabaseTokenAuthenticator } from "@repo/core/server";
 import { logger } from "@neuron/shared";
 
-export async function getUserFromRequest(req: any): Promise<{
-    id: string;
-    role?: string;
-    app_metadata?: { role?: string };
-} | null> {
+export async function getUserFromRequest(req: any): Promise<{ id: string } | null> {
     const authorization = req.headers.authorization;
     const token = typeof authorization === "string"
         ? authorization.replace(/^Bearer\s+/i, "")
@@ -22,11 +18,5 @@ export async function getUserFromRequest(req: any): Promise<{
         return null;
     }
 
-    return {
-        id: result.value.actorId,
-        ...(result.value.role ? { role: result.value.role } : {}),
-        ...(result.value.appMetadataRole
-            ? { app_metadata: { role: result.value.appMetadataRole } }
-            : {}),
-    };
+    return { id: result.value.actorId };
 }

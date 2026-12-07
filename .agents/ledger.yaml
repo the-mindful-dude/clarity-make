@@ -172,6 +172,11 @@ tasks:
       - packages/db/src/realtime/workflowBroadcast.ts
       - packages/db/package.json
       - apps/api/tests/
+      - apps/api/src/services/supabase/supabase.services.ts
+      - modules/core/src/index.ts
+      - modules/core/src/ports/authentication.ts
+      - modules/core/src/adapters/server/supabase-token-authenticator.ts
+      - modules/core/src/adapters/server/supabase-token-authenticator.test.ts
       - scripts/check-architecture-boundaries.mjs
       - scripts/check-architecture-boundaries.test.mjs
       - .agents/planning/ROADMAP.md
@@ -187,15 +192,17 @@ tasks:
       - "Provider SDK imports are confined to core adapters; app shells, data packages, and domain modules do not import @neuron/auth directly."
       - "Route guards, redirects, cookie storage, and page rendering remain host-framework concerns."
       - "Session lifecycle tests cover initialization races, subscription cleanup, and sign-in/sign-out failure behavior."
-      - "Permission context is defined only after the trusted organization/workspace role model exists; user metadata is not treated as tenant authorization."
+      - "A server-only authorization-context resolver builds immutable membership snapshots from verified identity and a trusted server-side membership reader; user metadata and request-supplied roles are never tenant authorization."
     status: in_progress
     evidence:
       - "Added a framework-neutral authentication session controller with immutable snapshots, stale-read protection, subscription lifecycle, and normalized sign-in/sign-out transitions."
       - "Migrated the web AuthProvider to subscribe to the authentication module's session controller; React retains presentation context only."
       - "The web shell imports only @repo/application/web for browser operations and uses @repo/application/server only in server-only auth files."
       - "Supabase SDK bindings remain behind core adapters. Workflow broadcast publishing is owned by @repo/application/server and consumes the core server transport; @neuron/db no longer depends on core or the vendor auth package."
-      - "Permission context is deferred to FND-022 because the current data model has no organization/workspace membership or approved role-to-action matrix."
-    handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
+      - "Added a domain-neutral core authorization context with opaque resource membership facts and no implicit single tenant; organization/workspace roles remain owned by their domain modules."
+      - "Added a server-only authentication resolver that loads memberships for the verified actor, rejects actor mismatches/duplicates/malformed rows, fails closed on reader errors, and returns an empty membership context for users without tenant access."
+      - "Removed Supabase role/app_metadata claims from the verified principal and API request identity; authorization now requires a trusted membership reader. The concrete persistence reader remains gated by FND-031."
+    handoff: .agents/handoffs/FND-021.md
   - id: FND-022
     objective: Extract organization and workspace membership domains and define server-enforced role and project-access policy.
     owner: coordinator

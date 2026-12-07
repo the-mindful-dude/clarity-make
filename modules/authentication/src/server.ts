@@ -14,3 +14,13 @@ export function createServerAuthenticationService(
     signOut: () => provider.signOut(),
   };
 }
+
+export {
+  createAuthorizationContextResolver,
+} from "./application/authorization-context.js";
+export type {
+  AuthorizationContextResolutionError,
+  AuthorizationContextResolver,
+  AuthorizationMembershipReadError,
+  TrustedAuthorizationMembershipReader,
+} from "./application/authorization-context.js";

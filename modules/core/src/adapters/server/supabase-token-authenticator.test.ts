@@ -9,7 +9,7 @@ function createClient(
 }
 
 describe("Supabase access-token adapter", () => {
-  it("returns verified identity and trusted server role claims", async () => {
+  it("returns only the verified subject", async () => {
     const getUser = vi.fn(async (token: string) => {
       expect(token).toBe("verified-bearer-token");
       return {
@@ -30,28 +30,23 @@ describe("Supabase access-token adapter", () => {
     });
   });
 
-  it("preserves only trusted role claims from the verified user record", async () => {
+  it("ignores Supabase role and app metadata claims", async () => {
+    const user = {
+      id: "service-user",
+      role: "authenticated",
+      app_metadata: { role: "organization_owner" },
+      user_metadata: { role: "workspace_admin" },
+    };
     const authenticator = createSupabaseTokenAuthenticator(
       createClient(async () => ({
-        data: {
-          user: {
-            id: "service-user",
-            role: "authenticated",
-            app_metadata: { role: "internal_runtime" },
-          },
-        },
+        data: { user },
         error: null,
       })),
     );
 
     await expect(authenticator.authenticate("verified-token")).resolves.toEqual({
       ok: true,
-      value: {
-        actorId: "service-user",
-        issuer: "supabase",
-        role: "authenticated",
-        appMetadataRole: "internal_runtime",
-      },
+      value: { actorId: "service-user", issuer: "supabase" },
     });
   });
 
