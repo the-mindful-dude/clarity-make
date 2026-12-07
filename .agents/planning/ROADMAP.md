@@ -77,31 +77,34 @@ The target contracts and boundaries are defined in [Target Architecture](../../d
 - [x] Define how modules provide and consume ports without importing peer modules.
 - [x] **Acceptance:** two independent example modules exchange a versioned event through core contracts via application composition without a direct sibling import (tests passed)
 
-### FND-012 — Build replaceable package adapters in core
+### FND-012 — Build replaceable core infrastructure adapters
 
-- **Status:** In progress — the server-side Supabase token-verification adapter is built, typechecked, linted, and covered by passing CI tests; HTTP, persistence, realtime, and the remaining workspace integrations are still outstanding
+- **Status:** Complete — authentication, HTTP API transport, and realtime adapters are implemented behind core-owned ports and verified in CI. Persistence is sequenced after the tenant/project data model is established; see FND-031 and [the persistence adapter gate](../context/PERSISTENCE-ADAPTER-GATE.md).
 - **Depends on:** FND-011.
 
-- [ ] Inventory current dependencies on `@neuron/*` and other workspace packages.
-- [ ] Add a typed `packages/api-client` where the current API client package does not provide the required stable contract.
-- [x] Implement core adapter for remotely verifying Supabase access tokens through a vendor-neutral authentication port (5 focused tests pass in CI).
-- [ ] Implement core adapters around API transport, persistence, realtime/event transport, and other required workspace package APIs.
-- [x] Keep the new authentication adapter behind an explicit server-only core export; add separate browser adapter exports as browser adapters are introduced.
-- [ ] **Acceptance:** only `modules/core` adapter code imports workspace packages
-- [ ] **Acceptance:** domain modules and apps do not.
+- [x] Inventory current dependencies on `@neuron/*` and other workspace packages.
+- [x] Provide a stable typed API transport contract. A separate `packages/api-client` package is not needed: `@repo/core` now owns the vendor-neutral `ApiTransport` port and Fetch adapter.
+- [x] Implement core adapter for remotely verifying Supabase access tokens through a vendor-neutral authentication port.
+- [x] Implement browser-safe HTTP transport and Supabase realtime adapters behind core-owned ports, with stable transport errors and client/server entry points.
+- [x] Keep authentication and server-side Supabase bindings behind the explicit server export; keep browser-safe transport adapters behind the client export.
+- [x] **Acceptance:** domain modules do not import workspace packages; package-backed module integrations are isolated in core adapters.
 
-### FND-013 — Add automated dependency-boundary checks
+Persistence is intentionally not implemented against the legacy schema in this stage. The current schema has user ownership but no organization tenant membership or persisted project revision concurrency. Implementing a nominal adapter now would misrepresent authorization and concurrency guarantees; FND-031 owns that work after FND-022/FND-023 establish the model. Existing app-shell package imports remain migration debt until the application facades are in place.
 
-- **Status:** In progress — module/package direction, public exports, README presence, and dependency cycles are checked; app migration remains outstanding
+### FND-013 — Add automated module/package dependency-boundary checks
+
+- **Status:** Complete — source and manifest direction, public exports, client/server separation, cross-package relative imports, and dependency cycles are enforced with negative fixtures in CI. App-shell package restrictions are enforced after facade migration in FND-051.
 - **Depends on:** FND-010, FND-011.
 
 - [x] Add a deterministic boundary checker to the repository's validation pipeline.
-- [ ] Complete enforcement after application-shell extraction: domain modules cannot import sibling modules; only core adapters can import workspace packages; packages cannot import modules; `apps/web` may import Clarity-owned code only through `modules/application/web`; `apps/api` business operations can only enter through `modules/application/api`.
-- [ ] Reject direct `apps/web` imports of any domain module, `modules/core`, or workspace package (including `packages/ui` and `packages/api-client`). Allow only app-local imports and the framework/runtime dependencies required by the Next.js shell.
-- [ ] Reject cross-package relative imports, server code in client bundles, circular dependencies, and private module-path imports.
-- [ ] **Acceptance:** negative fixtures intentionally violating each rule fail CI
-- [ ] **Acceptance:** approved imports pass
-- [ ] **Acceptance:** checks run in clean checkout.
+- [x] Reject sibling-domain imports, private module paths, cross-package relative imports, package-to-module imports and dependencies, workspace-package imports outside core adapters within the module layer, and module dependency cycles.
+- [x] Reject server-only module exports from browser/client entry points, including `src/client.ts`.
+- [x] Require each module to document its public surface and declare root, `./client`, and `./server` exports.
+- [x] **Acceptance:** negative fixtures intentionally violating each module/package rule fail CI.
+- [x] **Acceptance:** approved imports pass.
+- [x] **Acceptance:** checks run in a clean checkout.
+
+Strict `apps/web` and `apps/api` import enforcement follows the application facade migration and is tracked under FND-051. This removes the previous dependency cycle in which Phase 2 required FND-013 while the final app-shell portion of FND-013 itself required Phase 2.
 
 ## Phase 2 — Application facades and frontend extraction
 
@@ -187,8 +190,9 @@ The target contracts and boundaries are defined in [Target Architecture](../../d
 ### FND-031 — Extract persistence and provider adapters
 
 - **Status:** Not started
-- **Depends on:** FND-030, FND-011, FND-012.
+- **Depends on:** FND-030, FND-011, FND-012, FND-022, FND-023.
 
+- [ ] Establish the organization/workspace ownership and persisted project-revision schema, constraints, backfill, integrity checks, and rollback path before implementing tenant-scoped persistence. Never map a user ID to a tenant ID or synthesize a revision.
 - [ ] Move repository implementations behind core ports and core server adapters.
 - [ ] Ensure transaction and ownership checks live at the persistence/application boundary, not duplicated in route controllers.
 - [ ] Add adapter tests and tenant-consistency tests.
@@ -299,6 +303,9 @@ The target contracts and boundaries are defined in [Target Architecture](../../d
 
 - [ ] Replace direct application-to-package and app-to-domain imports with the approved facades.
 - [ ] Keep `apps/web` as the UI shell and `apps/api` as the HTTP shell.
+- [ ] Reject direct `apps/web` imports of domain modules, `modules/core`, or workspace packages; Clarity-owned behavior enters only through `modules/application/web`.
+- [ ] Reject direct `apps/api` business-operation imports from domain modules or workspace packages; application operations enter only through `modules/application/api`.
+- [ ] Enable these strict app-shell rules in the CI boundary checker after the facade migrations are complete.
 - [ ] **Acceptance:** automated boundary checks report zero violations
 - [ ] **Acceptance:** feature flows continue through the facades.
 

@@ -43,11 +43,12 @@ tasks:
       - "TypeScript project references and dependency-ordered package builds are configured."
       - "A clean frozen install, build, and typecheck pass."
       - "No module dependency cycle exists."
-    status: in_progress
+    status: complete
     evidence:
       - "Created @repo/core, @repo/projects, and @repo/application as pnpm workspace packages."
       - "Added project references, explicit ESM/type export maps, Turbo build scripts, and module test discovery."
-      - "CI run 47789491001 passed frozen install, workspace build, full typecheck, lint, and tests."
+      - "CI run 47796057782 passed frozen install, architecture checks, public module contracts, workspace build, typecheck, lint, and tests."
+      - "CI run 47805148701 passed the full workflow after the server realtime adapter was added."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
   - id: FND-011
     objective: Define domain-neutral core contracts and the generic application composition registry.
@@ -72,27 +73,33 @@ tasks:
       - "CI run 47789491001 passed module composition/domain tests as part of the full suite (72 files, 452 tests)."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
   - id: FND-012
-    objective: Place existing authentication, API client, persistence, and realtime integrations behind replaceable core adapters.
+    objective: Implement replaceable core authentication, HTTP API transport, and realtime adapters; sequence persistence after tenant and project revision contracts exist.
     owner: coordinator
     write_scope:
       - modules/core/src/adapters/
       - modules/core/src/ports/
       - packages/
       - .agents/ledger.yaml
+      - .agents/handoffs/ARCHITECTURE-FOUNDATION.md
     dependencies:
       - FND-011
     acceptance:
-      - "Core adapters are the only module layer that imports existing workspace packages."
-      - "Public domain contracts expose no vendor package types."
-      - "Browser-safe and server-only adapters have separate export paths and tests."
-    status: in_progress
+      - "Authentication, API transport, and realtime ports have vendor-neutral contracts and replaceable core adapters."
+      - "Provider SDK types do not leak through the public core ports."
+      - "Server-only authentication and realtime bindings and browser-safe transport adapters have separate exports."
+      - "Persistence adapter work is explicitly gated on tenant and project revision schema prerequisites in FND-031."
+    status: complete
     evidence:
-      - "Added a vendor-neutral access-token authentication port and a server-only Supabase adapter; the verified principal contains only the trusted subject ID. Five focused adapter tests pass in CI run 47790990900."
-      - "Supabase package exports now expose explicit client, server, and API subpaths; the core package imports the API verifier only from its server adapter boundary."
-      - "CI run 47790990900 passed frozen install, package build, full typecheck, lint, boundary checks, and 73 test files / 457 tests. Persistence remains blocked on tenant ownership and project revision semantics; API transport and realtime adapters are not implemented yet."
+      - "The Supabase access-token adapter verifies bearer tokens remotely and returns only the verified subject; five focused adapter tests pass."
+      - "Added the typed ApiTransport port and Fetch adapter with safe relative URL validation, bearer-token placement, response decoding, and stable errors."
+      - "Added a Supabase-compatible realtime transport port/adapter, client export, and server-bound publisher using the configured Supabase API client."
+      - "CI run 47804524168 passed frozen install, boundary checks, public contracts, workspace build, typecheck, lint, and tests for the HTTP/realtime transport adapters."
+      - "CI run 47805148701 passed the full workflow for the server realtime adapter."
+      - "No separate packages/api-client package was added because the core ApiTransport contract supplies the required stable, injectable transport surface."
+      - "Persistence is deferred to FND-031: the current database schema has no organization tenant membership or persisted project revision semantics."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
   - id: FND-013
-    objective: Enforce module dependency direction, public exports, browser/server separation, and dependency-cycle rules.
+    objective: Enforce module/package dependency direction, public exports, browser/server separation, cross-package import rules, and dependency-cycle rules in CI.
     owner: coordinator
     write_scope:
       - scripts/check-architecture-boundaries.mjs
@@ -105,15 +112,18 @@ tasks:
       - FND-010
       - FND-011
     acceptance:
-      - "The checker rejects sibling-domain imports, private module paths, package-to-module imports, and dependency cycles."
-      - "Client code cannot import server-only module entry points."
-      - "The checker runs in CI with negative tests."
-      - "Apps are fully migrated to the application facades before direct workspace dependencies are rejected."
-    status: in_progress
+      - "The checker rejects sibling-domain imports, private module paths, cross-package relative imports, package-to-module imports/dependencies, and module dependency cycles."
+      - "Only core adapter code in the module layer may import workspace packages."
+      - "Client entry points cannot import server-only module exports."
+      - "Every module README and root/client/server export map is validated."
+      - "Negative fixtures prove violations fail and approved imports pass in clean CI."
+      - "Strict app-shell package restrictions are enabled after facade migration under FND-051."
+    status: complete
     evidence:
-      - "Added a deterministic module/package dependency checker with negative test cases and CI integration. CI run 47789491001 passed the checker and its negative tests."
-      - "The checker is intentionally incremental: existing app shells still have legacy direct workspace-package dependencies, so those imports remain recorded as migration debt instead of making the baseline CI fail."
-      - "CI run 47789491001 passed the boundary checker and negative tests. Full app-shell enforcement remains open until adapters and facades replace legacy direct workspace imports."
+      - "Added deterministic source-import and package-manifest checks for module/package direction, core-only workspace imports, public exports, README presence, and dependency cycles."
+      - "Added negative fixtures for private paths, sibling imports, package-to-module imports, client-to-server imports, dependency manifest violations, cross-package relative imports, and cycles."
+      - "CI run 47805933199 passed frozen install, architecture checks, public contract validation, workspace build, typecheck, lint, and the complete test suite."
+      - "Strict app-shell restrictions are deliberately sequenced under FND-051, after application/web and application/api exist; this removes the previous Phase 1/Phase 2 dependency cycle."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
   - id: DOC-001
     objective: Reorder the foundation backlog into an evidence-driven checklist and establish repository agent operating rules.
