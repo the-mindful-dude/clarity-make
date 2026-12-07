@@ -235,14 +235,14 @@ tasks:
       - "Modules do not import one another; application composition registers them through core contracts."
       - "Tenant-isolation and negative authorization tests pass."
       - "Execution persistence remains in @neuron/db while execution realtime publication is owned by the API adapter."
-    status: in_progress
+    status: complete
     evidence:
       - "Created isolated @repo/organization and @repo/workspace modules with domain, registration, client/server exports, and READMEs."
       - "Defined the initial role-to-action matrix and invitation/ownership-transfer behavior in the target architecture."
       - "Registered organization and workspace modules in the generic composition tests and production web application through public ports."
       - "Added negative tests for access, role boundaries, invitations, workspace tenant mismatches, and the last-admin invariant."
       - "Preserved the API execution repository adapter boundary and aligned realtime tests with the core transport instead of the removed database realtime module."
-      - "Build, typecheck, lint, and test verification for FND-022 is pending the next CI run."
+      - "CI run 47831727146 passed on commit eb7381f20773df3e20ea31ec5562203a3d5dba4d: module boundaries, public contracts, build, typecheck, lint, and all tests succeeded."
     handoff: .agents/handoffs/FND-022.md
   - id: DOC-001
     objective: Reorder the foundation backlog into an evidence-driven checklist and establish repository agent operating rules.

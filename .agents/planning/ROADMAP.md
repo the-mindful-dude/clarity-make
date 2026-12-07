@@ -138,18 +138,18 @@ The current auth context contains identity/session state, not an established ten
 
 ### FND-022 — Extract organization and workspace domains
 
-- **Status:** In progress — domain contracts, the authorization matrix, and application registration are implemented; CI verification is pending.
+- **Status:** Complete — implementation and CI verification passed in run [47831727146](https://github.com/the-mindful-dude/clarity-make/actions/runs/47831727146).
 - **Depends on:** FND-020, FND-011, FND-012, FND-013.
 
-- [ ] Create `modules/organization` and `modules/workspace` with isolated domain rules, membership/access contracts, query definitions, and state where needed.
-- [ ] Implement the initial role vocabulary: Organization Owner/Admin/Member and Workspace Admin/Editor/Viewer.
-- [ ] Define the role-to-action matrix, owner-only operations, invitation behavior, and how organization administration interacts with workspace membership before enforcing permissions.
-- [ ] Projects inherit the workspace role. Do not add project-specific roles, ACLs, or membership overrides in the initial model.
-- [ ] Keep cross-domain coordination in application composition through core contracts.
-- [ ] **Acceptance:** modules do not import each other
-- [ ] **Acceptance:** project access resolves through workspace membership
-- [ ] **Acceptance:** role changes affect all projects in the workspace
-- [ ] **Acceptance:** tenant-isolation and negative authorization tests pass.
+- [x] Create `modules/organization` and `modules/workspace` with isolated domain rules, membership/access contracts, query definitions, and state where needed.
+- [x] Implement the initial role vocabulary: Organization Owner/Admin/Member and Workspace Admin/Editor/Viewer.
+- [x] Define the role-to-action matrix, owner-only operations, invitation behavior, and how organization administration interacts with workspace membership before enforcing permissions.
+- [x] Projects inherit the workspace role. Do not add project-specific roles, ACLs, or membership overrides in the initial model.
+- [x] Keep cross-domain coordination in application composition through core contracts.
+- [x] **Acceptance:** modules do not import each other
+- [x] **Acceptance:** project access resolves through workspace membership
+- [x] **Acceptance:** role changes affect all projects in the workspace
+- [x] **Acceptance:** tenant-isolation and negative authorization tests pass.
 
 ### FND-023 — Extract projects and Assembly authoring state
 

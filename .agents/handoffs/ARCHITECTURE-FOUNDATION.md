@@ -68,7 +68,7 @@ The roadmap now separates foundational module/package enforcement from app-shell
 - Supabase SDK imports remain inside core adapters. Workflow broadcast publishing is owned by `@repo/application/server` and consumes the core server transport; `@neuron/db` remains independent of core and auth SDKs. Application shells, data packages, and domain modules do not import `@neuron/auth` directly.
 - API tests now stub `supabaseTokenAuthenticator` at the core server boundary rather than mocking the vendor SDK. Supabase API-client initialization is deferred until an actual server verification or broadcast operation.
 - Added lifecycle tests for initial reads, event-vs-read races, cleanup, and sign-in/sign-out failures.
-- The repository has no approved organization/workspace membership or role-to-action model yet. Do not infer tenant permissions from Supabase user metadata. Permission context remains sequenced after FND-022.
+- The approved organization/workspace role-to-action model now exists in FND-022. Do not infer tenant permissions from Supabase user metadata. FND-021 can now bind trusted membership resolution into core AuthorizationContext using those contracts; do not add persistence before FND-031.
 
 ## Organization and workspace domain progress
 
@@ -81,4 +81,4 @@ The roadmap now separates foundational module/package enforcement from app-shell
 
 ## Next safe action
 
-Run the full CI workflow for FND-022 and resolve any failures before marking the task complete. Then complete the trusted permission-context wiring under FND-021 using the approved organization/workspace model. The API application facade remains gated on its listed domain prerequisites. Keep UI layout unchanged; domain query/state extraction remains under FND-050/FND-051.
+Continue FND-021 by wiring trusted organization/workspace membership resolution into core AuthorizationContext. Use the approved role-to-action model; never infer tenant authorization from Supabase user metadata. Keep tenant-scoped persistence behind FND-031. The API application facade remains gated on its listed domain prerequisites. Keep UI layout unchanged; domain query/state extraction remains under FND-050/FND-051.
