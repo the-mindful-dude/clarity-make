@@ -153,6 +153,12 @@ test("rejects private paths, sibling imports, package-to-module imports and clie
       "shared",
       packageManifest("@neuron/shared"),
     );
+    await createPackage(
+      root,
+      "packages",
+      "db",
+      packageManifest("@neuron/db"),
+    );
 
     await mkdir(path.join(core, "src"), { recursive: true });
     await mkdir(path.join(projects, "src"), { recursive: true });
@@ -250,6 +256,12 @@ test("rejects workspace package dependencies that bypass core adapters", async (
       "eslint-config",
       packageManifest("@repo/eslint-config"),
     );
+    await createPackage(
+      root,
+      "packages",
+      "db",
+      packageManifest("@neuron/db"),
+    );
 
     const violations = await scanBoundaryViolations(root);
     assert.ok(violations.some((value) => value.includes('modules/core/package.json: module dependency "@repo/projects"')));
@@ -274,6 +286,12 @@ test("rejects cross-package relative imports and server imports from client entr
       packageManifest("@repo/projects", { ".": "./dist/index.js" }, {
         "@repo/core": "workspace:*",
       }),
+    );
+    await createPackage(
+      root,
+      "packages",
+      "eslint-config",
+      packageManifest("@repo/eslint-config"),
     );
 
     await mkdir(path.join(core, "src"), { recursive: true });
