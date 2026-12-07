@@ -193,7 +193,7 @@ tasks:
       - "Route guards, redirects, cookie storage, and page rendering remain host-framework concerns."
       - "Session lifecycle tests cover initialization races, subscription cleanup, and sign-in/sign-out failure behavior."
       - "A server-only authorization-context resolver builds immutable membership snapshots from verified identity and a trusted server-side membership reader; user metadata and request-supplied roles are never tenant authorization."
-    status: in_progress
+    status: complete
     evidence:
       - "Added a framework-neutral authentication session controller with immutable snapshots, stale-read protection, subscription lifecycle, and normalized sign-in/sign-out transitions."
       - "Migrated the web AuthProvider to subscribe to the authentication module's session controller; React retains presentation context only."
@@ -202,6 +202,7 @@ tasks:
       - "Added a domain-neutral core authorization context with opaque resource membership facts and no implicit single tenant; organization/workspace roles remain owned by their domain modules."
       - "Added a server-only authentication resolver that loads memberships for the verified actor, rejects actor mismatches/duplicates/malformed rows, fails closed on reader errors, and returns an empty membership context for users without tenant access."
       - "Removed Supabase role/app_metadata claims from the verified principal and API request identity; authorization now requires a trusted membership reader. The concrete persistence reader remains gated by FND-031."
+      - "CI run 47834325634 passed on commit c005772ffba590a75d42d55a16f77b0be4a126ec: frozen install, architecture boundaries, public module contracts, workspace build, typecheck, lint, and full tests."
     handoff: .agents/handoffs/FND-021.md
   - id: FND-022
     objective: Extract organization and workspace membership domains and define server-enforced role and project-access policy.

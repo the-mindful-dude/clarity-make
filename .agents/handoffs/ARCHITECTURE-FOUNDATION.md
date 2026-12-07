@@ -83,4 +83,4 @@ The roadmap now separates foundational module/package enforcement from app-shell
 
 ## Next safe action
 
-Run and verify the FND-021 CI workflow. Once complete, proceed to FND-023, whose dependencies are satisfied. Keep tenant-scoped persistence behind FND-031 and the API application facade behind its listed domain prerequisites. Keep UI layout unchanged; domain query/state extraction remains under FND-050/FND-051.
+FND-021 is complete and verified by CI run [47834325634](https://github.com/the-mindful-dude/clarity-make/actions/runs/47834325634). Proceed to FND-023, whose dependencies are satisfied. Keep tenant-scoped persistence behind FND-031 and the API application facade behind its listed domain prerequisites. Keep UI layout unchanged; domain query/state extraction remains under FND-050/FND-051.

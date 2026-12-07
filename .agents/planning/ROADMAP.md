@@ -124,7 +124,7 @@ Strict `apps/web` and `apps/api` import enforcement follows the application faca
 
 ### FND-021 — Extract authentication and session ownership
 
-- **Status:** In progress — framework-neutral session lifecycle and trusted authorization-context contract are implemented; CI verification is pending.
+- **Status:** Complete — implementation and CI verification passed in run [47834325634](https://github.com/the-mindful-dude/clarity-make/actions/runs/47834325634).
 - **Depends on:** FND-020, FND-011, FND-012, FND-013.
 
 - [x] Move authentication use cases and browser session lifecycle/state into `modules/authentication`; React consumes immutable session snapshots.
