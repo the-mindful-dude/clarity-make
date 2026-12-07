@@ -25,6 +25,15 @@ import {
   type Result,
 } from "@repo/core";
 import {
+  assembliesDomainPort,
+  assembliesModule,
+  type AssembliesDomain,
+  type AssemblyDraft,
+  type AssemblyError,
+  type CreateAssemblyDraftInput,
+  type ReviseAssemblyDraftInput,
+} from "@repo/assemblies";
+import {
   projectsDomainPort,
   projectsModule,
   type CreateProjectInput,
@@ -117,6 +126,10 @@ export interface WebApplication {
   readonly projects: {
     create(input: CreateProjectInput): Result<Project, ProjectError>;
     revise(input: ReviseProjectInput): Result<Project, ProjectError>;
+  };
+  readonly assemblies: {
+    create(input: CreateAssemblyDraftInput): Result<AssemblyDraft, AssemblyError>;
+    revise(input: ReviseAssemblyDraftInput): Result<AssemblyDraft, AssemblyError>;
   };
   readonly workflows: {
     list<T>(accessToken: string, signal?: AbortSignal): Promise<Result<T | null, WebApplicationError>>;
@@ -288,7 +301,7 @@ export function createWebApplication(options: WebApplicationOptions): WebApplica
   };
   const composition = composeApplication({
     infrastructure: [eventInfrastructure, authInfrastructure, realtimeInfrastructure],
-    modules: [projectsModule, authenticationModule, organizationModule, workspaceModule],
+    modules: [assembliesModule, projectsModule, authenticationModule, organizationModule, workspaceModule],
   });
   if (!composition.ok) {
     throw new Error(`Unable to compose the web application: ${composition.error.code}.`);
@@ -299,6 +312,11 @@ export function createWebApplication(options: WebApplicationOptions): WebApplica
     throw new Error(`Unable to resolve the projects domain: ${projectsResult.error.code}.`);
   }
   const projects: ProjectsDomain = projectsResult.value;
+  const assembliesResult = composition.value.resolve(assembliesDomainPort);
+  if (!assembliesResult.ok) {
+    throw new Error(`Unable to resolve the assemblies domain: ${assembliesResult.error.code}.`);
+  }
+  const assemblies: AssembliesDomain = assembliesResult.value;
   const organizationResult = composition.value.resolve(organizationDomainPort);
   if (!organizationResult.ok) {
     throw new Error(`Unable to resolve the organization domain: ${organizationResult.error.code}.`);
@@ -413,6 +431,10 @@ export function createWebApplication(options: WebApplicationOptions): WebApplica
     projects: {
       create: (input) => projects.create(input),
       revise: (input) => projects.revise(input),
+    },
+    assemblies: {
+      create: (input) => assemblies.create(input),
+      revise: (input) => assemblies.revise(input),
     },
     workflows: {
       list: <T>(accessToken: string, signal?: AbortSignal) =>

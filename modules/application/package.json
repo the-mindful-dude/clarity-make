@@ -15,6 +15,7 @@
     "check-types": "tsc -b tsconfig.json --pretty false"
   },
   "dependencies": {
+    "@repo/assemblies": "workspace:*",
     "@repo/authentication": "workspace:*",
     "@repo/core": "workspace:*",
     "@repo/organization": "workspace:*",

@@ -334,6 +334,9 @@ importers:
 
   modules/application:
     dependencies:
+      '@repo/assemblies':
+        specifier: workspace:*
+        version: link:../assemblies
       '@repo/authentication':
         specifier: workspace:*
         version: link:../authentication
@@ -349,6 +352,12 @@ importers:
       '@repo/workspace':
         specifier: workspace:*
         version: link:../workspace
+  modules/assemblies:
+    dependencies:
+      '@repo/core':
+        specifier: workspace:*
+        version: link:../core
+
   modules/authentication:
     dependencies:
       '@repo/core':

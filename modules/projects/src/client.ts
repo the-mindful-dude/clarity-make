@@ -1,5 +1,3 @@
-/**
- * Browser-safe project domain contracts and registration descriptor.
- * Persistence and authorization remain outside this domain module.
- */
+/** Browser-safe project contracts, query keys/options, and registration descriptor. */
 export * from "./index.js";
+export * from "./queries/project-queries.js";
