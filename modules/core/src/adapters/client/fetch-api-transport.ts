@@ -1,5 +1,5 @@
 import { err, ok } from "../../index.js";
-import type { ApiTransport, ApiTransportError } from "../../ports/http.js";
+import type { ApiRequest, ApiTransport, ApiTransportError } from "../../ports/http.js";
 
 export interface FetchApiTransportOptions {
   readonly baseUrl: string;
@@ -17,7 +17,7 @@ export function createFetchApiTransport({
   const normalizedBaseUrl = baseUrl.replace(/\/+$/, "");
 
   return {
-    async request<T>(request) {
+    async request<T>(request: ApiRequest) {
       if (
         !request.path.startsWith("/") ||
         request.path.startsWith("//") ||
