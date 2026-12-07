@@ -82,7 +82,7 @@ export async function duplicateWorkflowController(req: AuthRequest, res: Respons
         if (!workflowId) return res.status(400).json({ error: "Workflow ID is required" });
         const name = req.body?.name;
         if (name !== undefined && (typeof name !== "string" || !name.trim())) {
-            return res.status(400).json({ error: "Invalid project name" });
+            return res.status(400).json({ error: "Invalid workflow name" });
         }
         const duplicated = await duplicateWorkflow({
             workflowId,
