@@ -49,13 +49,15 @@ describe("core contracts", () => {
       actor: {
         actorId: "user-1",
         actorType: "user",
-        tenantId: "tenant-1",
       },
+      memberships: [],
       scopes: ["projects:read"],
     };
 
     expect("actor" in metadata).toBe(false);
     expect("requestId" in authorization).toBe(false);
+    expect("tenantId" in authorization.actor).toBe(false);
+    expect(authorization.memberships).toEqual([]);
   });
 
   it("validates module identifiers as lowercase kebab-case", () => {
