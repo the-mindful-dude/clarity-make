@@ -1,5 +1,23 @@
-import { supabase } from "@neuron/auth/api";
 import { createSupabaseTokenAuthenticator } from "./supabase-token-authenticator.js";
+import type { SupabaseTokenVerificationClient } from "./supabase-token-authenticator.js";
+
+let resolvedClient: SupabaseTokenVerificationClient | undefined;
+
+async function getVerificationClient(): Promise<SupabaseTokenVerificationClient> {
+  if (resolvedClient) return resolvedClient;
+  const { createSupabaseApiClient } = await import("@neuron/auth/api");
+  resolvedClient = createSupabaseApiClient();
+  return resolvedClient;
+}
+
+const lazyVerificationClient: SupabaseTokenVerificationClient = {
+  auth: {
+    async getUser(jwt) {
+      const client = await getVerificationClient();
+      return client.auth.getUser(jwt);
+    },
+  },
+};
 
 export const supabaseTokenAuthenticator =
-  createSupabaseTokenAuthenticator(supabase);
+  createSupabaseTokenAuthenticator(lazyVerificationClient);
