@@ -1,5 +1,5 @@
 {
-  "name": "neuron-runtime",
+  "name": "clarity-make",
   "private": true,
   "scripts": {
     "dev": "dotenv -e .env -- turbo run dev",
