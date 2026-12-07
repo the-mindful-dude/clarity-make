@@ -82,7 +82,7 @@ describe("application composition", () => {
 
   it("allows independent modules to exchange versioned events through core", async () => {
     interface AccountWriter {
-      create(accountId: string): Promise<ReturnType<EventBus["publish"]>>;
+      create(accountId: string): ReturnType<EventBus["publish"]>;
     }
     interface AuditReader {
       accountCreatedIds(): readonly string[];
