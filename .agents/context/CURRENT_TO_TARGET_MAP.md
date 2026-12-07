@@ -24,7 +24,7 @@ The baseline is a pnpm/Turborepo workspace. `pnpm-workspace.yaml` includes `apps
 | `scripts/check-module-boundaries.sh` | Existing legacy boundary checks | Extend into the deterministic target-boundary checker in FND-013 |
 | `modules/` | Not present in the baseline tree | Create incrementally through FND-010 onward |
 
-The repository still uses the historical `neuron-runtime` root/package naming and `@neuron/*` workspace packages. Those names do not mean that the current `packages/runtime` is the separately maintained Neuron runtime selected by the product architecture. The current package contains the legacy Clarity workflow/node execution implementation.
+The root workspace is now named `clarity-make`. The legacy internal package namespace is still `@neuron/*`; a full `@repo/*` migration remains a separate cross-workspace change because package manifests, source imports, and the pnpm lockfile must move atomically. These internal names do not mean that `packages/runtime` is the separately maintained Neuron runtime selected by the product architecture. That package contains the legacy Clarity workflow/node execution implementation.
 
 ## 2. Current capability-to-target ownership
 
