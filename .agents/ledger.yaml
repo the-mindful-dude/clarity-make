@@ -253,6 +253,42 @@ tasks:
       - "Preserved the API execution repository adapter boundary and aligned realtime tests with the core transport instead of the removed database realtime module."
       - "CI run 47831727146 passed on commit eb7381f20773df3e20ea31ec5562203a3d5dba4d: module boundaries, public contracts, build, typecheck, lint, and all tests succeeded."
     handoff: .agents/handoffs/FND-022.md
+  - id: FND-023
+    objective: Extract project metadata/revisions and Assembly draft authoring into isolated domain modules.
+    owner: coordinator
+    write_scope:
+      - modules/projects/
+      - modules/assemblies/
+      - modules/application/package.json
+      - modules/application/tsconfig.json
+      - modules/application/src/web/
+      - pnpm-lock.yaml
+      - .agents/planning/ROADMAP.md
+      - .agents/ledger.yaml
+      - .agents/handoffs/FND-023.md
+    dependencies:
+      - FND-020
+      - FND-011
+      - FND-012
+      - FND-013
+    acceptance:
+      - "Projects and assemblies expose root, client, and server exports and each module has a README."
+      - "Assembly source is opaque JSON-safe authoring data; Neuron owns executable semantics and builds."
+      - "Canvas layout is separate from Assembly source and has independent revision state."
+      - "Project and Assembly query keys/options/mutations are owned by their modules."
+      - "Expected-revision conflicts are covered by domain tests."
+      - "No project or Assembly business logic remains in web providers/hooks or API controllers."
+      - "Workspace frozen install, module boundaries, public contracts, build, typecheck, lint, and full tests pass."
+    status: in_progress
+    evidence:
+      - "Added @repo/assemblies with draft and independent canvas-layout domain contracts, registration, exports, package manifest, TypeScript reference, and README."
+      - "Added immutable JSON-safe Assembly source snapshots and optimistic revision conflict handling."
+      - "Added project and Assembly module-owned query key/options and mutation descriptors."
+      - "Registered assemblies through core composition and exposed draft create/revise operations from the web application facade."
+      - "Updated application workspace dependencies and pnpm-lock.yaml importers."
+      - "Added Assembly domain/layout and query descriptor tests plus project query descriptor tests."
+      - "Full CI verification and the app-shell ownership audit remain outstanding."
+    handoff: .agents/handoffs/FND-023.md
   - id: DOC-001
     objective: Reorder the foundation backlog into an evidence-driven checklist and establish repository agent operating rules.
     owner: coordinator
