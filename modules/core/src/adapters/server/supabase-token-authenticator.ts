@@ -8,7 +8,13 @@ import type {
 interface SupabaseUser {
   readonly id: string;
   readonly role?: string;
-  readonly app_metadata?: { readonly role?: string };
+  readonly app_metadata?: object;
+}
+
+function readAppMetadataRole(metadata: object | undefined): string | undefined {
+  if (!metadata || !("role" in metadata)) return undefined;
+  const role = (metadata as { readonly role?: unknown }).role;
+  return typeof role === "string" ? role : undefined;
 }
 
 interface SupabaseAuthError {
@@ -71,13 +77,12 @@ export function createSupabaseTokenAuthenticator(
           });
         }
 
+        const appMetadataRole = readAppMetadataRole(data.user.app_metadata);
         const principal: AuthenticatedPrincipal = {
           actorId: data.user.id,
           issuer: "supabase",
           ...(typeof data.user.role === "string" ? { role: data.user.role } : {}),
-          ...(typeof data.user.app_metadata?.role === "string"
-            ? { appMetadataRole: data.user.app_metadata.role }
-            : {}),
+          ...(appMetadataRole ? { appMetadataRole } : {}),
         };
 
         return ok(principal);

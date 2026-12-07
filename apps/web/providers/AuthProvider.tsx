@@ -38,21 +38,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, [snapshot.error]);
 
     const signIn = async (provider: 'google' | 'github') => {
-        const result = await authSession.signInWithOAuth({
+        await authSession.signInWithOAuth({
             provider,
             redirectTo: `${window.location.origin}/auth/callback`,
         });
-        if (result.ok === false) {
-            console.error(getAuthenticationErrorMessage(result.error));
-        }
+        // The session controller publishes failures through its snapshot.
     };
 
     const signOut = async () => {
         const result = await authSession.signOut();
-        if (result.ok === false) {
-            console.error(getAuthenticationErrorMessage(result.error));
-            return;
-        }
+        if (result.ok === false) return;
         router.push('/sign-in');
         router.refresh();
     };
