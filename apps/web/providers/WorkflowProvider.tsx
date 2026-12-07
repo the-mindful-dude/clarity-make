@@ -170,7 +170,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
                 await fetchWorkflows();
             }
 
-            toast.success('Project created.');
+            toast.success('Workflow created.');
             setWorkflowErrors(null);
             setNewWorkflow({
                 general: {
@@ -185,7 +185,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
         } catch (err) {
             const message = err instanceof Error ? err.message : String(err);
             setWorkflowErrors(message);
-            toast.error(message || 'Unable to create project.');
+            toast.error(message || 'Unable to create workflow.');
             return null;
         }
     }, [newWorkflow, session, user, workflowsDispatcher, fetchWorkflows, setWorkflowErrors, setNewWorkflow]);
@@ -210,10 +210,10 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
                 type: WorkflowActionType.DELETE_WORKFLOW,
                 id,
             });
-            toast.success('Project deleted.');
+            toast.success('Workflow deleted.');
             return true;
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : 'Unable to delete project.');
+            toast.error(err instanceof Error ? err.message : 'Unable to delete workflow.');
             return false;
         }
     }, [session, workflowsDispatcher]);
