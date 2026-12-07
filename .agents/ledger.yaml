@@ -263,6 +263,12 @@ tasks:
       - modules/application/tsconfig.json
       - modules/application/src/web/
       - pnpm-lock.yaml
+      - package.json
+      - .idea/modules.xml
+      - .idea/Clarity-Make.iml
+      - .idea/Neuron-Runtime.iml
+      - apps/api/package-lock.json
+      - .agents/context/CURRENT_TO_TARGET_MAP.md
       - .agents/planning/ROADMAP.md
       - .agents/ledger.yaml
       - .agents/handoffs/FND-023.md
@@ -289,6 +295,8 @@ tasks:
       - "Added project query descriptor tests and web application Assembly create/revise composition coverage."
       - "Audited all 36 TypeScript files in web providers/hooks and API controllers; found no project metadata/revision or Assembly domain logic there."
       - "Corrected stale Project terminology in workflow UI/API messages to Workflow."
+      - "Renamed the root package to clarity-make, renamed the IDE module, and removed the nested npm lockfile."
+      - "Updated the current-to-target inventory; the full @neuron/* to @repo/* migration remains outstanding."
       - "Added Assembly domain/layout and query descriptor tests plus project query descriptor tests."
       - "App-shell ownership audit is complete; full CI verification remains outstanding."
     handoff: .agents/handoffs/FND-023.md
