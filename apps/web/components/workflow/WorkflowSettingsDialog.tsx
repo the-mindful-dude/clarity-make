@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { workflows, workflowTemplates, workspaces as workspaceClient } from '@neuron/client';
+import { webApplication, getWebApplicationErrorMessage, type WorkflowTemplateV1 } from '@/lib/application';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -71,23 +71,25 @@ export function WorkflowSettingsDialog({
     });
 
     void Promise.all([
-      workflowTemplates.list(session.access_token),
-      workspaceClient.list(session.access_token),
-    ]).then(([[templatesResponse, templatesError], [workspaceResponse, workspaceError]]) => {
+      webApplication.workflowTemplates.list<WorkflowTemplateV1[] | { data?: WorkflowTemplateV1[] }>(session.access_token),
+      webApplication.workspaces.list<WorkspaceOption[] | {
+        data?: WorkspaceOption[] | { workspaces?: WorkspaceOption[] };
+        workspaces?: WorkspaceOption[];
+      }>(session.access_token),
+    ]).then(([templatesResult, workspaceResult]) => {
       if (cancelled) return;
-      if (templatesError) toast.error('Unable to load project template settings.');
+      const templatesError = templatesResult.ok === false ? templatesResult.error : null;
+      const templatesResponse = templatesResult.ok === false ? null : templatesResult.value;
+      const workspaceError = workspaceResult.ok === false ? workspaceResult.error : null;
+      const workspaceResponse = workspaceResult.ok === false ? null : workspaceResult.value;
+      if (templatesError) toast.error(getWebApplicationErrorMessage(templatesError));
       const templates = Array.isArray(templatesResponse)
         ? templatesResponse
-        : templatesResponse && typeof templatesResponse === 'object' && 'data' in templatesResponse
-          ? (templatesResponse as { data?: Array<{
-              id: string; workflowId?: string | null; name: string; description?: string | null;
-              isWorkspaceScoped?: boolean; workspaceIds?: string[];
-            }> }).data ?? []
-          : [];
+        : templatesResponse?.data ?? [];
 
       let rawWorkspaces: WorkspaceOption[] = [];
       if (workspaceError) {
-        toast.error('Unable to load workspaces for template scope.');
+        toast.error(getWebApplicationErrorMessage(workspaceError));
       } else {
         const workspacePayload = workspaceResponse && typeof workspaceResponse === 'object'
           ? workspaceResponse as {
@@ -146,13 +148,26 @@ export function WorkflowSettingsDialog({
     try {
       if (!templateEnabled) {
         if (templateId) {
-          const [, error] = await workflowTemplates.delete(templateId, session.access_token);
-          if (error) throw error;
+          const result = await webApplication.workflowTemplates.delete(templateId, session.access_token);
+          if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
         }
         setTemplateId(null);
         toast.success('Project template disabled.');
       } else {
-        const [saved, error] = await workflowTemplates.create({
+        const result = await webApplication.workflowTemplates.create<
+          {
+            workflowId: string;
+            name: string;
+            description: string;
+            snapshot?: {
+              graph: { nodes: Record<string, unknown>; edges: Record<string, unknown> };
+              globalVariables: Record<string, unknown>;
+            };
+            isWorkspaceScoped: boolean;
+            workspaceIds: string[];
+          },
+          WorkflowTemplateV1
+        >({
           workflowId: workflow.id,
           name: templateName.trim(),
           description: templateDescription.trim(),
@@ -160,7 +175,8 @@ export function WorkflowSettingsDialog({
           isWorkspaceScoped,
           workspaceIds: isWorkspaceScoped ? selectedWorkspaceIds : [],
         }, session.access_token);
-        if (error) throw error;
+        if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
+        const saved = result.value;
         if (!saved?.id) throw new Error('The template service returned an invalid response.');
         setTemplateId(saved.id);
         toast.success('Project template settings saved.');
@@ -179,13 +195,17 @@ export function WorkflowSettingsDialog({
 
     setIsSaving(true);
     try {
-      const [updated, error] = await workflows.update(workflow.id, {
+      const result = await webApplication.workflows.update<
+        { name: string; description: string; status: 'draft' | 'active' | 'archived'; isActive: boolean },
+        Record<string, unknown>
+      >(workflow.id, {
         name: trimmedName,
         description: description.trim(),
         status,
         isActive: status === 'active',
       }, session.access_token);
-      if (error) throw error;
+      if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
+      const updated = result.value;
       if (!updated || typeof updated !== 'object') {
         throw new Error('The workflow service returned an invalid update response.');
       }

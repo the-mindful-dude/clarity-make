@@ -7,7 +7,7 @@ import { DialogWrapper } from '@/components/DialogWrapper';
 import { useWorkflows } from '@/hooks/workflow/useWorkflows';
 import FormField from '@/components/FormField';
 import { useAuth } from '@/hooks/useAuth';
-import { workflowTemplates, type WorkflowTemplateV1 } from '@neuron/client';
+import { webApplication, getWebApplicationErrorMessage, type WorkflowTemplateV1 } from '@/lib/application';
 import { toast } from 'sonner';
 import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -28,18 +28,17 @@ export const CreateWorkflowDialog = ({ workspaceId }: { workspaceId?: string }) 
             if (cancelled) return;
             setIsLoadingTemplates(true);
             try {
-                const [response, error] = await workflowTemplates.list(session.access_token);
+                const result = await webApplication.workflowTemplates.list<
+                    WorkflowTemplateV1[] | { data?: WorkflowTemplateV1[] }
+                >(session.access_token);
                 if (cancelled) return;
-                if (error) {
-                    toast.error('Unable to load workflow templates.');
+                if (result.ok === false) {
+                    toast.error(getWebApplicationErrorMessage(result.error));
                     setTemplates([]);
                     return;
                 }
-                const data = Array.isArray(response)
-                    ? response
-                    : response && typeof response === 'object' && 'data' in response
-                        ? (response as { data?: WorkflowTemplateV1[] }).data
-                        : [];
+                const response = result.value;
+                const data = Array.isArray(response) ? response : response?.data ?? [];
                 setTemplates(Array.isArray(data) ? data : []);
             } catch {
                 if (!cancelled) {

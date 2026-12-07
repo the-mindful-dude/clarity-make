@@ -31,6 +31,17 @@ export type WebApplicationError =
   | { readonly code: "application.web.http_failure"; readonly status: number }
   | { readonly code: "application.web.invalid_payload" };
 
+export interface WorkflowTemplateV1 {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly workflowId: string | null;
+  readonly isWorkspaceScoped: boolean;
+  readonly workspaceIds: string[];
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
 export interface WebApplicationOptions {
   readonly transport?: ApiTransport;
   readonly apiBaseUrl?: string;

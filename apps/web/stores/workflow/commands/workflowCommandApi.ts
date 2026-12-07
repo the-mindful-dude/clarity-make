@@ -1,21 +1,33 @@
-import { executions, workflows } from '@neuron/client';
 import { db } from '../../../lib/db/workflow.db';
 import { createClient } from '../../../lib/supabase/client';
+import { webApplication, getWebApplicationErrorMessage, type WebApplicationError } from '../../../lib/application';
 import { createWorkflowDraftAdapter } from '../adapters/workflowDraft';
 import { graphStore } from '../graphStore';
 import { runtimeStore } from '../runtimeStore';
 import { sessionStore } from '../sessionStore';
 import {
   createWorkflowCommands,
+  type ClientResult,
   type ExecutionClientPort,
   type WorkflowClientPort,
 } from './workflowCommands';
 import { reportError } from './workflowErrorReporting';
 
+type FacadeResult<T> =
+  | { readonly ok: true; readonly value: T | null }
+  | { readonly ok: false; readonly error: WebApplicationError };
+
+function toClientResult<T>(result: FacadeResult<T>): ClientResult {
+  if (result.ok === false) {
+    return [null, new Error(getWebApplicationErrorMessage(result.error))];
+  }
+  return [result.value, null];
+}
+
 /**
- * Commands are stateless orchestration, and every production port is already a
- * module singleton. One binding serves the editor route and, until T-124, the
- * temporary context shim; the injectable factory remains the unit-test seam.
+ * Commands are stateless orchestration. Network operations are adapted from
+ * the application facade, while the injectable command factory remains the
+ * unit-test seam.
  */
 async function defaultGetAccessToken(): Promise<string> {
   const supabase = createClient();
@@ -24,12 +36,36 @@ async function defaultGetAccessToken(): Promise<string> {
   return data.session.access_token;
 }
 
+const workflowClient: WorkflowClientPort = {
+  getGraph: async (workflowId, token) =>
+    toClientResult(await webApplication.workflows.getGraph(workflowId, token)),
+  saveGraph: async (workflowId, token, payload) =>
+    toClientResult(await webApplication.workflows.saveGraph(workflowId, payload, token)),
+  run: async (runId, token) =>
+    toClientResult(await webApplication.workflows.run(runId, token)),
+  deploy: async (workflowId, data, token) =>
+    toClientResult(await webApplication.workflows.deploy(
+      workflowId,
+      data as Record<string, unknown>,
+      token,
+    )),
+  getAllDeployment: async (workflowId, token) =>
+    toClientResult(await webApplication.workflows.getAllDeployments(workflowId, token)),
+  deleteDeployment: async (workflowId, token) =>
+    toClientResult(await webApplication.workflows.deleteDeployment(workflowId, token)),
+};
+
+const executionsClient: ExecutionClientPort = {
+  getLogs: async (executionId, token) =>
+    toClientResult(await webApplication.executions.getLogs(executionId, token)),
+};
+
 export const workflowCommands = createWorkflowCommands({
   graph: graphStore,
   runtime: runtimeStore,
   session: sessionStore,
-  workflowClient: workflows as unknown as WorkflowClientPort,
-  executionsClient: executions as unknown as ExecutionClientPort,
+  workflowClient,
+  executionsClient,
   getAccessToken: defaultGetAccessToken,
   draft: createWorkflowDraftAdapter(db.drafts),
   onError: reportError,

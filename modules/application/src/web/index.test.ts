@@ -122,6 +122,22 @@ describe("web application facade", () => {
     });
   });
 
+  it("encodes template identifiers in template operations", async () => {
+    const request = vi.fn(async () =>
+      ok({ status: 204, ok: true, data: null }),
+    );
+    const application = createWebApplication({ transport: createTransport(request) });
+
+    const result = await application.workflowTemplates.delete("template/one", "access-token");
+
+    expect(result).toEqual(ok(null));
+    expect(request).toHaveBeenCalledWith({
+      path: "/workflows/templates/template%2Fone",
+      method: "DELETE",
+      accessToken: "access-token",
+    });
+  });
+
   it("exposes project domain behavior through the composed application", () => {
     const application = createWebApplication({
       transport: createTransport(async () =>
