@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
     updateExecutionStatus: vi.fn(),
     encryptSecret: vi.fn(),
     decryptSecret: vi.fn(),
-    getUser: vi.fn(),
+    authenticate: vi.fn(),
     executeWorkflow: vi.fn(),
 }));
 
@@ -25,7 +25,10 @@ vi.mock("@neuron/db", () => ({
     saveDeployWorkflowData: mocks.saveDeployWorkflowData,
     updateExecutionStatus: mocks.updateExecutionStatus,
 }));
-vi.mock("@neuron/auth", () => ({ supabase: { auth: { getUser: mocks.getUser } } }));
+vi.mock("@repo/core/server", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@repo/core/server")>(),
+    supabaseTokenAuthenticator: { authenticate: mocks.authenticate },
+}));
 vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: mocks.executeWorkflow }));
 vi.mock("@neuron/shared/server", () => ({
     encryptSecret: mocks.encryptSecret,
@@ -67,7 +70,10 @@ function validPayload(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getUser.mockResolvedValue({ data: { user: { id: "owner-1" } }, error: null });
+    mocks.authenticate.mockResolvedValue({
+        ok: true,
+        value: { actorId: "owner-1", issuer: "supabase" },
+    });
     mocks.encryptSecret.mockImplementation((value: string) => `encrypted:${value}`);
     mocks.saveDeployWorkflowData.mockImplementation(async () => ({ id: "deployment-1" }));
 });

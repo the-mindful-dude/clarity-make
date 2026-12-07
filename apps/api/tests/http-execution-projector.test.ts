@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
     updateExecutionStatus: vi.fn(),
     getWorkflowGraph: vi.fn(),
     executeWorkflow: vi.fn(),
+    authenticate: vi.fn(),
 }));
 
 vi.mock("@neuron/db", () => ({
@@ -28,7 +29,10 @@ vi.mock("@neuron/db", () => ({
     saveGlobalVariables: vi.fn(),
     updateExecutionStatus: mocks.updateExecutionStatus,
 }));
-vi.mock("@neuron/auth", () => ({ supabase: { auth: { getUser: vi.fn() } } }));
+vi.mock("@repo/core/server", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@repo/core/server")>(),
+    supabaseTokenAuthenticator: { authenticate: mocks.authenticate },
+}));
 vi.mock("@neuron/shared/server", () => ({
     decryptSecret: (value: string) => value,
     encryptSecret: (value: string) => value,
@@ -102,6 +106,10 @@ beforeEach(() => {
     mocks.updateExecutionStatus.mockResolvedValue(undefined);
     mocks.getWorkflowGraph.mockResolvedValue(GRAPH);
     mocks.executeWorkflow.mockResolvedValue(TERMINAL_RESULT);
+    mocks.authenticate.mockResolvedValue({
+        ok: true,
+        value: { actorId: "owner-1", issuer: "supabase" },
+    });
 });
 
 describe("HTTP execution projector contract through the orchestration entry", () => {

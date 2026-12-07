@@ -112,7 +112,6 @@ const store = vi.hoisted(() => ({
 }));
 
 vi.mock("@neuron/db", () => dbMocks);
-vi.mock("@neuron/auth", () => ({ supabase: { auth: { getUser: vi.fn() } } }));
 vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: vi.fn() }));
 vi.mock("@neuron/shared/server", () => ({
     decryptSecret: (value: string) => value,

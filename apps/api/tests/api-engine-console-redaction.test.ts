@@ -24,7 +24,7 @@ const RESPOND_MARKER = "sentinel-respond-body";
 const SCHEMA_MARKER = "sentinel-schema-description";
 
 const fakes = vi.hoisted(() => ({
-    getUser: vi.fn(),
+    authenticate: vi.fn(),
     createExecution: vi.fn(),
     executeWorkflow: vi.fn(),
     updateExecutionStatus: vi.fn(),
@@ -36,8 +36,9 @@ const fakes = vi.hoisted(() => ({
     createGoogleGenerativeAI: vi.fn(() => () => "test-model"),
 }));
 
-vi.mock("@neuron/auth", () => ({
-    supabase: { auth: { getUser: fakes.getUser } },
+vi.mock("@repo/core/server", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@repo/core/server")>(),
+    supabaseTokenAuthenticator: { authenticate: fakes.authenticate },
 }));
 
 vi.mock("@neuron/db", () => ({
@@ -110,20 +111,24 @@ describe("API engine/service console redaction", () => {
     });
 
     it("routes auth errors through the redacting logger instead of printing the raw message", async () => {
-        fakes.getUser.mockRejectedValue(new Error(`401 token ${TOKEN_SECRET} rejected`));
+        fakes.authenticate.mockResolvedValue({
+            ok: false,
+            error: { code: "authentication.verification_unavailable", retryable: true },
+        });
 
         const user = await getUserFromRequest({
             headers: { authorization: `Bearer ${TOKEN_SECRET}` },
         } as any);
 
-        const errorSpy = loggerSpies[0]!;
+        const warnSpy = loggerSpies[1]!;
         restoreConsole();
 
         expect(user).toBeNull();
-        expect(errorSpy).toHaveBeenCalled();
-        expect(errorSpy.mock.calls[0]?.[0]).toBe("Auth");
+        expect(warnSpy).toHaveBeenCalledWith(
+            "Auth",
+            "Authentication verification is temporarily unavailable",
+        );
         expect(printed()).not.toContain(TOKEN_SECRET);
-        expect(printed()).toContain("[REDACTED]");
     });
 
     it("routes internal execution failures through the redacting logger and still records failure status", async () => {
