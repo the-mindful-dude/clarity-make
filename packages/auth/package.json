@@ -5,12 +5,25 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./dist/index.js",
-    "./client": "./dist/client.js",
-    "./server": "./dist/server.js"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/supabase/client.d.ts",
+      "import": "./dist/supabase/client.js"
+    },
+    "./server": {
+      "types": "./dist/supabase/server.d.ts",
+      "import": "./dist/supabase/server.js"
+    },
+    "./api": {
+      "types": "./dist/supabase/apiClient.d.ts",
+      "import": "./dist/supabase/apiClient.js"
+    }
   },
   "scripts": {
-    "build": "tsup src/index.ts src/supabase/client.ts src/supabase/server.ts --format esm --dts",
+    "build": "tsup src/index.ts src/supabase/client.ts src/supabase/server.ts src/supabase/apiClient.ts --format esm --dts",
     "check-types": "tsc --noEmit --incremental false"
   },
   "dependencies": {

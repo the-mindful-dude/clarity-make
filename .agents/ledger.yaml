@@ -84,9 +84,11 @@ tasks:
       - "Core adapters are the only module layer that imports existing workspace packages."
       - "Public domain contracts expose no vendor package types."
       - "Browser-safe and server-only adapters have separate export paths and tests."
-    status: not_started
+    status: in_progress
     evidence:
-      - "Existing vendor packages and direct app consumers remain in place; adapter extraction has not started."
+      - "Added a vendor-neutral access-token authentication port and a server-only Supabase adapter; the verified principal contains only the trusted subject ID."
+      - "Supabase package exports now expose explicit client, server, and API subpaths; the core package imports the API verifier only from its server adapter boundary."
+      - "Persistence remains blocked on tenant ownership and project revision semantics; API transport and realtime adapters are not implemented yet."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
   - id: FND-013
     objective: Enforce module dependency direction, public exports, browser/server separation, and dependency-cycle rules.

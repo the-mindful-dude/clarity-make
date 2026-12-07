@@ -340,7 +340,11 @@ importers:
       '@clarity/projects':
         specifier: workspace:*
         version: link:../projects
-  modules/core: {}
+  modules/core:
+    dependencies:
+      '@neuron/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
   modules/projects:
     dependencies:
       '@clarity/core':
