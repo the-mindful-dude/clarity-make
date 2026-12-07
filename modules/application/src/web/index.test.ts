@@ -244,4 +244,27 @@ describe("web application facade", () => {
       }),
     ).toMatchObject({ ok: true, value: { id: "project-1", revision: 1 } });
   });
+  it("exposes Assembly draft creation and revision through the composed web application", () => {
+    const application = createWebApplication({
+      transport: createTransport(async () => ok({ status: 200, ok: true, data: null })),
+    });
+    const created = application.assemblies.create({
+      id: "assembly-1",
+      projectId: "project-1",
+      name: "Onboarding",
+      source: { formatVersion: 1, content: { nodes: [] } },
+      createdAt: "2026-12-07T08:00:00.000Z",
+    });
+    expect(created).toMatchObject({ ok: true, value: { id: "assembly-1", revision: 1 } });
+    if (!created.ok) return;
+
+    const revised = application.assemblies.revise({
+      draft: created.value,
+      expectedRevision: 1,
+      changes: { name: "Onboarding v2" },
+      updatedAt: "2026-12-07T08:01:00.000Z",
+    });
+    expect(revised).toMatchObject({ ok: true, value: { name: "Onboarding v2", revision: 2 } });
+  });
+
 });
