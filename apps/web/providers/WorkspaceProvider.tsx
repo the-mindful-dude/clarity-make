@@ -46,7 +46,7 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
 
     const initializedToken = useRef<string | null>(null);
 
-    const token = session?.access_token;
+    const token = session?.accessToken;
 
     const loadWorkspaces = useCallback(async (): Promise<boolean> => {
         if (!token) return false;

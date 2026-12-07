@@ -129,11 +129,11 @@ export function AppNavigationShell({ children }: { children: React.ReactNode }) 
   }, []);
 
   const displayName =
-    (typeof user?.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()) ||
+    (typeof user?.userMetadata?.full_name === 'string' && user.userMetadata.full_name.trim()) ||
     user?.email?.split('@')[0] ||
     'Account';
   const avatar =
-    typeof user?.user_metadata?.avatar_url === 'string' ? user.user_metadata.avatar_url : undefined;
+    typeof user?.userMetadata?.avatar_url === 'string' ? user.userMetadata.avatar_url : undefined;
   const initials = displayName
     .split(/\s+/)
     .slice(0, 2)

@@ -22,7 +22,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     const [isLoading, setIsLoading] = useState(true);
     const requestVersion = useRef(0);
 
-    const token = session?.access_token;
+    const token = session?.accessToken;
 
     const refreshSecrets = useCallback(async (): Promise<boolean> => {
         const currentRequest = ++requestVersion.current;

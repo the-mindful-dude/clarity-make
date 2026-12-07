@@ -183,10 +183,10 @@ function EditorTopMenuComponent() {
   }, []);
 
   const handleDuplicate = useCallback(async () => {
-    if (!isOnline || !session?.access_token || !workflowId || isDuplicating) return;
+    if (!isOnline || !session?.accessToken || !workflowId || isDuplicating) return;
     setIsDuplicating(true);
     try {
-      const result = await webApplication.workflows.duplicate<unknown>(workflowId, session.access_token);
+      const result = await webApplication.workflows.duplicate<unknown>(workflowId, session.accessToken);
       if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
       const duplicated = result.value;
       if (!duplicated || typeof duplicated !== 'object' || !('id' in duplicated)) {

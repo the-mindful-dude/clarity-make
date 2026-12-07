@@ -64,18 +64,18 @@ export function WorkflowSettingsDialog({
   const [isSavingTemplate, setIsSavingTemplate] = useState(false);
 
   useEffect(() => {
-    if (!open || !session?.access_token) return;
+    if (!open || !session?.accessToken) return;
     let cancelled = false;
     void Promise.resolve().then(() => {
       if (!cancelled) setIsLoadingTemplateSettings(true);
     });
 
     void Promise.all([
-      webApplication.workflowTemplates.list<WorkflowTemplateV1[] | { data?: WorkflowTemplateV1[] }>(session.access_token),
+      webApplication.workflowTemplates.list<WorkflowTemplateV1[] | { data?: WorkflowTemplateV1[] }>(session.accessToken),
       webApplication.workspaces.list<WorkspaceOption[] | {
         data?: WorkspaceOption[] | { workspaces?: WorkspaceOption[] };
         workspaces?: WorkspaceOption[];
-      }>(session.access_token),
+      }>(session.accessToken),
     ]).then(([templatesResult, workspaceResult]) => {
       if (cancelled) return;
       const templatesError = templatesResult.ok === false ? templatesResult.error : null;
@@ -131,10 +131,10 @@ export function WorkflowSettingsDialog({
       if (!cancelled) setIsLoadingTemplateSettings(false);
     });
     return () => { cancelled = true; };
-  }, [open, session?.access_token, workflow.id, workflow.name, workflow.description, workflow.status]);
+  }, [open, session?.accessToken, workflow.id, workflow.name, workflow.description, workflow.status]);
 
   const handleSaveTemplate = async () => {
-    if (!session?.access_token || isSavingTemplate) return;
+    if (!session?.accessToken || isSavingTemplate) return;
     if (templateEnabled && !templateName.trim()) {
       toast.error('Enter a name for this template.');
       return;
@@ -148,7 +148,7 @@ export function WorkflowSettingsDialog({
     try {
       if (!templateEnabled) {
         if (templateId) {
-          const result = await webApplication.workflowTemplates.delete(templateId, session.access_token);
+          const result = await webApplication.workflowTemplates.delete(templateId, session.accessToken);
           if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
         }
         setTemplateId(null);
@@ -174,7 +174,7 @@ export function WorkflowSettingsDialog({
           ...(snapshot ? { snapshot } : {}),
           isWorkspaceScoped,
           workspaceIds: isWorkspaceScoped ? selectedWorkspaceIds : [],
-        }, session.access_token);
+        }, session.accessToken);
         if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
         const saved = result.value;
         if (!saved?.id) throw new Error('The template service returned an invalid response.');
@@ -191,7 +191,7 @@ export function WorkflowSettingsDialog({
 
   const handleSave = async () => {
     const trimmedName = name.trim();
-    if (!trimmedName || !session?.access_token || isSaving) return;
+    if (!trimmedName || !session?.accessToken || isSaving) return;
 
     setIsSaving(true);
     try {
@@ -203,7 +203,7 @@ export function WorkflowSettingsDialog({
         description: description.trim(),
         status,
         isActive: status === 'active',
-      }, session.access_token);
+      }, session.accessToken);
       if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
       const updated = result.value;
       if (!updated || typeof updated !== 'object') {
@@ -238,7 +238,7 @@ export function WorkflowSettingsDialog({
       footerContent={
         <>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving || isSavingTemplate}>Close</Button>
-          <Button onClick={handleSave} disabled={!name.trim() || isSaving || !session?.access_token}>
+          <Button onClick={handleSave} disabled={!name.trim() || isSaving || !session?.accessToken}>
             {isSaving ? 'Saving…' : 'Save project settings'}
           </Button>
         </>
@@ -353,7 +353,7 @@ export function WorkflowSettingsDialog({
               {isLoadingTemplateSettings ? 'Loading template settings…' : templateId ? 'This project is currently saved as a template.' : 'This project is not currently a template.'}
             </p>
             <Button type="button" variant="secondary" onClick={handleSaveTemplate}
-              disabled={isLoadingTemplateSettings || isSavingTemplate || !session?.access_token ||
+              disabled={isLoadingTemplateSettings || isSavingTemplate || !session?.accessToken ||
                 (!templateEnabled && !templateId) ||
                 (templateEnabled && (!templateName.trim() || (isWorkspaceScoped && selectedWorkspaceIds.length === 0)))}>
               {isSavingTemplate ? 'Saving…' : templateEnabled ? 'Save template settings' : 'Turn off template'}

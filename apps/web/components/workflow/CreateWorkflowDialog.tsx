@@ -22,7 +22,7 @@ export const CreateWorkflowDialog = ({ workspaceId }: { workspaceId?: string }) 
     const { session } = useAuth();
 
     useEffect(() => {
-        if (!open || !session?.access_token) return;
+        if (!open || !session?.accessToken) return;
         let cancelled = false;
         void Promise.resolve().then(async () => {
             if (cancelled) return;
@@ -30,7 +30,7 @@ export const CreateWorkflowDialog = ({ workspaceId }: { workspaceId?: string }) 
             try {
                 const result = await webApplication.workflowTemplates.list<
                     WorkflowTemplateV1[] | { data?: WorkflowTemplateV1[] }
-                >(session.access_token);
+                >(session.accessToken);
                 if (cancelled) return;
                 if (result.ok === false) {
                     toast.error(getWebApplicationErrorMessage(result.error));
@@ -50,7 +50,7 @@ export const CreateWorkflowDialog = ({ workspaceId }: { workspaceId?: string }) 
             }
         });
         return () => { cancelled = true; };
-    }, [open, session?.access_token]);
+    }, [open, session?.accessToken]);
 
     const handleFieldChange = (path: string, value: unknown) => {
         setNewWorkflow((previous) => {

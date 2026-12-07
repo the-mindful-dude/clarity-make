@@ -72,7 +72,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
     const [isWorkflowLoading, setIsWorkflowLoading] = useState(true);
     const [workflowErrors, setWorkflowErrors] = useState<string | null>(null);
 
-    const accessToken = session?.access_token;
+    const accessToken = session?.accessToken;
 
     function workflowsReducer(
         state: WorkflowType[],
@@ -131,7 +131,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
     /** Creates a workflow and immediately reconciles the local collection. */
     const createWorkflow = useCallback(async (workspaceId?: string | null): Promise<WorkflowType | null> => {
         const name = newWorkflow.general.name.trim();
-        if (!session?.access_token || !user || !name) return null;
+        if (!session?.accessToken || !user || !name) return null;
 
         try {
             const data: NewWorkflowType = {
@@ -155,7 +155,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
             };
             const result = await webApplication.workflows.create<typeof payload, WorkflowType>(
                 payload,
-                session.access_token
+                session.accessToken
             );
 
             if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
@@ -200,10 +200,10 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
 
     /** Removes a workflow from both the database and local state */
     const deleteWorkflow = useCallback(async (id: string): Promise<boolean> => {
-        if (!session?.access_token) return false;
+        if (!session?.accessToken) return false;
 
         try {
-            const result = await webApplication.workflows.delete(id, session.access_token);
+            const result = await webApplication.workflows.delete(id, session.accessToken);
             if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
 
             workflowsDispatcher({
