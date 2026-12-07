@@ -217,6 +217,10 @@ export async function scanBoundaryViolations(root) {
   const workspacePackageNames = new Set(
     workspacePackageManifests.map(({ manifest }) => manifest.name),
   );
+  const applicationPackage = modulePackages.get("@repo/application");
+  const hasApiFacade = applicationPackage
+    ? hasDeclaredExport(applicationPackage.manifest, "./api")
+    : false;
   const violations = [];
 
   for (const entry of modulePackages.values()) {
@@ -365,19 +369,29 @@ export async function scanBoundaryViolations(root) {
       }
 
       if (relativePath.startsWith("apps/web/") && moduleMatch) {
-        if (specifier !== "@repo/application/web") {
+        const isWebFacade = specifier === "@repo/application/web";
+        const isServerFacade =
+          specifier === "@repo/application/server" &&
+          !isClientFile &&
+          (relativePath.startsWith("apps/web/lib/supabase/") ||
+            relativePath.endsWith("/route.ts") ||
+            relativePath.endsWith("/proxy.ts"));
+        if (!isWebFacade && !isServerFacade) {
           violations.push(
-            `${relativePath}: the web shell may only import "@repo/application/web", not "${specifier}".`,
+            `${relativePath}: the web shell may import the web facade, and the server facade only from server entry files; "${specifier}" is not allowed here.`,
           );
         }
       }
 
-      if (relativePath.startsWith("apps/api/") && moduleMatch) {
-        if (specifier !== "@repo/application/api") {
-          violations.push(
-            `${relativePath}: the API shell may only import "@repo/application/api", not "${specifier}".`,
-          );
-        }
+      if (
+        hasApiFacade &&
+        relativePath.startsWith("apps/api/") &&
+        moduleMatch &&
+        specifier !== "@repo/application/api"
+      ) {
+        violations.push(
+          `${relativePath}: the API shell may only import "@repo/application/api", not "${specifier}".`,
+        );
       }
 
       if (specifier.startsWith(".") && (moduleOwner || packageOwner)) {

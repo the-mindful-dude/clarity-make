@@ -124,14 +124,17 @@ Strict `apps/web` and `apps/api` import enforcement follows the application faca
 
 ### FND-021 — Extract authentication and session ownership
 
-- **Status:** Not started
+- **Status:** In progress — framework-neutral session lifecycle is implemented; permission context is sequenced after the workspace role model.
 - **Depends on:** FND-020, FND-011, FND-012, FND-013.
 
-- [ ] Move auth use cases, session lifecycle, permissions context, and auth-related state/query definitions into `modules/authentication`.
-- [ ] Wrap current auth provider packages behind core adapters.
-- [ ] Keep route guards and page rendering in the web/API shells.
-- [ ] **Acceptance:** neither app nor another domain module imports the auth package directly
-- [ ] **Acceptance:** auth module tests cover session and permission behavior.
+- [x] Move authentication use cases and browser session lifecycle/state into `modules/authentication`; React consumes immutable session snapshots.
+- [x] Wrap Supabase browser/server auth provider packages behind core adapters.
+- [x] Keep route guards, redirects, cookie storage, and page rendering in the web/API shells.
+- [x] **Acceptance:** apps and domain modules do not import `@neuron/auth` directly; vendor imports remain in core adapters.
+- [x] **Acceptance:** authentication module tests cover session initialization races, event subscriptions, cleanup, and sign-in/sign-out failures.
+- [ ] Define and test permission context only after FND-022 approves organization/workspace membership and role semantics. Never treat user metadata roles as tenant permissions.
+
+The current auth context contains identity/session state, not an established tenant permission model. Permission context is intentionally deferred until FND-022 defines trusted membership and role resolution; no permissions are inferred from Supabase user metadata.
 
 ### FND-022 — Extract organization and workspace domains
 
@@ -306,7 +309,8 @@ Strict `apps/web` and `apps/api` import enforcement follows the application faca
 - [ ] Keep `apps/web` as the UI shell and `apps/api` as the HTTP shell.
 - [ ] Reject direct `apps/web` imports of domain modules, `modules/core`, or workspace packages; Clarity-owned behavior enters only through `modules/application/web`.
 - [ ] Reject direct `apps/api` business-operation imports from domain modules or workspace packages; application operations enter only through `modules/application/api`.
-- [ ] Enable these strict app-shell rules in the CI boundary checker after the facade migrations are complete.
+- [x] Enable web-shell browser import restrictions after the web facade migration; allow the server facade only from server entry files.
+- [ ] Enable strict API-shell restrictions once `modules/application/api` is exported and the API facade migration is complete.
 - [ ] **Acceptance:** automated boundary checks report zero violations
 - [ ] **Acceptance:** feature flows continue through the facades.
 - [ ] **Acceptance:** web routes/components contain presentation and interaction only; Clarity-owned behavior is delegated to application facades and domain modules.

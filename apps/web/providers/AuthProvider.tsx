@@ -1,12 +1,11 @@
 'use client';
 
-import { createContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import {
     getAuthenticationErrorMessage,
     webApplication,
     type AuthSession,
-    type AuthSessionEvent,
     type AuthSessionUser,
 } from '@/lib/application';
 
@@ -22,73 +21,34 @@ interface AuthContextType {
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-    const [session, setSession] = useState<AuthSession | null>(null);
-    const [user, setUser] = useState<AuthSessionUser | null>(null);
-    const [loading, setLoading] = useState(true);
     const router = useRouter();
+    const authSession = webApplication.authSession;
+    const snapshot = useSyncExternalStore(
+        authSession.subscribe,
+        authSession.getSnapshot,
+        authSession.getServerSnapshot,
+    );
+
+    useEffect(() => authSession.start(), [authSession]);
 
     useEffect(() => {
-        let active = true;
-        let receivedAuthEvent = false;
-
-        const unsubscribe = webApplication.auth.subscribe((event: AuthSessionEvent, nextSession) => {
-            receivedAuthEvent = true;
-            if (!active) return;
-
-            setSession(nextSession);
-            setUser(nextSession?.user ?? null);
-            setLoading(false);
-
-            if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
-                router.refresh();
-            }
-        });
-
-        void webApplication.auth.getSession().then((result) => {
-            if (!active || receivedAuthEvent) return;
-            if (result.ok === false) {
-                console.error(getAuthenticationErrorMessage(result.error));
-                setLoading(false);
-                return;
-            }
-
-            setSession(result.value);
-            setUser(result.value?.user ?? null);
-            setLoading(false);
-        });
-
-        return () => {
-            active = false;
-            unsubscribe();
-        };
-    }, [router]);
-
-    const signInWithGoogle = async () => {
-        setLoading(true);
-        const result = await webApplication.auth.signInWithOAuth({
-            provider: 'google',
-            redirectTo: `${window.location.origin}/auth/callback`,
-        });
-        if (result.ok === false) {
-            setLoading(false);
-            console.error(getAuthenticationErrorMessage(result.error));
+        if (snapshot.error) {
+            console.error(getAuthenticationErrorMessage(snapshot.error));
         }
-    };
+    }, [snapshot.error]);
 
-    const signInWithGithub = async () => {
-        setLoading(true);
-        const result = await webApplication.auth.signInWithOAuth({
-            provider: 'github',
+    const signIn = async (provider: 'google' | 'github') => {
+        const result = await authSession.signInWithOAuth({
+            provider,
             redirectTo: `${window.location.origin}/auth/callback`,
         });
         if (result.ok === false) {
-            setLoading(false);
             console.error(getAuthenticationErrorMessage(result.error));
         }
     };
 
     const signOut = async () => {
-        const result = await webApplication.auth.signOut();
+        const result = await authSession.signOut();
         if (result.ok === false) {
             console.error(getAuthenticationErrorMessage(result.error));
             return;
@@ -100,11 +60,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return (
         <AuthContext.Provider
             value={{
-                session,
-                user,
-                loading,
-                signInWithGoogle,
-                signInWithGithub,
+                session: snapshot.session,
+                user: snapshot.user,
+                loading: snapshot.loading,
+                signInWithGoogle: () => signIn('google'),
+                signInWithGithub: () => signIn('github'),
                 signOut,
             }}
         >

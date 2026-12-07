@@ -33,8 +33,17 @@ import {
 import {
   authenticationModule,
   authenticationServicePort,
+  createAuthenticationSessionController,
   type AuthenticationService,
+  type AuthenticationSessionController,
 } from "@repo/authentication";
+
+export type {
+  AuthSession,
+  AuthSessionEvent,
+  AuthSessionProviderError,
+  AuthSessionUser,
+} from "@repo/core";
 import { composeApplication } from "../composition.js";
 
 export type WebApplicationError =
@@ -68,6 +77,7 @@ export interface WebQueryOptions<T> {
 
 export interface WebApplication {
   readonly auth: AuthenticationService;
+  readonly authSession: AuthenticationSessionController;
   readonly queryKeys: {
     workflows: {
       all(): readonly ["workflows"];
@@ -270,6 +280,7 @@ export function createWebApplication(options: WebApplicationOptions): WebApplica
   if (!authenticationResult.ok) {
     throw new Error(`Unable to resolve authentication service: ${authenticationResult.error.code}.`);
   }
+  const authSession = createAuthenticationSessionController(authenticationResult.value);
 
   async function send<T>(
     method: string,
@@ -328,6 +339,7 @@ export function createWebApplication(options: WebApplicationOptions): WebApplica
 
   return {
     auth: authenticationResult.value,
+    authSession,
     queryKeys,
     queries: {
       workflows: {

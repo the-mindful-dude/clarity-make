@@ -14,4 +14,4 @@ export type {
   AuthSessionEvent,
   AuthSessionProviderError,
   AuthSessionUser,
-} from "@repo/core";
+} from "@repo/application/web";

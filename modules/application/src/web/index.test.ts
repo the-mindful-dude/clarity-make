@@ -164,6 +164,19 @@ describe("web application facade", () => {
 
     await expect(application.auth.getAccessToken()).resolves.toEqual(ok("session-token"));
     expect(authSessionProvider.getSession).toHaveBeenCalledOnce();
+
+    const stop = application.authSession.start();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(application.authSession.getSnapshot()).toMatchObject({
+      session: {
+        accessToken: "session-token",
+        user: { id: "user-1" },
+      },
+      loading: false,
+      error: null,
+    });
+    stop();
   });
 
   it("exposes project domain behavior through the composed application", () => {

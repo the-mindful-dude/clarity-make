@@ -79,7 +79,6 @@ test("accepts public composition imports and a workspace package behind a core a
       packageManifest("@repo/application", {
         ".": "./dist/index.js",
         "./web": "./dist/web/index.js",
-        "./api": "./dist/api/index.js",
       }, {
         "@repo/core": "workspace:*",
         "@repo/projects": "workspace:*",
@@ -100,6 +99,16 @@ test("accepts public composition imports and a workspace package behind a core a
       path.join(root, "apps", "web", "page.tsx"),
       'import { createWebApplication } from "@repo/application/web";\n',
     );
+    await mkdir(path.join(root, "apps", "web", "lib", "supabase"), { recursive: true });
+    await writeFile(
+      path.join(root, "apps", "web", "lib", "supabase", "server.ts"),
+      'import { createWebServerAuthentication } from "@repo/application/server";\n',
+    );
+    await mkdir(path.join(root, "apps", "api"), { recursive: true });
+    await writeFile(
+      path.join(root, "apps", "api", "auth.ts"),
+      'import { supabaseTokenAuthenticator } from "@repo/core/server";\n',
+    );
 
     const ui = await createPackage(
       root,
@@ -109,7 +118,7 @@ test("accepts public composition imports and a workspace package behind a core a
     );
     await writeFile(
       path.join(ui, "eslint.config.mjs"),
-      'import config from "@repo/eslint-config/react-internal";\\n',
+      'import config from "@repo/eslint-config/react-internal";\n',
     );
 
     assert.deepEqual(await scanBoundaryViolations(root), []);
@@ -186,6 +195,7 @@ test("rejects private paths, sibling imports, package-to-module imports and clie
       [
         '"use client";',
         'import "@repo/projects/server";',
+        'import "@repo/application/server";',
       ].join("\n"),
     );
 
@@ -195,6 +205,30 @@ test("rejects private paths, sibling imports, package-to-module imports and clie
     assert.ok(violations.some((value) => value.includes("only be imported by core adapters")));
     assert.ok(violations.some((value) => value.includes("workspace packages may not import Clarity modules")));
     assert.ok(violations.some((value) => value.includes("client code may not import server-only module")));
+  });
+});
+
+test("enforces the API facade only after its public export exists", async () => {
+  await withTemporaryRepository(async (root) => {
+    await createPackage(root, "modules", "core", packageManifest("@repo/core"));
+    await createPackage(
+      root,
+      "modules",
+      "application",
+      packageManifest("@repo/application", {
+        ".": "./dist/index.js",
+        "./web": "./dist/web/index.js",
+        "./api": "./dist/api/index.js",
+      }),
+    );
+    await mkdir(path.join(root, "apps", "api"), { recursive: true });
+    await writeFile(
+      path.join(root, "apps", "api", "route.ts"),
+      'import "@repo/core/server";\n',
+    );
+
+    const violations = await scanBoundaryViolations(root);
+    assert.ok(violations.some((value) => value.includes('the API shell may only import "@repo/application/api"')));
   });
 });
 

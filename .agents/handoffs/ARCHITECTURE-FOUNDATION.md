@@ -60,6 +60,15 @@ The roadmap now separates foundational module/package enforcement from app-shell
 - CI run [47810754946](https://github.com/the-mindful-dude/clarity-make/actions/runs/47810754946) passed the initial provider migration.
 - CI run [47812857051](https://github.com/the-mindful-dude/clarity-make/actions/runs/47812857051) passed the full workflow after migrating the remaining editor API call sites, removing the web app's direct `@neuron/client` dependency, and updating regression tests to mock the application facade.
 
+## Authentication/session ownership progress
+
+- Added `createAuthenticationSessionController` under `modules/authentication`. It owns immutable session snapshots, initial session loading, auth-event subscription, stale-read protection, cleanup, and normalized sign-in/sign-out transitions.
+- Migrated `apps/web/providers/AuthProvider.tsx` to `useSyncExternalStore`; the provider now adapts module state to React context and retains only host navigation behavior.
+- The web facade exposes the session controller and re-exports the normalized auth types. The web shell uses `@repo/application/web` for browser operations and `@repo/application/server` only from server-side auth helpers.
+- Supabase SDK imports remain inside core adapters. No app shell or domain module imports `@neuron/auth` directly.
+- Added lifecycle tests for initial reads, event-vs-read races, cleanup, and sign-in/sign-out failures.
+- The repository has no approved organization/workspace membership or role-to-action model yet. Do not infer tenant permissions from Supabase user metadata. Permission context remains sequenced after FND-022.
+
 ## Next safe action
 
-Begin FND-021: extract authentication/session ownership into `modules/authentication`, wrap Supabase session operations behind core adapters, and remove direct `@neuron/auth` imports from the application shells. Keep Next.js route guards and rendering in the shells, and keep UI layout unchanged. Domain state/query extraction remains under FND-050/FND-051.
+Proceed with FND-022 to define organization/workspace membership and role semantics. Return to the permission-context portion of FND-021 only after the trusted authorization model is approved. The API application facade remains gated on its listed domain prerequisites. Keep UI layout unchanged; domain query/state extraction remains under FND-050/FND-051.

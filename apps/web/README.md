@@ -6,7 +6,8 @@ It must not become the home of product domain logic.
 
 ## Dependency rules
 
-- Feature and domain operations are exposed through `modules/application/web.
+- Browser-side feature and domain operations are exposed through `modules/application/web`.
+- Server-only authentication cookie/session operations may use `modules/application/server` from route handlers, proxy code, and server adapters only.
 - Do not import domain modules or workspace packages directly.
 - Do not call database repositories, auth SDKs, Neuron clients, or provider SDKs from pages/components.
 - Keep route loading and transport concerns thin; application services own use cases and data access.

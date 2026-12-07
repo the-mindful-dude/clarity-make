@@ -12,7 +12,8 @@ coordinates public domain registrations through core contracts.
 - `@repo/application/server`: server-side composition and request-scoped authentication facade.
 
 The web facade composes the authentication and projects modules. It exposes
-normalized authentication/session use cases and typed workflow, workspace,
+normalized authentication/session use cases, the authentication module's
+framework-neutral session controller, and typed workflow, workspace,
 execution, secret, and workflow-template HTTP operations through the core
 `ApiTransport` port. It also exposes stable query keys, framework-neutral query
 descriptors, and an in-process event bus. The in-process bus is not a durable or
