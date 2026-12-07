@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/Neuron-Runtime.iml" filepath="$PROJECT_DIR$/.idea/Neuron-Runtime.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/Clarity-Make.iml" filepath="$PROJECT_DIR$/.idea/Clarity-Make.iml" />
     </modules>
   </component>
 </project>
