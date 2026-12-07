@@ -23,6 +23,13 @@ const dbMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@neuron/db", () => dbMocks);
+vi.mock("../src/adapters/executionRepository.js", () => ({
+    createExecution: dbMocks.createExecution,
+    updateExecutionStatus: (params: unknown, workflowId?: string) =>
+        workflowId === undefined
+            ? dbMocks.updateExecutionStatus(params)
+            : dbMocks.updateExecutionStatus(params, workflowId),
+}));
 
 const EXECUTION_ID = "execution-1";
 const WORKFLOW_ID = "workflow-1";

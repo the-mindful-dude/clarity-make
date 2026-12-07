@@ -138,7 +138,7 @@ The current auth context contains identity/session state, not an established ten
 
 ### FND-022 — Extract organization and workspace domains
 
-- **Status:** Not started
+- **Status:** In progress — domain contracts, the authorization matrix, and application registration are implemented; CI verification is pending.
 - **Depends on:** FND-020, FND-011, FND-012, FND-013.
 
 - [ ] Create `modules/organization` and `modules/workspace` with isolated domain rules, membership/access contracts, query definitions, and state where needed.

@@ -15,6 +15,14 @@ import {
   projectsDomainPort,
   projectsModule,
 } from "@repo/projects";
+import {
+  organizationDomainPort,
+  organizationModule,
+} from "@repo/organization";
+import {
+  workspaceDomainPort,
+  workspaceModule,
+} from "@repo/workspace";
 import { composeApplication } from "./composition.js";
 
 function registerPort<T>(
@@ -56,6 +64,55 @@ class TestEventBus implements EventBus {
 }
 
 describe("application composition", () => {
+  it("registers organization and workspace domains through core module ports", () => {
+    const application = composeApplication({
+      modules: [organizationModule, workspaceModule],
+    });
+    expect(application.ok).toBe(true);
+    if (!application.ok) return;
+
+    const organization = application.value.resolve(organizationDomainPort);
+    const workspace = application.value.resolve(workspaceDomainPort);
+    expect(organization.ok).toBe(true);
+    expect(workspace.ok).toBe(true);
+    if (!organization.ok || !workspace.ok) return;
+
+    const createdOrganization = organization.value.create({
+      id: "org-1",
+      name: "Acme",
+      ownerUserId: "owner-1",
+      createdAt: "2026-12-07T08:00:00.000Z",
+    });
+    expect(createdOrganization.ok).toBe(true);
+    if (!createdOrganization.ok) return;
+
+    const ownerMembership = createdOrganization.value.ownerMembership;
+    const createdWorkspace = workspace.value.create({
+      id: "workspace-1",
+      organizationId: createdOrganization.value.organization.id,
+      name: "Product",
+      actorUserId: ownerMembership.userId,
+      initialAdminUserId: ownerMembership.userId,
+      organizationMembership: {
+        organizationId: ownerMembership.organizationId,
+        userId: ownerMembership.userId,
+        status: ownerMembership.status,
+        canCreateWorkspace: organization.value.authorize(
+          ownerMembership,
+          "organization.create_workspace",
+        ),
+      },
+      createdAt: "2026-12-07T08:01:00.000Z",
+    });
+    expect(createdWorkspace).toMatchObject({
+      ok: true,
+      value: {
+        workspace: { id: "workspace-1", organizationId: "org-1" },
+        initialAdminMembership: { userId: "owner-1", role: "admin" },
+      },
+    });
+  });
+
   it("registers a domain module through its public registration contract", () => {
     const application = composeApplication({
       modules: [projectsModule],

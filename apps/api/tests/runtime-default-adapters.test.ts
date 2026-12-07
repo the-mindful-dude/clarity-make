@@ -8,34 +8,28 @@ const store = vi.hoisted(() => ({
     resolve: vi.fn(async (_key: string) => "decrypted")
 }));
 
-vi.mock("@neuron/auth", () => ({
-    supabase: {
-        channel: (name: string) => {
-            wire.channels.push(name);
-            return {
-                send: async (payload: any) => {
-                    wire.sends.push(payload);
-                }
-            };
-        }
-    }
+vi.mock("@repo/core/server", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@repo/core/server")>(),
+    supabaseRealtimeTransport: {
+        publish: async (message: {channel: string; event: string; payload: Readonly<Record<string, unknown>>}) => {
+            wire.channels.push(message.channel);
+            wire.sends.push({ type: "broadcast", event: message.event, payload: message.payload });
+            return { ok: true, value: undefined };
+        },
+    },
 }));
 
-vi.mock("@neuron/db", async () => {
-    const {workflowBroadcast} = await import("../../../packages/db/src/realtime/workflowBroadcast");
-    return {
-        getGlobalVariables: async (_workflowId: string) => store.rows,
-        VaultService: class {
-            constructor(userId: string) {
-                store.userIds.push(userId);
-            }
-            resolve(key: string) {
-                return store.resolve(key);
-            }
-        },
-        workflowBroadcast
-    };
-});
+vi.mock("@neuron/db", async () => ({
+    getGlobalVariables: async (_workflowId: string) => store.rows,
+    VaultService: class {
+        constructor(userId: string) {
+            store.userIds.push(userId);
+        }
+        resolve(key: string) {
+            return store.resolve(key);
+        }
+    },
+}));
 
 import {
     createDefaultRuntimeCollaborators,

@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
     transaction: vi.fn(),
-    dispatch: vi.fn(),
     selectedRows: [] as Array<Array<{ id: string }>>,
     insertedRows: [{ id: "execution-1" }],
 }));
@@ -11,10 +10,6 @@ vi.mock("../client.js", () => ({
     db: {
         transaction: (callback: (tx: unknown) => unknown) => mocks.transaction(callback),
     },
-}));
-
-vi.mock("../realtime/workflowBroadcast.js", () => ({
-    workflowRuntimeBroadcast: () => ({ dispatch: mocks.dispatch }),
 }));
 
 import { createExecution, ExecutionOwnershipError } from "./execution.repository.js";
@@ -44,10 +39,9 @@ describe("createExecution tenant ownership", () => {
         mocks.insertedRows = [{ id: "execution-1" }];
         const tx = createTransaction();
         mocks.transaction.mockImplementation((callback) => callback(tx));
-        mocks.dispatch.mockResolvedValue(undefined);
     });
 
-    it("creates and broadcasts only after confirming workflow and version ownership", async () => {
+    it("creates only after confirming workflow and version ownership", async () => {
         mocks.selectedRows = [[{ id: "workflow-1" }], [{ id: "version-1" }]];
 
         const result = await createExecution({
@@ -58,7 +52,6 @@ describe("createExecution tenant ownership", () => {
 
         expect(result).toEqual({ id: "execution-1" });
         expect(mocks.transaction).toHaveBeenCalledOnce();
-        expect(mocks.dispatch).toHaveBeenCalledOnce();
     });
 
     it("rejects a workflow not owned by the caller before inserting", async () => {
@@ -69,7 +62,6 @@ describe("createExecution tenant ownership", () => {
             userId: "user-1",
         })).rejects.toBeInstanceOf(ExecutionOwnershipError);
 
-        expect(mocks.dispatch).not.toHaveBeenCalled();
     });
 
     it("rejects a workflow version belonging to another workflow", async () => {
@@ -81,6 +73,5 @@ describe("createExecution tenant ownership", () => {
             userId: "user-1",
         })).rejects.toThrow("Workflow version not found or unauthorized");
 
-        expect(mocks.dispatch).not.toHaveBeenCalled();
     });
 });

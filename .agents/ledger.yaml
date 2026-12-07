@@ -196,6 +196,54 @@ tasks:
       - "Supabase SDK bindings remain behind core adapters. Workflow broadcast publishing is owned by @repo/application/server and consumes the core server transport; @neuron/db no longer depends on core or the vendor auth package."
       - "Permission context is deferred to FND-022 because the current data model has no organization/workspace membership or approved role-to-action matrix."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
+  - id: FND-022
+    objective: Extract organization and workspace membership domains and define server-enforced role and project-access policy.
+    owner: coordinator
+    write_scope:
+      - modules/organization/
+      - modules/workspace/
+      - modules/application/package.json
+      - modules/application/tsconfig.json
+      - modules/application/src/composition.test.ts
+      - modules/application/src/web/index.ts
+      - docs/architecture/TARGET_ARCHITECTURE.md
+      - apps/api/src/adapters/executionRepository.ts
+      - apps/api/tests/execution-repository-adapter.test.ts
+      - apps/api/tests/http-execution-projector.test.ts
+      - apps/api/tests/public-execution-auth.test.ts
+      - apps/api/tests/telemetry-mutation.test.ts
+      - apps/api/tests/runtime-default-adapters.test.ts
+      - apps/api/tests/realtime-wire-contract.test.ts
+      - packages/db/src/repository/execution.repository.test.ts
+      - pnpm-lock.yaml
+      - .agents/planning/ROADMAP.md
+      - .agents/ledger.yaml
+      - .agents/handoffs/ARCHITECTURE-FOUNDATION.md
+      - .agents/handoffs/FND-022.md
+    dependencies:
+      - FND-020
+      - FND-011
+      - FND-012
+      - FND-013
+    acceptance:
+      - "Organization and workspace modules expose root, client, and server public exports and each has a README."
+      - "Organization Owner/Admin/Member and Workspace Admin/Editor/Viewer role policies are explicit and tested."
+      - "Invitation creation, verified-email acceptance, expiry, revocation, owner transfer, and membership changes have stable domain outcomes."
+      - "Project access requires active organization and workspace membership; organization roles never bypass workspace membership."
+      - "Project permissions derive from workspace membership with no project-specific roles or ACLs."
+      - "Workspace role changes apply to every project in that workspace and the last active workspace admin cannot be removed or demoted."
+      - "Modules do not import one another; application composition registers them through core contracts."
+      - "Tenant-isolation and negative authorization tests pass."
+      - "Execution persistence remains in @neuron/db while execution realtime publication is owned by the API adapter."
+    status: in_progress
+    evidence:
+      - "Created isolated @repo/organization and @repo/workspace modules with domain, registration, client/server exports, and READMEs."
+      - "Defined the initial role-to-action matrix and invitation/ownership-transfer behavior in the target architecture."
+      - "Registered organization and workspace modules in the generic composition tests and production web application through public ports."
+      - "Added negative tests for access, role boundaries, invitations, workspace tenant mismatches, and the last-admin invariant."
+      - "Preserved the API execution repository adapter boundary and aligned realtime tests with the core transport instead of the removed database realtime module."
+      - "Build, typecheck, lint, and test verification for FND-022 is pending the next CI run."
+    handoff: .agents/handoffs/FND-022.md
   - id: DOC-001
     objective: Reorder the foundation backlog into an evidence-driven checklist and establish repository agent operating rules.
     owner: coordinator

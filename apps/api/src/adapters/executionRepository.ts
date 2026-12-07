@@ -30,7 +30,9 @@ export async function updateExecutionStatus(
   },
   workflowId?: string,
 ) {
-  const updated = await updateExecutionStatusRecord(params, workflowId);
+  const updated = workflowId === undefined
+    ? await updateExecutionStatusRecord(params)
+    : await updateExecutionStatusRecord(params, workflowId);
   if (!updated) return updated;
 
   const resolvedWorkflowId = workflowId ?? updated.workflowId;

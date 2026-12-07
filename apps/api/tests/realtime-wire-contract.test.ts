@@ -4,25 +4,18 @@ import {beforeEach, describe, expect, it, vi} from "vitest";
 // asserted as literals, independent of the editor action enum references.
 const wire = vi.hoisted(() => ({channels: [] as string[], sends: [] as any[]}));
 
-vi.mock("@neuron/auth", () => ({
-    supabase: {
-        channel: (name: string) => {
-            wire.channels.push(name);
-            return {
-                send: async (payload: any) => {
-                    wire.sends.push(payload);
-                }
-            };
-        }
-    }
+vi.mock("@repo/core/server", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@repo/core/server")>(),
+    supabaseRealtimeTransport: {
+        publish: async (message: {channel: string; event: string; payload: Readonly<Record<string, unknown>>}) => {
+            wire.channels.push(message.channel);
+            wire.sends.push({ type: "broadcast", event: message.event, payload: message.payload });
+            return { ok: true, value: undefined };
+        },
+    },
 }));
 
-// Re-export the real broadcaster from source so its literal channel/event
-// strings are exercised; only the persistence barrel is replaced.
-vi.mock("@neuron/db", async () => {
-    const {workflowBroadcast} = await import("../../../packages/db/src/realtime/workflowBroadcast");
-    return {workflowBroadcast};
-});
+// The application broadcaster is exercised against a captured core transport.
 
 import {WorkflowRealtimeEventSink} from "../src/adapters/WorkflowRealtimeEventSink.js";
 

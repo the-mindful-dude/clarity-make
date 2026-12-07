@@ -326,20 +326,64 @@ User
 The role vocabulary is fixed for the initial model:
 
 - **Organization Owner:** owns the organization and its top-level administrative lifecycle.
-- **Organization Admin:** administers organization settings, membership, and workspace administration, subject to owner-only operations.
+- **Organization Admin:** administers organization settings and non-owner membership, may create workspaces, but does not automatically administer existing workspaces.
 - **Organization Member:** a member of the organization; membership alone does not grant access to every workspace or project.
 - **Workspace Admin:** administers workspace membership, settings, and projects.
 - **Workspace Editor:** can make authorized changes to projects and Assemblies in the workspace.
 - **Workspace Viewer:** has read-only access to projects in the workspace.
 
-Project access is inherited from the containing workspace. The initial model has no project-specific role, ACL, or membership override. A change to a user's workspace role therefore changes that user's access to every project in that workspace.
+The initial role-to-action matrix is:
 
-Authorization must be explicit and server-enforced. The exact action matrix (including whether organization Owner/Admin privileges bypass workspace membership for project content) must be settled before authorization implementation; until it is defined, fail closed rather than infer project access from organization membership. High-impact operations such as secret access, provider management, publishing, GitHub administration, and production deployment require explicit permissions.
+| Organization action | Owner | Admin | Member |
+| --- | --- | --- | --- |
+| Read organization | Yes | Yes | Yes |
+| Update organization settings | Yes | Yes | No |
+| Create a workspace | Yes | Yes | No |
+| Invite/manage non-owner organization members | Yes | Yes | No |
+| Delete the organization | Yes | No | No |
+| Transfer organization ownership | Yes | No | No |
+| Manage the current organization owner | No | No | No |
 
-Derive organization and actor identity from authenticated, authorized context. Never trust client-supplied owner IDs. Enforce tenant consistency through repository predicates, transactions, foreign keys, and where appropriate composite constraints. Organization/workspace connections and secrets are scoped and audited. Never share a credential merely because two projects reference the same provider name.
+| Workspace/project action | Workspace Admin | Workspace Editor | Workspace Viewer |
+| --- | --- | --- | --- |
+| Read workspace and projects | Yes | Yes | Yes |
+| Update/delete workspace and manage workspace members | Yes | No | No |
+| Invite workspace members | Yes | No | No |
+| Read projects | Yes | Yes | Yes |
+| Edit projects and Assemblies | Yes | Yes | No |
+| Create/delete projects | Yes | No | No |
 
-Record the detailed role-to-action matrix and invitation behavior in the authorization implementation contract.
+Project access is inherited from the containing workspace. Every project action
+requires an active organization membership and an active membership in the
+project's workspace; organization Owner, Admin, or Member roles do not bypass
+workspace membership. The workspace role determines the permitted project
+action. A change to a user's workspace role therefore changes that user's
+access to every project in that workspace. The initial model has no
+project-specific role, ACL, or membership override. Fail closed for any action
+not listed in the matrix. High-impact operations such as secret access,
+provider management, publishing, GitHub administration, and production
+deployment require separate explicit permissions; the matrix does not imply
+those permissions.
 
+Organization invitations may assign Admin or Member, never Owner. Workspace
+invitations may assign Admin, Editor, or Viewer and may be accepted only by a
+user with an active membership in the owning organization. Both invitation
+types are pending until accepted, expire at their recorded expiry time, require
+the accepting user's verified email to match the invitation, and may be revoked
+by an authorized administrator. Ownership transfer is a separate owner-only
+operation: the selected active organization member becomes Owner and the
+former Owner becomes Admin. Organization Admin cannot manage the Owner.
+Workspace membership changes are limited to Workspace Admins, and the last
+active Workspace Admin cannot be removed or demoted.
+
+Derive organization and actor identity from authenticated, authorized context.
+Never trust client-supplied owner IDs, roles, membership status, or tenant
+identifiers. The organization-membership and workspace-membership facts passed
+to domain policies must be resolved server-side. Enforce tenant consistency
+through repository predicates, transactions, foreign keys, and where
+appropriate composite constraints. Organization/workspace connections and
+secrets are scoped and audited. Never share a credential merely because two
+projects reference the same provider name.
 ## 8. GitHub and deployment boundaries
 
 GitHub is a source-control adapter, not the source of truth for runtime execution.

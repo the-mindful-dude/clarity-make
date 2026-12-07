@@ -70,6 +70,15 @@ The roadmap now separates foundational module/package enforcement from app-shell
 - Added lifecycle tests for initial reads, event-vs-read races, cleanup, and sign-in/sign-out failures.
 - The repository has no approved organization/workspace membership or role-to-action model yet. Do not infer tenant permissions from Supabase user metadata. Permission context remains sequenced after FND-022.
 
+## Organization and workspace domain progress
+
+- Added `@repo/organization` and `@repo/workspace` as independent modules with public root/client/server exports, READMEs, domain contracts, registration ports, and focused tests.
+- Defined the initial role/action matrix and invitation behavior in `docs/architecture/TARGET_ARCHITECTURE.md`.
+- Application composition registers the two modules through their public contracts in the generic composition tests and production web application; neither domain imports its sibling.
+- Project access requires active organization and workspace membership. Organization roles never bypass workspace membership; workspace role changes affect every project in that workspace.
+- No persistence migration was added. Tenant-scoped persistence remains gated by FND-031.
+- The branch's execution persistence/realtime boundary remains `@neuron/db` plus the API `executionRepository` adapter. Realtime tests now mock the core transport rather than a removed database module.
+
 ## Next safe action
 
-Proceed with FND-022 to define organization/workspace membership and role semantics. Return to the permission-context portion of FND-021 only after the trusted authorization model is approved. The API application facade remains gated on its listed domain prerequisites. Keep UI layout unchanged; domain query/state extraction remains under FND-050/FND-051.
+Run the full CI workflow for FND-022 and resolve any failures before marking the task complete. Then complete the trusted permission-context wiring under FND-021 using the approved organization/workspace model. The API application facade remains gated on its listed domain prerequisites. Keep UI layout unchanged; domain query/state extraction remains under FND-050/FND-051.

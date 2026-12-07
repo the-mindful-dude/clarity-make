@@ -340,9 +340,15 @@ importers:
       '@repo/core':
         specifier: workspace:*
         version: link:../core
+      '@repo/organization':
+        specifier: workspace:*
+        version: link:../organization
       '@repo/projects':
         specifier: workspace:*
         version: link:../projects
+      '@repo/workspace':
+        specifier: workspace:*
+        version: link:../workspace
   modules/authentication:
     dependencies:
       '@repo/core':
@@ -353,7 +359,17 @@ importers:
       '@neuron/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+  modules/organization:
+    dependencies:
+      '@repo/core':
+        specifier: workspace:*
+        version: link:../core
   modules/projects:
+    dependencies:
+      '@repo/core':
+        specifier: workspace:*
+        version: link:../core
+  modules/workspace:
     dependencies:
       '@repo/core':
         specifier: workspace:*

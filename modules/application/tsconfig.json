@@ -22,7 +22,13 @@
       "path": "../authentication"
     },
     {
+      "path": "../organization"
+    },
+    {
       "path": "../projects"
+    },
+    {
+      "path": "../workspace"
     }
   ],
   "include": [

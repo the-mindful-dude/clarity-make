@@ -25,6 +25,10 @@ vi.mock("@neuron/db", () => ({
     updateExecutionStatus: mocks.updateExecutionStatus,
 }));
 vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: mocks.executeWorkflow }));
+vi.mock("../src/adapters/executionRepository.js", () => ({
+    createExecution: mocks.createExecution,
+    updateExecutionStatus: mocks.updateExecutionStatus,
+}));
 vi.mock("@neuron/shared/server", () => ({
     decryptSecret: mocks.decryptSecret,
     encryptSecret: mocks.encryptSecret,

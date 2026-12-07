@@ -40,6 +40,14 @@ import {
   type AuthenticationService,
   type AuthenticationSessionController,
 } from "@repo/authentication";
+import {
+  organizationDomainPort,
+  organizationModule,
+} from "@repo/organization";
+import {
+  workspaceDomainPort,
+  workspaceModule,
+} from "@repo/workspace";
 
 export type {
   AuthSession,
@@ -280,7 +288,7 @@ export function createWebApplication(options: WebApplicationOptions): WebApplica
   };
   const composition = composeApplication({
     infrastructure: [eventInfrastructure, authInfrastructure, realtimeInfrastructure],
-    modules: [projectsModule, authenticationModule],
+    modules: [projectsModule, authenticationModule, organizationModule, workspaceModule],
   });
   if (!composition.ok) {
     throw new Error(`Unable to compose the web application: ${composition.error.code}.`);
@@ -291,6 +299,14 @@ export function createWebApplication(options: WebApplicationOptions): WebApplica
     throw new Error(`Unable to resolve the projects domain: ${projectsResult.error.code}.`);
   }
   const projects: ProjectsDomain = projectsResult.value;
+  const organizationResult = composition.value.resolve(organizationDomainPort);
+  if (!organizationResult.ok) {
+    throw new Error(`Unable to resolve the organization domain: ${organizationResult.error.code}.`);
+  }
+  const workspaceResult = composition.value.resolve(workspaceDomainPort);
+  if (!workspaceResult.ok) {
+    throw new Error(`Unable to resolve the workspace domain: ${workspaceResult.error.code}.`);
+  }
   const eventBusResult = composition.value.resolve(eventBusPort);
   if (!eventBusResult.ok) {
     throw new Error(`Unable to resolve the web event bus: ${eventBusResult.error.code}.`);

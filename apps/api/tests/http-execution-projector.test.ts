@@ -38,6 +38,10 @@ vi.mock("@neuron/shared/server", () => ({
     encryptSecret: (value: string) => value,
 }));
 vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: mocks.executeWorkflow }));
+vi.mock("../src/adapters/executionRepository.js", () => ({
+    createExecution: mocks.createExecution,
+    updateExecutionStatus: mocks.updateExecutionStatus,
+}));
 
 import { HttpExecutionProjector } from "../src/application/projectors/http-execution.projector.js";
 import { executeDeployedWorkflowController } from "../src/controllers/deploy.workflow.controller";
