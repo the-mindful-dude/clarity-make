@@ -177,10 +177,12 @@ export async function scanBoundaryViolations(root) {
 
     for (const specifier of importSpecifiers(source)) {
       const repoMatch = specifier.match(/^@repo\/([^/]+)(.*)$/);
-      const isPrivateClarityPath =
-        repoMatch !== null && /\/(src|dist|internal)(\/|$)/.test(repoMatch[2]);
+      const moduleMatch =
+        repoMatch !== null && modulePackages.has(`@repo/${repoMatch[1]}`);
+      const isPrivateModulePath =
+        moduleMatch && /\/(src|dist|internal)(\/|$)/.test(repoMatch[2]);
 
-      if (isPrivateClarityPath) {
+      if (isPrivateModulePath) {
         violations.push(
           `${relativePath}: private module package path "${specifier}" is not a public export.`,
         );
@@ -191,7 +193,7 @@ export async function scanBoundaryViolations(root) {
           moduleOwner === "core" &&
           relativePath.startsWith("modules/core/src/adapters/");
 
-        if (repoMatch && !isPrivateClarityPath) {
+        if (moduleMatch && !isPrivateModulePath) {
           const targetName = `@repo/${repoMatch[1]}`;
           const target = modulePackages.get(targetName);
           const subpath = repoMatch[2] ? "." + repoMatch[2] : ".";
@@ -238,7 +240,7 @@ export async function scanBoundaryViolations(root) {
         }
       }
 
-      if (packageOwner && repoMatch) {
+      if (packageOwner && moduleMatch) {
         violations.push(
           `${relativePath}: workspace packages may not import Clarity modules ("${specifier}").`,
         );
@@ -253,7 +255,7 @@ export async function scanBoundaryViolations(root) {
         }
       }
 
-      if (relativePath.startsWith("apps/web/") && repoMatch) {
+      if (relativePath.startsWith("apps/web/") && moduleMatch) {
         if (specifier !== "@repo/application/web") {
           violations.push(
             `${relativePath}: the web shell may only import "@repo/application/web", not "${specifier}".`,
@@ -261,7 +263,7 @@ export async function scanBoundaryViolations(root) {
         }
       }
 
-      if (relativePath.startsWith("apps/api/") && repoMatch) {
+      if (relativePath.startsWith("apps/api/") && moduleMatch) {
         if (specifier !== "@repo/application/api") {
           violations.push(
             `${relativePath}: the API shell may only import "@repo/application/api", not "${specifier}".`,
@@ -271,7 +273,7 @@ export async function scanBoundaryViolations(root) {
 
       if (
         isClientFile &&
-        specifier.startsWith("@repo/") &&
+        moduleMatch &&
         /\/server(?:\/|$)/.test(specifier)
       ) {
         violations.push(

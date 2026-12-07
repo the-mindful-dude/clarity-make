@@ -101,6 +101,17 @@ test("accepts public composition imports and a workspace package behind a core a
       'import { createWebApplication } from "@repo/application/web";\n',
     );
 
+    const ui = await createPackage(
+      root,
+      "packages",
+      "ui",
+      packageManifest("@repo/ui"),
+    );
+    await writeFile(
+      path.join(ui, "eslint.config.mjs"),
+      'import config from "@repo/eslint-config/react-internal";\\n',
+    );
+
     assert.deepEqual(await scanBoundaryViolations(root), []);
   });
 });
