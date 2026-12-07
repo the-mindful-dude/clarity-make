@@ -38,7 +38,6 @@ const mocks = vi.hoisted(() => ({
   draftPut: vi.fn(),
   draftUpdate: vi.fn(),
   getSession: vi.fn(),
-  getSession: vi.fn(),
   subscribeBroadcast: vi.fn(() => () => undefined),
   subscribeTableChanges: vi.fn(() => () => undefined),
   liveDraft: { current: null as unknown as DraftRow | null },
