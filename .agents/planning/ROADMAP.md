@@ -78,12 +78,12 @@ The target contracts and boundaries are defined in [Target Architecture](../../d
 
 ### FND-012 — Build replaceable package adapters in core
 
-- **Status:** In progress — a server-side Supabase token-verification adapter is implemented; HTTP, persistence, realtime, and the remaining workspace integrations are still outstanding
+- **Status:** In progress — the server-side Supabase token-verification adapter is built, typechecked, linted, and covered by passing CI tests; HTTP, persistence, realtime, and the remaining workspace integrations are still outstanding
 - **Depends on:** FND-011.
 
 - [ ] Inventory current dependencies on `@neuron/*` and other workspace packages.
 - [ ] Add a typed `packages/api-client` where the current API client package does not provide the required stable contract.
-- [x] Implement core adapter for remotely verifying Supabase access tokens through a vendor-neutral authentication port.
+- [x] Implement core adapter for remotely verifying Supabase access tokens through a vendor-neutral authentication port (5 focused tests pass in CI).
 - [ ] Implement core adapters around API transport, persistence, realtime/event transport, and other required workspace package APIs.
 - [x] Keep the new authentication adapter behind an explicit server-only core export; add separate browser adapter exports as browser adapters are introduced.
 - [ ] **Acceptance:** only `modules/core` adapter code imports workspace packages

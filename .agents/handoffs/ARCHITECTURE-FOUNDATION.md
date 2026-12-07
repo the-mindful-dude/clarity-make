@@ -27,7 +27,7 @@ Establish the first production module packages, domain-neutral contracts, determ
 ## Verification status
 
 - Implementation commits are pushed: `cab42f27d6fd6d7fc6ee3eed3f833d3e6c9b8648`, `feb2389723b61984390998527d4de6c7ca0559f4`, and `bf3dda49163dc0fe740441fa107f667978ae4c25`.
-- GitHub Actions run `47789491001` completed successfully: frozen install, architecture and legacy boundary checks, public contract typecheck/tests, full workspace build, full typecheck, lint, and full test suite. The suite reported 72 files and 452 tests passed before the additional Supabase adapter was added; the adapter change requires a fresh full CI run.
+- GitHub Actions run `47790990900` completed successfully for the Supabase adapter change: frozen install, architecture and legacy boundary checks, public contract typecheck/tests, full workspace build, full typecheck, lint, and full test suite. The Supabase adapter test file passed all 5 tests; the complete suite reported 73 files and 457 tests passed.
 - A Vercel sandbox could not be provisioned through the connected API in this session; no local checkout or sandbox is available for direct execution.
 - The new boundary checker is incremental: current app shells still import legacy workspace packages directly. Those imports remain migration debt; this checker currently protects module/package direction and the new Clarity public facade entry points without making existing source fail immediately.
 - The app facades, vendor adapters, and UI extraction are not complete. UI source/layout has not been changed.

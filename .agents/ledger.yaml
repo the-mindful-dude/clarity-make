@@ -86,9 +86,9 @@ tasks:
       - "Browser-safe and server-only adapters have separate export paths and tests."
     status: in_progress
     evidence:
-      - "Added a vendor-neutral access-token authentication port and a server-only Supabase adapter; the verified principal contains only the trusted subject ID."
+      - "Added a vendor-neutral access-token authentication port and a server-only Supabase adapter; the verified principal contains only the trusted subject ID. Five focused adapter tests pass in CI run 47790990900."
       - "Supabase package exports now expose explicit client, server, and API subpaths; the core package imports the API verifier only from its server adapter boundary."
-      - "Persistence remains blocked on tenant ownership and project revision semantics; API transport and realtime adapters are not implemented yet."
+      - "CI run 47790990900 passed frozen install, package build, full typecheck, lint, boundary checks, and 73 test files / 457 tests. Persistence remains blocked on tenant ownership and project revision semantics; API transport and realtime adapters are not implemented yet."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
   - id: FND-013
     objective: Enforce module dependency direction, public exports, browser/server separation, and dependency-cycle rules.
