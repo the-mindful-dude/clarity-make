@@ -13,33 +13,34 @@ describe('realtime adapter/dispatch', () => {
     expect(mapRealtimeEnvelope(payload)).not.toBe(payload);
   });
 
-  it('subscribes with frozen channel and events', () => {
-    const on = vi.fn().mockReturnThis();
-    const subscribe = vi.fn().mockReturnThis();
-    const removeChannel = vi.fn();
-    const channel = { on, subscribe };
-    const client = { channel: vi.fn(() => channel), removeChannel };
+  it('subscribes through the application realtime contract and releases both listeners', () => {
+    const unsubscribeWorkflow = vi.fn();
+    const unsubscribeRuntime = vi.fn();
+    const subscribeBroadcast = vi.fn()
+      .mockReturnValueOnce(unsubscribeWorkflow)
+      .mockReturnValueOnce(unsubscribeRuntime);
+    const subscriber = { subscribeBroadcast };
 
-    const cleanup = subscribeToWorkflowRealtime(client, 'wf-1', {
+    const cleanup = subscribeToWorkflowRealtime(subscriber, 'wf-1', {
       onWorkflowAction: vi.fn(),
       onRuntimeAction: vi.fn(),
     });
 
-    expect(client.channel).toHaveBeenCalledWith('workflow_wf-1');
-    expect(on).toHaveBeenNthCalledWith(
+    expect(subscribeBroadcast).toHaveBeenNthCalledWith(
       1,
-      'broadcast',
-      { event: 'workflow_action' },
-      expect.any(Function)
+      'workflow_wf-1',
+      'workflow_action',
+      expect.any(Function),
     );
-    expect(on).toHaveBeenNthCalledWith(
+    expect(subscribeBroadcast).toHaveBeenNthCalledWith(
       2,
-      'broadcast',
-      { event: 'workflow_runtime_action' },
-      expect.any(Function)
+      'workflow_wf-1',
+      'workflow_runtime_action',
+      expect.any(Function),
     );
     cleanup();
-    expect(removeChannel).toHaveBeenCalledWith(channel);
+    expect(unsubscribeWorkflow).toHaveBeenCalledOnce();
+    expect(unsubscribeRuntime).toHaveBeenCalledOnce();
   });
 
   it('routes node visuals to runtime store and ignores unknown types safely', () => {

@@ -38,7 +38,7 @@ Establish production module packages, domain-neutral contracts, replaceable foun
 
 - `AccessTokenAuthenticator` verifies Supabase bearer tokens remotely and returns only the verified subject; it does not construct tenant or permission context.
 - `ApiTransport` and the Fetch adapter centralize safe relative URL construction, bearer-token placement, response decoding, and stable transport errors.
-- `RealtimeTransport` and its Supabase-compatible adapter centralize broadcast publishing and stable failure mapping. The server entry exposes a publisher bound to the configured Supabase API client.
+- `RealtimeTransport` and its Supabase-compatible adapter centralize broadcast publishing and stable failure mapping. `RealtimeSubscriber` and its browser adapter expose broadcast and database-change subscriptions through a vendor-neutral contract. The server entry exposes a publisher bound to the configured Supabase API client.
 - The core ports do not expose Supabase SDK types.
 - A separate `packages/api-client` package was not created because the core `ApiTransport` provides the required stable injectable transport contract.
 
@@ -64,7 +64,7 @@ The roadmap now separates foundational module/package enforcement from app-shell
 
 - Added `createAuthenticationSessionController` under `modules/authentication`. It owns immutable session snapshots, initial session loading, auth-event subscription, stale-read protection, cleanup, and normalized sign-in/sign-out transitions.
 - Migrated `apps/web/providers/AuthProvider.tsx` to `useSyncExternalStore`; the provider now adapts module state to React context and retains only host navigation behavior.
-- The web facade exposes the session controller and re-exports the normalized auth types. The web shell uses `@repo/application/web` for browser operations and `@repo/application/server` only from server-side auth helpers.
+- The web facade exposes the session controller, realtime broadcast/database-change subscriptions, and normalized auth types. Workflow bootstrap and the legacy realtime hook now subscribe through the facade; no web shell imports a Supabase client factory. The web shell uses `@repo/application/web` for browser operations and `@repo/application/server` only from server-side auth helpers.
 - Supabase SDK imports remain inside core adapters. No app shell or domain module imports `@neuron/auth` directly.
 - Added lifecycle tests for initial reads, event-vs-read races, cleanup, and sign-in/sign-out failures.
 - The repository has no approved organization/workspace membership or role-to-action model yet. Do not infer tenant permissions from Supabase user metadata. Permission context remains sequenced after FND-022.

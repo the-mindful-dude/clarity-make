@@ -11,7 +11,6 @@ import type { ActionEnvelope } from '../types';
  */
 
 export function mapRealtimeEnvelope<T extends ActionEnvelope>(payload: T): T {
-  // Same object shape as the previous dynamic dispatch: `{ type: payload.type, ...payload }`.
   return { type: payload.type, ...payload };
 }
 
@@ -29,40 +28,34 @@ export function createRealtimeDispatchAdapter(handlers: RealtimeHandlers): Realt
   };
 }
 
-export interface RealtimeChannelLike {
-  on(
-    type: 'broadcast',
-    filter: { event: string },
-    callback: (message: { payload: unknown }) => void
-  ): RealtimeChannelLike;
-  subscribe(): unknown;
+export interface RealtimeSubscriberLike {
+  subscribeBroadcast(
+    channel: string,
+    event: string,
+    handler: (payload: Readonly<Record<string, unknown>>) => void,
+  ): () => void;
 }
 
-export interface RealtimeClientLike {
-  channel(name: string): RealtimeChannelLike;
-  removeChannel(channel: RealtimeChannelLike): unknown;
-}
-
-/**
- * Subscribes with the exact channel/event names used today. Returns an
- * idempotent-looking cleanup that removes the same channel instance.
- */
+/** Subscribes through the application-owned realtime contract. */
 export function subscribeToWorkflowRealtime(
-  client: RealtimeClientLike,
+  subscriber: RealtimeSubscriberLike,
   runId: string,
-  handlers: RealtimeHandlers
+  handlers: RealtimeHandlers,
 ): () => void {
-  const channel = client
-    .channel(`${REALTIME_CHANNEL_PREFIX}${runId}`)
-    .on('broadcast', { event: WORKFLOW_ACTION_EVENT }, ({ payload }) => {
-      handlers.onWorkflowAction(mapRealtimeEnvelope(payload as ActionEnvelope));
-    })
-    .on('broadcast', { event: WORKFLOW_RUNTIME_ACTION_EVENT }, ({ payload }) => {
-      handlers.onRuntimeAction(mapRealtimeEnvelope(payload as ActionEnvelope));
-    })
-    .subscribe();
+  const channel = `${REALTIME_CHANNEL_PREFIX}${runId}`;
+  const unsubscribeWorkflow = subscriber.subscribeBroadcast(
+    channel,
+    WORKFLOW_ACTION_EVENT,
+    (payload) => handlers.onWorkflowAction(mapRealtimeEnvelope(payload as ActionEnvelope)),
+  );
+  const unsubscribeRuntime = subscriber.subscribeBroadcast(
+    channel,
+    WORKFLOW_RUNTIME_ACTION_EVENT,
+    (payload) => handlers.onRuntimeAction(mapRealtimeEnvelope(payload as ActionEnvelope)),
+  );
 
   return () => {
-    void client.removeChannel(channel as RealtimeChannelLike);
+    unsubscribeWorkflow();
+    unsubscribeRuntime();
   };
 }

@@ -28,9 +28,11 @@ placement, response decoding, and stable transport errors. It deliberately
 returns HTTP status separately from transport success so application code
 retains ownership of protocol and business semantics.
 
-The realtime transport centralizes broadcast delivery and maps provider
-failures to a stable error contract. It does not define event ordering,
-durability, replay, or authorization policy. The server singleton uses the
+The realtime transport centralizes broadcast publishing and maps provider
+failures to a stable error contract. The browser realtime subscriber exposes
+broadcast and database-change subscriptions behind a vendor-neutral port.
+Neither contract defines event ordering, durability, replay, or authorization
+policy. The server singleton uses the
 configured Supabase API client with the anon key; it does not bypass RLS or
 replace resource-level authorization.
 

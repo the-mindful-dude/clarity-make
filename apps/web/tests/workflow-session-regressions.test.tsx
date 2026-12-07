@@ -38,9 +38,8 @@ const mocks = vi.hoisted(() => ({
   draftPut: vi.fn(),
   draftUpdate: vi.fn(),
   getSession: vi.fn(),
-  channelOn: vi.fn(),
-  channelSubscribe: vi.fn(),
-  removeChannel: vi.fn(),
+  subscribeBroadcast: vi.fn(() => () => undefined),
+  subscribeTableChanges: vi.fn(() => () => undefined),
   liveDraft: { current: null as unknown as DraftRow | null },
   toResult: (tuple: [unknown, unknown]) => {
     const [value, error] = tuple;
@@ -72,6 +71,10 @@ vi.mock('@/lib/application', () => ({
     executions: {
       getLogs: async (...args: unknown[]) => mocks.toResult(await mocks.executions.getLogs(...args)),
     },
+    realtime: {
+      subscribeBroadcast: mocks.subscribeBroadcast,
+      subscribeTableChanges: mocks.subscribeTableChanges,
+    },
   },
   getWebApplicationErrorMessage: (error: { message?: string }) => error.message ?? 'api request failed',
 }));
@@ -98,19 +101,6 @@ vi.mock('reactflow', () => ({
 vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: () => mocks.liveDraft.current,
 }));
-
-vi.mock('../lib/supabase/client', () => {
-  const channel = { on: mocks.channelOn, subscribe: mocks.channelSubscribe };
-  mocks.channelOn.mockReturnValue(channel);
-  mocks.channelSubscribe.mockReturnValue(channel);
-  return {
-    createClient: () => ({
-      auth: { getSession: mocks.getSession },
-      channel: () => channel,
-      removeChannel: mocks.removeChannel,
-    }),
-  };
-});
 
 vi.mock('../lib/db/workflow.db', () => ({
   db: {
@@ -192,7 +182,6 @@ beforeEach(() => {
   mocks.draftGet.mockResolvedValue(draft());
   mocks.draftPut.mockResolvedValue(undefined);
   mocks.draftUpdate.mockResolvedValue(undefined);
-  mocks.removeChannel.mockReturnValue(undefined);
   vi.spyOn(console, 'error').mockImplementation(mocks.consoleError);
 });
 

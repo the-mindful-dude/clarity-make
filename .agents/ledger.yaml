@@ -92,9 +92,9 @@ tasks:
     evidence:
       - "The Supabase access-token adapter verifies bearer tokens remotely and returns only the verified subject; five focused adapter tests pass."
       - "Added the typed ApiTransport port and Fetch adapter with safe relative URL validation, bearer-token placement, response decoding, and stable errors."
-      - "Added a Supabase-compatible realtime transport port/adapter, client export, and server-bound publisher using the configured Supabase API client."
+      - "Added a Supabase-compatible realtime publish transport and browser subscriber for broadcast/database-change events; both are exposed through the core client/server entry points without leaking SDK types."
       - "CI run 47804524168 passed frozen install, boundary checks, public contracts, workspace build, typecheck, lint, and tests for the HTTP/realtime transport adapters."
-      - "CI run 47805148701 passed the full workflow for the server realtime adapter."
+      - "CI run 47805148701 passed the full workflow for the server realtime publisher. Browser subscriber contract tests are included in the current verification run."
       - "No separate packages/api-client package was added because the core ApiTransport contract supplies the required stable, injectable transport surface."
       - "Persistence is deferred to FND-031: the current schema has no organization membership model or atomic expected-revision contract. workflow_versions.version_number is history only; no unique workflow/version constraint or compare-and-swap update is defined."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md

@@ -105,6 +105,57 @@ describe("web application facade", () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
+  it("exposes injected realtime subscriptions through the web facade", () => {
+    const unsubscribeBroadcast = vi.fn();
+    const unsubscribeTableChanges = vi.fn();
+    const realtimeSubscriber = {
+      subscribeBroadcast: vi.fn(() => unsubscribeBroadcast),
+      subscribeTableChanges: vi.fn(() => unsubscribeTableChanges),
+    };
+    const application = createWebApplication({
+      transport: createTransport(async () =>
+        ok({ status: 200, ok: true, data: null }),
+      ),
+      realtimeSubscriber,
+    });
+    const broadcastHandler = vi.fn();
+    const tableHandler = vi.fn();
+
+    const stopBroadcast = application.realtime.subscribeBroadcast(
+      "workflow_wf-1",
+      "workflow_action",
+      broadcastHandler,
+    );
+    const stopTableChanges = application.realtime.subscribeTableChanges({
+      channel: "tasks-channel",
+      schema: "public",
+      table: "tasks",
+      event: "*",
+      filter: "user_id=eq.user-1",
+    }, tableHandler);
+
+    expect(realtimeSubscriber.subscribeBroadcast).toHaveBeenCalledWith(
+      "workflow_wf-1",
+      "workflow_action",
+      broadcastHandler,
+    );
+    expect(realtimeSubscriber.subscribeTableChanges).toHaveBeenCalledWith(
+      {
+        channel: "tasks-channel",
+        schema: "public",
+        table: "tasks",
+        event: "*",
+        filter: "user_id=eq.user-1",
+      },
+      tableHandler,
+    );
+
+    stopBroadcast();
+    stopTableChanges();
+    expect(unsubscribeBroadcast).toHaveBeenCalledOnce();
+    expect(unsubscribeTableChanges).toHaveBeenCalledOnce();
+  });
+
   it("maps secret operations to the established API routes", async () => {
     const request = vi.fn(async () =>
       ok({ status: 201, ok: true, data: { id: "secret-1" } }),

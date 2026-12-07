@@ -156,6 +156,10 @@ export interface EventBus {
 
 export const eventBusPort = definePort<EventBus>("core.events.bus");
 
+export const realtimeSubscriberPort = definePort<import("./ports/realtime.js").RealtimeSubscriber>(
+  "core.realtime.subscriber",
+);
+
 export interface ModuleRegistrationError {
   readonly code: string;
   readonly message: string;
@@ -170,7 +174,13 @@ export interface ModuleRegistration {
 }
 
 export type { ApiRequest, ApiResponse, ApiTransport, ApiTransportError } from "./ports/http.js";
-export type { RealtimeMessage, RealtimeTransport, RealtimeTransportError } from "./ports/realtime.js";
+export type {
+  RealtimeMessage,
+  RealtimeTransport,
+  RealtimeTransportError,
+  RealtimeSubscriber,
+  RealtimeTableChangeSubscription,
+} from "./ports/realtime.js";
 
 export type {
   AuthSession,

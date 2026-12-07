@@ -16,8 +16,11 @@ normalized authentication/session use cases, the authentication module's
 framework-neutral session controller, and typed workflow, workspace,
 execution, secret, and workflow-template HTTP operations through the core
 `ApiTransport` port. It also exposes stable query keys, framework-neutral query
-descriptors, and an in-process event bus. The in-process bus is not a durable or
-cross-tab realtime transport.
+descriptors, an in-process event bus, and realtime broadcast/database-change
+subscriptions through a core-owned subscriber port. The in-process bus is not
+a durable or cross-tab realtime transport. Browser broadcast and database-change
+subscriptions are exposed through a separate core-owned realtime subscriber
+port and Supabase adapter.
 
 The server facade accepts host-provided cookie storage and returns normalized
 authentication operations. Supabase SDK clients and types remain behind core

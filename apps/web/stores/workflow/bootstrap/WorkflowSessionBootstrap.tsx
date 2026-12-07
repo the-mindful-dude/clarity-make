@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { createClient } from '../../../lib/supabase/client';
+import { webApplication } from '@/lib/application';
 import { db } from '../../../lib/db/workflow.db';
 import { graphStore } from '../graphStore';
 import { sessionStore } from '../sessionStore';
@@ -13,7 +13,7 @@ import {
 } from '../adapters/workflowDraft';
 import {
   subscribeToWorkflowRealtime,
-  type RealtimeClientLike,
+  type RealtimeSubscriberLike,
 } from '../adapters/workflowRealtime';
 import { workflowCommands } from '../commands/workflowCommandApi';
 import { createRealtimeStoreDispatchers } from '../commands/realtimeDispatch';
@@ -27,14 +27,14 @@ import { createGraphSyncTimers } from '../commands/workflowSync';
 export interface WorkflowSessionBootstrapProps {
   workflowId: string;
   children: ReactNode;
-  realtimeClient?: RealtimeClientLike;
+  realtimeSubscriber?: RealtimeSubscriberLike;
   draftTable?: DraftTable;
 }
 
 export function WorkflowSessionBootstrap({
   workflowId,
   children,
-  realtimeClient,
+  realtimeSubscriber,
   draftTable,
 }: WorkflowSessionBootstrapProps) {
   const setRunId = useStore(sessionStore, (state) => state.setRunId);
@@ -45,8 +45,8 @@ export function WorkflowSessionBootstrap({
   );
   const dispatchers = useMemo(() => createRealtimeStoreDispatchers(), []);
   const realtime = useMemo(
-    () => realtimeClient ?? (createClient() as unknown as RealtimeClientLike),
-    [realtimeClient]
+    () => realtimeSubscriber ?? webApplication.realtime,
+    [realtimeSubscriber]
   );
   const localDraft = useLiveQuery(
     () => draftAdapter.get(workflowId),

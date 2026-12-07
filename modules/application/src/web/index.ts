@@ -1,18 +1,21 @@
 import {
   createFetchApiTransport,
   createSupabaseAuthSessionProvider,
+  createSupabaseRealtimeSubscriber,
 } from "@repo/core/client";
 import {
   createModuleId,
   err,
   eventBusPort,
   authSessionProviderPort,
+  realtimeSubscriberPort,
   ok,
   type ApiRequest,
   type ApiTransport,
   type ApiTransportError,
   type AuthSessionProvider,
   type AuthSessionProviderError,
+  type RealtimeSubscriber,
   type CoreEventEnvelope,
   type EventBus,
   type EventBusError,
@@ -68,6 +71,7 @@ export interface WebApplicationOptions {
   readonly fetcher?: typeof fetch;
   readonly eventBus?: EventBus;
   readonly authSessionProvider?: AuthSessionProvider;
+  readonly realtimeSubscriber?: RealtimeSubscriber;
 }
 
 export interface WebQueryOptions<T> {
@@ -78,6 +82,7 @@ export interface WebQueryOptions<T> {
 export interface WebApplication {
   readonly auth: AuthenticationService;
   readonly authSession: AuthenticationSessionController;
+  readonly realtime: RealtimeSubscriber;
   readonly queryKeys: {
     workflows: {
       all(): readonly ["workflows"];
@@ -233,6 +238,7 @@ export function createWebApplication(options: WebApplicationOptions): WebApplica
   const transport = createTransport(options);
   const eventBus = options.eventBus ?? new InMemoryWebEventBus();
   const authSessionProvider = options.authSessionProvider ?? createSupabaseAuthSessionProvider();
+  const realtimeSubscriber = options.realtimeSubscriber ?? createSupabaseRealtimeSubscriber();
   const eventInfrastructure: ModuleRegistration = {
     id: createModuleId("web-events"),
     version: "0.1.0",
@@ -259,8 +265,21 @@ export function createWebApplication(options: WebApplicationOptions): WebApplica
           });
     },
   };
+  const realtimeInfrastructure: ModuleRegistration = {
+    id: createModuleId("realtime-subscriber"),
+    version: "0.1.0",
+    register(registry) {
+      const registered = registry.register(realtimeSubscriberPort, realtimeSubscriber);
+      return registered.ok
+        ? ok(undefined)
+        : err({
+            code: registered.error.code,
+            message: `Unable to register the realtime subscriber: ${registered.error.port}.`,
+          });
+    },
+  };
   const composition = composeApplication({
-    infrastructure: [eventInfrastructure, authInfrastructure],
+    infrastructure: [eventInfrastructure, authInfrastructure, realtimeInfrastructure],
     modules: [projectsModule, authenticationModule],
   });
   if (!composition.ok) {
@@ -281,6 +300,10 @@ export function createWebApplication(options: WebApplicationOptions): WebApplica
     throw new Error(`Unable to resolve authentication service: ${authenticationResult.error.code}.`);
   }
   const authSession = createAuthenticationSessionController(authenticationResult.value);
+  const realtimeSubscriberResult = composition.value.resolve(realtimeSubscriberPort);
+  if (!realtimeSubscriberResult.ok) {
+    throw new Error(`Unable to resolve realtime subscriber: ${realtimeSubscriberResult.error.code}.`);
+  }
 
   async function send<T>(
     method: string,
@@ -340,6 +363,7 @@ export function createWebApplication(options: WebApplicationOptions): WebApplica
   return {
     auth: authenticationResult.value,
     authSession,
+    realtime: realtimeSubscriberResult.value,
     queryKeys,
     queries: {
       workflows: {
