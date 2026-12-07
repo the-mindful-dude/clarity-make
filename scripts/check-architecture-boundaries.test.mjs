@@ -215,3 +215,75 @@ test("rejects circular module package dependencies", async () => {
     assert.ok(violations.some((value) => value.includes("module dependency cycle detected")));
   });
 });
+
+test("rejects workspace package dependencies that bypass core adapters", async () => {
+  await withTemporaryRepository(async (root) => {
+    await createPackage(
+      root,
+      "modules",
+      "core",
+      packageManifest("@repo/core", { ".": "./dist/index.js" }, {
+        "@repo/projects": "workspace:*",
+      }),
+    );
+    await createPackage(
+      root,
+      "modules",
+      "projects",
+      packageManifest("@repo/projects", { ".": "./dist/index.js" }, {
+        "@repo/core": "workspace:*",
+        "@neuron/db": "workspace:*",
+      }),
+    );
+    await createPackage(
+      root,
+      "packages",
+      "shared",
+      packageManifest("@neuron/shared", { ".": "./dist/index.js" }, {
+        "@repo/core": "workspace:*",
+      }),
+    );
+
+    const violations = await scanBoundaryViolations(root);
+    assert.ok(violations.some((value) => value.includes('modules/core/package.json: module dependency "@repo/projects"')));
+    assert.ok(violations.some((value) => value.includes('modules/projects/package.json: workspace package "@neuron/db"')));
+    assert.ok(violations.some((value) => value.includes('packages/shared/package.json: workspace packages may not depend on Clarity modules')));
+  });
+});
+
+test("rejects cross-package relative imports and server imports from client entry files", async () => {
+  await withTemporaryRepository(async (root) => {
+    const core = await createPackage(
+      root,
+      "modules",
+      "core",
+      packageManifest("@repo/core"),
+    );
+    const projects = await createPackage(
+      root,
+      "modules",
+      "projects",
+      packageManifest("@repo/projects", { ".": "./dist/index.js" }, {
+        "@repo/core": "workspace:*",
+      }),
+    );
+
+    await mkdir(path.join(core, "src"), { recursive: true });
+    await mkdir(path.join(projects, "src"), { recursive: true });
+    await writeFile(
+      path.join(projects, "src", "index.ts"),
+      [
+        'import "@repo/core";',
+        'import "../../core/src/index.js";',
+      ].join(String.fromCharCode(10)),
+    );
+    await writeFile(
+      path.join(projects, "src", "client.ts"),
+      'import "@repo/core/server";',
+    );
+
+    const violations = await scanBoundaryViolations(root);
+    assert.ok(violations.some((value) => value.includes("relative import") && value.includes("crosses its package boundary")));
+    assert.ok(violations.some((value) => value.includes("client code may not import server-only module")));
+  });
+});

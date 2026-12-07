@@ -75,6 +75,63 @@ function isWithin(parent, child) {
   return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
 }
 
+async function findNearestPackageRoot(root, absolutePath, area) {
+  const areaRoot = path.join(root, area);
+  let directory = path.dirname(absolutePath);
+
+  while (isWithin(areaRoot, directory)) {
+    try {
+      await readFile(path.join(directory, "package.json"), "utf8");
+      return directory;
+    } catch {
+      // Continue to the parent; nested workspaces may have nested packages.
+    }
+
+    const parent = path.dirname(directory);
+    if (parent === directory) break;
+    directory = parent;
+  }
+
+  return null;
+}
+
+async function readWorkspacePackageManifests(root) {
+  const packagesRoot = path.join(root, "packages");
+  const manifests = [];
+
+  async function visit(directory) {
+    let entries;
+    try {
+      entries = await readdir(directory, { withFileTypes: true });
+    } catch {
+      return;
+    }
+
+    for (const entry of entries) {
+      if (entry.isDirectory()) {
+        if (!IGNORED_DIRECTORIES.has(entry.name)) {
+          await visit(path.join(directory, entry.name));
+        }
+        continue;
+      }
+
+      if (entry.name !== "package.json") continue;
+      const absolutePath = path.join(directory, entry.name);
+      try {
+        const manifest = JSON.parse(await readFile(absolutePath, "utf8"));
+        if (typeof manifest.name === "string") {
+          manifests.push({ directory, manifest });
+        }
+      } catch {
+        // Invalid manifests are reported by the package manager/build pipeline.
+      }
+    }
+  }
+
+  await visit(packagesRoot);
+  return manifests;
+}
+
 async function readModulePackages(root) {
   const modulesRoot = path.join(root, "modules");
   let entries;
@@ -156,6 +213,53 @@ export async function scanBoundaryViolations(root) {
   const modulesRoot = path.join(root, "modules");
   const packagesRoot = path.join(root, "packages");
   const modulePackages = await readModulePackages(root);
+  const workspacePackageManifests = await readWorkspacePackageManifests(root);
+  const violations = [];
+
+  for (const entry of modulePackages.values()) {
+    const dependencies = {
+      ...entry.manifest.dependencies,
+      ...entry.manifest.peerDependencies,
+      ...entry.manifest.optionalDependencies,
+      ...entry.manifest.devDependencies,
+    };
+
+    for (const dependency of Object.keys(dependencies)) {
+      if (dependency.startsWith("@neuron/") && entry.slug !== "core") {
+        violations.push(
+          `modules/${entry.slug}/package.json: workspace package "${dependency}" may only be a dependency of core adapters.`,
+        );
+      }
+
+      if (modulePackages.has(dependency)) {
+        const allowed = entry.slug === "application" ||
+          (entry.slug !== "core" && dependency === "@repo/core");
+        if (!allowed) {
+          violations.push(
+            `modules/${entry.slug}/package.json: module dependency "${dependency}" violates module dependency direction.`,
+          );
+        }
+      }
+    }
+  }
+
+  for (const entry of workspacePackageManifests) {
+    const dependencies = {
+      ...entry.manifest.dependencies,
+      ...entry.manifest.peerDependencies,
+      ...entry.manifest.optionalDependencies,
+      ...entry.manifest.devDependencies,
+    };
+
+    for (const dependency of Object.keys(dependencies)) {
+      if (modulePackages.has(dependency)) {
+        violations.push(
+          `${path.relative(root, entry.directory).split(path.sep).join("/")}/package.json: workspace packages may not depend on Clarity modules ("${dependency}").`,
+        );
+      }
+    }
+  }
+
   const packageFiles = (
     await Promise.all([
       sourceFiles(modulesRoot),
@@ -163,8 +267,6 @@ export async function scanBoundaryViolations(root) {
       sourceFiles(path.join(root, "apps")),
     ])
   ).flat();
-  const violations = [];
-
   for (const absolutePath of packageFiles) {
     const source = await readFile(absolutePath, "utf8");
     const moduleOwner = packageLocation(root, absolutePath, "modules");
@@ -173,7 +275,8 @@ export async function scanBoundaryViolations(root) {
     const isClientFile =
       source.startsWith('"use client"') ||
       source.startsWith("'use client'") ||
-      /\/src\/(web|client|queries|state)\//.test(relativePath);
+      /\/src\/(web|client|queries|state)\//.test(relativePath) ||
+      /\/src\/client\.[cm]?[jt]sx?$/.test(relativePath);
 
     for (const specifier of importSpecifiers(source)) {
       const repoMatch = specifier.match(/^@repo\/([^/]+)(.*)$/);
@@ -267,6 +370,17 @@ export async function scanBoundaryViolations(root) {
         if (specifier !== "@repo/application/api") {
           violations.push(
             `${relativePath}: the API shell may only import "@repo/application/api", not "${specifier}".`,
+          );
+        }
+      }
+
+      if (specifier.startsWith(".") && (moduleOwner || packageOwner)) {
+        const area = moduleOwner ? "modules" : "packages";
+        const ownerRoot = await findNearestPackageRoot(root, absolutePath, area);
+        const resolved = path.resolve(path.dirname(absolutePath), specifier);
+        if (ownerRoot && !isWithin(ownerRoot, resolved)) {
+          violations.push(
+            `${relativePath}: relative import "${specifier}" crosses its package boundary.`,
           );
         }
       }
