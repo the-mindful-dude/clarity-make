@@ -2,16 +2,15 @@ import { Request, Response } from "express";
 import {logger} from "@neuron/shared";
 
 import {
-    createExecution,
     getExecutionsByUser,
     getExecutionsByWorkflow,
     getExecutionById,
-    updateExecutionStatus,
     deleteExecution,
     deleteExecutionsByWorkflow,
     getExecutionMetrics,
     getRecentExecutions,
 } from "@neuron/db";
+import { createExecution, updateExecutionStatus } from "../adapters/executionRepository.js";
 
 export type AuthRequest = Request & {
     user: {

@@ -1,10 +1,10 @@
 import {
-    createExecution,
     deleteDeploymentByWorkflowId, getALLDeploymentByWorkflowId,
     getDeploymentById,
     getDeploymentByWorkflowId,
-    saveDeployWorkflowData, updateExecutionStatus
+    saveDeployWorkflowData
 } from "@neuron/db";
+import { createExecution, updateExecutionStatus } from "../adapters/executionRepository.js";
 import { supabaseTokenAuthenticator } from "@repo/core/server";
 import {NewDeployedWorkflow} from "@neuron/db";
 import {encryptSecret} from "@neuron/shared/server";

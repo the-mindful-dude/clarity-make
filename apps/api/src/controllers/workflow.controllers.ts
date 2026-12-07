@@ -8,7 +8,8 @@ import {
     // @ts-ignore
 } from "@neuron/db";
 import {getGlobalVariables, saveGlobalVariables} from "@neuron/db";
-import {createExecution, getExecutionsByWorkflow, updateExecutionStatus} from "@neuron/db";
+import { getExecutionsByWorkflow } from "@neuron/db";
+import { createExecution, updateExecutionStatus } from "../adapters/executionRepository.js";
 import {AuthRequest} from "./execution.controller";
 import {executeWorkflow} from "@/composition/executeWorkflow";
 import {InternalExecutionService} from "../application/index.js";

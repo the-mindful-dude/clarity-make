@@ -2,8 +2,6 @@ import {executions, executionLogs, workflows, workflowVersions} from "../schemas
 import {db} from "../client.js";
 import {and, eq} from "drizzle-orm";
 import { sql } from "drizzle-orm";
-import {workflowRuntimeBroadcast} from "../realtime/workflowBroadcast.js";
-import {RuntimeActionType} from "@neuron/shared";
 
 function executionWorkflowOwnerMatches(userId: string) {
     return sql`exists (
@@ -69,9 +67,6 @@ export async function createExecution(input: CreateExecutionInput) {
         return created;
     });
 
-    // Broadcast only after the ownership check and execution insert have committed.
-    const { dispatch } = workflowRuntimeBroadcast(input.workflowId);
-    await dispatch(RuntimeActionType.ADD_EXECUTION, { execution });
     return execution;
 }
 
@@ -130,12 +125,6 @@ export async function updateExecutionStatus(params: {
     result?: any;
 }, workflowId?: string) {
 
-    // workflowId is optional for this repository operation; only broadcast
-    // when a channel can be derived from it.
-    const runtimeBroadcast = workflowId
-        ? workflowRuntimeBroadcast(workflowId)
-        : undefined;
-
     const ownershipConditions = [
         eq(executions.id, params.executionId),
         eq(executions.userId, params.userId),
@@ -155,17 +144,6 @@ export async function updateExecutionStatus(params: {
 
     if (!updated) {
         throw new Error(`Execution ${params.executionId} not found`);
-    }
-
-    if (runtimeBroadcast) {
-        await runtimeBroadcast.dispatch(RuntimeActionType.UPDATE_EXECUTION, {
-            executionId: updated.id,
-            payload: {
-                status: params.status,
-                finishedAt: params.finishedAt,
-                result: params.result,
-            }
-        });
     }
 
     return updated;
