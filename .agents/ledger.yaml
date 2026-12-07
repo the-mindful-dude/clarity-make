@@ -96,7 +96,7 @@ tasks:
       - "CI run 47804524168 passed frozen install, boundary checks, public contracts, workspace build, typecheck, lint, and tests for the HTTP/realtime transport adapters."
       - "CI run 47805148701 passed the full workflow for the server realtime adapter."
       - "No separate packages/api-client package was added because the core ApiTransport contract supplies the required stable, injectable transport surface."
-      - "Persistence is deferred to FND-031: the current database schema has no organization tenant membership or persisted project revision semantics."
+      - "Persistence is deferred to FND-031: the current schema has no organization membership model or atomic expected-revision contract. workflow_versions.version_number is history only; no unique workflow/version constraint or compare-and-swap update is defined."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
   - id: FND-013
     objective: Enforce module/package dependency direction, public exports, browser/server separation, cross-package import rules, and dependency-cycle rules in CI.
@@ -122,8 +122,8 @@ tasks:
     evidence:
       - "Added deterministic source-import and package-manifest checks for module/package direction, core-only workspace imports, public exports, README presence, and dependency cycles."
       - "Added negative fixtures for private paths, sibling imports, package-to-module imports, client-to-server imports, dependency manifest violations, cross-package relative imports, and cycles."
-      - "CI run 47805933199 passed frozen install, architecture checks, public contract validation, workspace build, typecheck, lint, and the complete test suite."
-      - "Strict app-shell restrictions are deliberately sequenced under FND-051, after application/web and application/api exist; this removes the previous Phase 1/Phase 2 dependency cycle."
+      - "CI run 47805933199 passed the strengthened module/package checks; CI run 47807515365 passed the final generic workspace-package dependency checks and full workflow."
+      - "The checker resolves all workspace package names from manifests, including tooling packages; strict app-shell restrictions are deliberately sequenced under FND-051 after application/web and application/api exist."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
   - id: DOC-001
     objective: Reorder the foundation backlog into an evidence-driven checklist and establish repository agent operating rules.

@@ -26,8 +26,9 @@ Establish production module packages, domain-neutral contracts, replaceable foun
 
 ## Verification status
 
-- Latest branch head: `be575c3adb64a489046daf8a5748887b4e4918fe`.
-- CI run [47805933199](https://github.com/the-mindful-dude/clarity-make/actions/runs/47805933199) passed: frozen install, architecture checks, public module contracts, workspace build, typecheck, lint, and tests.
+- Latest implementation head: `53f06ad8506221b0d458b9d301daacf3f7c101e0`.
+- CI run [47805933199](https://github.com/the-mindful-dude/clarity-make/actions/runs/47805933199) passed the initial strengthened module/package checks.
+- CI run [47807515365](https://github.com/the-mindful-dude/clarity-make/actions/runs/47807515365) passed the final generic workspace-package manifest/source checks, public module contracts, workspace build, typecheck, lint, and tests.
 - CI run [47805148701](https://github.com/the-mindful-dude/clarity-make/actions/runs/47805148701) passed after the server realtime adapter was added.
 - CI run [47804524168](https://github.com/the-mindful-dude/clarity-make/actions/runs/47804524168) passed after the HTTP transport implementation and TypeScript correction.
 - No UI source files or UI layout were changed.
@@ -43,7 +44,7 @@ Establish production module packages, domain-neutral contracts, replaceable foun
 
 ## Sequencing decisions and remaining work
 
-1. **Persistence adapter:** deliberately deferred to FND-031. The current database schema is user-owned, has no organization/workspace membership model, and does not persist project revisions. See `.agents/context/PERSISTENCE-ADAPTER-GATE.md`. Do not map user IDs to tenant IDs or fake revision concurrency.
+1. **Persistence adapter:** deliberately deferred to FND-031. The current database schema is user-owned and has no organization/workspace membership model. `workflow_versions.version_number` stores history but has no unique workflow/version constraint or atomic expected-revision update. See `.agents/context/PERSISTENCE-ADAPTER-GATE.md`. Do not map user IDs to tenant IDs or fake revision concurrency.
 2. **Application facades:** establish `modules/application/web` and `modules/application/api`, then migrate the web/API shells. Strict app-shell import enforcement is tracked under FND-051, after those facades exist; it is not a prerequisite for the module/package boundary checks completed here.
 3. **Domain extraction:** proceed in isolated vertical slices after the facades and ownership model are in place.
 4. **Neuron, Eve, GitHub, and deployment adapters:** implement in their corresponding later integration tasks against supported vendor contracts.

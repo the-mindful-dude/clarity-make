@@ -32,10 +32,15 @@ replace resource-level authorization.
 ## Persistence boundary
 
 A production persistence adapter is not yet exposed. The current database
-schema is user-owned (`user_id`) and does not provide organization tenant IDs
-or project revision concurrency. Mapping it to the target tenant-scoped project
-repository would falsely imply guarantees the schema does not enforce. That
-adapter remains blocked until the ownership model and migration are implemented.
+schema is user-owned (`user_id`) and has no organization or membership model.
+The legacy `workflow_versions` table stores `version_number` history, but it
+does not enforce a unique workflow/version pair or an atomic expected-revision
+update. The current repository helpers insert versions directly and read the
+latest version by workflow ID; this is history, not concurrency control.
+Mapping it to the target tenant-scoped project repository would falsely imply
+authorization and concurrency guarantees the schema does not enforce. That
+adapter remains blocked until the ownership model and atomic revision migration
+are implemented.
 
 ## Dependency rules
 

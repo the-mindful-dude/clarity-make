@@ -89,7 +89,7 @@ The target contracts and boundaries are defined in [Target Architecture](../../d
 - [x] Keep authentication and server-side Supabase bindings behind the explicit server export; keep browser-safe transport adapters behind the client export.
 - [x] **Acceptance:** domain modules do not import workspace packages; package-backed module integrations are isolated in core adapters.
 
-Persistence is intentionally not implemented against the legacy schema in this stage. The current schema has user ownership but no organization tenant membership or persisted project revision concurrency. Implementing a nominal adapter now would misrepresent authorization and concurrency guarantees; FND-031 owns that work after FND-022/FND-023 establish the model. Existing app-shell package imports remain migration debt until the application facades are in place.
+Persistence is intentionally not implemented against the legacy schema in this stage. The current schema has user ownership but no organization tenant membership or atomic expected-revision concurrency. A legacy `workflow_versions.version_number` history table exists, but it has no unique workflow/version constraint or compare-and-swap update contract. Implementing a nominal adapter now would misrepresent authorization and concurrency guarantees; FND-031 owns that work after FND-022/FND-023 establish the model. Existing app-shell package imports remain migration debt until the application facades are in place.
 
 ### FND-013 — Add automated module/package dependency-boundary checks
 
@@ -192,7 +192,7 @@ Strict `apps/web` and `apps/api` import enforcement follows the application faca
 - **Status:** Not started
 - **Depends on:** FND-030, FND-011, FND-012, FND-022, FND-023.
 
-- [ ] Establish the organization/workspace ownership and persisted project-revision schema, constraints, backfill, integrity checks, and rollback path before implementing tenant-scoped persistence. Never map a user ID to a tenant ID or synthesize a revision.
+- [ ] Establish the organization/workspace ownership and authoritative atomic expected-revision contract, including constraints, backfill, integrity checks, and rollback, before implementing tenant-scoped persistence. The legacy `workflow_versions.version_number` history alone is not concurrency control. Never map a user ID to a tenant ID or synthesize a revision.
 - [ ] Move repository implementations behind core ports and core server adapters.
 - [ ] Ensure transaction and ownership checks live at the persistence/application boundary, not duplicated in route controllers.
 - [ ] Add adapter tests and tenant-consistency tests.
