@@ -153,15 +153,17 @@ The authorization context is a trusted, immutable per-request snapshot. Core sto
 
 ### FND-023 — Extract projects and Assembly authoring state
 
-- **Status:** Not started
+- **Status:** In progress — domain modules and first application composition slice are committed; CI and legacy app-shell ownership audit remain outstanding
 - **Depends on:** FND-020, FND-011, FND-012, FND-013.
 
-- [ ] Create `modules/projects` and `modules/assemblies`.
-- [ ] Move project metadata/revisions and Assembly draft operations into their owning modules.
-- [ ] Keep canvas layout separate from executable Assembly semantics.
-- [ ] Each module owns its TanStack Query keys/options/mutations and local state.
-- [ ] **Acceptance:** no project or Assembly domain logic remains in apps/web providers/hooks or apps/api controllers
-- [ ] **Acceptance:** revision conflicts are tested.
+- [x] Create `modules/projects` and `modules/assemblies`.
+- [x] Keep project metadata/revision rules in `@repo/projects` and add revisioned Assembly draft operations in `@repo/assemblies`.
+- [x] Keep canvas layout separate from executable Assembly source; layout revisions do not change source revisions.
+- [x] Each module owns stable query keys, query descriptors, and mutation descriptors shaped for TanStack Query. The app supplies repositories and QueryClient lifecycle; no TanStack runtime dependency is introduced into the domain modules.
+- [ ] **Acceptance:** no project or Assembly domain logic remains in apps/web providers/hooks or apps/api controllers (full ownership audit still required).
+- [x] **Acceptance:** project and Assembly revision conflicts are tested.
+
+Assembly source is opaque, immutable JSON-safe authoring data. Clarity does not interpret or compile it; Neuron remains authoritative for Assembly semantics and builds. Persistence, tenant scoping, and atomic database compare-and-swap remain gated by FND-031.
 
 ### FND-024 — Establish capability and catalogue domains
 
