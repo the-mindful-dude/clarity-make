@@ -26,7 +26,8 @@ Establish the first production module packages, domain-neutral contracts, determ
 
 ## Verification status
 
-- Repository writes have not yet been committed. No build, typecheck, test, lint, or CI result is claimed until the new commit is pushed and the workflow results are inspected.
+- Implementation commits are pushed: `cab42f27d6fd6d7fc6ee3eed3f833d3e6c9b8648`, `feb2389723b61984390998527d4de6c7ca0559f4`, and `bf3dda49163dc0fe740441fa107f667978ae4c25`.
+- GitHub Actions run `47789491001` completed successfully: frozen install, architecture and legacy boundary checks, public contract typecheck/tests, full workspace build, full typecheck, lint, and full test suite. The suite reports 72 files and 452 tests passed.
 - A Vercel sandbox could not be provisioned through the connected API in this session; no local checkout or sandbox is available for direct execution.
 - The new boundary checker is incremental: current app shells still import legacy workspace packages directly. Those imports remain migration debt; this checker currently protects module/package direction and the new Clarity public facade entry points without making existing source fail immediately.
 - The app facades, vendor adapters, and UI extraction are not complete. UI source/layout has not been changed.
@@ -34,9 +35,9 @@ Establish the first production module packages, domain-neutral contracts, determ
 
 ## Remaining work
 
-1. Run the pushed CI workflow and resolve actual compiler/test failures.
-2. Complete workspace package adapters and strict application-shell boundary enforcement.
-3. Establish application web/API facades against real adapters before moving frontend/API behavior.
+1. Implement real authentication, HTTP/API, persistence, and event/realtime adapters behind core ports. Do not adapt legacy user-owned persistence into organization/project contracts until tenant and revision semantics are defined.
+2. Complete strict application-shell boundary enforcement after adapters and application web/API facades replace existing direct workspace-package imports.
+3. Begin web/API facade extraction and frontend domain migrations only after the adapter and boundary prerequisites are satisfied.
 4. Continue domain extraction in isolated, tested vertical slices.
 
 ## Next safe action

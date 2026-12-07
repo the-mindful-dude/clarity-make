@@ -18,11 +18,11 @@ tasks:
       - "Module naming, exports, versioning, result/error, request/auth context, ports, events, directory selection, and browser/server boundaries are documented."
       - "A sample domain fixture typechecks and its tests pass."
       - "Consumers use declared public exports rather than private source paths."
-    status: in_progress
+    status: complete
     evidence:
       - "Architecture conventions and public-export fixture are present."
       - "The fixture now has a generic package name and is typechecked/tested directly by CI; no task-specific root script is exposed."
-      - "Local execution remains unavailable: pnpm is not installed and Corepack cannot reach the package registry; no test or typecheck result is claimed."
+      - "CI run 47789491001 passed: public fixture typecheck and 7 contract tests passed."
     handoff: .agents/handoffs/FND-002.md
   - id: FND-010
     objective: Establish the permanent modules workspace and production package build contracts.
@@ -42,11 +42,11 @@ tasks:
       - "TypeScript project references and dependency-ordered package builds are configured."
       - "A clean frozen install, build, and typecheck pass."
       - "No module dependency cycle exists."
-    status: in_progress
+    status: complete
     evidence:
       - "Created @clarity/core, @clarity/projects, and @clarity/application as pnpm workspace packages."
       - "Added project references, explicit ESM/type export maps, Turbo build scripts, and module test discovery."
-      - "Clean install/build/typecheck has not yet been executed."
+      - "CI run 47789491001 passed frozen install, workspace build, full typecheck, lint, and tests."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
   - id: FND-011
     objective: Define domain-neutral core contracts and the generic application composition registry.
@@ -64,11 +64,11 @@ tasks:
       - "Application composition registers modules without domain-to-domain imports."
       - "Two independent modules exchange a versioned event through the core event contract."
       - "Core remains free of domain rules and vendor package imports."
-    status: in_progress
+    status: complete
     evidence:
       - "Implemented typed core contracts, port registry, module descriptor, and project domain registration."
       - "Added project revision conflict handling and application composition tests, including an independent event producer/consumer pair."
-      - "Test execution remains pending CI."
+      - "CI run 47789491001 passed module composition/domain tests as part of the full suite (72 files, 452 tests)."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
   - id: FND-012
     objective: Place existing authentication, API client, persistence, and realtime integrations behind replaceable core adapters.
@@ -108,9 +108,9 @@ tasks:
       - "Apps are fully migrated to the application facades before direct workspace dependencies are rejected."
     status: in_progress
     evidence:
-      - "Added a deterministic module/package dependency checker with negative test cases and CI integration."
+      - "Added a deterministic module/package dependency checker with negative test cases and CI integration. CI run 47789491001 passed the checker and its negative tests."
       - "The checker is intentionally incremental: existing app shells still have legacy direct workspace-package dependencies, so those imports remain recorded as migration debt instead of making the baseline CI fail."
-      - "Automated checks have not yet run in CI."
+      - "CI run 47789491001 passed the boundary checker and negative tests. Full app-shell enforcement remains open until adapters and facades replace legacy direct workspace imports."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
   - id: DOC-001
     objective: Reorder the foundation backlog into an evidence-driven checklist and establish repository agent operating rules.

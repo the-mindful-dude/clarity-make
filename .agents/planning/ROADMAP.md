@@ -40,13 +40,13 @@ The target contracts and boundaries are defined in [Target Architecture](../../d
 
 ### FND-002 — Shared contracts and module conventions
 
-- **Status:** In progress — conventions documented and fixture check wired into CI; local execution pending
+- **Status:** Complete — fixture typecheck and contract tests pass in CI
 - **Depends on:** FND-001.
 
 - [x] Define module naming, public entry-point, versioning, error/result, request-context, authorization-context, port, and event conventions.
 - [x] Define when a module needs `domain`, `application`, `queries`, `state`, and `tests`; do not create empty boilerplate directories.
 - [x] Define browser-safe and server-only export boundaries.
-- [ ] **Acceptance:** a sample domain module passes typecheck/tests and demonstrates allowed imports (generic fixture typecheck and contract tests are wired into CI; execution remains pending)
+- [x] **Acceptance:** a sample domain module passes typecheck/tests and demonstrates allowed imports (generic public-contract fixture: typecheck passed; 7 tests passed in CI)
 - [x] **Acceptance:** contracts are consumed through public exports only (fixture imports its declared root and server subpath).
 
 ## Phase 1 — Establish the module skeleton and enforceable boundaries
@@ -55,26 +55,26 @@ The target contracts and boundaries are defined in [Target Architecture](../../d
 
 ### FND-010 — Create the modules workspace
 
-- **Status:** In progress — core, application, and projects package roots are established; clean-check verification remains pending
+- **Status:** Complete — workspace, package build graph, and clean CI verification are in place
 - **Depends on:** FND-002.
 
 - [x] Establish `modules/core`, `modules/application`, and the first domain module roots under `modules/`.
 - [x] Add package/workspace manifests, TypeScript project references, export maps, build ordering, and test discovery.
 - [x] Keep product domain modules under `modules/`, never under `packages/`.
-- [ ] **Acceptance:** a clean install can build and typecheck the skeleton
+- [x] **Acceptance:** a clean frozen install can build and typecheck the workspace (CI passed)
 - [x] **Acceptance:** every module has an explicit public entry point
-- [ ] **Acceptance:** no circular dependency exists.
+- [x] **Acceptance:** no circular module dependency exists (architecture checker passed)
 
 ### FND-011 — Define core contracts and registration
 
-- **Status:** In progress — domain-neutral contracts and composition registration are implemented; clean-check verification remains pending
+- **Status:** Complete — core contracts and application composition are typechecked, built, and tested
 - **Depends on:** FND-010.
 
 - [x] Implement stable domain-neutral contracts for IDs, results/errors, request and actor context, access decisions, ports, events, and module registration.
 - [x] Keep domain rules out of core.
 - [x] Define the public module-registration descriptor/function contract and how application composition registers modules through the generic registry owned by `modules/core`.
 - [x] Define how modules provide and consume ports without importing peer modules.
-- [ ] **Acceptance:** two example modules are registered by application composition through core and exchange a request/event through core contracts without a direct sibling import.
+- [x] **Acceptance:** two independent example modules exchange a versioned event through core contracts via application composition without a direct sibling import (tests passed)
 
 ### FND-012 — Build replaceable package adapters in core
 
