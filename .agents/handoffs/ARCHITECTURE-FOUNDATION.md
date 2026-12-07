@@ -26,7 +26,7 @@ Establish production module packages, domain-neutral contracts, replaceable foun
 
 ## Verification status
 
-- Latest implementation head: `18eafc94165c2ffaed2f0c982f9e2a1bf066f120`.
+- Latest implementation head: `efb7ff42ca033b2ba5a97c3d6392eb378946e6e4`.
 - CI run [47805933199](https://github.com/the-mindful-dude/clarity-make/actions/runs/47805933199) passed the initial strengthened module/package checks.
 - CI run [47807515365](https://github.com/the-mindful-dude/clarity-make/actions/runs/47807515365) passed the final generic workspace-package manifest/source checks, public module contracts, workspace build, typecheck, lint, and tests.
 - CI run [47805148701](https://github.com/the-mindful-dude/clarity-make/actions/runs/47805148701) passed after the server realtime adapter was added.
@@ -58,8 +58,8 @@ The roadmap now separates foundational module/package enforcement from app-shell
 - Migrated workflow/workspace/dashboard/vault providers, workflow/template dialogs, editor duplication, and editor command adapters away from `@neuron/client`.
 - Removed `@neuron/client` from the web app manifest and lockfile.
 - CI run [47810754946](https://github.com/the-mindful-dude/clarity-make/actions/runs/47810754946) passed the initial provider migration.
-- CI run [47811738198](https://github.com/the-mindful-dude/clarity-make/actions/runs/47811738198) passed build, typecheck, and lint but failed regression tests because they still mocked the retired `@neuron/client` boundary. The tests now mock the application facade; this correction is pending CI verification.
+- CI run [47812857051](https://github.com/the-mindful-dude/clarity-make/actions/runs/47812857051) passed the full workflow after migrating the remaining editor API call sites, removing the web app's direct `@neuron/client` dependency, and updating regression tests to mock the application facade.
 
 ## Next safe action
 
-Continue the facade migration through remaining editor and domain operations, then move auth/session ownership behind the application boundary. Keep UI layout unchanged. Do not mark FND-020 complete until web routes/components no longer own business logic and all web data/operations use the facade.
+Begin FND-021: extract authentication/session ownership into `modules/authentication`, wrap Supabase session operations behind core adapters, and remove direct `@neuron/auth` imports from the application shells. Keep Next.js route guards and rendering in the shells, and keep UI layout unchanged. Domain state/query extraction remains under FND-050/FND-051.

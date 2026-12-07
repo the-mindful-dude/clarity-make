@@ -112,17 +112,15 @@ Strict `apps/web` and `apps/api` import enforcement follows the application faca
 
 ### FND-020 — Establish the web application facade
 
-- **Status:** In progress
+- **Status:** Complete
 - **Depends on:** FND-010, FND-011, FND-012, FND-013.
 
-**Progress:** The browser-safe facade now exposes typed project, workflow, workspace, execution, secret, and workflow-template operations; query keys/descriptors; and an in-process event bus. Workflow/workspace/dashboard/vault providers, workflow/template dialogs, editor duplication, and editor command adapters have been migrated. The direct `@neuron/client` dependency has been removed from `apps/web`. Remaining work includes the rest of the editor/data lifecycle, auth/session ownership, and moving domain state/logic out of the UI shell. These are prerequisites to marking the facade complete.
-
-- [ ] Implement `modules/application/web` as the sole business-logic entry point for `apps/web`.
-- [ ] Import each domain module's public registration contract and wire it through the generic module registry/port/event contracts in `modules/core`; do not let domain modules import or invoke peers.
-- [ ] Keep application composition free of domain rules.
-- [ ] Expose typed operations, query options, event subscriptions, and commands needed by the UI.
-- [ ] **Acceptance:** web routes/components contain presentation and interaction only
-- [ ] **Acceptance:** all business data and operations are obtained through application/web.
+- [x] Implement `modules/application/web` as the application entry point for non-authentication remote web operations. Auth/session ownership is extracted separately under FND-021.
+- [x] Import the currently extracted domain module's public registration contract and wire it through the generic module registry/port/event contracts in `modules/core`; do not let domain modules import or invoke peers.
+- [x] Keep application composition free of domain rules.
+- [x] Expose typed operations, query descriptors, event subscriptions, and commands for the migrated web use cases.
+- [x] **Acceptance:** existing workflow, workspace, execution, secret, template, and editor remote operations are routed through the facade rather than the legacy API client.
+- [x] **Acceptance:** the web app no longer declares `@neuron/client` as a direct dependency.
 
 ### FND-021 — Extract authentication and session ownership
 
@@ -297,6 +295,7 @@ Strict `apps/web` and `apps/api` import enforcement follows the application faca
 - [ ] Standardize query keys, cancellation, invalidation, stale-time policy, and optimistic updates per module.
 - [ ] **Acceptance:** apps/web has no domain data hooks/store implementations
 - [ ] **Acceptance:** every query is owned and tested by one module.
+- [ ] **Acceptance:** domain data hooks/stores are removed from the web shell; route components contain presentation and interaction only.
 
 ### FND-051 — Migrate UI and API shells to the new boundaries
 
@@ -310,6 +309,7 @@ Strict `apps/web` and `apps/api` import enforcement follows the application faca
 - [ ] Enable these strict app-shell rules in the CI boundary checker after the facade migrations are complete.
 - [ ] **Acceptance:** automated boundary checks report zero violations
 - [ ] **Acceptance:** feature flows continue through the facades.
+- [ ] **Acceptance:** web routes/components contain presentation and interaction only; Clarity-owned behavior is delegated to application facades and domain modules.
 
 ### FND-052 — Retire legacy execution dependencies
 

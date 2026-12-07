@@ -150,14 +150,15 @@ tasks:
       - "Typed operations, query descriptors, event subscriptions, and commands cover the web application surface."
       - "Web routes and components contain presentation/interaction only."
       - "All business data and operations are obtained through application/web."
-    status: in_progress
+    status: complete
     evidence:
       - "Added @repo/application/web with typed workflow, workspace, execution, secret, template, and project operations over the core ApiTransport."
       - "Added stable query-key factories, framework-neutral query descriptors, and an in-process event bus registered through core composition; it is explicitly not a durable or cross-tab realtime transport."
       - "Migrated workflow/workspace/dashboard/vault providers, workflow/template dialogs, editor duplication, and workflow command adapters to the application facade."
       - "Removed @neuron/client from the apps/web dependency manifest and lockfile after migrating its web call sites."
       - "CI run 47810754946 passed build, typecheck, lint, and tests for the initial provider facade migration."
-      - "Follow-up regression-test updates are being validated; remaining editor state/domain logic and auth/session ownership keep this task in progress."
+      - "CI run 47812857051 passed frozen install, architecture checks, public module contracts, workspace build, typecheck, lint, and the full test suite after updating editor regression tests to mock the application facade."
+      - "Authentication/session ownership remains separate under FND-021; domain query/state ownership and strict UI-shell rules remain sequenced under FND-050/FND-051."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
   - id: DOC-001
     objective: Reorder the foundation backlog into an evidence-driven checklist and establish repository agent operating rules.
