@@ -125,6 +125,40 @@ tasks:
       - "CI run 47805933199 passed the strengthened module/package checks; CI run 47807515365 passed the final generic workspace-package dependency checks and full workflow."
       - "The checker resolves all workspace package names from manifests, including tooling packages; strict app-shell restrictions are deliberately sequenced under FND-051 after application/web and application/api exist."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
+  - id: FND-020
+    objective: Establish the browser-safe web application facade and migrate web operations behind it.
+    owner: coordinator
+    write_scope:
+      - modules/application/src/web/
+      - modules/application/README.md
+      - apps/web/lib/application.ts
+      - apps/web/providers/
+      - apps/web/components/workflow/
+      - apps/web/stores/workflow/commands/
+      - apps/web/package.json
+      - pnpm-lock.yaml
+      - .agents/planning/ROADMAP.md
+      - .agents/ledger.yaml
+      - .agents/handoffs/ARCHITECTURE-FOUNDATION.md
+    dependencies:
+      - FND-010
+      - FND-011
+      - FND-012
+      - FND-013
+    acceptance:
+      - "The web facade composes public domain registrations through core contracts without embedding domain rules."
+      - "Typed operations, query descriptors, event subscriptions, and commands cover the web application surface."
+      - "Web routes and components contain presentation/interaction only."
+      - "All business data and operations are obtained through application/web."
+    status: in_progress
+    evidence:
+      - "Added @repo/application/web with typed workflow, workspace, execution, secret, template, and project operations over the core ApiTransport."
+      - "Added stable query-key factories, framework-neutral query descriptors, and an in-process event bus registered through core composition; it is explicitly not a durable or cross-tab realtime transport."
+      - "Migrated workflow/workspace/dashboard/vault providers, workflow/template dialogs, editor duplication, and workflow command adapters to the application facade."
+      - "Removed @neuron/client from the apps/web dependency manifest and lockfile after migrating its web call sites."
+      - "CI run 47810754946 passed build, typecheck, lint, and tests for the initial provider facade migration."
+      - "Follow-up regression-test updates are being validated; remaining editor state/domain logic and auth/session ownership keep this task in progress."
+    handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
   - id: DOC-001
     objective: Reorder the foundation backlog into an evidence-driven checklist and establish repository agent operating rules.
     owner: coordinator

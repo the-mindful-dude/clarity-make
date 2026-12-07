@@ -112,8 +112,10 @@ Strict `apps/web` and `apps/api` import enforcement follows the application faca
 
 ### FND-020 — Establish the web application facade
 
-- **Status:** Not started
+- **Status:** In progress
 - **Depends on:** FND-010, FND-011, FND-012, FND-013.
+
+**Progress:** The browser-safe facade now exposes typed project, workflow, workspace, execution, secret, and workflow-template operations; query keys/descriptors; and an in-process event bus. Workflow/workspace/dashboard/vault providers, workflow/template dialogs, editor duplication, and editor command adapters have been migrated. The direct `@neuron/client` dependency has been removed from `apps/web`. Remaining work includes the rest of the editor/data lifecycle, auth/session ownership, and moving domain state/logic out of the UI shell. These are prerequisites to marking the facade complete.
 
 - [ ] Implement `modules/application/web` as the sole business-logic entry point for `apps/web`.
 - [ ] Import each domain module's public registration contract and wire it through the generic module registry/port/event contracts in `modules/core`; do not let domain modules import or invoke peers.

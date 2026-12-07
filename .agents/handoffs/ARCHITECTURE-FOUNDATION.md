@@ -26,7 +26,7 @@ Establish production module packages, domain-neutral contracts, replaceable foun
 
 ## Verification status
 
-- Latest implementation head: `53f06ad8506221b0d458b9d301daacf3f7c101e0`.
+- Latest implementation head: `18eafc94165c2ffaed2f0c982f9e2a1bf066f120`.
 - CI run [47805933199](https://github.com/the-mindful-dude/clarity-make/actions/runs/47805933199) passed the initial strengthened module/package checks.
 - CI run [47807515365](https://github.com/the-mindful-dude/clarity-make/actions/runs/47807515365) passed the final generic workspace-package manifest/source checks, public module contracts, workspace build, typecheck, lint, and tests.
 - CI run [47805148701](https://github.com/the-mindful-dude/clarity-make/actions/runs/47805148701) passed after the server realtime adapter was added.
@@ -51,6 +51,15 @@ Establish production module packages, domain-neutral contracts, replaceable foun
 
 The roadmap now separates foundational module/package enforcement from app-shell migration, removing the prior dependency cycle where Phase 2 needed FND-013 complete while the final app-shell portion of FND-013 itself depended on Phase 2.
 
+## Web application facade progress
+
+- Added `@repo/application/web` with typed project, workflow, workspace, execution, secret, and workflow-template operations over the core HTTP transport.
+- Added stable query keys, framework-neutral query descriptors, and an in-process event bus. The in-process bus is not a durable or cross-tab realtime transport.
+- Migrated workflow/workspace/dashboard/vault providers, workflow/template dialogs, editor duplication, and editor command adapters away from `@neuron/client`.
+- Removed `@neuron/client` from the web app manifest and lockfile.
+- CI run [47810754946](https://github.com/the-mindful-dude/clarity-make/actions/runs/47810754946) passed the initial provider migration.
+- CI run [47811738198](https://github.com/the-mindful-dude/clarity-make/actions/runs/47811738198) passed build, typecheck, and lint but failed regression tests because they still mocked the retired `@neuron/client` boundary. The tests now mock the application facade; this correction is pending CI verification.
+
 ## Next safe action
 
-Begin the web application facade work. Keep UI layout unchanged and migrate behavior behind the facade in small, tested slices.
+Continue the facade migration through remaining editor and domain operations, then move auth/session ownership behind the application boundary. Keep UI layout unchanged. Do not mark FND-020 complete until web routes/components no longer own business logic and all web data/operations use the facade.

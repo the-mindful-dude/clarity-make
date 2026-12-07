@@ -42,11 +42,38 @@ const mocks = vi.hoisted(() => ({
   channelSubscribe: vi.fn(),
   removeChannel: vi.fn(),
   liveDraft: { current: null as unknown as DraftRow | null },
+  toResult: (tuple: [unknown, unknown]) => {
+    const [value, error] = tuple;
+    return error
+      ? {
+          ok: false,
+          error: {
+            code: 'api_transport.network_failure',
+            message: error instanceof Error ? error.message : String(error),
+          },
+        }
+      : { ok: true, value };
+  },
 }));
 
-vi.mock('@neuron/client', () => ({
-  workflows: mocks.workflows,
-  executions: mocks.executions,
+vi.mock('@/lib/application', () => ({
+  webApplication: {
+    workflows: {
+      getGraph: async (...args: unknown[]) => mocks.toResult(await mocks.workflows.getGraph(...args)),
+      saveGraph: async (workflowId: string, payload: unknown, token: string) =>
+        mocks.toResult(await mocks.workflows.saveGraph(workflowId, token, payload)),
+      run: async (...args: unknown[]) => mocks.toResult(await mocks.workflows.run(...args)),
+      deploy: async (...args: unknown[]) => mocks.toResult(await mocks.workflows.deploy(...args)),
+      getAllDeployments: async (...args: unknown[]) =>
+        mocks.toResult(await mocks.workflows.getAllDeployment(...args)),
+      deleteDeployment: async (...args: unknown[]) =>
+        mocks.toResult(await mocks.workflows.deleteDeployment(...args)),
+    },
+    executions: {
+      getLogs: async (...args: unknown[]) => mocks.toResult(await mocks.executions.getLogs(...args)),
+    },
+  },
+  getWebApplicationErrorMessage: (error: { message?: string }) => error.message ?? 'api request failed',
 }));
 
 vi.mock('sonner', () => ({
@@ -177,7 +204,7 @@ afterEach(() => {
   roots.length = 0;
 });
 
-describe('T-122 composition regressions', () => {
+describe('workflow composition regressions', () => {
   it('loads cloud state and caches a durable local snapshot without autosaving', async () => {
     const order: string[] = [];
     const session = sessionStore.getState();
