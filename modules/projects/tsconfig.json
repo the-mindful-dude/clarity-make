@@ -11,8 +11,15 @@
     "outDir": "dist",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "target": "ES2022"
+    "target": "ES2022",
+    "incremental": true
   },
-  "references": [{ "path": "../core" }],
-  "include": ["src/**/*.ts"]
+  "references": [
+    {
+      "path": "../core"
+    }
+  ],
+  "include": [
+    "src/**/*.ts"
+  ]
 }
