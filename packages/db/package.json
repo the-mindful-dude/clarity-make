@@ -19,8 +19,8 @@
     "db:audit-tenant-integrity": "node scripts/audit-tenant-integrity.mjs"
   },
   "dependencies": {
-    "@neuron/auth": "workspace:*",
     "@neuron/shared": "workspace:*",
+    "@repo/core": "workspace:*",
     "dotenv": "^17.3.1",
     "drizzle-orm": "^0.45.1",
     "pg": "^8.18.0",

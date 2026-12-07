@@ -130,7 +130,7 @@ Strict `apps/web` and `apps/api` import enforcement follows the application faca
 - [x] Move authentication use cases and browser session lifecycle/state into `modules/authentication`; React consumes immutable session snapshots.
 - [x] Wrap Supabase browser/server auth provider packages behind core adapters.
 - [x] Keep route guards, redirects, cookie storage, and page rendering in the web/API shells.
-- [x] **Acceptance:** apps and domain modules do not import `@neuron/auth` directly; vendor imports remain in core adapters.
+- [x] **Acceptance:** application shells, data packages, and domain modules do not import `@neuron/auth` directly; vendor imports remain in core adapters.
 - [x] **Acceptance:** authentication module tests cover session initialization races, event subscriptions, cleanup, and sign-in/sign-out failures.
 - [ ] Define and test permission context only after FND-022 approves organization/workspace membership and role semantics. Never treat user metadata roles as tenant permissions.
 

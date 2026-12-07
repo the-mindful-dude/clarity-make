@@ -169,6 +169,9 @@ tasks:
       - apps/web/providers/AuthProvider.tsx
       - apps/web/lib/application.ts
       - apps/web/README.md
+      - packages/db/src/realtime/workflowBroadcast.ts
+      - packages/db/package.json
+      - apps/api/tests/
       - scripts/check-architecture-boundaries.mjs
       - scripts/check-architecture-boundaries.test.mjs
       - .agents/planning/ROADMAP.md
@@ -181,7 +184,7 @@ tasks:
       - FND-013
     acceptance:
       - "Authentication use cases and browser session lifecycle/state are framework-neutral and owned by @repo/authentication."
-      - "Provider SDK imports are confined to core adapters; app shells and domain modules do not import @neuron/auth."
+      - "Provider SDK imports are confined to core adapters; app shells, data packages, and domain modules do not import @neuron/auth directly."
       - "Route guards, redirects, cookie storage, and page rendering remain host-framework concerns."
       - "Session lifecycle tests cover initialization races, subscription cleanup, and sign-in/sign-out failure behavior."
       - "Permission context is defined only after the trusted organization/workspace role model exists; user metadata is not treated as tenant authorization."
@@ -190,7 +193,7 @@ tasks:
       - "Added a framework-neutral authentication session controller with immutable snapshots, stale-read protection, subscription lifecycle, and normalized sign-in/sign-out transitions."
       - "Migrated the web AuthProvider to subscribe to the authentication module's session controller; React retains presentation context only."
       - "The web shell imports only @repo/application/web for browser operations and uses @repo/application/server only in server-only auth files."
-      - "Supabase SDK bindings remain behind core adapters; the API shell's remaining token-verification integration is sequenced for the API facade."
+      - "Supabase SDK bindings remain behind core adapters. The database workflow broadcaster and API authentication tests now consume the core server port rather than the vendor package."
       - "Permission context is deferred to FND-022 because the current data model has no organization/workspace membership or approved role-to-action matrix."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
   - id: DOC-001

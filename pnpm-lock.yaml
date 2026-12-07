@@ -379,6 +379,9 @@ importers:
       '@neuron/shared':
         specifier: workspace:*
         version: link:../shared
+      '@repo/core':
+        specifier: workspace:*
+        version: link:../../modules/core
     devDependencies:
       '@types/node':
         specifier: ^25.2.3
@@ -392,9 +395,6 @@ importers:
 
   packages/db:
     dependencies:
-      '@neuron/auth':
-        specifier: workspace:*
-        version: link:../auth
       '@neuron/shared':
         specifier: workspace:*
         version: link:../shared
