@@ -1,4 +1,4 @@
-import {workflowBroadcast} from "@neuron/db";
+import { workflowBroadcast } from "@repo/application/server";
 import {logger} from "@neuron/shared";
 import type {DomainExecutionEvent, WorkflowEventSink} from "@neuron/shared";
 import {z} from "zod";
@@ -47,7 +47,7 @@ function describeEventType(event: unknown): string {
  * changes are required.
  */
 export class WorkflowRealtimeEventSink implements WorkflowEventSink {
-    private readonly dispatch: (type: string, payload: Record<string, any>) => Promise<void>;
+    private readonly dispatch: (type: string, payload: object) => Promise<void>;
 
     constructor(workflowId: string) {
         this.dispatch = workflowBroadcast(workflowId).dispatch;

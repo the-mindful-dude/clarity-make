@@ -35,6 +35,9 @@ importers:
       '@repo/core':
         specifier: workspace:*
         version: link:../../modules/core
+      '@repo/application':
+        specifier: workspace:*
+        version: link:../../modules/application
       '@neuron/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -395,9 +398,6 @@ importers:
       '@neuron/shared':
         specifier: workspace:*
         version: link:../shared
-      '@repo/core':
-        specifier: workspace:*
-        version: link:../../modules/core
       dotenv:
         specifier: ^17.3.1
         version: 17.4.2

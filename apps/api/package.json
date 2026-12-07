@@ -30,7 +30,8 @@
     "jsonwebtoken": "^9.0.3",
     "nanoid": "^5.1.6",
     "zod": "^4.3.6",
-    "@neuron/nodes": "workspace:*"
+    "@neuron/nodes": "workspace:*",
+    "@repo/application": "workspace:*"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",

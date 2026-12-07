@@ -193,7 +193,7 @@ tasks:
       - "Added a framework-neutral authentication session controller with immutable snapshots, stale-read protection, subscription lifecycle, and normalized sign-in/sign-out transitions."
       - "Migrated the web AuthProvider to subscribe to the authentication module's session controller; React retains presentation context only."
       - "The web shell imports only @repo/application/web for browser operations and uses @repo/application/server only in server-only auth files."
-      - "Supabase SDK bindings remain behind core adapters. The database workflow broadcaster and API authentication tests now consume the core server port rather than the vendor package."
+      - "Supabase SDK bindings remain behind core adapters. Workflow broadcast publishing is owned by @repo/application/server and consumes the core server transport; @neuron/db no longer depends on core or the vendor auth package."
       - "Permission context is deferred to FND-022 because the current data model has no organization/workspace membership or approved role-to-action matrix."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
   - id: DOC-001
