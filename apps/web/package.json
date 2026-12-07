@@ -33,6 +33,7 @@
     "@floating-ui/react": "^0.27.19",
     "@headlessui/react": "^2.2.9",
     "@lezer/highlight": "^1.2.3",
+    "@repo/application": "workspace:*",
     "@neuron/auth": "workspace:*",
     "@neuron/client": "workspace:*",
     "@neuron/nodes": "workspace:*",

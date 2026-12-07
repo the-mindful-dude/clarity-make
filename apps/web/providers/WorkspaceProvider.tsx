@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { useWorkflows } from "@/hooks/workflow/useWorkflows";
 import { WorkflowActionType } from "@/constants";
 import { WorkflowV1 as WorkflowType } from "@neuron/shared/client";
-import { workspaces as workspaceClient } from "@neuron/client";
+import { webApplication, getWebApplicationErrorMessage } from "@/lib/application";
 
 interface Workspace {
     id: string;
@@ -53,16 +53,14 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
 
         setIsLoading(true);
         try {
-            const [data, error] = (await workspaceClient.list(token)) as [
-                WorkspaceListResponse | null,
-                Error | null,
-                boolean
-            ];
+            const result = await webApplication.workspaces.list<WorkspaceListResponse>(token);
 
-            if (error) {
-                toast.error('Unable to load workspace data.');
+            if (!result.ok) {
+                toast.error(getWebApplicationErrorMessage(result.error));
                 return false;
             }
+
+            const data = result.value;
 
             if (data?.workflows) {
                 workflowsDispatcher({
@@ -117,16 +115,19 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
 
         let data: WorkspaceSummary | null;
         try {
-            const [response, error] = (await workspaceClient.create(
+            const result = await webApplication.workspaces.create<
+                { name: string; description?: string },
+                WorkspaceSummary
+            >(
                 { name: normalizedName, description: normalizedDescription },
                 token
-            )) as [WorkspaceSummary | null, Error | null, boolean];
+            );
 
-            if (error) {
-                toast.error(error.message);
+            if (!result.ok) {
+                toast.error(getWebApplicationErrorMessage(result.error));
                 return false;
             }
-            data = response;
+            data = result.value;
         } catch (error) {
             toast.error(error instanceof Error ? error.message : 'Unable to create workspace.');
             return false;
@@ -148,13 +149,9 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
         if (!token) return false;
 
         try {
-            const [data, error] = (await workspaceClient.delete(id, token)) as [
-                { message?: string } | null,
-                Error | null,
-                boolean
-            ];
-
-            if (error) throw error;
+            const result = await webApplication.workspaces.delete<{ message?: string }>(id, token);
+            if (!result.ok) throw new Error(getWebApplicationErrorMessage(result.error));
+            const data = result.value;
 
             toast.success(data?.message ?? 'Workspace deleted. Its projects are now unassigned.');
             for (const workflow of Object.values(workspaces[id]?.workflows ?? {})) {
@@ -245,8 +242,11 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
         setWorkflowInWorkspace(workflowId, workspaceId, workflow);
 
         try {
-            const [, error] = await workspaceClient.assignWorkflow({ workflowId, workspaceId }, token);
-            if (error) throw error;
+            const result = await webApplication.workspaces.assignWorkflow<{
+                workflowId: string;
+                workspaceId: string | null;
+            }>({ workflowId, workspaceId }, token);
+            if (!result.ok) throw new Error(getWebApplicationErrorMessage(result.error));
         } catch (error) {
             setWorkflowInWorkspace(workflowId, currentWorkspaceId, workflow);
             toast.error(error instanceof Error ? error.message : 'Unable to move project.');

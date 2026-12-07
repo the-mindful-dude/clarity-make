@@ -1,5 +1,5 @@
 /**
- * Browser-safe application composition contracts. Browser-facing facades are
- * added here as their use cases are migrated out of the web shell.
+ * Browser-safe application composition and web facade exports.
  */
 export * from "./composition.js";
+export * from "./web/index.js";

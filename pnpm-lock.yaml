@@ -150,6 +150,9 @@ importers:
       '@lezer/highlight':
         specifier: ^1.2.3
         version: 1.2.3
+      '@repo/application':
+        specifier: workspace:*
+        version: link:../../modules/application
       '@neuron/auth':
         specifier: workspace:*
         version: link:../../packages/auth

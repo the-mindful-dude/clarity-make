@@ -14,7 +14,7 @@ import { WorkflowActionType } from '@/constants';
 import type { WorkflowAction } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { toWorkflowTableSchema } from '@/lib/utils';
-import { workflows as workflowClient } from "@neuron/client";
+import { webApplication, getWebApplicationErrorMessage } from "@/lib/application";
 import { toast } from 'sonner';
 
 export const CreateWorkflowTabs = {
@@ -104,13 +104,14 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
 
         try {
             setIsWorkflowLoading(true);
-            const [response, error] = await workflowClient.list(accessToken);
+            const result = await webApplication.workflows.list<
+                WorkflowType[] | { data?: WorkflowType[] }
+            >(accessToken);
 
-            if (error) throw error;
+            if (!result.ok) throw new Error(getWebApplicationErrorMessage(result.error));
 
-            const data = Array.isArray(response)
-                ? response
-                : (response as unknown as { data?: WorkflowType[] } | null)?.data;
+            const response = result.value;
+            const data = Array.isArray(response) ? response : response?.data;
 
             if (!Array.isArray(data)) {
                 throw new Error('The workflow service returned an invalid response.');
@@ -152,11 +153,14 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
                     ? { workspaceId: workspaceId !== undefined ? workspaceId : newWorkflow.general.workspaceId }
                     : {}),
             };
-            const [res, error] = await workflowClient.create(payload, session.access_token);
+            const result = await webApplication.workflows.create<typeof payload, WorkflowType>(
+                payload,
+                session.access_token
+            );
 
-            if (error) throw error;
+            if (!result.ok) throw new Error(getWebApplicationErrorMessage(result.error));
 
-            const createdWorkflow = res as WorkflowType | null;
+            const createdWorkflow = result.value;
             if (createdWorkflow?.id) {
                 workflowsDispatcher({
                     type: WorkflowActionType.ADD_WORKFLOW,
@@ -199,8 +203,8 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
         if (!session?.access_token) return false;
 
         try {
-            const [, error] = await workflowClient.delete(id, session.access_token);
-            if (error) throw error;
+            const result = await webApplication.workflows.delete(id, session.access_token);
+            if (!result.ok) throw new Error(getWebApplicationErrorMessage(result.error));
 
             workflowsDispatcher({
                 type: WorkflowActionType.DELETE_WORKFLOW,
