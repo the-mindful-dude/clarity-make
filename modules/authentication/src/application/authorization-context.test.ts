@@ -34,7 +34,8 @@ describe("trusted authorization context resolver", () => {
 
     const result = await resolver.resolve(principal);
 
-    expect(listForActor).toHaveBeenCalledExactlyOnceWith("user-1");
+    expect(listForActor).toHaveBeenCalledOnce();
+    expect(listForActor).toHaveBeenCalledWith("user-1");
     expect(result).toEqual(ok({
       actor: { actorId: "user-1", actorType: "user" },
       memberships,
@@ -43,6 +44,7 @@ describe("trusted authorization context resolver", () => {
     if (result.ok) {
       expect(Object.isFrozen(result.value)).toBe(true);
       expect(Object.isFrozen(result.value.memberships)).toBe(true);
+      expect(Object.isFrozen(result.value.memberships[0])).toBe(true);
       expect(Object.isFrozen(result.value.memberships[1]?.parent)).toBe(true);
     }
   });
