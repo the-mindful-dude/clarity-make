@@ -8,7 +8,7 @@ Before changing the repository, read:
 
 1. `docs/VISION.md`
 2. `docs/architecture/TARGET_ARCHITECTURE.md`
-3. `todos/TODO.md`
+3. `.agents/planning/ROADMAP.md`
 
 Use the architecture document as the source of truth for dependency direction. If source code contradicts the target architecture, do not silently expand the contradiction; record the migration boundary and implement the smallest safe step.
 
@@ -73,7 +73,7 @@ Use the architecture document as the source of truth for dependency direction. I
 - Workspace roles are Admin, Editor, and Viewer.
 - Projects inherit access from their containing workspace. Do not introduce project-specific roles, ACLs, or membership overrides in the initial model.
 - Organization membership alone does not silently grant access to every workspace or project. Enforce the role-to-action matrix server-side and fail closed where the matrix is not yet defined.
-- Record owner-only operations, organization administration, workspace administration, invitation behavior, and role inheritance in the FND-022 implementation contract.
+- Record owner-only operations, organization administration, workspace administration, invitation behavior, and role inheritance in the authorization implementation contract.
 
 ## UI, design system, and theme
 

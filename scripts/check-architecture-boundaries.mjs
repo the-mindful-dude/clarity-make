@@ -1,0 +1,305 @@
+import { readFile, readdir } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const SOURCE_EXTENSIONS = new Set([
+  ".ts",
+  ".tsx",
+  ".mts",
+  ".cts",
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".cjs",
+]);
+const IGNORED_DIRECTORIES = new Set([
+  ".git",
+  ".next",
+  ".turbo",
+  "coverage",
+  "dist",
+  "node_modules",
+]);
+const IMPORT_PATTERNS = [
+  /\bfrom\s*["']([^"']+)["']/g,
+  /\bimport\s*["']([^"']+)["']/g,
+  /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
+  /\brequire\s*\(\s*["']([^"']+)["']\s*\)/g,
+];
+
+async function sourceFiles(directory) {
+  let entries;
+  try {
+    entries = await readdir(directory, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+
+  const nested = await Promise.all(
+    entries
+      .filter((entry) => !entry.isDirectory() || !IGNORED_DIRECTORIES.has(entry.name))
+      .map(async (entry) => {
+        const absolutePath = path.join(directory, entry.name);
+        if (entry.isDirectory()) return sourceFiles(absolutePath);
+        if (SOURCE_EXTENSIONS.has(path.extname(entry.name))) return [absolutePath];
+        return [];
+      }),
+  );
+
+  return nested.flat();
+}
+
+function importSpecifiers(source) {
+  const values = new Set();
+
+  for (const pattern of IMPORT_PATTERNS) {
+    pattern.lastIndex = 0;
+    for (const match of source.matchAll(pattern)) {
+      if (match[1]) values.add(match[1]);
+    }
+  }
+
+  return [...values];
+}
+
+function packageLocation(root, absolutePath, area) {
+  const areaRoot = path.join(root, area);
+  const relative = path.relative(areaRoot, absolutePath);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) return null;
+  const [name] = relative.split(path.sep);
+  return name || null;
+}
+
+function isWithin(parent, child) {
+  const relative = path.relative(parent, child);
+  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+}
+
+async function readModulePackages(root) {
+  const modulesRoot = path.join(root, "modules");
+  let entries;
+  try {
+    entries = await readdir(modulesRoot, { withFileTypes: true });
+  } catch {
+    return new Map();
+  }
+
+  const packages = new Map();
+  for (const entry of entries.filter((value) => value.isDirectory())) {
+    const directory = path.join(modulesRoot, entry.name);
+    try {
+      const manifest = JSON.parse(
+        await readFile(path.join(directory, "package.json"), "utf8"),
+      );
+      if (typeof manifest.name === "string") {
+        packages.set(manifest.name, { directory, slug: entry.name, manifest });
+      }
+    } catch {
+      // A source directory without a package manifest is not a published module.
+    }
+  }
+
+  return packages;
+}
+
+function hasDeclaredExport(manifest, subpath) {
+  if (!manifest.exports) return false;
+  if (typeof manifest.exports === "string") return subpath === ".";
+  return Object.hasOwn(manifest.exports, subpath);
+}
+
+function moduleDependencyCycles(packages) {
+  const graph = new Map();
+
+  for (const [name, entry] of packages) {
+    const dependencies = {
+      ...entry.manifest.dependencies,
+      ...entry.manifest.peerDependencies,
+    };
+    graph.set(
+      name,
+      Object.keys(dependencies ?? {}).filter((dependency) => packages.has(dependency)),
+    );
+  }
+
+  const visited = new Set();
+  const active = new Set();
+  const reported = new Set();
+  const cycles = [];
+
+  function visit(name, chain) {
+    if (active.has(name)) {
+      const start = chain.indexOf(name);
+      const cycle = [...chain.slice(start), name];
+      const normalized = cycle.slice(0, -1).sort().join(" -> ");
+      if (!reported.has(normalized)) {
+        reported.add(normalized);
+        cycles.push(cycle.join(" -> "));
+      }
+      return;
+    }
+    if (visited.has(name)) return;
+
+    active.add(name);
+    for (const dependency of graph.get(name) ?? []) {
+      visit(dependency, [...chain, name]);
+    }
+    active.delete(name);
+    visited.add(name);
+  }
+
+  for (const name of graph.keys()) visit(name, []);
+  return cycles;
+}
+
+export async function scanBoundaryViolations(root) {
+  const modulesRoot = path.join(root, "modules");
+  const packagesRoot = path.join(root, "packages");
+  const modulePackages = await readModulePackages(root);
+  const packageFiles = (
+    await Promise.all([
+      sourceFiles(modulesRoot),
+      sourceFiles(packagesRoot),
+      sourceFiles(path.join(root, "apps")),
+    ])
+  ).flat();
+  const violations = [];
+
+  for (const absolutePath of packageFiles) {
+    const source = await readFile(absolutePath, "utf8");
+    const moduleOwner = packageLocation(root, absolutePath, "modules");
+    const packageOwner = packageLocation(root, absolutePath, "packages");
+    const relativePath = path.relative(root, absolutePath).split(path.sep).join("/");
+    const isClientFile =
+      source.startsWith('"use client"') ||
+      source.startsWith("'use client'") ||
+      /\/src\/(web|client|queries|state)\//.test(relativePath);
+
+    for (const specifier of importSpecifiers(source)) {
+      const clarityMatch = specifier.match(/^@clarity\/([^/]+)(.*)$/);
+      const isPrivateClarityPath =
+        clarityMatch !== null && /\/(src|dist|internal)(\/|$)/.test(clarityMatch[2]);
+
+      if (isPrivateClarityPath) {
+        violations.push(
+          `${relativePath}: private Clarity module path "${specifier}" is not a public export.`,
+        );
+      }
+
+      if (moduleOwner) {
+        const isCoreAdapter =
+          moduleOwner === "core" &&
+          relativePath.startsWith("modules/core/src/adapters/");
+
+        if (clarityMatch && !isPrivateClarityPath) {
+          const targetName = `@clarity/${clarityMatch[1]}`;
+          const target = modulePackages.get(targetName);
+          const subpath = clarityMatch[2] ? "." + clarityMatch[2] : ".";
+          if (!target) {
+            violations.push(
+              `${relativePath}: references unknown module package "${targetName}".`,
+            );
+          } else if (!hasDeclaredExport(target.manifest, subpath)) {
+            violations.push(
+              `${relativePath}: "${specifier}" is not declared in ${targetName}'s export map.`,
+            );
+          }
+
+          if (
+            moduleOwner !== "application" &&
+            clarityMatch[1] !== moduleOwner &&
+            clarityMatch[1] !== "core"
+          ) {
+            violations.push(
+              `${relativePath}: domain modules may not import sibling module "${targetName}".`,
+            );
+          }
+        }
+
+        if (
+          specifier.startsWith("@neuron/") &&
+          !isCoreAdapter
+        ) {
+          violations.push(
+            `${relativePath}: workspace package "${specifier}" may only be imported by core adapters.`,
+          );
+        }
+
+        if (specifier.startsWith(".")) {
+          const resolved = path.resolve(path.dirname(absolutePath), specifier);
+          if (isWithin(modulesRoot, resolved)) {
+            const targetOwner = packageLocation(root, resolved, "modules");
+            if (targetOwner && targetOwner !== moduleOwner) {
+              violations.push(
+                `${relativePath}: cross-module relative import into "modules/${targetOwner}" is not allowed.`,
+              );
+            }
+          }
+        }
+      }
+
+      if (packageOwner && clarityMatch) {
+        violations.push(
+          `${relativePath}: workspace packages may not import Clarity modules ("${specifier}").`,
+        );
+      }
+
+      if (packageOwner && specifier.startsWith(".")) {
+        const resolved = path.resolve(path.dirname(absolutePath), specifier);
+        if (isWithin(modulesRoot, resolved)) {
+          violations.push(
+            `${relativePath}: workspace packages may not import source from modules/.`,
+          );
+        }
+      }
+
+      if (relativePath.startsWith("apps/web/") && clarityMatch) {
+        if (specifier !== "@clarity/application/web") {
+          violations.push(
+            `${relativePath}: the web shell may only import "@clarity/application/web", not "${specifier}".`,
+          );
+        }
+      }
+
+      if (relativePath.startsWith("apps/api/") && clarityMatch) {
+        if (specifier !== "@clarity/application/api") {
+          violations.push(
+            `${relativePath}: the API shell may only import "@clarity/application/api", not "${specifier}".`,
+          );
+        }
+      }
+
+      if (
+        isClientFile &&
+        specifier.startsWith("@clarity/") &&
+        /\/server(?:\/|$)/.test(specifier)
+      ) {
+        violations.push(
+          `${relativePath}: client code may not import server-only module "${specifier}".`,
+        );
+      }
+    }
+  }
+
+  for (const cycle of moduleDependencyCycles(modulePackages)) {
+    violations.push(`module dependency cycle detected: ${cycle}.`);
+  }
+
+  return [...new Set(violations)].sort();
+}
+
+const currentFile = fileURLToPath(import.meta.url);
+if (process.argv[1] && path.resolve(process.argv[1]) === currentFile) {
+  const root = path.resolve(path.dirname(currentFile), "..");
+  const violations = await scanBoundaryViolations(root);
+
+  if (violations.length > 0) {
+    for (const violation of violations) {
+      process.stderr.write(`- ${violation}\n`);
+    }
+    process.stderr.write(`Found ${violations.length} architecture boundary violation(s).\n`);
+    process.exitCode = 1;
+  } else {
+    process.stdout.write("Architecture boundaries verified.\n");
+  }
+}

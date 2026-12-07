@@ -8,7 +8,6 @@ Clarity provides visual Assembly authoring, reusable Capabilities and Assemblies
 
 - [Product vision](docs/VISION.md)
 - [Target architecture](docs/architecture/TARGET_ARCHITECTURE.md)
-- [Foundation backlog](todos/TODO.md)
 - [Engineering agent rules](AGENTS.md)
 
 ## Repository boundaries
@@ -21,7 +20,7 @@ Clarity provides visual Assembly authoring, reusable Capabilities and Assemblies
 - `modules/application is the business-facing facade used by app shells.
 - New product logic must not be added directly to app route handlers or shared package folders.
 
-The repository is in the foundation migration phase. The target module directories and boundaries are not all implemented yet; track that work in `todos/TODO.md.
+The repository is establishing its target module boundaries incrementally. Existing application flows remain in place while the new architecture is introduced, and the public documentation describes stable product and architecture contracts.
 
 ## Development
 

@@ -332,6 +332,20 @@ importers:
         specifier: ^5
         version: 5.9.3
 
+  modules/application:
+    dependencies:
+      '@clarity/core':
+        specifier: workspace:*
+        version: link:../core
+      '@clarity/projects':
+        specifier: workspace:*
+        version: link:../projects
+  modules/core: {}
+  modules/projects:
+    dependencies:
+      '@clarity/core':
+        specifier: workspace:*
+        version: link:../core
   packages/auth:
     dependencies:
       '@supabase/ssr':

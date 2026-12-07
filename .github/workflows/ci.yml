@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ["main"]
+    branches: ["**"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
@@ -34,8 +34,10 @@ jobs:
       - name: Check module boundaries
         run: pnpm check-boundaries
 
-      - name: Check FND-002 public contract fixture
-        run: pnpm check-fnd-002
+      - name: Validate public module contracts
+        run: |
+          pnpm exec tsc --noEmit -p tests/fixtures/module-contracts/tsconfig.json
+          pnpm exec vitest run tests/fixtures/module-contracts/contracts.test.ts
 
       - name: Build workspace packages
         # Generate package declaration outputs before typechecking workspace consumers.

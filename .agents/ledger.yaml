@@ -1,15 +1,15 @@
 version: 1
-updated: 2026-12-06
+updated: 2026-12-07
 tasks:
   - id: FND-002
     objective: Define shared module conventions and validate them with a minimal public-export sample domain fixture.
     owner: coordinator
     write_scope:
       - docs/architecture/TARGET_ARCHITECTURE.md
-      - tests/fixtures/fnd-002/
+      - tests/fixtures/module-contracts/
       - package.json
       - .github/workflows/ci.yml
-      - todos/TODO.md
+      - .agents/planning/ROADMAP.md
       - .agents/ledger.yaml
       - .agents/handoffs/FND-002.md
     dependencies:
@@ -21,15 +21,103 @@ tasks:
     status: in_progress
     evidence:
       - "Architecture conventions and public-export fixture are present."
-      - "Added a dedicated check-fnd-002 command and CI step for fixture typecheck and Vitest execution."
+      - "The fixture now has a generic package name and is typechecked/tested directly by CI; no task-specific root script is exposed."
       - "Local execution remains unavailable: pnpm is not installed and Corepack cannot reach the package registry; no test or typecheck result is claimed."
     handoff: .agents/handoffs/FND-002.md
+  - id: FND-010
+    objective: Establish the permanent modules workspace and production package build contracts.
+    owner: coordinator
+    write_scope:
+      - pnpm-workspace.yaml
+      - pnpm-lock.yaml
+      - turbo.json
+      - modules/
+      - vitest.config.mts
+      - .agents/ledger.yaml
+      - .agents/handoffs/ARCHITECTURE-FOUNDATION.md
+    dependencies:
+      - FND-002
+    acceptance:
+      - "Core, application, and the first domain module have explicit package exports."
+      - "TypeScript project references and dependency-ordered package builds are configured."
+      - "A clean frozen install, build, and typecheck pass."
+      - "No module dependency cycle exists."
+    status: in_progress
+    evidence:
+      - "Created @clarity/core, @clarity/projects, and @clarity/application as pnpm workspace packages."
+      - "Added project references, explicit ESM/type export maps, Turbo build scripts, and module test discovery."
+      - "Clean install/build/typecheck has not yet been executed."
+    handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
+  - id: FND-011
+    objective: Define domain-neutral core contracts and the generic application composition registry.
+    owner: coordinator
+    write_scope:
+      - modules/core/
+      - modules/projects/
+      - modules/application/
+      - .agents/ledger.yaml
+      - .agents/handoffs/ARCHITECTURE-FOUNDATION.md
+    dependencies:
+      - FND-010
+    acceptance:
+      - "Core exposes typed results, identifiers, request/actor context, authorization decisions, ports, events, and module registration contracts."
+      - "Application composition registers modules without domain-to-domain imports."
+      - "Two independent modules exchange a versioned event through the core event contract."
+      - "Core remains free of domain rules and vendor package imports."
+    status: in_progress
+    evidence:
+      - "Implemented typed core contracts, port registry, module descriptor, and project domain registration."
+      - "Added project revision conflict handling and application composition tests, including an independent event producer/consumer pair."
+      - "Test execution remains pending CI."
+    handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
+  - id: FND-012
+    objective: Place existing authentication, API client, persistence, and realtime integrations behind replaceable core adapters.
+    owner: coordinator
+    write_scope:
+      - modules/core/src/adapters/
+      - modules/core/src/ports/
+      - packages/
+      - .agents/ledger.yaml
+    dependencies:
+      - FND-011
+    acceptance:
+      - "Core adapters are the only module layer that imports existing workspace packages."
+      - "Public domain contracts expose no vendor package types."
+      - "Browser-safe and server-only adapters have separate export paths and tests."
+    status: not_started
+    evidence:
+      - "Existing vendor packages and direct app consumers remain in place; adapter extraction has not started."
+    handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
+  - id: FND-013
+    objective: Enforce module dependency direction, public exports, browser/server separation, and dependency-cycle rules.
+    owner: coordinator
+    write_scope:
+      - scripts/check-architecture-boundaries.mjs
+      - scripts/check-architecture-boundaries.test.mjs
+      - package.json
+      - .github/workflows/ci.yml
+      - .agents/ledger.yaml
+      - .agents/handoffs/ARCHITECTURE-FOUNDATION.md
+    dependencies:
+      - FND-010
+      - FND-011
+    acceptance:
+      - "The checker rejects sibling-domain imports, private module paths, package-to-module imports, and dependency cycles."
+      - "Client code cannot import server-only module entry points."
+      - "The checker runs in CI with negative tests."
+      - "Apps are fully migrated to the application facades before direct workspace dependencies are rejected."
+    status: in_progress
+    evidence:
+      - "Added a deterministic module/package dependency checker with negative test cases and CI integration."
+      - "The checker is intentionally incremental: existing app shells still have legacy direct workspace-package dependencies, so those imports remain recorded as migration debt instead of making the baseline CI fail."
+      - "Automated checks have not yet run in CI."
+    handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md
   - id: DOC-001
     objective: Reorder the foundation backlog into an evidence-driven checklist and establish repository agent operating rules.
     owner: coordinator
     write_scope:
       - AGENTS.md
-      - todos/TODO.md
+      - .agents/planning/ROADMAP.md
       - docs/architecture/CURRENT_TO_TARGET_MAP.md
       - .agents/context/CURRENT_TO_TARGET_MAP.md
       - .agents/ledger.yaml

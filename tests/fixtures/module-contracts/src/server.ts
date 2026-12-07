@@ -1,6 +1,5 @@
 /**
- * Explicit server-only package subpath.
- * It is intentionally not re-exported by the browser-safe package root.
+ * Server-only export. It is deliberately absent from the package root.
  */
 
 import type {

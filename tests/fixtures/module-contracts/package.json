@@ -1,5 +1,5 @@
 {
-  "name": "@clarity/fnd-002-sample",
+  "name": "@clarity/module-contract-sample",
   "version": "0.0.0",
   "private": true,
   "type": "module",

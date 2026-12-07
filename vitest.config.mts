@@ -38,6 +38,14 @@ export default defineConfig({
       },
       {
         test: {
+          name: "modules",
+          environment: "node",
+          include: ["modules/**/*.{test,spec}.{ts,tsx}"],
+          exclude: [...exclude, "apps/api/**", "apps/web/**", "packages/**", "tests/**"],
+        },
+      },
+      {
+        test: {
           name: "packages",
           environment: "node",
           include: ["tests/**/*.{test,spec}.{ts,tsx}", "packages/**/*.{test,spec}.{ts,tsx}"],

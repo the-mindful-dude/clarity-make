@@ -1,6 +1,5 @@
 /**
- * Minimal public, browser-safe module surface used by FND-002 convention tests.
- * This fixture is not a production domain or a permanent workspace module.
+ * Browser-safe public contract surface for package export verification.
  */
 
 export type Result<T, E> =
@@ -14,16 +13,15 @@ export interface RequestMetadata {
 
 export interface ActorIdentity {
   readonly userId: string;
+  readonly tenantId: string;
 }
 
 export interface AuthorizationContext {
   readonly actor: ActorIdentity;
-  readonly organizationId: string;
-  readonly workspaceId: string;
-  readonly workspaceRole: "admin" | "editor" | "viewer";
+  readonly scopes: readonly string[];
 }
 
-export type SampleError =
+export type ContractError =
   | {
       readonly code: "sample.invalid_name";
       readonly message: string;
@@ -62,7 +60,7 @@ export interface SampleRecordCreated {
 export function createSampleRecord(
   id: string,
   name: string,
-): Result<SampleRecord, SampleError> {
+): Result<SampleRecord, ContractError> {
   const normalizedName = name.trim();
 
   if (normalizedName.length === 0) {

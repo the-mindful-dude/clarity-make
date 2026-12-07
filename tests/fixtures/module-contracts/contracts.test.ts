@@ -6,15 +6,13 @@ import {
   type SampleRecordCreated,
   type SampleRecordRepository,
   type Result,
-} from "@clarity/fnd-002-sample";
-import * as browserModule from "@clarity/fnd-002-sample";
-import { sampleRecordReader } from "@clarity/fnd-002-sample/server";
+} from "@clarity/module-contract-sample";
+import * as browserModule from "@clarity/module-contract-sample";
+import { sampleRecordReader } from "@clarity/module-contract-sample/server";
 
-describe("FND-002 sample module contract", () => {
-  it("is consumed through its declared public package exports", () => {
-    const result = createSampleRecord("record-1", "  Example  ");
-
-    expect(result).toEqual({
+describe("public module contracts", () => {
+  it("is consumed through declared package exports", () => {
+    expect(createSampleRecord("record-1", "  Example  ")).toEqual({
       ok: true,
       value: { id: "record-1", name: "Example" },
     });
@@ -24,10 +22,8 @@ describe("FND-002 sample module contract", () => {
     expect(browserModule).not.toHaveProperty("sampleRecordReader");
   });
 
-  it("returns a stable discriminated error for expected invalid input", () => {
-    const result = createSampleRecord("", "  ");
-
-    expect(result).toMatchObject({
+  it("returns a stable discriminated error for invalid input", () => {
+    expect(createSampleRecord("", "  ")).toMatchObject({
       ok: false,
       error: { code: "sample.invalid_name", field: "name" },
     });
@@ -35,10 +31,8 @@ describe("FND-002 sample module contract", () => {
 
   it("keeps request metadata distinct from trusted authorization context", () => {
     const context: AuthorizationContext = {
-      actor: { userId: "user-1" },
-      organizationId: "org-1",
-      workspaceId: "workspace-1",
-      workspaceRole: "viewer",
+      actor: { userId: "user-1", tenantId: "tenant-1" },
+      scopes: ["records:read"],
     };
     const requestMetadata: RequestMetadata = {
       requestId: "request-1",
@@ -49,12 +43,10 @@ describe("FND-002 sample module contract", () => {
     expect(requestMetadata).not.toHaveProperty("actor");
   });
 
-  it("uses typed ports and exposes server behavior only on the server subpath", async () => {
+  it("uses a typed port through the explicit server export", async () => {
     const context: AuthorizationContext = {
-      actor: { userId: "user-1" },
-      organizationId: "org-1",
-      workspaceId: "workspace-1",
-      workspaceRole: "viewer",
+      actor: { userId: "user-1", tenantId: "tenant-1" },
+      scopes: ["records:read"],
     };
     const repository: SampleRecordRepository = {
       findById: async () => ({ id: "record-1", name: "Example" }),
@@ -70,7 +62,7 @@ describe("FND-002 sample module contract", () => {
       eventId: "event-1",
       eventType: "sample.record_created",
       schemaVersion: 1,
-      occurredAt: "2026-12-06T12:00:00.000Z",
+      occurredAt: "2026-12-07T08:00:00.000Z",
       aggregateId: "record-1",
       correlationId: "correlation-1",
       payload: { recordId: "record-1", name: "Example" },

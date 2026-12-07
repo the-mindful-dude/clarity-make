@@ -129,4 +129,4 @@ The approved target rule is stricter than the baseline: only core adapters impor
 
 FND-001 is complete at the initial baseline-inventory level: the current route, provider, hook, state, client, persistence, schema and runtime surfaces have a proposed target owner, and the known missing capabilities and ownership conflicts are explicit here.
 
-Proceed in backlog order. FND-002 must settle shared contract conventions before FND-010 creates package/module manifests. Do not perform a broad move based only on this map. Every extraction is a vertical slice with tests, an explicit compatibility window and a rollback path.
+Proceed in dependency order. FND-002 must settle shared contract conventions before FND-010 creates package/module manifests. Do not perform a broad move based only on this map. Every extraction is a vertical slice with tests, an explicit compatibility window and a rollback path.

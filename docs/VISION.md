@@ -70,6 +70,6 @@ Clarity manages deployment targets and versions while Neuron executes the built 
 
 ## Architectural direction
 
-The target architecture and migration sequence are defined in [TARGET_ARCHITECTURE.md](architecture/TARGET_ARCHITECTURE.md) and [the foundation backlog](../todos/TODO.md). Those documents define implementation boundaries; this vision defines the product direction.
+The target architecture in [TARGET_ARCHITECTURE.md](architecture/TARGET_ARCHITECTURE.md) defines implementation boundaries; this document defines the product direction.
 
 The initial migration is foundation work. Product feature expansion should begin only after module boundaries, application facades, package adapters, API boundaries, and the Neuron integration seam are established and enforced.

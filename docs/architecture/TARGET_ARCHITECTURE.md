@@ -11,7 +11,7 @@ The repository must distinguish two concepts:
 
 A product domain such as organization management belongs in `modules/organization`, not `packages/organization`.
 
-The current repository has not completed this migration. The [current-to-target migration map](../../.agents/context/CURRENT_TO_TARGET_MAP.md) records the baseline ownership/dependency inventory; the foundation backlog in [`todos/TODO.md`](../../todos/TODO.md) is the implementation plan for reaching this target. Do not assume the target directories or boundaries already exist.
+The current repository has not completed this migration. The [current-to-target migration map](../../.agents/context/CURRENT_TO_TARGET_MAP.md) records the baseline ownership/dependency inventory. Do not assume the target directories or boundaries already exist.
 
 ## 2. Repository shape
 
@@ -123,7 +123,7 @@ Domain modules must not import, register, or invoke peer modules directly. They 
 - Use the scoped package identity `@clarity/<module-name>` for a module that needs package-manager resolution or independent package metadata. The package name must match the directory name.
 - Keep domain logic in modules/; do not place product domains in packages/.
 - A module has one intentional public root entry point. Consumers import from that root, never from private source paths.
-- Do not add workspace packages, module manifests, or empty module directories before the workspace is established by FND-010.
+- Do not add workspace packages, module manifests, or empty module directories before the module workspace is established.
 
 #### Public API and versioning
 
@@ -181,7 +181,7 @@ A module may colocate small tests next to source instead of creating tests/. Do 
 
 #### Sample contract fixture
 
-FND-002 maintains a minimal, non-production sample under tests/fixtures/fnd-002/. It demonstrates a domain module's public package export, a typed result/error contract, explicit context separation, a port, and a typed/versioned event. It is a convention fixture, not the permanent modules/ workspace; FND-010 owns that workspace and its package-manager/build integration.
+A module-contract fixture under tests/fixtures/module-contracts/ demonstrates public package exports, a typed result/error contract, explicit request/authorization context separation, a port, and a typed/versioned event. It validates contract conventions; it is not a production domain module.
 
 ### 3.5 Frontend shell
 
@@ -338,7 +338,7 @@ Authorization must be explicit and server-enforced. The exact action matrix (inc
 
 Derive organization and actor identity from authenticated, authorized context. Never trust client-supplied owner IDs. Enforce tenant consistency through repository predicates, transactions, foreign keys, and where appropriate composite constraints. Organization/workspace connections and secrets are scoped and audited. Never share a credential merely because two projects reference the same provider name.
 
-Record the detailed role-to-action matrix and invitation behavior as part of FND-022.
+Record the detailed role-to-action matrix and invitation behavior in the authorization implementation contract.
 
 ## 8. GitHub and deployment boundaries
 

@@ -1,8 +1,8 @@
-# Foundation Backlog
+# Engineering Roadmap
 
 This backlog contains only the engineering foundation required before Clarity feature development proceeds on the target architecture. It intentionally does not carry forward the legacy Runtime remediation tasks or the previous audit task IDs.
 
-The target contracts and boundaries are defined in [Target Architecture](../docs/architecture/TARGET_ARCHITECTURE.md). The baseline ownership/dependency inventory is maintained as agent context in [.agents/context/CURRENT_TO_TARGET_MAP.md](../.agents/context/CURRENT_TO_TARGET_MAP.md). Product direction is in [Vision](../docs/VISION.md).
+The target contracts and boundaries are defined in [Target Architecture](../../docs/architecture/TARGET_ARCHITECTURE.md). The baseline ownership/dependency inventory is maintained as agent context in [.agents/context/CURRENT_TO_TARGET_MAP.md](../context/CURRENT_TO_TARGET_MAP.md). Product direction is in [Vision](../../docs/VISION.md).
 
 ## Rules for this backlog
 
@@ -46,7 +46,7 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 - [x] Define module naming, public entry-point, versioning, error/result, request-context, authorization-context, port, and event conventions.
 - [x] Define when a module needs `domain`, `application`, `queries`, `state`, and `tests`; do not create empty boilerplate directories.
 - [x] Define browser-safe and server-only export boundaries.
-- [ ] **Acceptance:** a sample domain module passes typecheck/tests and demonstrates allowed imports (dedicated `pnpm check-fnd-002`; CI-wired, not yet executed here)
+- [ ] **Acceptance:** a sample domain module passes typecheck/tests and demonstrates allowed imports (generic fixture typecheck and contract tests are wired into CI; execution remains pending)
 - [x] **Acceptance:** contracts are consumed through public exports only (fixture imports its declared root and server subpath).
 
 ## Phase 1 — Establish the module skeleton and enforceable boundaries
@@ -55,25 +55,25 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 ### FND-010 — Create the modules workspace
 
-- **Status:** Not started
+- **Status:** In progress — core, application, and projects package roots are established; clean-check verification remains pending
 - **Depends on:** FND-002.
 
-- [ ] Establish `modules/core`, `modules/application`, and the first domain module roots under `modules/`.
-- [ ] Add package/workspace manifests, TypeScript project references, export maps, build ordering, and test discovery.
-- [ ] Keep product domain modules under `modules/`, never under `packages/`.
+- [x] Establish `modules/core`, `modules/application`, and the first domain module roots under `modules/`.
+- [x] Add package/workspace manifests, TypeScript project references, export maps, build ordering, and test discovery.
+- [x] Keep product domain modules under `modules/`, never under `packages/`.
 - [ ] **Acceptance:** a clean install can build and typecheck the skeleton
-- [ ] **Acceptance:** every module has an explicit public entry point
+- [x] **Acceptance:** every module has an explicit public entry point
 - [ ] **Acceptance:** no circular dependency exists.
 
 ### FND-011 — Define core contracts and registration
 
-- **Status:** Not started
+- **Status:** In progress — domain-neutral contracts and composition registration are implemented; clean-check verification remains pending
 - **Depends on:** FND-010.
 
-- [ ] Implement stable domain-neutral contracts for IDs, results/errors, request and actor context, access decisions, ports, events, and module registration.
-- [ ] Keep domain rules out of core.
-- [ ] Define the public module-registration descriptor/function contract and how application composition registers modules through the generic registry owned by `modules/core`.
-- [ ] Define how modules provide and consume ports without importing peer modules.
+- [x] Implement stable domain-neutral contracts for IDs, results/errors, request and actor context, access decisions, ports, events, and module registration.
+- [x] Keep domain rules out of core.
+- [x] Define the public module-registration descriptor/function contract and how application composition registers modules through the generic registry owned by `modules/core`.
+- [x] Define how modules provide and consume ports without importing peer modules.
 - [ ] **Acceptance:** two example modules are registered by application composition through core and exchange a request/event through core contracts without a direct sibling import.
 
 ### FND-012 — Build replaceable package adapters in core
@@ -90,11 +90,11 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 ### FND-013 — Add automated dependency-boundary checks
 
-- **Status:** Not started
+- **Status:** In progress — module/package direction, public exports, and dependency cycles have a checker; app migration remains outstanding
 - **Depends on:** FND-010, FND-011.
 
-- [ ] Add a deterministic boundary checker to the repository's validation pipeline.
-- [ ] Enforce: domain modules cannot import sibling modules; only core adapters can import workspace packages; packages cannot import modules; `apps/web` may import Clarity-owned code only through `modules/application/web`; `apps/api` business operations can only enter through `modules/application/api`.
+- [x] Add a deterministic boundary checker to the repository's validation pipeline.
+- [ ] Complete enforcement after application-shell extraction: domain modules cannot import sibling modules; only core adapters can import workspace packages; packages cannot import modules; `apps/web` may import Clarity-owned code only through `modules/application/web`; `apps/api` business operations can only enter through `modules/application/api`.
 - [ ] Reject direct `apps/web` imports of any domain module, `modules/core`, or workspace package (including `packages/ui` and `packages/api-client`). Allow only app-local imports and the framework/runtime dependencies required by the Next.js shell.
 - [ ] Reject cross-package relative imports, server code in client bundles, circular dependencies, and private module-path imports.
 - [ ] **Acceptance:** negative fixtures intentionally violating each rule fail CI
