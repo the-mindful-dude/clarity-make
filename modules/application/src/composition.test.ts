@@ -10,11 +10,11 @@ import {
   type EventHandler,
   type ModuleRegistration,
   type ModuleRegistrationError,
-} from "@clarity/core";
+} from "@repo/core";
 import {
   projectsDomainPort,
   projectsModule,
-} from "@clarity/projects";
+} from "@repo/projects";
 import { composeApplication } from "./composition.js";
 
 function registerPort<T>(

@@ -176,13 +176,13 @@ export async function scanBoundaryViolations(root) {
       /\/src\/(web|client|queries|state)\//.test(relativePath);
 
     for (const specifier of importSpecifiers(source)) {
-      const clarityMatch = specifier.match(/^@clarity\/([^/]+)(.*)$/);
+      const repoMatch = specifier.match(/^@repo\/([^/]+)(.*)$/);
       const isPrivateClarityPath =
-        clarityMatch !== null && /\/(src|dist|internal)(\/|$)/.test(clarityMatch[2]);
+        repoMatch !== null && /\/(src|dist|internal)(\/|$)/.test(repoMatch[2]);
 
       if (isPrivateClarityPath) {
         violations.push(
-          `${relativePath}: private Clarity module path "${specifier}" is not a public export.`,
+          `${relativePath}: private module package path "${specifier}" is not a public export.`,
         );
       }
 
@@ -191,10 +191,10 @@ export async function scanBoundaryViolations(root) {
           moduleOwner === "core" &&
           relativePath.startsWith("modules/core/src/adapters/");
 
-        if (clarityMatch && !isPrivateClarityPath) {
-          const targetName = `@clarity/${clarityMatch[1]}`;
+        if (repoMatch && !isPrivateClarityPath) {
+          const targetName = `@repo/${repoMatch[1]}`;
           const target = modulePackages.get(targetName);
-          const subpath = clarityMatch[2] ? "." + clarityMatch[2] : ".";
+          const subpath = repoMatch[2] ? "." + repoMatch[2] : ".";
           if (!target) {
             violations.push(
               `${relativePath}: references unknown module package "${targetName}".`,
@@ -207,8 +207,8 @@ export async function scanBoundaryViolations(root) {
 
           if (
             moduleOwner !== "application" &&
-            clarityMatch[1] !== moduleOwner &&
-            clarityMatch[1] !== "core"
+            repoMatch[1] !== moduleOwner &&
+            repoMatch[1] !== "core"
           ) {
             violations.push(
               `${relativePath}: domain modules may not import sibling module "${targetName}".`,
@@ -238,7 +238,7 @@ export async function scanBoundaryViolations(root) {
         }
       }
 
-      if (packageOwner && clarityMatch) {
+      if (packageOwner && repoMatch) {
         violations.push(
           `${relativePath}: workspace packages may not import Clarity modules ("${specifier}").`,
         );
@@ -253,30 +253,44 @@ export async function scanBoundaryViolations(root) {
         }
       }
 
-      if (relativePath.startsWith("apps/web/") && clarityMatch) {
-        if (specifier !== "@clarity/application/web") {
+      if (relativePath.startsWith("apps/web/") && repoMatch) {
+        if (specifier !== "@repo/application/web") {
           violations.push(
-            `${relativePath}: the web shell may only import "@clarity/application/web", not "${specifier}".`,
+            `${relativePath}: the web shell may only import "@repo/application/web", not "${specifier}".`,
           );
         }
       }
 
-      if (relativePath.startsWith("apps/api/") && clarityMatch) {
-        if (specifier !== "@clarity/application/api") {
+      if (relativePath.startsWith("apps/api/") && repoMatch) {
+        if (specifier !== "@repo/application/api") {
           violations.push(
-            `${relativePath}: the API shell may only import "@clarity/application/api", not "${specifier}".`,
+            `${relativePath}: the API shell may only import "@repo/application/api", not "${specifier}".`,
           );
         }
       }
 
       if (
         isClientFile &&
-        specifier.startsWith("@clarity/") &&
+        specifier.startsWith("@repo/") &&
         /\/server(?:\/|$)/.test(specifier)
       ) {
         violations.push(
           `${relativePath}: client code may not import server-only module "${specifier}".`,
         );
+      }
+    }
+  }
+
+  for (const [name, entry] of modulePackages) {
+    try {
+      await readFile(path.join(entry.directory, "README.md"), "utf8");
+    } catch {
+      violations.push(`modules/${entry.slug}/README.md: module documentation is required.`);
+    }
+
+    for (const subpath of ["./client", "./server"]) {
+      if (!hasDeclaredExport(entry.manifest, subpath)) {
+        violations.push(`modules/${entry.slug}/package.json: "${name}" must declare the "${subpath}" public export.`);
       }
     }
   }

@@ -120,7 +120,7 @@ Domain modules must not import, register, or invoke peer modules directly. They 
 #### Naming and package identity
 
 - Use lowercase kebab-case for module directory names: `modules/<domain-name>/`.
-- Use the scoped package identity `@clarity/<module-name>` for a module that needs package-manager resolution or independent package metadata. The package name must match the directory name.
+- Use the scoped package identity `@repo/<module-name>` for a module that needs package-manager resolution or independent package metadata. The package name must match the directory name.
 - Keep domain logic in modules/; do not place product domains in packages/.
 - A module has one intentional public root entry point. Consumers import from that root, never from private source paths.
 - Do not add workspace packages, module manifests, or empty module directories before the module workspace is established.

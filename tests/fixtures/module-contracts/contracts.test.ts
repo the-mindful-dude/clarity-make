@@ -6,9 +6,9 @@ import {
   type SampleRecordCreated,
   type SampleRecordRepository,
   type Result,
-} from "@clarity/module-contract-sample";
-import * as browserModule from "@clarity/module-contract-sample";
-import { sampleRecordReader } from "@clarity/module-contract-sample/server";
+} from "@repo/module-contract-sample";
+import * as browserModule from "@repo/module-contract-sample";
+import { sampleRecordReader } from "@repo/module-contract-sample/server";
 
 describe("public module contracts", () => {
   it("is consumed through declared package exports", () => {

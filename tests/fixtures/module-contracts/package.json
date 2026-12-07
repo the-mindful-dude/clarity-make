@@ -1,5 +1,5 @@
 {
-  "name": "@clarity/module-contract-sample",
+  "name": "@repo/module-contract-sample",
   "version": "0.0.0",
   "private": true,
   "type": "module",

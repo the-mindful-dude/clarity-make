@@ -38,13 +38,14 @@ tasks:
     dependencies:
       - FND-002
     acceptance:
-      - "Core, application, and the first domain module have explicit package exports."
+      - "Core, application, and each domain module have root, ./client, and ./server exports backed by build outputs."
+      - "Every module has a README documenting its purpose and public exports."
       - "TypeScript project references and dependency-ordered package builds are configured."
       - "A clean frozen install, build, and typecheck pass."
       - "No module dependency cycle exists."
-    status: complete
+    status: in_progress
     evidence:
-      - "Created @clarity/core, @clarity/projects, and @clarity/application as pnpm workspace packages."
+      - "Created @repo/core, @repo/projects, and @repo/application as pnpm workspace packages."
       - "Added project references, explicit ESM/type export maps, Turbo build scripts, and module test discovery."
       - "CI run 47789491001 passed frozen install, workspace build, full typecheck, lint, and tests."
     handoff: .agents/handoffs/ARCHITECTURE-FOUNDATION.md

@@ -5,7 +5,7 @@ import {
   ok,
   type ModuleRegistration,
   type PortRegistry,
-} from "@clarity/core";
+} from "@repo/core";
 import {
   projectsDomain,
   type ProjectsDomain,

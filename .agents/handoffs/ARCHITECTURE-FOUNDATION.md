@@ -12,7 +12,7 @@ Establish the first production module packages, domain-neutral contracts, determ
 
 ## Implemented in this change
 
-- Added the `modules/*` workspace and explicit ESM/type export maps for `@clarity/core`, `@clarity/projects`, and `@clarity/application`.
+- Added the `modules/*` workspace and explicit ESM/type export maps for `@repo/core`, `@repo/projects`, and `@repo/application`. Each module now has a README and browser-safe `./client` plus server-side `./server` entry points.
 - Added TypeScript composite projects and dependency references for core, projects, and application composition.
 - Added core Result, branded identifier, request metadata, trusted actor/authorization context, access-decision, typed port registry, typed event-bus, and module-registration contracts.
 - Added project-domain creation/revision invariants, stable error codes, optimistic revision checks, and public module registration.
@@ -30,7 +30,7 @@ Establish the first production module packages, domain-neutral contracts, determ
 - GitHub Actions run `47790990900` completed successfully for the Supabase adapter change: frozen install, architecture and legacy boundary checks, public contract typecheck/tests, full workspace build, full typecheck, lint, and full test suite. The Supabase adapter test file passed all 5 tests; the complete suite reported 73 files and 457 tests passed.
 - A Vercel sandbox could not be provisioned through the connected API in this session; no local checkout or sandbox is available for direct execution.
 - The new boundary checker is incremental: current app shells still import legacy workspace packages directly. Those imports remain migration debt; this checker currently protects module/package direction and the new Clarity public facade entry points without making existing source fail immediately.
-- The app facades, vendor adapters, and UI extraction are not complete. UI source/layout has not been changed.
+- The API transport, persistence and realtime adapters, complete app facades, and UI domain extraction are not complete. UI source/layout has not been changed.
 - `agent-workspace` was not accessed or modified.
 
 ## Additional adapter work

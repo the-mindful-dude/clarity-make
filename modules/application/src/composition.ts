@@ -7,7 +7,7 @@ import {
   type PortRegistryError,
   type Result,
   type PortToken,
-} from "@clarity/core";
+} from "@repo/core";
 
 export interface ApplicationCompositionOptions {
   readonly infrastructure?: readonly ModuleRegistration[];

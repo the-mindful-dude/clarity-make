@@ -12,6 +12,9 @@ async function createPackage(root, area, name, manifest) {
     path.join(directory, "package.json"),
     JSON.stringify(manifest, null, 2),
   );
+  if (area === "modules") {
+    await writeFile(path.join(directory, "README.md"), "# Test module\n");
+  }
   return directory;
 }
 
@@ -28,8 +31,29 @@ const packageManifest = (name, exports = { ".": "./dist/index.js" }, dependencie
   name,
   private: true,
   type: "module",
-  exports,
+  exports: {
+    ...exports,
+    "./client": "./dist/client.js",
+    "./server": "./dist/server.js",
+  },
   dependencies,
+});
+
+test("requires each module to document itself and declare client/server exports", async () => {
+  await withTemporaryRepository(async (root) => {
+    const moduleDirectory = await createPackage(root, "modules", "core", {
+      name: "@repo/core",
+      private: true,
+      type: "module",
+      exports: { ".": "./dist/index.js" },
+    });
+    await rm(path.join(moduleDirectory, "README.md"));
+
+    const violations = await scanBoundaryViolations(root);
+    assert.ok(violations.some((value) => value.includes("module documentation is required")));
+    assert.ok(violations.some((value) => value.includes('must declare the "./client" public export')));
+    assert.ok(violations.some((value) => value.includes('must declare the "./server" public export')));
+  });
 });
 
 test("accepts public composition imports and a workspace package behind a core adapter", async () => {
@@ -38,27 +62,27 @@ test("accepts public composition imports and a workspace package behind a core a
       root,
       "modules",
       "core",
-      packageManifest("@clarity/core"),
+      packageManifest("@repo/core"),
     );
     const projects = await createPackage(
       root,
       "modules",
       "projects",
-      packageManifest("@clarity/projects", { ".": "./dist/index.js" }, {
-        "@clarity/core": "workspace:*",
+      packageManifest("@repo/projects", { ".": "./dist/index.js" }, {
+        "@repo/core": "workspace:*",
       }),
     );
     await createPackage(
       root,
       "modules",
       "application",
-      packageManifest("@clarity/application", {
+      packageManifest("@repo/application", {
         ".": "./dist/index.js",
         "./web": "./dist/web/index.js",
         "./api": "./dist/api/index.js",
       }, {
-        "@clarity/core": "workspace:*",
-        "@clarity/projects": "workspace:*",
+        "@repo/core": "workspace:*",
+        "@repo/projects": "workspace:*",
       }),
     );
     await mkdir(path.join(core, "src", "adapters"), { recursive: true });
@@ -70,11 +94,11 @@ test("accepts public composition imports and a workspace package behind a core a
     );
     await writeFile(
       path.join(projects, "src", "index.ts"),
-      'import { definePort } from "@clarity/core";\n',
+      'import { definePort } from "@repo/core";\n',
     );
     await writeFile(
       path.join(root, "apps", "web", "page.tsx"),
-      'import { createWebApplication } from "@clarity/application/web";\n',
+      'import { createWebApplication } from "@repo/application/web";\n',
     );
 
     assert.deepEqual(await scanBoundaryViolations(root), []);
@@ -87,27 +111,27 @@ test("rejects private paths, sibling imports, package-to-module imports and clie
       root,
       "modules",
       "core",
-      packageManifest("@clarity/core"),
+      packageManifest("@repo/core"),
     );
     const projects = await createPackage(
       root,
       "modules",
       "projects",
-      packageManifest("@clarity/projects", { ".": "./dist/index.js" }, {
-        "@clarity/core": "workspace:*",
+      packageManifest("@repo/projects", { ".": "./dist/index.js" }, {
+        "@repo/core": "workspace:*",
       }),
     );
     await createPackage(
       root,
       "modules",
       "authentication",
-      packageManifest("@clarity/authentication"),
+      packageManifest("@repo/authentication"),
     );
     const application = await createPackage(
       root,
       "modules",
       "application",
-      packageManifest("@clarity/application", {
+      packageManifest("@repo/application", {
         ".": "./dist/index.js",
         "./web": "./dist/web/index.js",
       }),
@@ -132,24 +156,24 @@ test("rejects private paths, sibling imports, package-to-module imports and clie
     await writeFile(
       path.join(projects, "src", "index.ts"),
       [
-        'import "@clarity/core/src/private.js";',
-        'import "@clarity/authentication";',
+        'import "@repo/core/src/private.js";',
+        'import "@repo/authentication";',
       ].join("\n"),
     );
     await writeFile(
       path.join(shared, "src", "index.ts"),
-      'import "@clarity/core";\n',
+      'import "@repo/core";\n',
     );
     await writeFile(
       path.join(root, "apps", "web", "page.tsx"),
       [
         '"use client";',
-        'import "@clarity/projects/server";',
+        'import "@repo/projects/server";',
       ].join("\n"),
     );
 
     const violations = await scanBoundaryViolations(root);
-    assert.ok(violations.some((value) => value.includes("private Clarity module path")));
+    assert.ok(violations.some((value) => value.includes("private module package path")));
     assert.ok(violations.some((value) => value.includes("sibling module")));
     assert.ok(violations.some((value) => value.includes("only be imported by core adapters")));
     assert.ok(violations.some((value) => value.includes("workspace packages may not import Clarity modules")));
@@ -163,16 +187,16 @@ test("rejects circular module package dependencies", async () => {
       root,
       "modules",
       "alpha",
-      packageManifest("@clarity/alpha", { ".": "./dist/index.js" }, {
-        "@clarity/beta": "workspace:*",
+      packageManifest("@repo/alpha", { ".": "./dist/index.js" }, {
+        "@repo/beta": "workspace:*",
       }),
     );
     await createPackage(
       root,
       "modules",
       "beta",
-      packageManifest("@clarity/beta", { ".": "./dist/index.js" }, {
-        "@clarity/alpha": "workspace:*",
+      packageManifest("@repo/beta", { ".": "./dist/index.js" }, {
+        "@repo/alpha": "workspace:*",
       }),
     );
 

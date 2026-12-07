@@ -4,7 +4,7 @@ import {
   ok,
   type Identifier,
   type Result,
-} from "@clarity/core";
+} from "@repo/core";
 
 export type ProjectId = Identifier<"ProjectId">;
 export type ProjectStatus = "draft" | "active" | "archived";

@@ -334,10 +334,10 @@ importers:
 
   modules/application:
     dependencies:
-      '@clarity/core':
+      '@repo/core':
         specifier: workspace:*
         version: link:../core
-      '@clarity/projects':
+      '@repo/projects':
         specifier: workspace:*
         version: link:../projects
   modules/core:
@@ -347,7 +347,7 @@ importers:
         version: link:../../packages/auth
   modules/projects:
     dependencies:
-      '@clarity/core':
+      '@repo/core':
         specifier: workspace:*
         version: link:../core
   packages/auth:

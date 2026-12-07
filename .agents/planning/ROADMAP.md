@@ -62,7 +62,8 @@ The target contracts and boundaries are defined in [Target Architecture](../../d
 - [x] Add package/workspace manifests, TypeScript project references, export maps, build ordering, and test discovery.
 - [x] Keep product domain modules under `modules/`, never under `packages/`.
 - [x] **Acceptance:** a clean frozen install can build and typecheck the workspace (CI passed)
-- [x] **Acceptance:** every module has an explicit public entry point
+- [x] **Acceptance:** every module has root, `./client`, and `./server` public exports backed by built entry files
+- [x] **Acceptance:** every module has a README documenting its purpose and public surface
 - [x] **Acceptance:** no circular module dependency exists (architecture checker passed)
 
 ### FND-011 — Define core contracts and registration
@@ -91,7 +92,7 @@ The target contracts and boundaries are defined in [Target Architecture](../../d
 
 ### FND-013 — Add automated dependency-boundary checks
 
-- **Status:** In progress — module/package direction, public exports, and dependency cycles have a checker; app migration remains outstanding
+- **Status:** In progress — module/package direction, public exports, README presence, and dependency cycles are checked; app migration remains outstanding
 - **Depends on:** FND-010, FND-011.
 
 - [x] Add a deterministic boundary checker to the repository's validation pipeline.
