@@ -18,6 +18,10 @@ const session: AuthSession = {
   user: { id: "user-1", email: "user@example.test", userMetadata: {} },
 };
 
+async function flushMicrotasks(): Promise<void> {
+  for (let index = 0; index < 6; index += 1) await Promise.resolve();
+}
+
 function createProvider(overrides: Partial<AuthSessionProvider> = {}) {
   let handler: ((event: AuthSessionEvent, session: AuthSession | null) => void) | undefined;
   const unsubscribe = vi.fn(() => { handler = undefined; });
@@ -48,8 +52,7 @@ describe("authentication session controller", () => {
     controller.subscribe(listener);
 
     controller.start();
-    await Promise.resolve();
-    await Promise.resolve();
+    await flushMicrotasks();
 
     expect(controller.getSnapshot()).toEqual({
       session,
@@ -72,8 +75,7 @@ describe("authentication session controller", () => {
     await Promise.resolve();
     emit("SIGNED_IN", session);
     resolveSession(ok(null));
-    await Promise.resolve();
-    await Promise.resolve();
+    await flushMicrotasks();
 
     expect(controller.getSnapshot()).toMatchObject({
       session,
@@ -94,8 +96,7 @@ describe("authentication session controller", () => {
     await Promise.resolve();
     stop();
     resolveSession(ok(session));
-    await Promise.resolve();
-    await Promise.resolve();
+    await flushMicrotasks();
 
     expect(unsubscribe).toHaveBeenCalledOnce();
     expect(controller.getSnapshot()).toMatchObject({ session: null, loading: true });
@@ -111,8 +112,7 @@ describe("authentication session controller", () => {
     });
     const controller = createAuthenticationSessionController(createAuthenticationService(provider));
     controller.start();
-    await Promise.resolve();
-    await Promise.resolve();
+    await flushMicrotasks();
 
     await expect(controller.signInWithOAuth({
       provider: "github",
@@ -139,8 +139,7 @@ describe("authentication session controller", () => {
     });
     const controller = createAuthenticationSessionController(createAuthenticationService(provider));
     controller.start();
-    await Promise.resolve();
-    await Promise.resolve();
+    await flushMicrotasks();
 
     await expect(controller.signOut()).resolves.toEqual(err(signOutError));
     expect(controller.getSnapshot()).toMatchObject({

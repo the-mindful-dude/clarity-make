@@ -54,6 +54,7 @@ export function createAuthenticationSessionController(
 ): AuthenticationSessionController {
   let snapshot = initialSnapshot;
   let generation = 0;
+  let operationVersion = 0;
   let unsubscribeProvider: (() => void) | undefined;
   const listeners = new Set<() => void>();
 
@@ -88,6 +89,7 @@ export function createAuthenticationSessionController(
     start() {
       stop();
       const activeGeneration = generation;
+      const initialOperationVersion = operationVersion;
       let receivedAuthEvent = false;
       update({ ...snapshot, loading: true, error: null });
 
@@ -107,7 +109,11 @@ export function createAuthenticationSessionController(
       void Promise.resolve()
         .then(() => authentication.getSession())
         .then((result) => {
-          if (generation !== activeGeneration || receivedAuthEvent) return;
+          if (
+            generation !== activeGeneration ||
+            receivedAuthEvent ||
+            operationVersion !== initialOperationVersion
+          ) return;
           if (result.ok === false) {
             update({ ...snapshot, loading: false, error: result.error });
             return;
@@ -120,7 +126,11 @@ export function createAuthenticationSessionController(
           });
         })
         .catch(() => {
-          if (generation !== activeGeneration || receivedAuthEvent) return;
+          if (
+            generation !== activeGeneration ||
+            receivedAuthEvent ||
+            operationVersion !== initialOperationVersion
+          ) return;
           update({ ...snapshot, loading: false, error: sessionReadFailure() });
         });
 
@@ -130,6 +140,7 @@ export function createAuthenticationSessionController(
     },
 
     async signInWithOAuth(input) {
+      operationVersion += 1;
       update({ ...snapshot, loading: true, error: null });
       try {
         const result = await authentication.signInWithOAuth(input);
@@ -145,6 +156,7 @@ export function createAuthenticationSessionController(
     },
 
     async signOut() {
+      operationVersion += 1;
       try {
         const result = await authentication.signOut();
         if (result.ok === false) {

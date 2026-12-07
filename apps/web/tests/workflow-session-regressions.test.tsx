@@ -38,6 +38,7 @@ const mocks = vi.hoisted(() => ({
   draftPut: vi.fn(),
   draftUpdate: vi.fn(),
   getSession: vi.fn(),
+  getSession: vi.fn(),
   subscribeBroadcast: vi.fn(() => () => undefined),
   subscribeTableChanges: vi.fn(() => () => undefined),
   liveDraft: { current: null as unknown as DraftRow | null },
@@ -57,6 +58,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/application', () => ({
   webApplication: {
+    auth: {
+      getAccessToken: async () => ({ ok: true, value: 'token' }),
+    },
     workflows: {
       getGraph: async (...args: unknown[]) => mocks.toResult(await mocks.workflows.getGraph(...args)),
       saveGraph: async (workflowId: string, payload: unknown, token: string) =>
@@ -154,6 +158,7 @@ async function renderEditor(children?: React.ReactNode): Promise<void> {
 }
 
 beforeAll(async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   ({ EditorProvider } = await import('../app/(editor)/Provider'));
 });
 
@@ -168,10 +173,7 @@ beforeEach(() => {
   roots.length = 0;
 
   mocks.liveDraft.current = draft();
-  mocks.getSession.mockResolvedValue({
-    data: { session: { access_token: 'token' } },
-    error: null,
-  });
+  mocks.getSession.mockResolvedValue('token');
   mocks.workflows.getGraph.mockResolvedValue([
     { graph: { nodes: [], edges: [] }, globalVariables: [], executions: [] },
     null,
