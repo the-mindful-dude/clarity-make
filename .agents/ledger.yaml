@@ -286,8 +286,11 @@ tasks:
       - "Added project and Assembly module-owned query key/options and mutation descriptors."
       - "Registered assemblies through core composition and exposed draft create/revise operations from the web application facade."
       - "Updated application workspace dependencies and pnpm-lock.yaml importers."
+      - "Added project query descriptor tests and web application Assembly create/revise composition coverage."
+      - "Audited all 36 TypeScript files in web providers/hooks and API controllers; found no project metadata/revision or Assembly domain logic there."
+      - "Corrected stale Project terminology in workflow UI/API messages to Workflow."
       - "Added Assembly domain/layout and query descriptor tests plus project query descriptor tests."
-      - "Full CI verification and the app-shell ownership audit remain outstanding."
+      - "App-shell ownership audit is complete; full CI verification remains outstanding."
     handoff: .agents/handoffs/FND-023.md
   - id: DOC-001
     objective: Reorder the foundation backlog into an evidence-driven checklist and establish repository agent operating rules.
