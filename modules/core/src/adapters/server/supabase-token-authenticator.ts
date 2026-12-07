@@ -10,7 +10,7 @@ interface SupabaseUser {
 }
 
 interface SupabaseAuthError {
-  readonly status?: number;
+  readonly status?: number | undefined;
 }
 
 export interface SupabaseTokenVerificationClient {
@@ -51,12 +51,17 @@ export function createSupabaseTokenAuthenticator(
           const retryable =
             status === undefined || status === 0 || status >= 500;
 
+          if (retryable) {
+            return err({
+              code: "authentication.verification_unavailable",
+              retryable: true,
+            });
+          }
+
           return err({
-            code: retryable
-              ? "authentication.verification_unavailable"
-              : "authentication.invalid_token",
-            retryable,
-          } satisfies AuthenticationError);
+            code: "authentication.invalid_token",
+            retryable: false,
+          });
         }
 
         if (!data.user || data.user.id.trim().length === 0) {
