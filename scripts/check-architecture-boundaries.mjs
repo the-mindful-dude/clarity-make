@@ -214,6 +214,9 @@ export async function scanBoundaryViolations(root) {
   const packagesRoot = path.join(root, "packages");
   const modulePackages = await readModulePackages(root);
   const workspacePackageManifests = await readWorkspacePackageManifests(root);
+  const workspacePackageNames = new Set(
+    workspacePackageManifests.map(({ manifest }) => manifest.name),
+  );
   const violations = [];
 
   for (const entry of modulePackages.values()) {
@@ -225,7 +228,7 @@ export async function scanBoundaryViolations(root) {
     };
 
     for (const dependency of Object.keys(dependencies)) {
-      if (dependency.startsWith("@neuron/") && entry.slug !== "core") {
+      if (workspacePackageNames.has(dependency) && entry.slug !== "core") {
         violations.push(
           `modules/${entry.slug}/package.json: workspace package "${dependency}" may only be a dependency of core adapters.`,
         );
@@ -321,8 +324,11 @@ export async function scanBoundaryViolations(root) {
           }
         }
 
+        const importedPackageName = specifier.startsWith("@")
+          ? specifier.split("/").slice(0, 2).join("/")
+          : specifier.split("/")[0];
         if (
-          specifier.startsWith("@neuron/") &&
+          workspacePackageNames.has(importedPackageName) &&
           !isCoreAdapter
         ) {
           violations.push(

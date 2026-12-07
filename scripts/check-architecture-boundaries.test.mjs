@@ -233,6 +233,7 @@ test("rejects workspace package dependencies that bypass core adapters", async (
       packageManifest("@repo/projects", { ".": "./dist/index.js" }, {
         "@repo/core": "workspace:*",
         "@neuron/db": "workspace:*",
+        "@repo/eslint-config": "workspace:*",
       }),
     );
     await createPackage(
@@ -243,10 +244,17 @@ test("rejects workspace package dependencies that bypass core adapters", async (
         "@repo/core": "workspace:*",
       }),
     );
+    await createPackage(
+      root,
+      "packages",
+      "eslint-config",
+      packageManifest("@repo/eslint-config"),
+    );
 
     const violations = await scanBoundaryViolations(root);
     assert.ok(violations.some((value) => value.includes('modules/core/package.json: module dependency "@repo/projects"')));
     assert.ok(violations.some((value) => value.includes('modules/projects/package.json: workspace package "@neuron/db"')));
+    assert.ok(violations.some((value) => value.includes('modules/projects/package.json: workspace package "@repo/eslint-config"')));
     assert.ok(violations.some((value) => value.includes('packages/shared/package.json: workspace packages may not depend on Clarity modules')));
   });
 });
@@ -274,6 +282,7 @@ test("rejects cross-package relative imports and server imports from client entr
       path.join(projects, "src", "index.ts"),
       [
         'import "@repo/core";',
+        'import "@repo/eslint-config/react-internal";',
         'import "../../core/src/index.js";',
       ].join(String.fromCharCode(10)),
     );
@@ -284,6 +293,7 @@ test("rejects cross-package relative imports and server imports from client entr
 
     const violations = await scanBoundaryViolations(root);
     assert.ok(violations.some((value) => value.includes("relative import") && value.includes("crosses its package boundary")));
+    assert.ok(violations.some((value) => value.includes('workspace package "@repo/eslint-config/react-internal"')));
     assert.ok(violations.some((value) => value.includes("client code may not import server-only module")));
   });
 });
