@@ -153,7 +153,7 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
             if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
             const data = result.value;
 
-            toast.success(data?.message ?? 'Workspace deleted. Its projects are now unassigned.');
+            toast.success(data?.message ?? 'Workspace deleted. Its workflows are now unassigned.');
             for (const workflow of Object.values(workspaces[id]?.workflows ?? {})) {
                 workflowsDispatcher({
                     type: WorkflowActionType.UPDATE_WORKFLOW,
@@ -249,7 +249,7 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
             if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
         } catch (error) {
             setWorkflowInWorkspace(workflowId, currentWorkspaceId, workflow);
-            toast.error(error instanceof Error ? error.message : 'Unable to move project.');
+            toast.error(error instanceof Error ? error.message : 'Unable to move workflow.');
         }
     }, [token, workspaces, setWorkflowInWorkspace]);
 
