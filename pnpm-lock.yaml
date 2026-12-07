@@ -32,9 +32,9 @@ importers:
       '@ai-sdk/google':
         specifier: ^3.0.23
         version: 3.0.63(zod@4.6.7)
-      '@neuron/auth':
+      '@repo/core':
         specifier: workspace:*
-        version: link:../../packages/auth
+        version: link:../../modules/core
       '@neuron/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -153,9 +153,6 @@ importers:
       '@repo/application':
         specifier: workspace:*
         version: link:../../modules/application
-      '@neuron/auth':
-        specifier: workspace:*
-        version: link:../../packages/auth
       '@neuron/nodes':
         specifier: workspace:*
         version: link:../../packages/nodes
@@ -334,12 +331,20 @@ importers:
 
   modules/application:
     dependencies:
+      '@repo/authentication':
+        specifier: workspace:*
+        version: link:../authentication
       '@repo/core':
         specifier: workspace:*
         version: link:../core
       '@repo/projects':
         specifier: workspace:*
         version: link:../projects
+  modules/authentication:
+    dependencies:
+      '@repo/core':
+        specifier: workspace:*
+        version: link:../core
   modules/core:
     dependencies:
       '@neuron/auth':

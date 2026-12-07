@@ -1,5 +1,20 @@
-/**
- * Server-side application composition entry point. Server adapters are wired
- * by the deployment composition root, not imported by domain modules.
- */
 export * from "./composition.js";
+
+import {
+  createSupabaseServerAuthProvider,
+  type AuthCookieStore,
+} from "@repo/core/server";
+import {
+  createServerAuthenticationService,
+  type ServerAuthenticationService,
+} from "@repo/authentication/server";
+
+/** Host-framework cookie storage is injected; Supabase SDK details stay in core. */
+export async function createWebServerAuthentication(
+  cookieStore: AuthCookieStore,
+): Promise<ServerAuthenticationService> {
+  const provider = await createSupabaseServerAuthProvider(cookieStore);
+  return createServerAuthenticationService(provider);
+}
+
+export type { AuthCookie, AuthCookieStore } from "@repo/core/server";

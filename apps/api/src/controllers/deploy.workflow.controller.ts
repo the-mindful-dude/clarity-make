@@ -5,7 +5,7 @@ import {
     getDeploymentByWorkflowId,
     saveDeployWorkflowData, updateExecutionStatus
 } from "@neuron/db";
-import {supabase} from "@neuron/auth";
+import { supabaseTokenAuthenticator } from "@repo/core/server";
 import {NewDeployedWorkflow} from "@neuron/db";
 import {encryptSecret} from "@neuron/shared/server";
 import {logger} from "@neuron/shared";
@@ -28,18 +28,15 @@ export const deployWorkflowController = async (req: any, res: any) => {
        const token = authHeader.replace("Bearer ", "");
 
        // 2️⃣ Validate user
-       const {
-           data: { user },
-           error: authError,
-       } = await supabase.auth.getUser(token);
+       const authentication = await supabaseTokenAuthenticator.authenticate(token);
 
-       if (authError || !user) {
+       if (authentication.ok === false) {
            return res.status(401).json({
                error: "Unauthorized",
            });
        }
 
-       const userId = user.id;
+       const userId = authentication.value.actorId;
 
        const { workflowId } = req.params as any;
 

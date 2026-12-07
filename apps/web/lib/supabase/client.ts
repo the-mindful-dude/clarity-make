@@ -1,1 +1,1 @@
-export { createClient } from "@neuron/auth";
+export { webApplication as authenticationApplication } from '@/lib/application';

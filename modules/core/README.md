@@ -8,15 +8,20 @@ and module registration contracts.
 ## Public exports
 
 - `@repo/core`: shared contracts and registration primitives.
-- `@repo/core/client`: browser-safe HTTP and realtime transport ports/adapters.
-  The HTTP adapter uses the Fetch API; the realtime adapter accepts an injected
-  Supabase-compatible broadcast client without exposing SDK types.
-- `@repo/core/server`: server-side contracts, Supabase access-token verification,
-  and a Supabase-backed realtime publisher.
+- `@repo/core/client`: browser-safe HTTP, realtime, and authentication-session
+  adapters. Supabase SDK types remain inside the adapter implementation.
+- `@repo/core/server`: server-side HTTP/realtime contracts, Supabase access-token
+  verification, and request-scoped Supabase authentication-session adapters.
 
-The server authentication adapter verifies the access token remotely and
-returns the verified actor subject only. Tenant membership and permissions
-must be resolved by separate trusted server-side authorization logic.
+The browser auth-session adapter normalizes session/user data and lifecycle
+events behind a vendor-neutral provider port. The server adapter receives a
+host-supplied cookie store and exposes user lookup, OAuth callback exchange,
+OAuth URL creation, claims refresh, and sign-out without returning SDK clients.
+
+The access-token authenticator verifies bearer tokens remotely and returns the
+verified actor subject plus the limited role claims required by trusted
+middleware. It does not resolve tenant membership or permissions; those remain
+separate server-side authorization decisions.
 
 The HTTP transport centralizes safe relative-URL construction, bearer-token
 placement, response decoding, and stable transport errors. It deliberately

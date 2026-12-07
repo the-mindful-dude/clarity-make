@@ -19,6 +19,9 @@
       "path": "../core"
     },
     {
+      "path": "../authentication"
+    },
+    {
       "path": "../projects"
     }
   ],

@@ -3,6 +3,8 @@ import type { Result } from "../index.js";
 export interface AuthenticatedPrincipal {
   readonly actorId: string;
   readonly issuer: "supabase";
+  readonly role?: string;
+  readonly appMetadataRole?: string;
 }
 
 export type AuthenticationError =

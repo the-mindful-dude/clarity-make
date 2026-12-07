@@ -1,6 +1,10 @@
 import { db } from '../../../lib/db/workflow.db';
-import { createClient } from '../../../lib/supabase/client';
-import { webApplication, getWebApplicationErrorMessage, type WebApplicationError } from '../../../lib/application';
+import {
+  webApplication,
+  getWebApplicationErrorMessage,
+  getAuthenticationErrorMessage,
+  type WebApplicationError,
+} from '../../../lib/application';
 import { createWorkflowDraftAdapter } from '../adapters/workflowDraft';
 import { graphStore } from '../graphStore';
 import { runtimeStore } from '../runtimeStore';
@@ -30,10 +34,12 @@ function toClientResult<T>(result: FacadeResult<T>): ClientResult {
  * unit-test seam.
  */
 async function defaultGetAccessToken(): Promise<string> {
-  const supabase = createClient();
-  const { data, error } = await supabase.auth.getSession();
-  if (error || !data.session) throw new Error('No active session found');
-  return data.session.access_token;
+  const result = await webApplication.auth.getAccessToken();
+  if (result.ok === false) {
+    throw new Error(getAuthenticationErrorMessage(result.error));
+  }
+  if (!result.value) throw new Error('No active session found');
+  return result.value;
 }
 
 const workflowClient: WorkflowClientPort = {

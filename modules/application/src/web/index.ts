@@ -1,12 +1,18 @@
-import { createFetchApiTransport } from "@repo/core/client";
+import {
+  createFetchApiTransport,
+  createSupabaseAuthSessionProvider,
+} from "@repo/core/client";
 import {
   createModuleId,
   err,
   eventBusPort,
+  authSessionProviderPort,
   ok,
   type ApiRequest,
   type ApiTransport,
   type ApiTransportError,
+  type AuthSessionProvider,
+  type AuthSessionProviderError,
   type CoreEventEnvelope,
   type EventBus,
   type EventBusError,
@@ -24,6 +30,11 @@ import {
   type ProjectsDomain,
   type ReviseProjectInput,
 } from "@repo/projects";
+import {
+  authenticationModule,
+  authenticationServicePort,
+  type AuthenticationService,
+} from "@repo/authentication";
 import { composeApplication } from "../composition.js";
 
 export type WebApplicationError =
@@ -47,6 +58,7 @@ export interface WebApplicationOptions {
   readonly apiBaseUrl?: string;
   readonly fetcher?: typeof fetch;
   readonly eventBus?: EventBus;
+  readonly authSessionProvider?: AuthSessionProvider;
 }
 
 export interface WebQueryOptions<T> {
@@ -55,6 +67,7 @@ export interface WebQueryOptions<T> {
 }
 
 export interface WebApplication {
+  readonly auth: AuthenticationService;
   readonly queryKeys: {
     workflows: {
       all(): readonly ["workflows"];
@@ -189,9 +202,27 @@ export function getWebApplicationErrorMessage(error: WebApplicationError): strin
   }
 }
 
+export function getAuthenticationErrorMessage(error: AuthSessionProviderError): string {
+  switch (error.code) {
+    case "authentication.session_read_failed":
+      return "The active session could not be read.";
+    case "authentication.oauth_sign_in_failed":
+      return "OAuth sign-in could not be started.";
+    case "authentication.sign_out_failed":
+      return "The active session could not be ended.";
+    case "authentication.user_read_failed":
+      return "The authenticated user could not be verified.";
+    case "authentication.code_exchange_failed":
+      return "The authentication callback could not be completed.";
+    case "authentication.claims_read_failed":
+      return "The authentication claims could not be refreshed.";
+  }
+}
+
 export function createWebApplication(options: WebApplicationOptions): WebApplication {
   const transport = createTransport(options);
   const eventBus = options.eventBus ?? new InMemoryWebEventBus();
+  const authSessionProvider = options.authSessionProvider ?? createSupabaseAuthSessionProvider();
   const eventInfrastructure: ModuleRegistration = {
     id: createModuleId("web-events"),
     version: "0.1.0",
@@ -205,9 +236,22 @@ export function createWebApplication(options: WebApplicationOptions): WebApplica
           } satisfies ModuleRegistrationError);
     },
   };
+  const authInfrastructure: ModuleRegistration = {
+    id: createModuleId("auth-session-provider"),
+    version: "0.1.0",
+    register(registry) {
+      const registered = registry.register(authSessionProviderPort, authSessionProvider);
+      return registered.ok
+        ? ok(undefined)
+        : err({
+            code: registered.error.code,
+            message: `Unable to register the auth session provider: ${registered.error.port}.`,
+          });
+    },
+  };
   const composition = composeApplication({
-    infrastructure: [eventInfrastructure],
-    modules: [projectsModule],
+    infrastructure: [eventInfrastructure, authInfrastructure],
+    modules: [projectsModule, authenticationModule],
   });
   if (!composition.ok) {
     throw new Error(`Unable to compose the web application: ${composition.error.code}.`);
@@ -221,6 +265,10 @@ export function createWebApplication(options: WebApplicationOptions): WebApplica
   const eventBusResult = composition.value.resolve(eventBusPort);
   if (!eventBusResult.ok) {
     throw new Error(`Unable to resolve the web event bus: ${eventBusResult.error.code}.`);
+  }
+  const authenticationResult = composition.value.resolve(authenticationServicePort);
+  if (!authenticationResult.ok) {
+    throw new Error(`Unable to resolve authentication service: ${authenticationResult.error.code}.`);
   }
 
   async function send<T>(
@@ -279,6 +327,7 @@ export function createWebApplication(options: WebApplicationOptions): WebApplica
   };
 
   return {
+    auth: authenticationResult.value,
     queryKeys,
     queries: {
       workflows: {

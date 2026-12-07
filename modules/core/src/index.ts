@@ -171,3 +171,13 @@ export interface ModuleRegistration {
 
 export type { ApiRequest, ApiResponse, ApiTransport, ApiTransportError } from "./ports/http.js";
 export type { RealtimeMessage, RealtimeTransport, RealtimeTransportError } from "./ports/realtime.js";
+
+export type {
+  AuthSession,
+  AuthSessionEvent,
+  AuthSessionProvider,
+  AuthSessionProviderError,
+  AuthSessionUser,
+  OAuthProvider,
+} from "./ports/auth-session.js";
+export { authSessionProviderPort } from "./ports/auth-session.js";

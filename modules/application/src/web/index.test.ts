@@ -138,6 +138,34 @@ describe("web application facade", () => {
     });
   });
 
+  it("composes authentication use cases through the core session-provider port", async () => {
+    const authSessionProvider = {
+      getSession: vi.fn(async () =>
+        ok({
+          accessToken: "session-token",
+          expiresAt: null,
+          user: {
+            id: "user-1",
+            email: null,
+            userMetadata: {},
+          },
+        }),
+      ),
+      signInWithOAuth: vi.fn(async () => ok(undefined)),
+      signOut: vi.fn(async () => ok(undefined)),
+      subscribe: vi.fn(() => () => undefined),
+    };
+    const application = createWebApplication({
+      transport: createTransport(async () =>
+        ok({ status: 200, ok: true, data: null }),
+      ),
+      authSessionProvider,
+    });
+
+    await expect(application.auth.getAccessToken()).resolves.toEqual(ok("session-token"));
+    expect(authSessionProvider.getSession).toHaveBeenCalledOnce();
+  });
+
   it("exposes project domain behavior through the composed application", () => {
     const application = createWebApplication({
       transport: createTransport(async () =>

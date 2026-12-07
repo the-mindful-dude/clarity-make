@@ -8,3 +8,11 @@ export { supabaseTokenAuthenticator } from "./adapters/server/supabase-authentic
 export { createSupabaseTokenAuthenticator } from "./adapters/server/supabase-token-authenticator.js";
 export type { SupabaseTokenVerificationClient } from "./adapters/server/supabase-token-authenticator.js";
 export { supabaseRealtimeTransport } from "./adapters/server/supabase-realtime.adapter.js";
+
+export type {
+  AuthCookie,
+  AuthCookieStore,
+  AuthServerSessionProvider,
+} from "./ports/auth-server-session.js";
+export { authServerSessionProviderPort } from "./ports/auth-server-session.js";
+export { createSupabaseServerAuthProvider } from "./adapters/server/supabase-auth-session.adapter.js";

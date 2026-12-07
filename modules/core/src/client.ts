@@ -7,3 +7,4 @@ export { createFetchApiTransport } from "./adapters/client/fetch-api-transport.j
 export type { FetchApiTransportOptions } from "./adapters/client/fetch-api-transport.js";
 export { createSupabaseRealtimeTransport } from "./adapters/client/supabase-realtime-transport.js";
 export type { SupabaseRealtimeClient } from "./adapters/client/supabase-realtime-transport.js";
+export { createSupabaseAuthSessionProvider } from "./adapters/client/supabase-auth-session.adapter.js";

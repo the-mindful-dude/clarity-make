@@ -7,6 +7,8 @@ import type {
 
 interface SupabaseUser {
   readonly id: string;
+  readonly role?: string;
+  readonly app_metadata?: { readonly role?: string };
 }
 
 interface SupabaseAuthError {
@@ -18,9 +20,7 @@ export interface SupabaseTokenVerificationClient {
     getUser(
       jwt: string,
     ): Promise<{
-      readonly data: {
-        readonly user: SupabaseUser | null;
-      };
+      readonly data: { readonly user: SupabaseUser | null };
       readonly error: SupabaseAuthError | null;
     }>;
   };
@@ -28,8 +28,8 @@ export interface SupabaseTokenVerificationClient {
 
 /**
  * Adapts Supabase's remote JWT verification endpoint to a vendor-neutral port.
- * Only the verified subject is returned; tenancy and permissions must be
- * resolved separately by trusted server-side authorization logic.
+ * Only the verified subject and trusted role claims are returned; tenancy and
+ * permissions must be resolved separately by trusted server-side logic.
  */
 export function createSupabaseTokenAuthenticator(
   client: SupabaseTokenVerificationClient,
@@ -74,6 +74,10 @@ export function createSupabaseTokenAuthenticator(
         const principal: AuthenticatedPrincipal = {
           actorId: data.user.id,
           issuer: "supabase",
+          ...(typeof data.user.role === "string" ? { role: data.user.role } : {}),
+          ...(typeof data.user.app_metadata?.role === "string"
+            ? { appMetadataRole: data.user.app_metadata.role }
+            : {}),
         };
 
         return ok(principal);

@@ -8,9 +8,12 @@ import React, {
     useMemo,
     useRef,
 } from 'react';
-import { createClient } from '@/lib/supabase/client';
 import type { ExecutionV1 as Execution, ExecutionLogV1 as ExecutionLog } from "@neuron/shared/client";
-import { webApplication, getWebApplicationErrorMessage } from "@/lib/application";
+import {
+    webApplication,
+    getWebApplicationErrorMessage,
+    getAuthenticationErrorMessage,
+} from "@/lib/application";
 
 interface DashboardContextType {
     metrics: unknown;
@@ -38,16 +41,17 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     const [isLogsLoading, setIsLogsLoading] = useState(false);
     const isFetching = useRef(false);
 
-    const supabase = useMemo(() => createClient(), []);
-
     /**
-     * Retrieves the current Supabase authentication token
+     * Retrieves the current authentication token through the application facade.
      */
     const getToken = useCallback(async () => {
-        const { data } = await supabase.auth.getSession();
-        if (!data?.session) throw new Error('No session');
-        return data.session.access_token;
-    }, [supabase]);
+        const result = await webApplication.auth.getAccessToken();
+        if (result.ok === false) {
+            throw new Error(getAuthenticationErrorMessage(result.error));
+        }
+        if (!result.value) throw new Error('No session');
+        return result.value;
+    }, []);
 
     /**
      * Fetches detailed logs for a specific execution ID

@@ -16,7 +16,7 @@
   "license": "ISC",
   "dependencies": {
     "@ai-sdk/google": "^3.0.23",
-    "@neuron/auth": "workspace:*",
+    "@repo/core": "workspace:*",
     "@neuron/db": "workspace:*",
     "@neuron/shared": "workspace:*",
     "@neuron/runtime": "workspace:*",

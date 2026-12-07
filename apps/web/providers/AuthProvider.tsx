@@ -1,13 +1,18 @@
 'use client';
 
-import { createContext, useEffect, useState, ReactNode } from 'react';
-import { Session, User } from '@neuron/auth';
-import { createClient } from '@/lib/supabase/client';
+import { createContext, useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import {
+    getAuthenticationErrorMessage,
+    webApplication,
+    type AuthSession,
+    type AuthSessionEvent,
+    type AuthSessionUser,
+} from '@/lib/application';
 
 interface AuthContextType {
-    session: Session | null;
-    user: User | null;
+    session: AuthSession | null;
+    user: AuthSessionUser | null;
     loading: boolean;
     signInWithGoogle: () => Promise<void>;
     signInWithGithub: () => Promise<void>;
@@ -17,65 +22,77 @@ interface AuthContextType {
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-    const [session, setSession] = useState<Session | null>(null);
-    const [user, setUser] = useState<User | null>(null);
+    const [session, setSession] = useState<AuthSession | null>(null);
+    const [user, setUser] = useState<AuthSessionUser | null>(null);
     const [loading, setLoading] = useState(true);
     const router = useRouter();
-    const supabase = createClient();
 
     useEffect(() => {
-        // Get initial session
-        supabase.auth.getSession().then(({ data }) => {
-            setSession(data.session);
-            setUser(data.session?.user ?? null);
-            setLoading(false);
-        });
+        let active = true;
+        let receivedAuthEvent = false;
 
-        // Listen to auth changes
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-            setSession(session);
-            setUser(session?.user ?? null);
+        const unsubscribe = webApplication.auth.subscribe((event: AuthSessionEvent, nextSession) => {
+            receivedAuthEvent = true;
+            if (!active) return;
+
+            setSession(nextSession);
+            setUser(nextSession?.user ?? null);
             setLoading(false);
 
-            // Refresh the page on specific events to sync Server Components
             if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
                 router.refresh();
             }
         });
 
-        return () => subscription.unsubscribe();
-    }, [router, supabase]);
+        void webApplication.auth.getSession().then((result) => {
+            if (!active || receivedAuthEvent) return;
+            if (result.ok === false) {
+                console.error(getAuthenticationErrorMessage(result.error));
+                setLoading(false);
+                return;
+            }
+
+            setSession(result.value);
+            setUser(result.value?.user ?? null);
+            setLoading(false);
+        });
+
+        return () => {
+            active = false;
+            unsubscribe();
+        };
+    }, [router]);
 
     const signInWithGoogle = async () => {
         setLoading(true);
-        await supabase.auth.signInWithOAuth({
+        const result = await webApplication.auth.signInWithOAuth({
             provider: 'google',
-            options: {
-                // Use window.location.origin to keep it dynamic
-                redirectTo: `${window.location.origin}/auth/callback`,
-            },
+            redirectTo: `${window.location.origin}/auth/callback`,
         });
+        if (result.ok === false) {
+            setLoading(false);
+            console.error(getAuthenticationErrorMessage(result.error));
+        }
     };
 
     const signInWithGithub = async () => {
         setLoading(true);
-        const { error } = await supabase.auth.signInWithOAuth({
+        const result = await webApplication.auth.signInWithOAuth({
             provider: 'github',
-            options: {
-                redirectTo: `${window.location.origin}/auth/callback`,
-            },
+            redirectTo: `${window.location.origin}/auth/callback`,
         });
-
-        if (error) {
+        if (result.ok === false) {
             setLoading(false);
-            console.error("Auth Error:", error.message);
+            console.error(getAuthenticationErrorMessage(result.error));
         }
-        // Note: OAuth redirects happen automatically via the browser,
-        // no need for manual 'redirect(data.url)' here.
     };
 
     const signOut = async () => {
-        await supabase.auth.signOut();
+        const result = await webApplication.auth.signOut();
+        if (result.ok === false) {
+            console.error(getAuthenticationErrorMessage(result.error));
+            return;
+        }
         router.push('/sign-in');
         router.refresh();
     };

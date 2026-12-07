@@ -1,39 +1,41 @@
 # Application
 
 The application module is the composition boundary between domain modules and
-infrastructure implementations. It owns web/API application facades and
+infrastructure implementations. It owns browser/server application facades and
 coordinates public domain registrations through core contracts.
 
 ## Public exports
 
 - `@repo/application`: generic application composition contracts.
 - `@repo/application/client`: browser-safe composition and web facade contracts.
-- `@repo/application/server`: server-side composition contracts.
-- `@repo/application/web`: browser-safe web application operations.
+- `@repo/application/web`: browser-safe authentication and remote application operations.
+- `@repo/application/server`: server-side composition and request-scoped authentication facade.
 
-The web facade currently exposes the projects domain and typed workflow,
-workspace, execution, secret, and workflow-template HTTP operations through
-the core `ApiTransport` port. It also exposes stable query keys and
-framework-neutral query descriptors. Its event API uses an in-process event
-bus by default; it is not a durable or cross-tab realtime transport. A
-production realtime subscription still requires a dedicated core port and
-adapter.
+The web facade composes the authentication and projects modules. It exposes
+normalized authentication/session use cases and typed workflow, workspace,
+execution, secret, and workflow-template HTTP operations through the core
+`ApiTransport` port. It also exposes stable query keys, framework-neutral query
+descriptors, and an in-process event bus. The in-process bus is not a durable or
+cross-tab realtime transport.
 
-This is an incremental migration, not yet the complete application surface.
-Authentication/session ownership, Assembly authoring, and remaining feature
-operations continue to move behind their owning modules and application
-facades.
+The server facade accepts host-provided cookie storage and returns normalized
+authentication operations. Supabase SDK clients and types remain behind core
+adapters. Next.js redirects, route guards, and cookie storage remain in the web
+shell.
+
+This is an incremental migration. Domain query/state ownership and remaining
+feature behavior continue to move into their owning modules in later work.
 
 ## Dependency rules
 
 Application composition may depend on public domain registration contracts and
 core contracts. It must not contain vendor-specific infrastructure code or
 duplicate domain policy. Web routes and providers should call the facade rather
-than importing the legacy API client directly.
+than importing legacy API or authentication packages directly.
 
 ## Error handling
 
-Transport failures and unsuccessful HTTP status codes are returned as typed
-`Result` errors. Access tokens are passed per request and are not stored by
-the facade. The facade does not infer tenant identity or authorization from
-client-supplied data.
+Transport and authentication failures are returned as typed `Result` errors.
+Access tokens are passed per request and are not stored by the facade. The
+facade does not infer tenant identity or authorization from client-supplied
+data.
