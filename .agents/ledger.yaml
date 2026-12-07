@@ -182,6 +182,7 @@ tasks:
       - .agents/planning/ROADMAP.md
       - .agents/ledger.yaml
       - .agents/handoffs/ARCHITECTURE-FOUNDATION.md
+      - .agents/handoffs/FND-021.md
     dependencies:
       - FND-020
       - FND-011
