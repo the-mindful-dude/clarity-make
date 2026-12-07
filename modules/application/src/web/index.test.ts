@@ -77,6 +77,51 @@ describe("web application facade", () => {
     expect(result).toEqual(err({ code: "api_transport.network_failure" }));
   });
 
+  it("provides query descriptors and an injectable application event bus", async () => {
+    const application = createWebApplication({
+      transport: createTransport(async () =>
+        ok({ status: 200, ok: true, data: [] }),
+      ),
+    });
+    const handler = vi.fn();
+    const unsubscribe = application.events.subscribe("projects.changed", handler);
+    const event = {
+      id: "event-1",
+      type: "projects.changed",
+      schemaVersion: 1,
+      occurredAt: "2026-12-07T08:00:00.000Z",
+      aggregateId: "project-1",
+      correlationId: "request-1",
+      payload: { projectId: "project-1" },
+    };
+
+    expect(application.queryKeys.workflows.all()).toEqual(["workflows"]);
+    expect(application.queries.workflows.list("access-token").queryKey).toEqual(["workflows"]);
+    expect(await application.events.publish(event)).toEqual(ok(undefined));
+    expect(handler).toHaveBeenCalledWith(event);
+
+    unsubscribe();
+    await application.events.publish(event);
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps secret operations to the established API routes", async () => {
+    const request = vi.fn(async () =>
+      ok({ status: 201, ok: true, data: { id: "secret-1" } }),
+    );
+    const application = createWebApplication({ transport: createTransport(request) });
+
+    const result = await application.secrets.create("service-token", "secret-value", "access-token");
+
+    expect(result).toEqual(ok({ id: "secret-1" }));
+    expect(request).toHaveBeenCalledWith({
+      path: "/secrets",
+      method: "POST",
+      accessToken: "access-token",
+      body: JSON.stringify({ name: "service-token", value: "secret-value" }),
+    });
+  });
+
   it("exposes project domain behavior through the composed application", () => {
     const application = createWebApplication({
       transport: createTransport(async () =>

@@ -55,7 +55,7 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
         try {
             const result = await webApplication.workspaces.list<WorkspaceListResponse>(token);
 
-            if (!result.ok) {
+            if (result.ok === false) {
                 toast.error(getWebApplicationErrorMessage(result.error));
                 return false;
             }
@@ -123,7 +123,7 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
                 token
             );
 
-            if (!result.ok) {
+            if (result.ok === false) {
                 toast.error(getWebApplicationErrorMessage(result.error));
                 return false;
             }
@@ -150,7 +150,7 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
 
         try {
             const result = await webApplication.workspaces.delete<{ message?: string }>(id, token);
-            if (!result.ok) throw new Error(getWebApplicationErrorMessage(result.error));
+            if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
             const data = result.value;
 
             toast.success(data?.message ?? 'Workspace deleted. Its projects are now unassigned.');
@@ -246,7 +246,7 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
                 workflowId: string;
                 workspaceId: string | null;
             }>({ workflowId, workspaceId }, token);
-            if (!result.ok) throw new Error(getWebApplicationErrorMessage(result.error));
+            if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
         } catch (error) {
             setWorkflowInWorkspace(workflowId, currentWorkspaceId, workflow);
             toast.error(error instanceof Error ? error.message : 'Unable to move project.');

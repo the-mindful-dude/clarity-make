@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useEffect, useRef, useState } from '
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import type { Vault } from '@neuron/shared/client';
-import { secrets as secretsClient } from '@neuron/client';
+import { webApplication, getWebApplicationErrorMessage } from "@/lib/application";
 
 interface VaultContextType {
     secrets: Vault[];
@@ -38,15 +38,16 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
 
         setIsLoading(true);
         try {
-            const [data, error] = await secretsClient.list(token);
+            const result = await webApplication.secrets.list<Vault[]>(token);
             if (currentRequest !== requestVersion.current) return false;
 
-            if (error) {
-                console.error('[Vault] Failed to load secret metadata', error);
-                toast.error('Could not load secrets from the vault');
+            if (result.ok === false) {
+                console.error('[Vault] Failed to load secret metadata', result.error);
+                toast.error(getWebApplicationErrorMessage(result.error));
                 return false;
             }
 
+            const data = result.value;
             if (!Array.isArray(data)) {
                 toast.error('The vault returned an invalid response');
                 return false;
@@ -88,10 +89,10 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
         }
 
         try {
-            const [, error] = await secretsClient.create(normalizedName, secretValue, token);
-            if (error) {
-                console.error('[Vault] Failed to store secret', error);
-                toast.error('Failed to encrypt and store the secret');
+            const result = await webApplication.secrets.create(normalizedName, secretValue, token);
+            if (result.ok === false) {
+                console.error('[Vault] Failed to store secret', result.error);
+                toast.error(getWebApplicationErrorMessage(result.error));
                 return false;
             }
 
@@ -110,10 +111,10 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
         if (!token || !id) return false;
 
         try {
-            const [, error] = await secretsClient.delete(id, token);
-            if (error) {
-                console.error('[Vault] Failed to delete secret', error);
-                toast.error('Could not delete the secret');
+            const result = await webApplication.secrets.delete(id, token);
+            if (result.ok === false) {
+                console.error('[Vault] Failed to delete secret', result.error);
+                toast.error(getWebApplicationErrorMessage(result.error));
                 return false;
             }
 

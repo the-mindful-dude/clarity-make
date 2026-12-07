@@ -10,7 +10,7 @@ import React, {
 } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { ExecutionV1 as Execution, ExecutionLogV1 as ExecutionLog } from "@neuron/shared/client";
-import { executions as executionsClient } from "@neuron/client";
+import { webApplication, getWebApplicationErrorMessage } from "@/lib/application";
 
 interface DashboardContextType {
     metrics: unknown;
@@ -60,9 +60,9 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
                 setCurrentExecId(executionId);
 
                 const token = await getToken();
-                const [data, error] = await executionsClient.getLogs(executionId, token);
-
-                if (error) throw error;
+                const result = await webApplication.executions.getLogs<ExecutionLog[]>(executionId, token);
+                if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
+                const data = result.value;
 
                 if (data) {
                     const logsRecord: Record<string, ExecutionLog> = {};
@@ -94,20 +94,20 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
 
             const token = await getToken();
 
-            const [
-                [metricsData, metricsError],
-                [executionsData, executionsError]
-            ] = await Promise.all([
-                executionsClient.getMetrics(token),
-                executionsClient.getRecent(token, 20),
+            const [metricsResult, executionsResult] = await Promise.all([
+                webApplication.executions.getMetrics<unknown>(token),
+                webApplication.executions.getRecent<Execution[]>(token, 20),
             ]);
 
-            if (metricsError || executionsError) {
-                throw new Error(metricsError?.message || executionsError?.message);
+            if (metricsResult.ok === false) {
+                throw new Error(getWebApplicationErrorMessage(metricsResult.error));
+            }
+            if (executionsResult.ok === false) {
+                throw new Error(getWebApplicationErrorMessage(executionsResult.error));
             }
 
-            setMetrics(metricsData);
-            const latestExecutions = (executionsData as Execution[]) || [];
+            setMetrics(metricsResult.value);
+            const latestExecutions = executionsResult.value ?? [];
             setExecutions(latestExecutions);
 
             if (isInitial && latestExecutions.length > 0) {

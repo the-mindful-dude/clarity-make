@@ -11,11 +11,18 @@ coordinates public domain registrations through core contracts.
 - `@repo/application/server`: server-side composition contracts.
 - `@repo/application/web`: browser-safe web application operations.
 
-The web facade currently exposes the projects domain and typed workflow/workspace
-HTTP operations through the core `ApiTransport` port. It does not yet represent
-the complete application surface: authentication, Assembly authoring, execution,
-catalogue, and other legacy operations remain to be migrated in subsequent
-vertical slices.
+The web facade currently exposes the projects domain and typed workflow,
+workspace, execution, secret, and workflow-template HTTP operations through
+the core `ApiTransport` port. It also exposes stable query keys and
+framework-neutral query descriptors. Its event API uses an in-process event
+bus by default; it is not a durable or cross-tab realtime transport. A
+production realtime subscription still requires a dedicated core port and
+adapter.
+
+This is an incremental migration, not yet the complete application surface.
+Authentication/session ownership, Assembly authoring, and remaining feature
+operations continue to move behind their owning modules and application
+facades.
 
 ## Dependency rules
 

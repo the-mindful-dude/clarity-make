@@ -108,7 +108,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
                 WorkflowType[] | { data?: WorkflowType[] }
             >(accessToken);
 
-            if (!result.ok) throw new Error(getWebApplicationErrorMessage(result.error));
+            if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
 
             const response = result.value;
             const data = Array.isArray(response) ? response : response?.data;
@@ -158,7 +158,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
                 session.access_token
             );
 
-            if (!result.ok) throw new Error(getWebApplicationErrorMessage(result.error));
+            if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
 
             const createdWorkflow = result.value;
             if (createdWorkflow?.id) {
@@ -204,7 +204,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
 
         try {
             const result = await webApplication.workflows.delete(id, session.access_token);
-            if (!result.ok) throw new Error(getWebApplicationErrorMessage(result.error));
+            if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
 
             workflowsDispatcher({
                 type: WorkflowActionType.DELETE_WORKFLOW,
