@@ -35,7 +35,6 @@
     "@lezer/highlight": "^1.2.3",
     "@repo/application": "workspace:*",
     "@neuron/auth": "workspace:*",
-    "@neuron/client": "workspace:*",
     "@neuron/nodes": "workspace:*",
     "@neuron/shared": "workspace:*",
     "@neuron/ui": "workspace:*",

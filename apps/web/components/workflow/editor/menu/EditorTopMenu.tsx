@@ -26,7 +26,7 @@ import { toast } from 'sonner';
 import { useStore } from 'zustand';
 import { useReactFlow } from 'reactflow';
 import { graphStore } from '@/stores/workflow/graphStore';
-import { workflows as workflowClient } from '@neuron/client';
+import { webApplication, getWebApplicationErrorMessage } from '@/lib/application';
 import { useAuth } from '@/hooks/useAuth';
 import { useWorkflows } from '@/hooks/workflow/useWorkflows';
 import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
@@ -186,8 +186,9 @@ function EditorTopMenuComponent() {
     if (!isOnline || !session?.access_token || !workflowId || isDuplicating) return;
     setIsDuplicating(true);
     try {
-      const [duplicated, error] = await workflowClient.duplicate(workflowId, session.access_token);
-      if (error) throw error;
+      const result = await webApplication.workflows.duplicate<unknown>(workflowId, session.access_token);
+      if (result.ok === false) throw new Error(getWebApplicationErrorMessage(result.error));
+      const duplicated = result.value;
       if (!duplicated || typeof duplicated !== 'object' || !('id' in duplicated)) {
         throw new Error('The duplication service returned an invalid project.');
       }

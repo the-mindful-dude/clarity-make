@@ -156,9 +156,6 @@ importers:
       '@neuron/auth':
         specifier: workspace:*
         version: link:../../packages/auth
-      '@neuron/client':
-        specifier: workspace:*
-        version: link:../../packages/client
       '@neuron/nodes':
         specifier: workspace:*
         version: link:../../packages/nodes
