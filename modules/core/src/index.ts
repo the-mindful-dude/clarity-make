@@ -168,3 +168,6 @@ export interface ModuleRegistration {
     registry: PortRegistry,
   ): Result<void, ModuleRegistrationError>;
 }
+
+export type { ApiRequest, ApiResponse, ApiTransport, ApiTransportError } from "./ports/http.js";
+export type { RealtimeMessage, RealtimeTransport, RealtimeTransportError } from "./ports/realtime.js";

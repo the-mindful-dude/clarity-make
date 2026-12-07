@@ -11,8 +11,8 @@ and module registration contracts.
 - `@repo/core/client`: browser-safe HTTP and realtime transport ports/adapters.
   The HTTP adapter uses the Fetch API; the realtime adapter accepts an injected
   Supabase-compatible broadcast client without exposing SDK types.
-- `@repo/core/server`: server-side contracts plus the Supabase access-token
-  verifier adapter.
+- `@repo/core/server`: server-side contracts, Supabase access-token verification,
+  and a Supabase-backed realtime publisher.
 
 The server authentication adapter verifies the access token remotely and
 returns the verified actor subject only. Tenant membership and permissions
@@ -25,7 +25,9 @@ retains ownership of protocol and business semantics.
 
 The realtime transport centralizes broadcast delivery and maps provider
 failures to a stable error contract. It does not define event ordering,
-durability, replay, or authorization policy.
+durability, replay, or authorization policy. The server singleton uses the
+configured Supabase API client with the anon key; it does not bypass RLS or
+replace resource-level authorization.
 
 ## Persistence boundary
 
