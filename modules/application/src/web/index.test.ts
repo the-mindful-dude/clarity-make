@@ -217,8 +217,7 @@ describe("web application facade", () => {
     expect(authSessionProvider.getSession).toHaveBeenCalledOnce();
 
     const stop = application.authSession.start();
-    await Promise.resolve();
-    await Promise.resolve();
+    for (let index = 0; index < 6; index += 1) await Promise.resolve();
     expect(application.authSession.getSnapshot()).toMatchObject({
       session: {
         accessToken: "session-token",
