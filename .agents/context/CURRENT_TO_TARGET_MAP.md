@@ -130,3 +130,12 @@ The approved target rule is stricter than the baseline: only core adapters impor
 FND-001 is complete at the initial baseline-inventory level: the current route, provider, hook, state, client, persistence, schema and runtime surfaces have a proposed target owner, and the known missing capabilities and ownership conflicts are explicit here.
 
 Proceed in dependency order. FND-002 must settle shared contract conventions before FND-010 creates package/module manifests. Do not perform a broad move based only on this map. Every extraction is a vertical slice with tests, an explicit compatibility window and a rollback path.
+
+
+## 8. Capability and catalogue ownership
+
+- modules/capabilities owns the visual Capability definition, semantic version, input/output schema documents, and descriptive publisher trust evidence. A visual Capability ID is not a Neuron runtime package/reference.
+- modules/catalog owns discoverable catalogue records and publication lifecycle. It treats Capability IDs and versions as opaque references and does not import projects or assemblies.
+- modules/application/web exposes the Capability catalogue reader/query contract consumed by browser-facing code. The host supplies the reader and QueryClient.
+- Trusted publisher authority resolution and catalogue persistence belong behind the server/API boundary. Browser-provided roles and trust labels are not authorization.
+- Neuron remains authoritative for runtime resolution, schema interpretation, Assembly compilation, and execution. No nested Assembly or subassembly semantics are introduced.

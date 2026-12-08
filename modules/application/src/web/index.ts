@@ -24,6 +24,7 @@ import {
   type ModuleRegistrationError,
   type Result,
 } from "@repo/core";
+import { capabilitiesModule } from "@repo/capabilities";
 import {
   assembliesDomainPort,
   assembliesModule,
@@ -301,7 +302,7 @@ export function createWebApplication(options: WebApplicationOptions): WebApplica
   };
   const composition = composeApplication({
     infrastructure: [eventInfrastructure, authInfrastructure, realtimeInfrastructure],
-    modules: [assembliesModule, projectsModule, authenticationModule, organizationModule, workspaceModule],
+    modules: [assembliesModule, projectsModule, capabilitiesModule, authenticationModule, organizationModule, workspaceModule],
   });
   if (!composition.ok) {
     throw new Error(`Unable to compose the web application: ${composition.error.code}.`);
@@ -504,3 +505,5 @@ export function createWebApplication(options: WebApplicationOptions): WebApplica
     },
   };
 }
+
+export * from "./capability-catalog.js";

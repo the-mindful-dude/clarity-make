@@ -169,16 +169,18 @@ Assembly source is opaque, immutable JSON-safe authoring data. Clarity does not 
 
 ### FND-024 — Establish capability and catalogue domains
 
-- **Status:** Not started
+- **Status:** In progress — versioned Capability and catalogue contracts, publication lifecycle, and application/web query contracts are implemented; editor/API integration remains.
 - **Depends on:** FND-020, FND-011, FND-012, FND-013.
 
-- [ ] Create `modules/capabilities` and `modules/catalog`.
-- [ ] Define versioned Capability catalogue contracts, trust metadata, input/output schemas, and publishing boundaries. Assembly metadata may be represented as a standalone project/build artifact, but not as a nested composition primitive.
-- [ ] Keep Neuron Capability Runtime package identity distinct from a visual Capability entry.
-- [ ] Do not add reusable Assembly nesting, subassembly nodes, flattening, expansion, or wrapper Capability logic. This work remains blocked on native Neuron nested-Assembly support and a separate architecture review.
-- [ ] **Acceptance:** editor/application consumers use Capability catalogue contracts
-- [ ] **Acceptance:** no catalogue module imports an Assembly/project implementation
-- [ ] **Acceptance:** no subassembly behavior exists.
+- [x] Create modules/capabilities and modules/catalog with README files and root, client, and server exports.
+- [x] Define versioned visual Capability contracts, trust metadata, input/output JSON Schema documents, and explicit publishing boundaries.
+- [x] Keep the visual Capability identity distinct from the Neuron runtime reference and version.
+- [x] Keep catalogue records independent from projects and assemblies; do not add reusable Assembly nesting, subassembly nodes, flattening, expansion, or wrapper Capability logic.
+- [ ] **Acceptance:** editor/application consumers use Capability catalogue contracts end-to-end; the application/web reader and query contract exist, while editor wiring awaits the API adapter.
+- [x] **Acceptance:** no catalogue module imports an Assembly/project implementation.
+- [x] **Acceptance:** no subassembly behavior exists.
+
+Catalogue persistence and trusted publisher-authority resolution remain server/API work. Capability trust metadata is evidence, not authorization. Neuron remains authoritative for runtime resolution, schema interpretation, Assembly compilation, and execution.
 
 ## Phase 3 — API application boundary
 

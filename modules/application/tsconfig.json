@@ -15,7 +15,9 @@
     "incremental": true
   },
   "references": [
-    { "path": "../assemblies" },
+    {
+      "path": "../assemblies"
+    },
     {
       "path": "../core"
     },
@@ -30,6 +32,12 @@
     },
     {
       "path": "../workspace"
+    },
+    {
+      "path": "../capabilities"
+    },
+    {
+      "path": "../catalog"
     }
   ],
   "include": [

@@ -305,6 +305,44 @@ tasks:
       - "Added Assembly domain/layout and query descriptor tests plus project query descriptor tests."
       - "App-shell ownership audit is complete; full CI verification remains outstanding."
     handoff: .agents/handoffs/FND-023.md
+  - id: FND-024
+    objective: Establish isolated Capability definition and catalogue publication/read contracts without duplicating Neuron runtime semantics.
+    owner: coordinator
+    write_scope:
+      - modules/capabilities/
+      - modules/catalog/
+      - modules/application/package.json
+      - modules/application/tsconfig.json
+      - modules/application/src/web/
+      - pnpm-lock.yaml
+      - .agents/planning/ROADMAP.md
+      - .agents/ledger.yaml
+      - .agents/context/CURRENT_TO_TARGET_MAP.md
+      - .agents/handoffs/FND-024.md
+    dependencies:
+      - FND-020
+      - FND-011
+      - FND-012
+      - FND-013
+    acceptance:
+      - "Capabilities and catalog modules expose root, client, and server exports and each has a README."
+      - "Visual Capability definitions are versioned and carry JSON-safe input/output schema documents and descriptive trust evidence."
+      - "Visual Capability IDs are distinct from Neuron runtime references and versions."
+      - "Catalogue publishing requires a trusted server-supplied publisher authority; browser contracts are read-only."
+      - "Application/web exposes typed Capability catalogue reader and query descriptors."
+      - "Catalog has no dependency on projects or assemblies; no nested Assembly behavior is introduced."
+      - "Frozen install, architecture checks, build, typecheck, lint, and full tests pass."
+    status: in_progress
+    evidence:
+      - "Added @repo/capabilities and @repo/catalog with README files, root/client/server export maps, TypeScript project references, and domain tests."
+      - "Capability definitions distinguish visual identity from Neuron runtime identity and preserve immutable JSON-safe input/output schema documents."
+      - "Publisher trust metadata is descriptive; verified labels require evidence and are never used as authorization."
+      - "Catalogue draft/publish/withdraw transitions require an explicit matching publisher authority; browser client exports read/query contracts only."
+      - "Added application/web Capability catalogue reader and stable query descriptors without adding a TanStack runtime dependency."
+      - "Registered the Capability domain through core composition. Catalogue API persistence and trusted authority resolution remain pending."
+      - "Workspace frozen install, boundary checks, build, typecheck, lint, Vitest (92 files / 538 tests), and script tests (8) passed locally."
+      - "Editor integration, GitHub Actions verification, and remote publication remain pending."
+    handoff: .agents/handoffs/FND-024.md
   - id: DOC-001
     objective: Reorder the foundation backlog into an evidence-driven checklist and establish repository agent operating rules.
     owner: coordinator
