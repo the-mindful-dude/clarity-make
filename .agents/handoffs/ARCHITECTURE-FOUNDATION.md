@@ -55,17 +55,17 @@ The roadmap now separates foundational module/package enforcement from app-shell
 
 - Added `@repo/application/web` with typed project, workflow, workspace, execution, secret, and workflow-template operations over the core HTTP transport.
 - Added stable query keys, framework-neutral query descriptors, and an in-process event bus. The in-process bus is not a durable or cross-tab realtime transport.
-- Migrated workflow/workspace/dashboard/vault providers, workflow/template dialogs, editor duplication, and editor command adapters away from `@neuron/client`.
-- Removed `@neuron/client` from the web app manifest and lockfile.
+- Migrated workflow/workspace/dashboard/vault providers, workflow/template dialogs, editor duplication, and editor command adapters away from `@repo/client`.
+- Removed `@repo/client` from the web app manifest and lockfile.
 - CI run [47810754946](https://github.com/the-mindful-dude/clarity-make/actions/runs/47810754946) passed the initial provider migration.
-- CI run [47812857051](https://github.com/the-mindful-dude/clarity-make/actions/runs/47812857051) passed the full workflow after migrating the remaining editor API call sites, removing the web app's direct `@neuron/client` dependency, and updating regression tests to mock the application facade.
+- CI run [47812857051](https://github.com/the-mindful-dude/clarity-make/actions/runs/47812857051) passed the full workflow after migrating the remaining editor API call sites, removing the web app's direct `@repo/client` dependency, and updating regression tests to mock the application facade.
 
 ## Authentication/session ownership progress
 
 - Added `createAuthenticationSessionController` under `modules/authentication`. It owns immutable session snapshots, initial session loading, auth-event subscription, stale-read protection, cleanup, and normalized sign-in/sign-out transitions.
 - Migrated `apps/web/providers/AuthProvider.tsx` to `useSyncExternalStore`; the provider now adapts module state to React context and retains only host navigation behavior.
 - The web facade exposes the session controller, realtime broadcast/database-change subscriptions, and normalized auth types. Workflow bootstrap and the legacy realtime hook now subscribe through the facade; no web shell imports a Supabase client factory. The web shell uses `@repo/application/web` for browser operations and `@repo/application/server` only from server-side auth helpers.
-- Supabase SDK imports remain inside core adapters. Workflow broadcast publishing is owned by `@repo/application/server` and consumes the core server transport; `@neuron/db` remains independent of core and auth SDKs. Application shells, data packages, and domain modules do not import `@neuron/auth` directly.
+- Supabase SDK imports remain inside core adapters. Workflow broadcast publishing is owned by `@repo/application/server` and consumes the core server transport; `@repo/db` remains independent of core and auth SDKs. Application shells, data packages, and domain modules do not import `@repo/auth` directly.
 - API tests now stub `supabaseTokenAuthenticator` at the core server boundary rather than mocking the vendor SDK. Supabase API-client initialization is deferred until an actual server verification or broadcast operation.
 - Added lifecycle tests for initial reads, event-vs-read races, cleanup, and sign-in/sign-out failures.
 - FND-021 now defines a server-only authorization-context resolver that accepts a verified principal and an injected trusted membership reader. Core carries opaque resource membership facts; organization/workspace modules retain role semantics. Supabase role and app/user metadata are not returned as authorization claims.
@@ -79,7 +79,7 @@ The roadmap now separates foundational module/package enforcement from app-shell
 - Application composition registers the two modules through their public contracts in the generic composition tests and production web application; neither domain imports its sibling.
 - Project access requires active organization and workspace membership. Organization roles never bypass workspace membership; workspace role changes affect every project in that workspace.
 - No persistence migration was added. Tenant-scoped persistence remains gated by FND-031.
-- The branch's execution persistence/realtime boundary remains `@neuron/db` plus the API `executionRepository` adapter. Realtime tests now mock the core transport rather than a removed database module.
+- The branch's execution persistence/realtime boundary remains `@repo/db` plus the API `executionRepository` adapter. Realtime tests now mock the core transport rather than a removed database module.
 
 ## Next safe action
 

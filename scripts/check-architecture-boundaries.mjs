@@ -223,6 +223,25 @@ export async function scanBoundaryViolations(root) {
     : false;
   const violations = [];
 
+  const namedWorkspacePackages = [
+    ...[...modulePackages.values()].map((entry) => ({
+      ...entry,
+      relativeManifestPath: `modules/${entry.slug}/package.json`,
+    })),
+    ...workspacePackageManifests.map((entry) => ({
+      ...entry,
+      relativeManifestPath: `${path.relative(root, path.join(entry.directory, "package.json")).split(path.sep).join("/")}`,
+    })),
+  ];
+
+  for (const entry of namedWorkspacePackages) {
+    if (entry.manifest.name.startsWith("@") && !entry.manifest.name.startsWith("@repo/")) {
+      violations.push(
+        `${entry.relativeManifestPath}: scoped workspace packages must use the "@repo/" namespace (found "${entry.manifest.name}").`,
+      );
+    }
+  }
+
   for (const entry of modulePackages.values()) {
     const dependencies = {
       ...entry.manifest.dependencies,

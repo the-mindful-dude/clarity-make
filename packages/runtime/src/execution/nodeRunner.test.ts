@@ -1,5 +1,5 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
-import type {NodeExecutorRegistry} from "@neuron/shared";
+import type {NodeExecutorRegistry} from "@repo/shared";
 import {NodeRunner} from "./nodeRunner";
 
 const executors: NodeExecutorRegistry = {};

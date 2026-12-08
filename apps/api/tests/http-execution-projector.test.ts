@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
     authenticate: vi.fn(),
 }));
 
-vi.mock("@neuron/db", () => ({
+vi.mock("@repo/db", () => ({
     addNodeToWorkflow: vi.fn(),
     createExecution: mocks.createExecution,
     createWorkflow: vi.fn(),
@@ -33,7 +33,7 @@ vi.mock("@repo/core/server", async (importOriginal) => ({
     ...await importOriginal<typeof import("@repo/core/server")>(),
     supabaseTokenAuthenticator: { authenticate: mocks.authenticate },
 }));
-vi.mock("@neuron/shared/server", () => ({
+vi.mock("@repo/shared/server", () => ({
     decryptSecret: (value: string) => value,
     encryptSecret: (value: string) => value,
 }));

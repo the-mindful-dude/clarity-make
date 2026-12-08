@@ -7,7 +7,7 @@ import {
     ChartTooltip,
     ChartTooltipContent,
 } from '@/components/ui/chart';
-import type { ExecutionV1 as Execution } from '@neuron/shared/client';
+import type { ExecutionV1 as Execution } from '@repo/shared/client';
 import { useMemo } from 'react';
 import { format } from 'date-fns';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';

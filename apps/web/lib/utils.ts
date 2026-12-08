@@ -3,19 +3,19 @@ import { twMerge } from 'tailwind-merge';
 import type {
   GlobalVariable,
   NodeExecutionConfig,
-} from '@neuron/shared';
+} from '@repo/shared';
 import type {
   FieldInput,
   NodeExecutionStatus,
   NodeType,
   SchemaField,
   WorkflowNode,
-} from '@neuron/shared';
+} from '@repo/shared';
 import { NodeProps } from 'reactflow';
-import type { WorkflowEdge } from '@neuron/shared';
+import type { WorkflowEdge } from '@repo/shared';
 import crypto from 'crypto';
 import { WorkflowNodeError } from '@/providers/ValidationContext';
-import type {NewWorkflowV1} from "@neuron/shared/client";
+import type {NewWorkflowV1} from "@repo/shared/client";
 
 export interface HeaderPair {
     key: string;

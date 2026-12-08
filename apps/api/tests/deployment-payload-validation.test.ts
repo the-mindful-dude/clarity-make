@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
     executeWorkflow: vi.fn(),
 }));
 
-vi.mock("@neuron/db", () => ({
+vi.mock("@repo/db", () => ({
     createExecution: mocks.createExecution,
     deleteDeploymentByWorkflowId: mocks.deleteDeploymentByWorkflowId,
     getALLDeploymentByWorkflowId: mocks.getALLDeploymentByWorkflowId,
@@ -30,7 +30,7 @@ vi.mock("@repo/core/server", async (importOriginal) => ({
     supabaseTokenAuthenticator: { authenticate: mocks.authenticate },
 }));
 vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: mocks.executeWorkflow }));
-vi.mock("@neuron/shared/server", () => ({
+vi.mock("@repo/shared/server", () => ({
     encryptSecret: mocks.encryptSecret,
     decryptSecret: mocks.decryptSecret,
 }));

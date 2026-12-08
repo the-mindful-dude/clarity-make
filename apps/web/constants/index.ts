@@ -1,4 +1,4 @@
-import type { NodeConfigType } from '@neuron/shared';
+import type { NodeConfigType } from '@repo/shared';
 import {
     Slack,
     Github,
@@ -21,7 +21,7 @@ import {
     Activity,
     Send, LucideIcon,
 } from 'lucide-react';
-import { NodeType } from "@neuron/shared";
+import { NodeType } from "@repo/shared";
 
 
 export * from './editor-panel';

@@ -1,5 +1,5 @@
-import {logger} from "@neuron/shared";
-import {ExecutionPool} from "@neuron/runtime";
+import {logger} from "@repo/shared";
+import {ExecutionPool} from "@repo/runtime";
 import {HttpExecutionProjector} from "./projectors/http-execution.projector.js";
 import type {ExecuteWorkflowFn} from "./deployed-execution.service.js";
 

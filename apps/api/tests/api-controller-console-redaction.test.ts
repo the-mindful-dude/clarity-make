@@ -31,7 +31,7 @@ describe("API controller logging redaction (SC-07.1)", () => {
     it("imports the shared redacting logger in every leased controller", () => {
         for (const file of CONTROLLER_FILES) {
             expect(read(file), file).toMatch(
-                /import\s*\{\s*logger\s*\}\s*from\s*["']@neuron\/shared["']/,
+                /import\s*\{\s*logger\s*\}\s*from\s*["']@repo\/shared["']/,
             );
         }
     });
@@ -188,7 +188,7 @@ const mocks = vi.hoisted(() => ({
     getRecentExecutions: vi.fn(),
 }));
 
-vi.mock("@neuron/shared", () => ({
+vi.mock("@repo/shared", () => ({
     NODE_EXECUTION_START: "NODE_EXECUTION_START",
     NODE_EXECUTION_SUCCESS: "NODE_EXECUTION_SUCCESS",
     NODE_EXECUTION_ERROR: "NODE_EXECUTION_ERROR",
@@ -205,7 +205,7 @@ vi.mock("../src/application/index.js", () => ({
     InternalExecutionService: class {},
 }));
 
-vi.mock("@neuron/db", () => ({
+vi.mock("@repo/db", () => ({
     createWorkspace: mocks.createWorkspace,
     createWorkflow: mocks.createWorkflow,
     getWorkspacesByUser: mocks.getWorkspacesByUser,

@@ -1,4 +1,4 @@
-import { nodeExecutors } from "@neuron/nodes/server";
+import { nodeExecutors } from "@repo/nodes/server";
 import { createDefaultRuntimeCollaborators } from "../adapters/defaultRuntimeCollaborators.js";
 import {
     ExecuteWorkflowUseCase,
@@ -8,7 +8,7 @@ import {
 
 /**
  * Application composition root: bind concrete node executors and infrastructure
- * adapters once at the API boundary, keeping @neuron/runtime framework-agnostic.
+ * adapters once at the API boundary, keeping @repo/runtime framework-agnostic.
  */
 export async function executeWorkflow(
     command: ExecuteWorkflowCommand

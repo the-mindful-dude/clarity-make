@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { GlobalVariable, WorkflowDefinition, WorkflowEdge, WorkflowNode } from '@neuron/shared';
+import type { GlobalVariable, WorkflowDefinition, WorkflowEdge, WorkflowNode } from '@repo/shared';
 import type {
   ActionEnvelope, GraphState, WorkflowDeploymentRecord, WorkflowMetadata,
 } from './types';

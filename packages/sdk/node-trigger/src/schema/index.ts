@@ -1,5 +1,5 @@
-import { NodeConfigSchema } from "@neuron/shared";
-import { buildSharedNodeSchema } from "@neuron/nodes-sdk";
+import { NodeConfigSchema } from "@repo/shared";
+import { buildSharedNodeSchema } from "@repo/nodes-sdk";
 
 export const TRIGGER_NODE_SCHEMA: NodeConfigSchema = {
     sections: [

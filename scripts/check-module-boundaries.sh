@@ -19,8 +19,8 @@ fail_on_match() {
 fixture_dir="$(mktemp -d)"
 fixture="$fixture_dir/forbidden.ts"
 trap 'rm -rf "$fixture_dir"' EXIT
-printf "import { db } from '@neuron/db';\\n" > "$fixture"
-if ( fail_on_match "negative-fixture self-test" "from ['\\\"]@neuron/db" "$fixture_dir" ) >/dev/null 2>&1; then
+printf "import { db } from '@repo/db';\\n" > "$fixture"
+if ( fail_on_match "negative-fixture self-test" "from ['\\\"]@repo/db" "$fixture_dir" ) >/dev/null 2>&1; then
   echo "Boundary checker failed to reject a deliberately forbidden import." >&2
   exit 1
 fi
@@ -28,13 +28,13 @@ rm -rf "$fixture_dir"
 trap - EXIT
 
 fail_on_match "web must not depend on the database package" \
-  "from ['\"]@neuron/db|import\\(['\"]@neuron/db" apps/web
+  "from ['\"]@repo/db|import\\(['\"]@repo/db" apps/web
 
 fail_on_match "runtime must not depend on the database package" \
-  "from ['\"]@neuron/db|import\\(['\"]@neuron/db" packages/runtime
+  "from ['\"]@repo/db|import\\(['\"]@repo/db" packages/runtime
 
 fail_on_match "runtime must receive executors rather than importing the node package" \
-  "from ['\"]@neuron/nodes|import\\(['\"]@neuron/nodes" packages/runtime
+  "from ['\"]@repo/nodes|import\\(['\"]@repo/nodes" packages/runtime
 
 fail_on_match "API must not retain legacy engine imports" \
   "node\\.registry|resolveTemplate|resolveNextNodes|executeNodeRuntime|@/engine/execution" \
@@ -54,8 +54,8 @@ for legacy_path in \
   fi
 done
 
-if grep -q '"@neuron/nodes"' packages/runtime/package.json; then
-  echo "@neuron/runtime must not declare @neuron/nodes as a dependency." >&2
+if grep -q '"@repo/nodes"' packages/runtime/package.json; then
+  echo "@repo/runtime must not declare @repo/nodes as a dependency." >&2
   exit 1
 fi
 

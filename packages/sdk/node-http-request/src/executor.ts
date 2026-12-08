@@ -1,4 +1,4 @@
-import {NodeExecutor, NodeExecutorContext, ExecutorOutput, transformToObject, logger} from "@neuron/shared";
+import {NodeExecutor, NodeExecutorContext, ExecutorOutput, transformToObject, logger} from "@repo/shared";
 import {fetch as undiciFetch, type RequestInit as UndiciRequestInit} from "undici";
 import { HttpNodeConfig } from "./index.js";
 import { resolvePublicHttpTarget, type PublicHttpTarget } from "./egress.js";

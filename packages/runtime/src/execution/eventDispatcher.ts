@@ -1,5 +1,5 @@
-import type {DomainExecutionEvent, WorkflowEventSink} from "@neuron/shared";
-import {logger} from "@neuron/shared";
+import type {DomainExecutionEvent, WorkflowEventSink} from "@repo/shared";
+import {logger} from "@repo/shared";
 
 /**
  * Serializes workflow events without putting transport latency on the runtime

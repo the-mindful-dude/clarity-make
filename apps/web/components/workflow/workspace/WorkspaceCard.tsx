@@ -6,7 +6,7 @@ import { ChevronRight, FolderOpen } from 'lucide-react';
 import { WorkspaceGroup } from './WorkspaceGroup';
 import { WorkflowActionsDropdown } from '@/components/workflow/WorkflowActionsDropdown';
 import { DraggableWorkflowWrapper } from '../DraggableWorkflowWrapper';
-import type { WorkflowV1 as Workflow } from '@neuron/shared/client';
+import type { WorkflowV1 as Workflow } from '@repo/shared/client';
 import { cn } from '@/lib/utils';
 import { CreateWorkflowDialog } from '@/components/workflow/CreateWorkflowDialog';
 

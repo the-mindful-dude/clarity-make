@@ -13,7 +13,7 @@ import { createInitialGraphState } from '../transitions/graph';
 import { createInitialRuntimeState } from '../transitions/runtime';
 import { createInitialSessionState } from '../transitions/session';
 import { createInitialUIState } from '../transitions/ui';
-import type { WorkflowDefinition } from '@neuron/shared';
+import type { WorkflowDefinition } from '@repo/shared';
 
 describe('selectors', () => {
   it('selects runtime node slices with defaults', () => {

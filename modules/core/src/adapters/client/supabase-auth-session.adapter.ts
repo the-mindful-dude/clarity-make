@@ -1,4 +1,4 @@
-import { createClient } from "@neuron/auth/client";
+import { createClient } from "@repo/auth/client";
 import { err, ok } from "../../index.js";
 import type {
   AuthSession,

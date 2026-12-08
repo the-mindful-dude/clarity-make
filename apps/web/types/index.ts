@@ -5,7 +5,7 @@ import type {
 import type {
   DeployedWorkflowV1,
   WorkflowV1 as WorkflowTable,
-} from '@neuron/shared/client';
+} from '@repo/shared/client';
 import type {
   GlobalVariable,
   WorkflowDefinition,
@@ -13,7 +13,7 @@ import type {
   WorkflowNode,
   ExecutionV1,
   ExecutionLogV1,
-} from '@neuron/shared';
+} from '@repo/shared';
 
 export type DeployedWorkflow = DeployedWorkflowV1;
 

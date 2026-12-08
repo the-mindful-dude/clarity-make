@@ -17,9 +17,9 @@
   "dependencies": {
     "@ai-sdk/google": "^3.0.23",
     "@repo/core": "workspace:*",
-    "@neuron/db": "workspace:*",
-    "@neuron/shared": "workspace:*",
-    "@neuron/runtime": "workspace:*",
+    "@repo/db": "workspace:*",
+    "@repo/shared": "workspace:*",
+    "@repo/runtime": "workspace:*",
     "ai": "^6.0.78",
     "cors": "^2.8.6",
     "date-fns": "^4.1.0",
@@ -30,7 +30,7 @@
     "jsonwebtoken": "^9.0.3",
     "nanoid": "^5.1.6",
     "zod": "^4.3.6",
-    "@neuron/nodes": "workspace:*",
+    "@repo/nodes": "workspace:*",
     "@repo/application": "workspace:*"
   },
   "devDependencies": {

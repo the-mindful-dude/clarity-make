@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { Settings2, ArrowLeft } from 'lucide-react';
 import { NodeMeta } from '@/components/workflow/editor/nodes/NodeMeta';
 import { ExecutionConfigSettings } from './Panel/ExecutionConfigSettings';
-import { NodeExecutionConfig } from '@neuron/shared';
+import { NodeExecutionConfig } from '@repo/shared';
 
 interface ReusableSheetProps {
   children: React.ReactNode;

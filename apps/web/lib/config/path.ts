@@ -1,7 +1,7 @@
 import {
     ConfigField,
     ObjectFieldSchema
-} from "@neuron/shared";
+} from "@repo/shared";
 import toPath from 'lodash/toPath';
 import get from 'lodash/get';
 import has from 'lodash/has';

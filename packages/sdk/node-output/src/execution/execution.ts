@@ -1,4 +1,4 @@
-import { NodeExecutor, NodeExecutorContext, ExecutorOutput, validateAgainstSchema } from "@neuron/shared";
+import { NodeExecutor, NodeExecutorContext, ExecutorOutput, validateAgainstSchema } from "@repo/shared";
 import { OutputNodeConfig } from "../index.js";
 
 export const outputNodeExecutor: NodeExecutor = async ({

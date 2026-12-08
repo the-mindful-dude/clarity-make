@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { NodeType, WorkflowEdge, WorkflowNode } from '@neuron/shared';
+import type { NodeType, WorkflowEdge, WorkflowNode } from '@repo/shared';
 import { insertTemplateNode } from '../commands/graphCommands';
 
 const template = {

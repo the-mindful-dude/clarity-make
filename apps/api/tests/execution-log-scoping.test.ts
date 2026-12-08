@@ -117,7 +117,7 @@ const store = vi.hoisted(() => ({
     }>,
 }));
 
-vi.mock("@neuron/db", () => dbMocks);
+vi.mock("@repo/db", () => dbMocks);
 
 type FakeResponse = {
     statusCode: number;

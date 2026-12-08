@@ -1,14 +1,14 @@
 import type {Request, Response} from "express";
-import {logger} from "@neuron/shared";
+import {logger} from "@repo/shared";
 import {
     addNodeToWorkflow,
     createWorkflow, createWorkflowFromTemplate, deleteWorkflow, duplicateWorkflow, updateWorkflowMetadata,
     getWorkflowGraph,
     getWorkflowsByUser, saveWorkflowGraph
     // @ts-ignore
-} from "@neuron/db";
-import {getGlobalVariables, saveGlobalVariables} from "@neuron/db";
-import { getExecutionsByWorkflow } from "@neuron/db";
+} from "@repo/db";
+import {getGlobalVariables, saveGlobalVariables} from "@repo/db";
+import { getExecutionsByWorkflow } from "@repo/db";
 import { createExecution, updateExecutionStatus } from "../adapters/executionRepository.js";
 import {AuthRequest} from "./execution.controller";
 import {executeWorkflow} from "@/composition/executeWorkflow";

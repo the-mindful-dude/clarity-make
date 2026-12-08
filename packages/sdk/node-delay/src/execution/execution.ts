@@ -1,4 +1,4 @@
-import { NodeExecutor, NodeExecutorContext, ExecutorOutput } from "@neuron/shared";
+import { NodeExecutor, NodeExecutorContext, ExecutorOutput } from "@repo/shared";
 
 export const delayNodeExecutor: NodeExecutor = async ({
     config,

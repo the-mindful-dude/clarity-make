@@ -171,8 +171,8 @@ function EditorTopMenuComponent() {
         throw new Error('The workflow export contains invalid node, edge, or variable data.');
       }
       graphStore.getState().replaceGraph(
-        graph as import('@neuron/shared').WorkflowDefinition,
-        variables as Record<string, import('@neuron/shared').GlobalVariable>,
+        graph as import('@repo/shared').WorkflowDefinition,
+        variables as Record<string, import('@repo/shared').GlobalVariable>,
       );
       toast.success('Workflow imported. Save the project to persist these changes.');
     } catch (error) {
@@ -192,7 +192,7 @@ function EditorTopMenuComponent() {
       if (!duplicated || typeof duplicated !== 'object' || !('id' in duplicated)) {
         throw new Error('The duplication service returned an invalid project.');
       }
-      const duplicate = duplicated as import('@neuron/shared/client').WorkflowV1;
+      const duplicate = duplicated as import('@repo/shared/client').WorkflowV1;
       workflowsDispatcher({
         type: WorkflowActionType.ADD_WORKFLOW,
         payload: duplicate,

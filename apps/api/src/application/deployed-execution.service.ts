@@ -1,7 +1,7 @@
 import {timingSafeEqual} from "node:crypto";
 import type {Response} from "express";
-import {logger} from "@neuron/shared";
-import {decryptSecret} from "@neuron/shared/server";
+import {logger} from "@repo/shared";
+import {decryptSecret} from "@repo/shared/server";
 import {
     buildPublicExecutionAuditEvent,
     createPrivateAuthLockout,

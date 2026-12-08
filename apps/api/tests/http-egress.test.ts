@@ -25,7 +25,7 @@ vi.mock("undici", async (importOriginal) => {
     return { ...actual, fetch: undiciMock.fetch };
 });
 
-vi.mock("@neuron/shared", () => ({
+vi.mock("@repo/shared", () => ({
     logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     transformToObject: (value: unknown) => value ?? {},
 }));

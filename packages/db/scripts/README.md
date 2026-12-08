@@ -3,7 +3,7 @@
 Run from the repository root:
 
 ```sh
-pnpm --filter @neuron/db db:audit-tenant-integrity
+pnpm --filter @repo/db db:audit-tenant-integrity
 ```
 
 The script requires `DATABASE_URL` (loaded from the root environment through

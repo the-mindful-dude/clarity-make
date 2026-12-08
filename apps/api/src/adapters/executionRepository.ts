@@ -1,9 +1,9 @@
 import {
   createExecution as createExecutionRecord,
   updateExecutionStatus as updateExecutionStatusRecord,
-} from "@neuron/db";
+} from "@repo/db";
 import { workflowRuntimeBroadcast } from "@repo/application/server";
-import { RuntimeActionType } from "@neuron/shared";
+import { RuntimeActionType } from "@repo/shared";
 
 export async function createExecution(input: {
   workflowId: string;

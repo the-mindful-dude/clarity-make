@@ -1,4 +1,4 @@
-import {NodeExecutorContext} from "@neuron/shared";
+import {NodeExecutorContext} from "@repo/shared";
 
 export const executor = async ({
                                    nodeType,

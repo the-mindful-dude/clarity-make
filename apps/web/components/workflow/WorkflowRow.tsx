@@ -9,7 +9,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { WorkflowV1 } from '@neuron/shared/client';
+import type { WorkflowV1 } from '@repo/shared/client';
 
 interface WorkflowRowProps {
   workflow: WorkflowV1;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { NodeExecutor, NodeExecutorContext } from "@neuron/shared";
+import type { NodeExecutor, NodeExecutorContext } from "@repo/shared";
 import type { TransformNodeConfig } from "../index.js";
 import {
     createTransformNodeExecutor,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { NodeExecutorContext } from '@neuron/shared';
+import type { NodeExecutorContext } from '@repo/shared';
 import { decisionNodeExecutor } from './execution';
 
 function execute(config: Record<string, unknown>) {

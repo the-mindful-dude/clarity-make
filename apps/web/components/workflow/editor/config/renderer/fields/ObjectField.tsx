@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Box } from 'lucide-react';
-import { ObjectFieldSchema } from "@neuron/shared";
+import { ObjectFieldSchema } from "@repo/shared";
 import { ConfigFieldRenderer } from "../ConfigFieldRenderer";
 import { getValueAtPath } from "@/lib/config/path";
 import { getLayoutClass } from "../Layout";

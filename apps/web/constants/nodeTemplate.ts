@@ -12,7 +12,7 @@ import {
     RespondNodeConfig,
     TransformNodeConfig,
     TriggerNodeConfig,
-} from '@neuron/shared';
+} from '@repo/shared';
 import {
   Zap,
   Globe,

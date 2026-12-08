@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useCallback, useState } from "react";
-import { nodeCatalog } from "@neuron/nodes/client";
+import { nodeCatalog } from "@repo/nodes/client";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { graphStore } from "@/stores/workflow/graphStore";

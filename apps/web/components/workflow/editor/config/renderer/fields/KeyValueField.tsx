@@ -10,7 +10,7 @@ import { useStore } from "zustand";
 import { graphStore } from "@/stores/workflow/graphStore";
 import { uiStore } from "@/stores/workflow/uiStore";
 import { selectSelectedNodeView } from "@/stores/workflow/selectors";
-import type { KeyValueFieldSchema } from "@neuron/shared";
+import type { KeyValueFieldSchema } from "@repo/shared";
 
 interface KeyValueFieldProps {
     field: KeyValueFieldSchema;

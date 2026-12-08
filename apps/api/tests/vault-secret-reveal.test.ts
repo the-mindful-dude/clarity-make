@@ -22,8 +22,8 @@ const mocks = vi.hoisted(() => ({
     SECRET_PREFIX: "nrn_live_",
 }));
 
-vi.mock("@neuron/db", () => mocks);
-vi.mock("@neuron/shared/server", () => ({
+vi.mock("@repo/db", () => mocks);
+vi.mock("@repo/shared/server", () => ({
     encryptSecret: mocks.encryptSecret,
     decryptSecret: mocks.decryptSecret,
     SECRET_PREFIX: mocks.SECRET_PREFIX,

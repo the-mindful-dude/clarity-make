@@ -1,4 +1,4 @@
-import type { GlobalVariable, WorkflowDefinition } from '@neuron/shared';
+import type { GlobalVariable, WorkflowDefinition } from '@repo/shared';
 import type { DraftRow } from '../../../lib/graphMappers';
 
 /**

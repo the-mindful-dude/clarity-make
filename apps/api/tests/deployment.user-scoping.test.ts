@@ -111,9 +111,9 @@ const store = vi.hoisted(() => ({
     deployments: [] as Array<OwnerDeployment>,
 }));
 
-vi.mock("@neuron/db", () => dbMocks);
+vi.mock("@repo/db", () => dbMocks);
 vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: vi.fn() }));
-vi.mock("@neuron/shared/server", () => ({
+vi.mock("@repo/shared/server", () => ({
     decryptSecret: (value: string) => value,
     encryptSecret: (value: string) => value,
 }));

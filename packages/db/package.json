@@ -1,5 +1,5 @@
 {
-  "name": "@neuron/db",
+  "name": "@repo/db",
   "version": "1.0.0",
   "type": "module",
   "main": "./dist/index.js",
@@ -19,7 +19,7 @@
     "db:audit-tenant-integrity": "node scripts/audit-tenant-integrity.mjs"
   },
   "dependencies": {
-    "@neuron/shared": "workspace:*",
+    "@repo/shared": "workspace:*",
     "dotenv": "^17.3.1",
     "drizzle-orm": "^0.45.1",
     "pg": "^8.18.0",

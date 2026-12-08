@@ -155,7 +155,7 @@ tasks:
       - "Added @repo/application/web with typed workflow, workspace, execution, secret, template, and project operations over the core ApiTransport."
       - "Added stable query-key factories, framework-neutral query descriptors, and an in-process event bus registered through core composition; it is explicitly not a durable or cross-tab realtime transport."
       - "Migrated workflow/workspace/dashboard/vault providers, workflow/template dialogs, editor duplication, and workflow command adapters to the application facade."
-      - "Removed @neuron/client from the apps/web dependency manifest and lockfile after migrating its web call sites."
+      - "Removed @repo/client from the apps/web dependency manifest and lockfile after migrating its web call sites."
       - "CI run 47810754946 passed build, typecheck, lint, and tests for the initial provider facade migration."
       - "CI run 47812857051 passed frozen install, architecture checks, public module contracts, workspace build, typecheck, lint, and the full test suite after updating editor regression tests to mock the application facade."
       - "Authentication/session ownership remains separate under FND-021; domain query/state ownership and strict UI-shell rules remain sequenced under FND-050/FND-051."
@@ -190,7 +190,7 @@ tasks:
       - FND-013
     acceptance:
       - "Authentication use cases and browser session lifecycle/state are framework-neutral and owned by @repo/authentication."
-      - "Provider SDK imports are confined to core adapters; app shells, data packages, and domain modules do not import @neuron/auth directly."
+      - "Provider SDK imports are confined to core adapters; app shells, data packages, and domain modules do not import @repo/auth directly."
       - "Route guards, redirects, cookie storage, and page rendering remain host-framework concerns."
       - "Session lifecycle tests cover initialization races, subscription cleanup, and sign-in/sign-out failure behavior."
       - "A server-only authorization-context resolver builds immutable membership snapshots from verified identity and a trusted server-side membership reader; user metadata and request-supplied roles are never tenant authorization."
@@ -199,7 +199,7 @@ tasks:
       - "Added a framework-neutral authentication session controller with immutable snapshots, stale-read protection, subscription lifecycle, and normalized sign-in/sign-out transitions."
       - "Migrated the web AuthProvider to subscribe to the authentication module's session controller; React retains presentation context only."
       - "The web shell imports only @repo/application/web for browser operations and uses @repo/application/server only in server-only auth files."
-      - "Supabase SDK bindings remain behind core adapters. Workflow broadcast publishing is owned by @repo/application/server and consumes the core server transport; @neuron/db no longer depends on core or the vendor auth package."
+      - "Supabase SDK bindings remain behind core adapters. Workflow broadcast publishing is owned by @repo/application/server and consumes the core server transport; @repo/db no longer depends on core or the vendor auth package."
       - "Added a domain-neutral core authorization context with opaque resource membership facts and no implicit single tenant; organization/workspace roles remain owned by their domain modules."
       - "Added a server-only authentication resolver that loads memberships for the verified actor, rejects actor mismatches/duplicates/malformed rows, fails closed on reader errors, and returns an empty membership context for users without tenant access."
       - "Removed Supabase role/app_metadata claims from the verified principal and API request identity; authorization now requires a trusted membership reader. The concrete persistence reader remains gated by FND-031."
@@ -243,7 +243,7 @@ tasks:
       - "Workspace role changes apply to every project in that workspace and the last active workspace admin cannot be removed or demoted."
       - "Modules do not import one another; application composition registers them through core contracts."
       - "Tenant-isolation and negative authorization tests pass."
-      - "Execution persistence remains in @neuron/db while execution realtime publication is owned by the API adapter."
+      - "Execution persistence remains in @repo/db while execution realtime publication is owned by the API adapter."
     status: complete
     evidence:
       - "Created isolated @repo/organization and @repo/workspace modules with domain, registration, client/server exports, and READMEs."
@@ -257,16 +257,19 @@ tasks:
     objective: Extract project metadata/revisions and Assembly draft authoring into isolated domain modules.
     owner: coordinator
     write_scope:
+      - modules/
+      - apps/
+      - packages/
       - modules/projects/
       - modules/assemblies/
       - modules/application/package.json
       - modules/application/tsconfig.json
       - modules/application/src/web/
       - pnpm-lock.yaml
+      - pnpm-workspace.yaml
       - package.json
       - .idea/modules.xml
       - .idea/Clarity-Make.iml
-      - .idea/Neuron-Runtime.iml
       - apps/api/package-lock.json
       - .agents/context/CURRENT_TO_TARGET_MAP.md
       - .agents/planning/ROADMAP.md
@@ -284,7 +287,7 @@ tasks:
       - "Project and Assembly query keys/options/mutations are owned by their modules."
       - "Expected-revision conflicts are covered by domain tests."
       - "No project or Assembly business logic remains in web providers/hooks or API controllers."
-      - "Workspace frozen install, module boundaries, public contracts, build, typecheck, lint, and full tests pass."
+      - "Frozen install, module boundaries, public package contracts, full build, typecheck, lint, and all tests pass locally; GitHub Actions verification remains pending."
     status: in_progress
     evidence:
       - "Added @repo/assemblies with draft and independent canvas-layout domain contracts, registration, exports, package manifest, TypeScript reference, and README."
@@ -296,7 +299,9 @@ tasks:
       - "Audited all 36 TypeScript files in web providers/hooks and API controllers; found no project metadata/revision or Assembly domain logic there."
       - "Corrected stale Project terminology in workflow UI/API messages to Workflow."
       - "Renamed the root package to clarity-make, renamed the IDE module, and removed the nested npm lockfile."
-      - "Updated the current-to-target inventory; the full @neuron/* to @repo/* migration remains outstanding."
+      - "Migrated 482 legacy-scope references across 225 tracked files to @repo package identities and imports; regenerated the pnpm lockfile."
+      - "Verified 33 workspace manifests have unique package identities, all seven domain modules retain READMEs and root/client/server exports, and no legacy-scope imports or package identities remain."
+      - "Verified frozen offline install, architecture/module boundaries, full 29-task build, 29-task typecheck, lint, 530 tests, and seven script-level tests in Vercel Sandbox."
       - "Added Assembly domain/layout and query descriptor tests plus project query descriptor tests."
       - "App-shell ownership audit is complete; full CI verification remains outstanding."
     handoff: .agents/handoffs/FND-023.md

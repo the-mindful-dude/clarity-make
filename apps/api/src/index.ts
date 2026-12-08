@@ -2,7 +2,7 @@ import express from "express";
 import type { ErrorRequestHandler } from "express";
 import cors from "cors";
 import rateLimit from 'express-rate-limit';
-import {logger} from "@neuron/shared";
+import {logger} from "@repo/shared";
 import {publicExecutionRateLimit} from "./schemas/execution-rate-limit.js";
 import {
     authenticatedExecutionRateLimit,

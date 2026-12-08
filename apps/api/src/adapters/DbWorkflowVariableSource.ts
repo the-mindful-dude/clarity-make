@@ -1,5 +1,5 @@
-import {getGlobalVariables} from "@neuron/db";
-import type {WorkflowVariableSource} from "@neuron/shared";
+import {getGlobalVariables} from "@repo/db";
+import type {WorkflowVariableSource} from "@repo/shared";
 
 /**
  * Adapts the global-variable repository to the engine-owned port.

@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Hash, ChevronUp, ChevronDown } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { FieldWrapper } from '../FieldWrapper';
-import { NumberFieldSchema } from "@neuron/shared";
+import { NumberFieldSchema } from "@repo/shared";
 import { getValueAtPath } from "@/lib/config/path";
 import { cn } from "@/lib/utils";
 

@@ -6,7 +6,7 @@ import { FieldWrapper } from '../FieldWrapper';
 import { useStore } from "zustand";
 import { graphStore } from "@/stores/workflow/graphStore";
 import { uiStore } from "@/stores/workflow/uiStore";
-import type { TemplateFieldSchema } from "@neuron/shared";
+import type { TemplateFieldSchema } from "@repo/shared";
 
 export function TemplateField({ field, values, onChange }: {
     field: TemplateFieldSchema;

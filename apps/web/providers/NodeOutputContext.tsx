@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useState, ReactNode } from 'react';
-import { SchemaField } from "@neuron/shared";
+import { SchemaField } from "@repo/shared";
 
 type NodeOutputContextType = {
   nodeOutputs: Record<string, Record<string, SchemaField>>;

@@ -4,7 +4,7 @@ import React, { memo } from 'react';
 import { AlignLeft } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { FieldWrapper } from '../FieldWrapper';
-import { TextFieldSchema } from "@neuron/shared";
+import { TextFieldSchema } from "@repo/shared";
 import { getValueAtPath } from "@/lib/config/path";
 import { cn } from "@/lib/utils";
 

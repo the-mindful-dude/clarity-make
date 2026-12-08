@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
-import type { WorkflowDefinition } from '@neuron/shared';
+import type { WorkflowDefinition } from '@repo/shared';
 import { graphStore } from '../../../stores/workflow/graphStore';
 import { runtimeStore } from '../../../stores/workflow/runtimeStore';
 import { selectUiFlags } from '../../../stores/workflow/selectors';

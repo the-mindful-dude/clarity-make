@@ -1,4 +1,4 @@
-import { createSupabaseServerClient } from "@neuron/auth/server";
+import { createSupabaseServerClient } from "@repo/auth/server";
 import { err, ok } from "../../index.js";
 import type {
   AuthCookieStore,

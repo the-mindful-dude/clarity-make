@@ -1,4 +1,4 @@
-import {ExecutionSignal, NodeType} from "@neuron/shared";
+import {ExecutionSignal, NodeType} from "@repo/shared";
 import type {RuntimeGraphEdge} from "../types";
 
 export function getEdgeTargets(

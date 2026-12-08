@@ -1,5 +1,5 @@
 {
-  "name": "@neuron/node-template",
+  "name": "@repo/node-template",
   "version": "1.0.0",
   "main": "src/index.ts",
   "types": "src/index.ts",
@@ -16,8 +16,8 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
-    "@neuron/shared": "workspace:*",
-    "@neuron/nodes-sdk": "workspace:*",
+    "@repo/shared": "workspace:*",
+    "@repo/nodes-sdk": "workspace:*",
     "lucide-react": "^1.8.0"
   },
   "devDependencies": {

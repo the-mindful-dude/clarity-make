@@ -10,7 +10,7 @@ import {
 } from "../types";
 import {and, desc, eq} from "drizzle-orm";
 import {globalVariables, workflowEdges, workflowNodes, workflows, workflowVersions, workflowTemplates, workspaces} from "../schemas";
-import {convertEdgeToDBSchema, convertNodeToDBSchema} from "@neuron/shared";
+import {convertEdgeToDBSchema, convertNodeToDBSchema} from "@repo/shared";
 import {getGlobalVariables} from "./global.variables.repository.js";
 
 export async function createWorkflow(data: NewWorkflow): Promise<Workflow> {
@@ -199,7 +199,7 @@ export async function saveWorkflowGraph({
     });
 }
 
-import type {GraphNodeV1} from "@neuron/shared/client";
+import type {GraphNodeV1} from "@repo/shared/client";
 
 interface AddNodeInput {
     workflowId: string;

@@ -5,7 +5,7 @@ import { Calendar, ChevronRight, FileText } from 'lucide-react';
 import { useWorkflow } from '@/hooks/workflow/useWorkflow';
 import { cn } from '@/lib/utils';
 import { WorkflowActionsDropdown } from './WorkflowActionsDropdown';
-import type { WorkflowV1 } from '@neuron/shared/client';
+import type { WorkflowV1 } from '@repo/shared/client';
 
 export const WorkflowCard = memo(({
     workflow,

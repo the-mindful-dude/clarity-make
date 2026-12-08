@@ -22,7 +22,7 @@ import { DecisionNodeHandlesRenderer } from '@/components/workflow/editor/nodes/
 import { DynamicNodeToolbar } from '@/components/workflow/editor/nodes/toolbar/DynamicNodeToolbar';
 import { useValidation } from '@/hooks/useValidation';
 import { nodeRegistry } from '@/registry/nodeRegistry';
-import {NODE_KIND, NodeType, NodeExecutionStatus} from "@neuron/shared";
+import {NODE_KIND, NodeType, NodeExecutionStatus} from "@repo/shared";
 import {ExecutionHandlesRenderer} from "@/components/workflow/editor/nodes/ExecutionHandlesRenderer";
 
 export default function DynamicNode(node: NodeProps) {

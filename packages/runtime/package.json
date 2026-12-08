@@ -1,5 +1,5 @@
 {
-  "name": "@neuron/runtime",
+  "name": "@repo/runtime",
   "version": "1.0.0",
   "type": "module",
   "main": "./dist/index.js",
@@ -15,6 +15,6 @@
     "check-types": "tsc --noEmit --incremental false"
   },
   "dependencies": {
-    "@neuron/shared": "workspace:*"
+    "@repo/shared": "workspace:*"
   }
 }

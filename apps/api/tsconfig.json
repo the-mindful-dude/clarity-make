@@ -6,8 +6,8 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "@neuron/shared": ["../../packages/shared/src/index.ts"],
-      "@neuron/db": ["../../packages/db/src/index.ts"]
+      "@repo/shared": ["../../packages/shared/src/index.ts"],
+      "@repo/db": ["../../packages/db/src/index.ts"]
     },
     "skipLibCheck": true,
     "incremental": false,

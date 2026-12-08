@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { GlobalVariable, WorkflowDefinition } from '@neuron/shared';
+import type { GlobalVariable, WorkflowDefinition } from '@repo/shared';
 
 export interface LocalWorkflow {
   id: string;

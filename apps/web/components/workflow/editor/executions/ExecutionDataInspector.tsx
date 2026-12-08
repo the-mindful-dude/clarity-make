@@ -1,7 +1,7 @@
 "use client";
 
 import { Box, Database, AlertCircle } from 'lucide-react';
-import type { ExecutionLogV1 as ExecutionLog } from '@neuron/shared/client';
+import type { ExecutionLogV1 as ExecutionLog } from '@repo/shared/client';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { JsonRenderer } from '@/components/JsonRenederer';
 

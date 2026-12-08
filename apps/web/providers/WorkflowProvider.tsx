@@ -9,7 +9,7 @@ import {
     useReducer,
     useState,
 } from 'react';
-import type { NewWorkflowV1 as NewWorkflowType, WorkflowV1 as WorkflowType } from '@neuron/shared/client';
+import type { NewWorkflowV1 as NewWorkflowType, WorkflowV1 as WorkflowType } from '@repo/shared/client';
 import { WorkflowActionType } from '@/constants';
 import type { WorkflowAction } from '@/types';
 import { useAuth } from '@/hooks/useAuth';

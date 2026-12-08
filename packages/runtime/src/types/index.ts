@@ -1,5 +1,5 @@
-import type {IVaultResolver, NodeExecutorRegistry, WorkflowEventSink, WorkflowVariableSource} from "@neuron/shared";
-import type {GraphNodeV1, GraphEdgeV1} from "@neuron/shared/client";
+import type {IVaultResolver, NodeExecutorRegistry, WorkflowEventSink, WorkflowVariableSource} from "@repo/shared";
+import type {GraphNodeV1, GraphEdgeV1} from "@repo/shared/client";
 
 /**
  * The only node fields the engine consumes. Both persistence rows and domain

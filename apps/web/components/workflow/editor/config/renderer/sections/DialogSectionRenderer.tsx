@@ -14,7 +14,7 @@ import { getValueAtPath } from '@/lib/config/path';
 import { Settings, Sparkles, ChevronRight, RotateCcw } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { ConfigFieldRenderer } from "../ConfigFieldRenderer";
-import type { ConfigField, NodeConfigSection } from "@neuron/shared";
+import type { ConfigField, NodeConfigSection } from "@repo/shared";
 
 // Config fields may carry an optional icon at runtime even though the shared
 // schema does not declare it.

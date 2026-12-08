@@ -16,7 +16,7 @@ import {
     DropdownMenuSubContent,
     DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { WorkflowV1 } from "@neuron/shared/client";
+import type { WorkflowV1 } from "@repo/shared/client";
 
 interface WorkflowActionsDropdownProps {
     workflow: WorkflowV1;

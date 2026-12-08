@@ -3,11 +3,11 @@
 import React from 'react';
 import { Info, Plus } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { DraggableItem } from "@neuron/ui";
+import { DraggableItem } from "@repo/ui";
 import * as Icons from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from "@/lib/utils";
-import { NodeDefinition } from "@neuron/shared";
+import { NodeDefinition } from "@repo/shared";
 
 const iconMap = Icons as unknown as Record<string, LucideIcon>;
 

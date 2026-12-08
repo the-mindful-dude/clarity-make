@@ -1,4 +1,4 @@
-import { NodeConfigSection, ConfigField } from "@neuron/shared";
+import { NodeConfigSection, ConfigField } from "@repo/shared";
 
 /**
  * buildSharedNodeSchema

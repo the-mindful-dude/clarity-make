@@ -3,7 +3,7 @@
 import React from 'react';
 import { ConfigSectionRenderer } from "./ConfigSectionRenderer";
 import { Layers2 } from 'lucide-react';
-import { NodeConfigSchema } from "@neuron/shared";
+import { NodeConfigSchema } from "@repo/shared";
 
 interface NodeConfigRendererProps {
     schema: NodeConfigSchema;

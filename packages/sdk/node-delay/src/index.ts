@@ -1,5 +1,5 @@
-import { createNode, buildSharedNodeSchema } from "@neuron/nodes-sdk";
-import { BaseNodeConfig, getBaseConfig, NodeConfigSchema } from "@neuron/shared";
+import { createNode, buildSharedNodeSchema } from "@repo/nodes-sdk";
+import { BaseNodeConfig, getBaseConfig, NodeConfigSchema } from "@repo/shared";
 
 export interface DelayNodeConfig extends BaseNodeConfig {
     timeout?: { enabled: boolean; durationMs: number };

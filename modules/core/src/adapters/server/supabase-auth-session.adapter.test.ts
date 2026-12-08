@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@neuron/auth/server", () => ({
+vi.mock("@repo/auth/server", () => ({
   createSupabaseServerClient: mocks.createClient,
 }));
 

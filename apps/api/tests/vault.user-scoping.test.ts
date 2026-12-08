@@ -82,8 +82,8 @@ const store = vi.hoisted(() => ({
     secrets: [] as Array<{ id: string; name: string; content: string; userId: string }>,
 }));
 
-vi.mock("@neuron/db", () => dbMocks);
-vi.mock("@neuron/shared/server", () => ({
+vi.mock("@repo/db", () => dbMocks);
+vi.mock("@repo/shared/server", () => ({
     SECRET_PREFIX: "nrn_live_",
     encryptSecret: (value: string) => value,
     decryptSecret: (value: string) => value,

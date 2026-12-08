@@ -1,5 +1,5 @@
-import { BaseNode, BaseNodeConfig } from "@neuron/shared";
-import { NormalizedExecutionPolicy } from "@neuron/shared";
+import { BaseNode, BaseNodeConfig } from "@repo/shared";
+import { NormalizedExecutionPolicy } from "@repo/shared";
 
 export function normalizeExecutionPolicy(config?: BaseNodeConfig | BaseNode): NormalizedExecutionPolicy {
     const nodeConfig: BaseNodeConfig | undefined = config && "config" in config

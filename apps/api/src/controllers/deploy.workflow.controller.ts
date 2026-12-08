@@ -3,12 +3,12 @@ import {
     getDeploymentById,
     getDeploymentByWorkflowId,
     saveDeployWorkflowData
-} from "@neuron/db";
+} from "@repo/db";
 import { createExecution, updateExecutionStatus } from "../adapters/executionRepository.js";
 import { supabaseTokenAuthenticator } from "@repo/core/server";
-import {NewDeployedWorkflow} from "@neuron/db";
-import {encryptSecret} from "@neuron/shared/server";
-import {logger} from "@neuron/shared";
+import {NewDeployedWorkflow} from "@repo/db";
+import {encryptSecret} from "@repo/shared/server";
+import {logger} from "@repo/shared";
 import {deployPayloadSchema} from "../schemas/deployment";
 import {executeWorkflow} from "@/composition/executeWorkflow";
 import {DeployedExecutionService} from "../application/index.js";

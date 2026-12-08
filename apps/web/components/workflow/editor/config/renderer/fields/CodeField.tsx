@@ -13,7 +13,7 @@ import { FieldWrapper } from '../FieldWrapper';
 import { getValueAtPath } from "@/lib/config/path";
 import { cn } from "@/lib/utils";
 import { Code } from 'lucide-react';
-import {CodeFieldSchema} from "@neuron/shared";
+import {CodeFieldSchema} from "@repo/shared";
 
 interface CodeFieldProps {
     field: CodeFieldSchema;

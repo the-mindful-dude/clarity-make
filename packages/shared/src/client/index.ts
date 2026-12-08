@@ -12,7 +12,7 @@ import {z} from "zod";
  * typings for graph nodes, edges, node configurations, workflows, executions,
  * or execution logs.
  * 
- * @module @neuron/shared/client
+ * @module @repo/shared/client
  */
 
 export * from "./v1/graphNode";

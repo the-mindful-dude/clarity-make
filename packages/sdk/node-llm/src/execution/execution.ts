@@ -1,4 +1,4 @@
-import { NodeExecutor, NodeExecutorContext, ExecutorOutput } from "@neuron/shared";
+import { NodeExecutor, NodeExecutorContext, ExecutorOutput } from "@repo/shared";
 import { LLMNodeConfig } from "../index.js";
 import { parseZodSchema } from "../utils/utils.js";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";

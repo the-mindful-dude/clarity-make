@@ -1,4 +1,4 @@
-import {NodeDefinition, NodeType} from '@neuron/shared';
+import {NodeDefinition, NodeType} from '@repo/shared';
 import {INodeRegistry} from "../types/index.js";
 
 

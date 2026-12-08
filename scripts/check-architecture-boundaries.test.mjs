@@ -39,6 +39,15 @@ const packageManifest = (name, exports = { ".": "./dist/index.js" }, dependencie
   dependencies,
 });
 
+test("requires scoped workspace packages to use the @repo namespace", async () => {
+  await withTemporaryRepository(async (root) => {
+    await createPackage(root, "packages", "legacy", packageManifest("@legacy/legacy"));
+
+    const violations = await scanBoundaryViolations(root);
+    assert.ok(violations.some((value) => value.includes("scoped workspace packages must use the \"@repo/\" namespace")));
+  });
+});
+
 test("requires each module to document itself and declare client/server exports", async () => {
   await withTemporaryRepository(async (root) => {
     const moduleDirectory = await createPackage(root, "modules", "core", {
@@ -89,7 +98,7 @@ test("accepts public composition imports and a workspace package behind a core a
     await mkdir(path.join(root, "apps", "web"), { recursive: true });
     await writeFile(
       path.join(core, "src", "adapters", "storage.ts"),
-      'import { db } from "@neuron/db";\n',
+      'import { db } from "@repo/db";\n',
     );
     await writeFile(
       path.join(projects, "src", "index.ts"),
@@ -160,13 +169,13 @@ test("rejects private paths, sibling imports, package-to-module imports and clie
       root,
       "packages",
       "shared",
-      packageManifest("@neuron/shared"),
+      packageManifest("@repo/shared"),
     );
     await createPackage(
       root,
       "packages",
       "db",
-      packageManifest("@neuron/db"),
+      packageManifest("@repo/db"),
     );
 
     await mkdir(path.join(core, "src"), { recursive: true });
@@ -177,7 +186,7 @@ test("rejects private paths, sibling imports, package-to-module imports and clie
 
     await writeFile(
       path.join(core, "src", "index.ts"),
-      'import "@neuron/db";\n',
+      'import "@repo/db";\n',
     );
     await writeFile(
       path.join(projects, "src", "index.ts"),
@@ -272,7 +281,7 @@ test("rejects workspace package dependencies that bypass core adapters", async (
       "projects",
       packageManifest("@repo/projects", { ".": "./dist/index.js" }, {
         "@repo/core": "workspace:*",
-        "@neuron/db": "workspace:*",
+        "@repo/db": "workspace:*",
         "@repo/eslint-config": "workspace:*",
       }),
     );
@@ -280,7 +289,7 @@ test("rejects workspace package dependencies that bypass core adapters", async (
       root,
       "packages",
       "shared",
-      packageManifest("@neuron/shared", { ".": "./dist/index.js" }, {
+      packageManifest("@repo/shared", { ".": "./dist/index.js" }, {
         "@repo/core": "workspace:*",
       }),
     );
@@ -294,12 +303,12 @@ test("rejects workspace package dependencies that bypass core adapters", async (
       root,
       "packages",
       "db",
-      packageManifest("@neuron/db"),
+      packageManifest("@repo/db"),
     );
 
     const violations = await scanBoundaryViolations(root);
     assert.ok(violations.some((value) => value.includes('modules/core/package.json: module dependency "@repo/projects"')));
-    assert.ok(violations.some((value) => value.includes('modules/projects/package.json: workspace package "@neuron/db"')));
+    assert.ok(violations.some((value) => value.includes('modules/projects/package.json: workspace package "@repo/db"')));
     assert.ok(violations.some((value) => value.includes('modules/projects/package.json: workspace package "@repo/eslint-config"')));
     assert.ok(violations.some((value) => value.includes('packages/shared/package.json: workspace packages may not depend on Clarity modules')));
   });

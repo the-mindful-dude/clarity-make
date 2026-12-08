@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Plus, Trash2, ListFilter, Layers } from "lucide-react";
-import { ArrayFieldSchema, generateId } from "@neuron/shared";
+import { ArrayFieldSchema, generateId } from "@repo/shared";
 import { getValueAtPath } from "@/lib/config/path";
 import { ConfigFieldRenderer } from "../ConfigFieldRenderer";
 import { cn } from "@/lib/utils";

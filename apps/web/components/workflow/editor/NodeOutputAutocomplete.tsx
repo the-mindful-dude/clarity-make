@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import type { SchemaField } from '@neuron/shared';
+import type { SchemaField } from '@repo/shared';
 import { useNodeOutputs } from '@/hooks/useNodeOutputs';
 import {
   DropdownMenu,

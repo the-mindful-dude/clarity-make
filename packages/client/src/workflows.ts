@@ -1,10 +1,10 @@
-import {authorizedFetch, safeTask} from '@neuron/shared';
+import {authorizedFetch, safeTask} from '@repo/shared';
 import type {
     WorkflowNode,
     WorkflowEdge,
     GlobalVariable,
     WorkflowDefinition
-} from '@neuron/shared';
+} from '@repo/shared';
 
 const URL = process.env.NEXT_PUBLIC_API_ENDPOINT!;
 

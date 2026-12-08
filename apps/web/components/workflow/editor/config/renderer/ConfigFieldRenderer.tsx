@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ConfigField } from "@neuron/shared";
+import { ConfigField } from "@repo/shared";
 
 import { TextField } from "./fields/TextField";
 import { NumberField } from "./fields/NumberField";

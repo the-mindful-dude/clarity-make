@@ -10,7 +10,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { FieldWrapper } from '../FieldWrapper';
-import { SelectFieldSchema } from "@neuron/shared";
+import { SelectFieldSchema } from "@repo/shared";
 import { getValueAtPath } from "@/lib/config/path";
 import { cn } from "@/lib/utils";
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { WorkflowDefinition } from '@neuron/shared';
+import type { WorkflowDefinition } from '@repo/shared';
 import { createWorkflowDraftAdapter, type DraftTable } from '../adapters/workflowDraft';
 import type { DraftRow } from '../../../lib/graphMappers';
 

@@ -7,7 +7,7 @@ import {
   retryDelayFor,
   runWithRetry,
 } from '../commands/workflowSync';
-import type { WorkflowNode } from '@neuron/shared';
+import type { WorkflowNode } from '@repo/shared';
 import { reportError } from '../commands/workflowErrorReporting';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));

@@ -1,7 +1,7 @@
 import type {
   GlobalVariable,
   WorkflowDefinition,
-} from '@neuron/shared';
+} from '@repo/shared';
 import type { EditorUIState } from '../../constants/editor-panel';
 
 /**

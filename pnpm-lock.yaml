@@ -32,22 +32,22 @@ importers:
       '@ai-sdk/google':
         specifier: ^3.0.23
         version: 3.0.63(zod@4.6.7)
-      '@repo/core':
-        specifier: workspace:*
-        version: link:../../modules/core
       '@repo/application':
         specifier: workspace:*
         version: link:../../modules/application
-      '@neuron/db':
+      '@repo/core':
+        specifier: workspace:*
+        version: link:../../modules/core
+      '@repo/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@neuron/nodes':
+      '@repo/nodes':
         specifier: workspace:*
         version: link:../../packages/nodes
-      '@neuron/runtime':
+      '@repo/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       ai:
@@ -153,18 +153,6 @@ importers:
       '@lezer/highlight':
         specifier: ^1.2.3
         version: 1.2.3
-      '@repo/application':
-        specifier: workspace:*
-        version: link:../../modules/application
-      '@neuron/nodes':
-        specifier: workspace:*
-        version: link:../../packages/nodes
-      '@neuron/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
-      '@neuron/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
       '@radix-ui/react-context-menu':
         specifier: ^2.2.16
         version: 2.2.16(@types/react-dom@19.2.2(@types/react@19.2.2))(@types/react@19.2.2)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
@@ -174,6 +162,18 @@ importers:
       '@react-three/fiber':
         specifier: ^9.5.0
         version: 9.6.0(@types/react@19.2.2)(immer@11.1.4)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(three@0.183.2)
+      '@repo/application':
+        specifier: workspace:*
+        version: link:../../modules/application
+      '@repo/nodes':
+        specifier: workspace:*
+        version: link:../../packages/nodes
+      '@repo/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@repo/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@tiptap/core':
         specifier: ^3.20.1
         version: 3.35.0(@tiptap/pm@3.35.0)
@@ -352,6 +352,7 @@ importers:
       '@repo/workspace':
         specifier: workspace:*
         version: link:../workspace
+
   modules/assemblies:
     dependencies:
       '@repo/core':
@@ -363,26 +364,31 @@ importers:
       '@repo/core':
         specifier: workspace:*
         version: link:../core
+
   modules/core:
     dependencies:
-      '@neuron/auth':
+      '@repo/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+
   modules/organization:
     dependencies:
       '@repo/core':
         specifier: workspace:*
         version: link:../core
+
   modules/projects:
     dependencies:
       '@repo/core':
         specifier: workspace:*
         version: link:../core
+
   modules/workspace:
     dependencies:
       '@repo/core':
         specifier: workspace:*
         version: link:../core
+
   packages/auth:
     dependencies:
       '@supabase/ssr':
@@ -404,7 +410,7 @@ importers:
 
   packages/client:
     dependencies:
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../shared
     devDependencies:
@@ -420,7 +426,7 @@ importers:
 
   packages/db:
     dependencies:
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../shared
       dotenv:
@@ -487,43 +493,43 @@ importers:
 
   packages/nodes:
     dependencies:
-      '@neuron/node-condition':
+      '@repo/node-condition':
         specifier: workspace:*
         version: link:../sdk/node-condition
-      '@neuron/node-context':
+      '@repo/node-context':
         specifier: workspace:*
         version: link:../sdk/node-context
-      '@neuron/node-debug':
+      '@repo/node-debug':
         specifier: workspace:*
         version: link:../sdk/node-debug
-      '@neuron/node-decision':
+      '@repo/node-decision':
         specifier: workspace:*
         version: link:../sdk/node-decision
-      '@neuron/node-delay':
+      '@repo/node-delay':
         specifier: workspace:*
         version: link:../sdk/node-delay
-      '@neuron/node-http-request':
+      '@repo/node-http-request':
         specifier: workspace:*
         version: link:../sdk/node-http-request
-      '@neuron/node-integration':
+      '@repo/node-integration':
         specifier: workspace:*
         version: link:../sdk/node-integration
-      '@neuron/node-llm':
+      '@repo/node-llm':
         specifier: workspace:*
         version: link:../sdk/node-llm
-      '@neuron/node-output':
+      '@repo/node-output':
         specifier: workspace:*
         version: link:../sdk/node-output
-      '@neuron/node-respond':
+      '@repo/node-respond':
         specifier: workspace:*
         version: link:../sdk/node-respond
-      '@neuron/node-transform':
+      '@repo/node-transform':
         specifier: workspace:*
         version: link:../sdk/node-transform
-      '@neuron/node-trigger':
+      '@repo/node-trigger':
         specifier: workspace:*
         version: link:../sdk/node-trigger
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../shared
       server-only:
@@ -532,43 +538,43 @@ importers:
 
   packages/runtime:
     dependencies:
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../shared
 
   packages/sdk/node-condition:
     dependencies:
-      '@neuron/nodes-sdk':
+      '@repo/nodes-sdk':
         specifier: workspace:*
         version: link:../nodes-sdk
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../../shared
 
   packages/sdk/node-context:
     dependencies:
-      '@neuron/nodes-sdk':
+      '@repo/nodes-sdk':
         specifier: workspace:*
         version: link:../nodes-sdk
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../../shared
 
   packages/sdk/node-debug:
     dependencies:
-      '@neuron/nodes-sdk':
+      '@repo/nodes-sdk':
         specifier: workspace:*
         version: link:../nodes-sdk
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../../shared
 
   packages/sdk/node-decision:
     dependencies:
-      '@neuron/nodes-sdk':
+      '@repo/nodes-sdk':
         specifier: workspace:*
         version: link:../nodes-sdk
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../../shared
     devDependencies:
@@ -587,19 +593,19 @@ importers:
 
   packages/sdk/node-delay:
     dependencies:
-      '@neuron/nodes-sdk':
+      '@repo/nodes-sdk':
         specifier: workspace:*
         version: link:../nodes-sdk
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../../shared
 
   packages/sdk/node-http-request:
     dependencies:
-      '@neuron/nodes-sdk':
+      '@repo/nodes-sdk':
         specifier: workspace:*
         version: link:../nodes-sdk
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../../shared
       undici:
@@ -621,10 +627,10 @@ importers:
 
   packages/sdk/node-integration:
     dependencies:
-      '@neuron/nodes-sdk':
+      '@repo/nodes-sdk':
         specifier: workspace:*
         version: link:../nodes-sdk
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../../shared
     devDependencies:
@@ -646,10 +652,10 @@ importers:
       '@ai-sdk/google':
         specifier: ^3.0.23
         version: 3.0.63(zod@4.6.7)
-      '@neuron/nodes-sdk':
+      '@repo/nodes-sdk':
         specifier: workspace:*
         version: link:../nodes-sdk
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../../shared
       ai:
@@ -674,10 +680,10 @@ importers:
 
   packages/sdk/node-output:
     dependencies:
-      '@neuron/nodes-sdk':
+      '@repo/nodes-sdk':
         specifier: workspace:*
         version: link:../nodes-sdk
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../../shared
     devDependencies:
@@ -696,10 +702,10 @@ importers:
 
   packages/sdk/node-respond:
     dependencies:
-      '@neuron/nodes-sdk':
+      '@repo/nodes-sdk':
         specifier: workspace:*
         version: link:../nodes-sdk
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../../shared
     devDependencies:
@@ -718,10 +724,10 @@ importers:
 
   packages/sdk/node-transform:
     dependencies:
-      '@neuron/nodes-sdk':
+      '@repo/nodes-sdk':
         specifier: workspace:*
         version: link:../nodes-sdk
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../../shared
       isolated-vm:
@@ -743,10 +749,10 @@ importers:
 
   packages/sdk/node-trigger:
     dependencies:
-      '@neuron/nodes-sdk':
+      '@repo/nodes-sdk':
         specifier: workspace:*
         version: link:../nodes-sdk
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../../shared
     devDependencies:
@@ -765,7 +771,7 @@ importers:
 
   packages/sdk/nodes-sdk:
     dependencies:
-      '@neuron/shared':
+      '@repo/shared':
         specifier: workspace:*
         version: link:../../shared
     devDependencies:

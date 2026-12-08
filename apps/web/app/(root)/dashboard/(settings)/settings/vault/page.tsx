@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 
 import { useVault } from '@/hooks/useVault';
-import type { Vault as Secret } from '@neuron/shared/client';
+import type { Vault as Secret } from '@repo/shared/client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';

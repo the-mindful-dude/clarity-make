@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { NodeProps, Position } from 'reactflow';
-import type { DecisionRule } from '@neuron/shared';
+import type { DecisionRule } from '@repo/shared';
 import { NodeHandle } from './NodeHandle';
 import { cn } from '@/lib/utils';
 

@@ -1,4 +1,4 @@
-import { createClient } from "@neuron/auth/client";
+import { createClient } from "@repo/auth/client";
 import type {
   RealtimeSubscriber,
   RealtimeTableChangeSubscription,

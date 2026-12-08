@@ -3,7 +3,7 @@
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import { JsonRenderer } from '@/components/JsonRenederer';
-import { OutputFormatType } from '@neuron/shared';
+import { OutputFormatType } from '@repo/shared';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 

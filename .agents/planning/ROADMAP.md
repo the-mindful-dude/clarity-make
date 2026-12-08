@@ -82,7 +82,7 @@ The target contracts and boundaries are defined in [Target Architecture](../../d
 - **Status:** Complete — authentication, HTTP API transport, and realtime adapters are implemented behind core-owned ports and verified in CI. Persistence is sequenced after the tenant/project data model is established; see FND-031 and [the persistence adapter gate](../context/PERSISTENCE-ADAPTER-GATE.md).
 - **Depends on:** FND-011.
 
-- [x] Inventory current dependencies on `@neuron/*` and other workspace packages.
+- [x] Inventory current dependencies on `@repo/*` and other workspace packages.
 - [x] Provide a stable typed API transport contract. A separate `packages/api-client` package is not needed: `@repo/core` now owns the vendor-neutral `ApiTransport` port and Fetch adapter.
 - [x] Implement core adapter for remotely verifying Supabase access tokens through a vendor-neutral authentication port.
 - [x] Implement browser-safe HTTP transport and Supabase realtime adapters behind core-owned ports, with stable transport errors and client/server entry points.
@@ -120,7 +120,7 @@ Strict `apps/web` and `apps/api` import enforcement follows the application faca
 - [x] Keep application composition free of domain rules.
 - [x] Expose typed operations, query descriptors, event subscriptions, and commands for the migrated web use cases.
 - [x] **Acceptance:** existing workflow, workspace, execution, secret, template, and editor remote operations are routed through the facade rather than the legacy API client.
-- [x] **Acceptance:** the web app no longer declares `@neuron/client` as a direct dependency.
+- [x] **Acceptance:** the web app no longer declares `@repo/client` as a direct dependency.
 
 ### FND-021 — Extract authentication and session ownership
 
@@ -130,7 +130,7 @@ Strict `apps/web` and `apps/api` import enforcement follows the application faca
 - [x] Move authentication use cases and browser session lifecycle/state into `modules/authentication`; React consumes immutable session snapshots.
 - [x] Wrap Supabase browser/server auth provider packages behind core adapters.
 - [x] Keep route guards, redirects, cookie storage, and page rendering in the web/API shells.
-- [x] **Acceptance:** application shells, data packages, and domain modules do not import `@neuron/auth` directly; vendor imports remain in core adapters.
+- [x] **Acceptance:** application shells, data packages, and domain modules do not import `@repo/auth` directly; vendor imports remain in core adapters.
 - [x] **Acceptance:** authentication module tests cover session initialization races, event subscriptions, cleanup, and sign-in/sign-out failures.
 - [x] Define and test a server-only permission-context resolver using verified identity and trusted organization/workspace membership facts. Never treat user metadata roles as tenant permissions.
 
@@ -153,7 +153,7 @@ The authorization context is a trusted, immutable per-request snapshot. Core sto
 
 ### FND-023 — Extract projects and Assembly authoring state
 
-- **Status:** In progress — domain extraction and app-shell ownership audit are committed; CI verification remains outstanding
+- **Status:** In progress — domain extraction, complete workspace namespace migration, full build, typecheck, lint, tests, and boundary checks are verified in Vercel Sandbox; GitHub Actions verification for the pushed commit remains outstanding
 - **Depends on:** FND-020, FND-011, FND-012, FND-013.
 
 - [x] Create `modules/projects` and `modules/assemblies`.
@@ -162,6 +162,8 @@ The authorization context is a trusted, immutable per-request snapshot. Core sto
 - [x] Each module owns stable query keys, query descriptors, and mutation descriptors shaped for TanStack Query. The app supplies repositories and QueryClient lifecycle; no TanStack runtime dependency is introduced into the domain modules.
 - [x] **Acceptance:** no project or Assembly domain logic remains in apps/web providers/hooks or apps/api controllers (36 files audited; stale workflow terminology corrected).
 - [x] **Acceptance:** project and Assembly revision conflicts are tested.
+- [x] Migrate all internal workspace package identities and references to `@repo/*`; regenerate and verify the pnpm lockfile.
+- [x] Verify module READMEs, root/client/server exports, and unique workspace package identities.
 
 Assembly source is opaque, immutable JSON-safe authoring data. Clarity does not interpret or compile it; Neuron remains authoritative for Assembly semantics and builds. Persistence, tenant scoping, and atomic database compare-and-swap remain gated by FND-031.
 

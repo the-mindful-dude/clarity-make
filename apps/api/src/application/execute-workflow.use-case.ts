@@ -1,6 +1,6 @@
-import {logger, NODE_KIND} from "@neuron/shared";
-import {Runtime} from "@neuron/runtime";
-import type {IVaultResolver, NodeExecutorRegistry, WorkflowEventSink, WorkflowVariableSource} from "@neuron/shared";
+import {logger, NODE_KIND} from "@repo/shared";
+import {Runtime} from "@repo/runtime";
+import type {IVaultResolver, NodeExecutorRegistry, WorkflowEventSink, WorkflowVariableSource} from "@repo/shared";
 import {sanitizeWebhookData} from "../schemas/webhook-data.js";
 
 /** Domain-level result of one orchestrated workflow execution. */

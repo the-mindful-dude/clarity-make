@@ -4,7 +4,7 @@ import type {
   WorkflowDefinition,
   WorkflowEdge,
   WorkflowNode,
-} from '@neuron/shared';
+} from '@repo/shared';
 import type {
   GraphState,
   NodeStatus,

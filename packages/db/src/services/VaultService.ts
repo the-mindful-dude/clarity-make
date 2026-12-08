@@ -1,5 +1,5 @@
 import { findSecretByName } from "../repository";
-import {decryptSecret, SECRET_PREFIX} from "@neuron/shared/server";
+import {decryptSecret, SECRET_PREFIX} from "@repo/shared/server";
 
 export class VaultService {
     private cache: Map<string, string> = new Map();

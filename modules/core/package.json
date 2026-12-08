@@ -13,5 +13,5 @@
     "build": "tsc -b tsconfig.json",
     "check-types": "tsc -b tsconfig.json --pretty false"
   },
-  "dependencies": { "@neuron/auth": "workspace:*" }
+  "dependencies": { "@repo/auth": "workspace:*" }
 }

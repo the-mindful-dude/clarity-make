@@ -3,7 +3,7 @@
 import React, { createContext, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
-import type { Vault } from '@neuron/shared/client';
+import type { Vault } from '@repo/shared/client';
 import { webApplication, getWebApplicationErrorMessage } from "@/lib/application";
 
 interface VaultContextType {

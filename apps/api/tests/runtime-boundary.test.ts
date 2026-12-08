@@ -18,8 +18,8 @@ const files = sourceFiles(join(runtimeDir, "src"));
 const read = (file: string) => readFileSync(file, "utf8");
 
 describe("runtime package boundary", () => {
-    it("imports nothing from @neuron/db", () => {
-        const offenders = files.filter(file => /from\s+["']@neuron\/db["']/.test(read(file)));
+    it("imports nothing from @repo/db", () => {
+        const offenders = files.filter(file => /from\s+["']@repo\/db["']/.test(read(file)));
         expect(offenders).toEqual([]);
     });
 
@@ -30,16 +30,16 @@ describe("runtime package boundary", () => {
     });
 
     it("does not import or depend on the concrete node package", () => {
-        const offenders = files.filter(file => /from\s+["']@neuron\/nodes(?:\/server)?["']/.test(read(file)));
+        const offenders = files.filter(file => /from\s+["']@repo\/nodes(?:\/server)?["']/.test(read(file)));
         expect(offenders).toEqual([]);
 
         const manifest = JSON.parse(read(join(runtimeDir, "package.json")));
-        expect(manifest.dependencies?.["@neuron/nodes"]).toBeUndefined();
+        expect(manifest.dependencies?.["@repo/nodes"]).toBeUndefined();
     });
 
     it("binds the node registry only at the API composition root", () => {
         const composition = read(join(apiDir, "src/composition/executeWorkflow.ts"));
-        expect(composition).toContain('from "@neuron/nodes/server"');
+        expect(composition).toContain('from "@repo/nodes/server"');
         expect(composition).toContain("executors: nodeExecutors");
     });
 
@@ -50,8 +50,8 @@ describe("runtime package boundary", () => {
         expect(nodeRunner).toContain("constructor(private readonly registry: NodeExecutorRegistry)");
     });
 
-    it("does not declare @neuron/db as a package dependency", () => {
+    it("does not declare @repo/db as a package dependency", () => {
         const manifest = JSON.parse(read(join(runtimeDir, "package.json")));
-        expect(manifest.dependencies?.["@neuron/db"]).toBeUndefined();
+        expect(manifest.dependencies?.["@repo/db"]).toBeUndefined();
     });
 });

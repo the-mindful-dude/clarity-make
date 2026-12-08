@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
-import type { ExecutionV1 as Execution } from '@neuron/shared/client';
+import type { ExecutionV1 as Execution } from '@repo/shared/client';
 
 function ExecutionCard({
   execution,

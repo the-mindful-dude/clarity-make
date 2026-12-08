@@ -1,4 +1,4 @@
-import type { GlobalVariable, WorkflowEdge, WorkflowNode } from '@neuron/shared';
+import type { GlobalVariable, WorkflowEdge, WorkflowNode } from '@repo/shared';
 import {
   mapDeploymentRows,
   mapExecutionLogRows,

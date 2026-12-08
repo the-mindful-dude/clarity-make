@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ExecutionPool } from "@neuron/runtime";
+import { ExecutionPool } from "@repo/runtime";
 import { InternalExecutionService } from "../src/application/internal-execution.service";
 
 describe("InternalExecutionService bounded execution", () => {

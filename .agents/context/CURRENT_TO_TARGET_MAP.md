@@ -24,7 +24,7 @@ The baseline is a pnpm/Turborepo workspace. `pnpm-workspace.yaml` includes `apps
 | `scripts/check-module-boundaries.sh` | Existing legacy boundary checks | Extend into the deterministic target-boundary checker in FND-013 |
 | `modules/` | Not present in the baseline tree | Create incrementally through FND-010 onward |
 
-The root workspace is now named `clarity-make`. The legacy internal package namespace is still `@neuron/*`; a full `@repo/*` migration remains a separate cross-workspace change because package manifests, source imports, and the pnpm lockfile must move atomically. These internal names do not mean that `packages/runtime` is the separately maintained Neuron runtime selected by the product architecture. That package contains the legacy Clarity workflow/node execution implementation.
+The root workspace is named `clarity-make`, and the internal workspace package namespace has been migrated to the standardized `@repo/*` namespace across package identities, source imports, tests, TypeScript/build configuration, documentation, and the pnpm lockfile. The migration audit found no remaining former-scope package references and no duplicate workspace package identities. The legacy package directories under `packages/` remain transitional implementation packages; their names do not mean that `packages/runtime` is the separately maintained Neuron runtime selected by the product architecture. `packages/runtime` contains the legacy Clarity workflow/node execution implementation. Neuron is the external runtime integrated through its supported public contracts.
 
 ## 2. Current capability-to-target ownership
 
@@ -43,7 +43,7 @@ The root workspace is now named `clarity-make`. The legacy internal package name
 | Execution and observability | `apps/api/src/controllers/execution*.ts`, `apps/api/src/application/*execution*.ts`, `apps/api/src/adapters/WorkflowRealtimeEventSink.ts`, execution projectors, execution/log schemas and repositories; `apps/web/stores/workflow/runtimeStore.ts`, dashboard and execution panels | `modules/observability` for execution projections/events; Neuron port and adapter in core | Neuron owns execution. Clarity stores/queries authorized project execution metadata and renders events/results; it must not keep the legacy graph runner as an alternative runtime. |
 | Workflow templates | `apps/api/src/controllers/workflow-template.controller.ts`, template routes, template schema and repository functions in `packages/db/src/repository/workflow.repository.ts` | `modules/assemblies` for Assembly snapshots/templates; `modules/catalog` only for published/discoverable catalogue entries | Clarify the lifecycle difference between a project-local template and a published reusable Capability. Do not turn templates into nested Assemblies. |
 | Real-time transport | `apps/web/hooks/useRealtime.tsx`, Supabase realtime client, `apps/api/src/adapters/WorkflowRealtimeEventSink.ts`, `packages/db/src/realtime/workflowBroadcast.ts`, `packages/shared/src/ports/workflowEventSink.ts` | Core event transport adapter; event contracts consumed by assemblies, agent and observability modules | Separate agent-session, project-change and Neuron-execution event streams. Define IDs, ordering, cursors, replay and idempotency in FND-042. |
-| HTTP client and transport types | `packages/client/src/{workflows,workspaces,executions,secrets,workflowTemplates}.ts`, `packages/shared/src/utils/authorizeFetch.ts` and client DTOs | Core HTTP client adapter + application facades | The web shell must stop importing `@neuron/client` directly. Keep transport DTO mapping at the API boundary and stable application contracts out of the client package. |
+| HTTP client and transport types | `packages/client/src/{workflows,workspaces,executions,secrets,workflowTemplates}.ts`, `packages/shared/src/utils/authorizeFetch.ts` and client DTOs | Core HTTP client adapter + application facades | The web shell must stop importing `@repo/client` directly. Keep transport DTO mapping at the API boundary and stable application contracts out of the client package. |
 | Persistence | `packages/db/src/client.ts`, `schemas/**`, `repository/**`, `services/**`, `migrations/**` | Core server persistence adapters implementing module-owned ports | Controllers currently call repository functions directly. Move ownership/transactions into application/domain operations and core adapters without making core a domain-policy module. |
 | UI and presentation | `apps/web/app/**`, `apps/web/components/**`, `apps/web/providers/ThemeProvider.tsx`, local UI components; `packages/ui/` | `apps/web` | Keep routes, accessibility, interaction presentation, themes and editor layout in the app shell. This foundation migration does not authorize visual redesign or layout changes. |
 
@@ -82,7 +82,7 @@ The Express composition root is `apps/api/src/index.ts`. It mounts the following
 - `apps/web/stores/workflow/transitions/**`, selectors, adapters, commands and bootstrap code provide the current state transition and orchestration implementation. Preserve their behavior through regression tests during extraction.
 - `apps/web/lib/db/workflow.db.ts` uses Dexie for local workflow drafts. Decide explicitly whether local draft persistence remains an app-shell cache or becomes an Assembly-module persistence adapter; it must not be treated as authoritative server persistence.
 
-The current web package manifest does not include TanStack Query. Browser server-state is primarily fetched through `@neuron/client` from React providers/contexts. FND-050 therefore includes introducing module-owned TanStack Query definitions; it is not simply moving existing query files.
+The current web package manifest does not declare `@repo/client`, and `apps/web` has no direct imports from that package. Existing browser data access still has legacy imports from shared, node, and UI workspace packages; FND-050 therefore includes replacing those accesses with application facades and introducing module-owned TanStack Query definitions. The Project and Assembly modules now own their own query keys and descriptors; FND-050 covers the broader browser server-state migration rather than moving existing query files wholesale.
 
 ## 5. Persistence and tenancy findings
 
@@ -104,10 +104,10 @@ The current app manifests expose the main violations and adapter candidates:
 
 | Consumer | Direct workspace dependencies observed | Target handling |
 |---|---|---|
-| `apps/web` | `@neuron/auth`, `@neuron/client`, `@neuron/nodes`, `@neuron/shared`, `@neuron/ui` | Replace product/data access with `modules/application/web`; localize UI; keep framework/runtime packages as host dependencies |
-| `apps/api` | `@neuron/auth`, `@neuron/db`, `@neuron/shared`, `@neuron/runtime`, `@neuron/nodes` | Replace direct imports with `modules/application/api`; move vendor/package access to core server adapters |
-| `packages/client` | `@neuron/shared` | Retain only as an implementation detail behind the core HTTP adapter |
-| `packages/db` | `@neuron/shared` | Remove domain-type coupling as owning modules define their contracts; core adapter implements their persistence ports |
+| `apps/web` | `@repo/auth`, `@repo/client`, `@repo/nodes`, `@repo/shared`, `@repo/ui` | Replace product/data access with `modules/application/web`; localize UI; keep framework/runtime packages as host dependencies |
+| `apps/api` | `@repo/auth`, `@repo/db`, `@repo/shared`, `@repo/runtime`, `@repo/nodes` | Replace direct imports with `modules/application/api`; move vendor/package access to core server adapters |
+| `packages/client` | `@repo/shared` | Retain only as an implementation detail behind the core HTTP adapter |
+| `packages/db` | `@repo/shared` | Remove domain-type coupling as owning modules define their contracts; core adapter implements their persistence ports |
 | `packages/runtime` | Shared workflow/node contracts and injected executor ports | Temporary legacy runtime; do not add new Clarity product behavior here |
 
 The approved target rule is stricter than the baseline: only core adapters import workspace packages; domain modules and app shells do not. `modules/application` composes product modules and exposes stable web/API facades, but does not become a replacement vendor SDK barrel.

@@ -14,12 +14,12 @@ import {
     useReactFlow,
 } from 'reactflow';
 import type { Connection, Edge, EdgeChange, Node, NodeChange } from 'reactflow';
-import type { WorkflowEdge } from '@neuron/shared';
+import type { WorkflowEdge } from '@repo/shared';
 import { debounce } from 'lodash';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useStore } from 'zustand';
 import 'reactflow/dist/style.css';
-import { nodeCatalog } from '@neuron/nodes/client';
+import { nodeCatalog } from '@repo/nodes/client';
 import { graphStore, runtimeStore, sessionStore, uiStore } from '@/stores/workflow';
 import { deriveReactFlowView } from '@/stores/workflow/selectors';
 import { insertTemplateNode } from '@/stores/workflow/commands/graphCommands';
@@ -27,7 +27,7 @@ import { EmptyGraphMenu } from '@/components/workflow/editor/EmptyGraphContextMe
 import DynamicNode from '@/components/workflow/editor/nodes/DynamicNode';
 import { EditorLoader } from '@/components/workflow/editor/EditorLoader';
 import TriggerNode from '@/components/workflow/editor/nodes/TriggerNode';
-import { DndProvider, DroppableZone } from '@neuron/ui';
+import { DndProvider, DroppableZone } from '@repo/ui';
 import { EditorLayout } from '@/components/workflow/editor/layout/EditorLayout';
 import { EditorTopMenu } from './menu/EditorTopMenu';
 import { EditorBottomMenu } from './menu/EditorBottomMenu';

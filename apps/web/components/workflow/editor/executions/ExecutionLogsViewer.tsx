@@ -9,7 +9,7 @@ import { sessionStore } from '@/stores/workflow/sessionStore';
 import { LogTimeline } from '@/components/workflow/editor/executions/LogsTimeline';
 import { ExecutionLoadingSkeleton } from '@/components/workflow/editor/executions/ExecutionLoadingSkeleton';
 import { cn } from '@/lib/utils';
-import type { ExecutionLogV1 as DbExecutionLog } from '@neuron/shared/client';
+import type { ExecutionLogV1 as DbExecutionLog } from '@repo/shared/client';
 import { format } from 'date-fns';
 
 function ExecutionLogs({

@@ -6,7 +6,7 @@ const runtimeCapture = vi.hoisted(() => ({
     result: { response: null, nodesContext: { done: true } },
 }));
 
-vi.mock("@neuron/runtime", () => ({
+vi.mock("@repo/runtime", () => ({
     Runtime: class {
         constructor(args: any) {
             runtimeCapture.constructorArgs.push(args);
@@ -24,7 +24,7 @@ const loggerMock = vi.hoisted(() => ({
     error: vi.fn(),
 }));
 
-vi.mock("@neuron/shared", () => ({
+vi.mock("@repo/shared", () => ({
     logger: loggerMock,
     NODE_KIND: { TRIGGER_WEBHOOK: "Trigger.Webhook" },
 }));

@@ -22,7 +22,7 @@ const dbMocks = vi.hoisted(() => ({
     deleteExecutionLogsByExecutionId: vi.fn(),
 }));
 
-vi.mock("@neuron/db", () => dbMocks);
+vi.mock("@repo/db", () => dbMocks);
 vi.mock("../src/adapters/executionRepository.js", () => ({
     createExecution: dbMocks.createExecution,
     updateExecutionStatus: (params: unknown, workflowId?: string) =>

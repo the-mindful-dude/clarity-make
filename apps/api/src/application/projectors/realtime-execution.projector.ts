@@ -1,5 +1,5 @@
-import {WorkflowEditorActionType} from "@neuron/shared";
-import type {DomainExecutionEvent} from "@neuron/shared";
+import {WorkflowEditorActionType} from "@repo/shared";
+import type {DomainExecutionEvent} from "@repo/shared";
 
 export type RealtimeWireFrame = {
     type: string;

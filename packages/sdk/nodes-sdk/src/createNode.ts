@@ -1,4 +1,4 @@
-import { NodeDefinition } from "@neuron/shared";
+import { NodeDefinition } from "@repo/shared";
 
 export function createNode<TConfig>(
     node: NodeDefinition<TConfig>

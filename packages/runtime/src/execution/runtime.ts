@@ -4,8 +4,8 @@ import {
     ExecutionSignal,
     logger,
     NodeType
-} from "@neuron/shared";
-import type {IVaultResolver, NodeExecutorRegistry, WorkflowVariableSource} from "@neuron/shared";
+} from "@repo/shared";
+import type {IVaultResolver, NodeExecutorRegistry, WorkflowVariableSource} from "@repo/shared";
 import {NodeRunner} from "./nodeRunner";
 import {WorkflowEventDispatcher} from "./eventDispatcher";
 import {resolveConfig} from "../utils";

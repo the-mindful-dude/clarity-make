@@ -1,4 +1,4 @@
-import type { NodeType, WorkflowEdge, WorkflowNode } from '@neuron/shared';
+import type { NodeType, WorkflowEdge, WorkflowNode } from '@repo/shared';
 
 /** Validated command helpers for graph mutations (stable, named actions). */
 export interface GraphCommandTarget {

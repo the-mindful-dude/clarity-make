@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { JsonRenderer } from '@/components/JsonRenederer';
 import { cn } from '@/lib/utils';
 import { OutputResultDialog } from '@/components/workflow/editor/dialog/OutputResultDialog';
-import {NODE_KIND} from "@neuron/shared";
+import {NODE_KIND} from "@repo/shared";
 
 export interface OutputPreviewConfig {
   format: { type: 'json' | 'markdown' | 'text' | 'html' };

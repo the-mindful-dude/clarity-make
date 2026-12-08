@@ -1,5 +1,5 @@
-import { createNode } from "@neuron/nodes-sdk";
-import { BaseNodeConfig, getBaseConfig } from "@neuron/shared";
+import { createNode } from "@repo/nodes-sdk";
+import { BaseNodeConfig, getBaseConfig } from "@repo/shared";
 import {TRIGGER_NODE_SCHEMA} from "./schema";
 
 

@@ -1,5 +1,5 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
-import {WorkflowEditorActionType} from "@neuron/shared";
+import {WorkflowEditorActionType} from "@repo/shared";
 
 const wire = vi.hoisted(() => ({channels: [] as string[], sends: [] as any[]}));
 const store = vi.hoisted(() => ({
@@ -19,7 +19,7 @@ vi.mock("@repo/core/server", async (importOriginal) => ({
     },
 }));
 
-vi.mock("@neuron/db", async () => ({
+vi.mock("@repo/db", async () => ({
     getGlobalVariables: async (_workflowId: string) => store.rows,
     VaultService: class {
         constructor(userId: string) {

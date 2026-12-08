@@ -1,5 +1,5 @@
 import { Response } from "express";
-import {logger} from "@neuron/shared";
+import {logger} from "@repo/shared";
 import { AuthRequest } from "./execution.controller";
 import {
     createWorkspace,
@@ -7,7 +7,7 @@ import {
     getWorkspacesByUser,
     moveWorkflowToWorkspace,
     updateWorkspace
-} from "@neuron/db";
+} from "@repo/db";
 
 export async function createWorkspaceController(req: AuthRequest, res: Response) {
     try {

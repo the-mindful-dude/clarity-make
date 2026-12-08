@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { getLayoutClass } from "./Layout";
 import { ConfigFieldRenderer } from "./ConfigFieldRenderer";
 import { DialogSectionRenderer } from "./sections/DialogSectionRenderer";
-import type { NodeConfigSection } from "@neuron/shared";
+import type { NodeConfigSection } from "@repo/shared";
 
 interface ConfigSectionProps {
     section: NodeConfigSection;

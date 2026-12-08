@@ -8,7 +8,7 @@ import React, {
     useMemo,
     useRef,
 } from 'react';
-import type { ExecutionV1 as Execution, ExecutionLogV1 as ExecutionLog } from "@neuron/shared/client";
+import type { ExecutionV1 as Execution, ExecutionLogV1 as ExecutionLog } from "@repo/shared/client";
 import {
     webApplication,
     getWebApplicationErrorMessage,

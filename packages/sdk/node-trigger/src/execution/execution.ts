@@ -1,4 +1,4 @@
-import { NodeExecutor, NodeExecutorContext, ExecutorOutput } from "@neuron/shared";
+import { NodeExecutor, NodeExecutorContext, ExecutorOutput } from "@repo/shared";
 import { TriggerNodeConfig } from "../index.js";
 
 export const triggerNodeExecutor: NodeExecutor = async ({

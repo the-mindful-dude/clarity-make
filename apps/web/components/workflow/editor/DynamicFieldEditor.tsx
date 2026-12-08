@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useNodeOutputs } from '@/hooks/useNodeOutputs';
-import type { FieldInput } from '@neuron/shared';
+import type { FieldInput } from '@repo/shared';
 import { convertFieldInputToSchema } from '@/lib/utils';
 
 interface DynamicFieldEditorProps {

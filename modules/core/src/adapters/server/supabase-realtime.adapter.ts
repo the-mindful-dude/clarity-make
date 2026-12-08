@@ -6,7 +6,7 @@ let resolvedTransport: RealtimeTransport | undefined;
 
 async function getTransport(): Promise<RealtimeTransport> {
   if (resolvedTransport) return resolvedTransport;
-  const { createSupabaseApiClient } = await import("@neuron/auth/api");
+  const { createSupabaseApiClient } = await import("@repo/auth/api");
   const client = createSupabaseApiClient() as unknown as SupabaseRealtimeClient;
   resolvedTransport = createSupabaseRealtimeTransport(client);
   return resolvedTransport;

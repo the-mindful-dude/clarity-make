@@ -1,4 +1,4 @@
-import {NodeConfigSchema} from "@neuron/shared";
+import {NodeConfigSchema} from "@repo/shared";
 import {getValueAtPath} from "@/lib/config/path";
 
 export const MOCK_CONFIG_SCHEMA: NodeConfigSchema = {

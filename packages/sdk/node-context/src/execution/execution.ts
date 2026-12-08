@@ -1,4 +1,4 @@
-import { NodeExecutor, NodeExecutorContext, ExecutorOutput } from "@neuron/shared";
+import { NodeExecutor, NodeExecutorContext, ExecutorOutput } from "@repo/shared";
 import { ContextNodeConfig } from "../index.js";
 
 export const contextNodeExecutor: NodeExecutor = async ({

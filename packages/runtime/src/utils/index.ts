@@ -1,4 +1,4 @@
-import {IVaultResolver, logger} from "@neuron/shared";
+import {IVaultResolver, logger} from "@repo/shared";
 import {ExecutionError, ExecutionMetrics, NodeExecutionResult} from "../types";
 
 export * from "./executionHelpers";

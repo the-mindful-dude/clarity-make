@@ -7,7 +7,7 @@ import { getExecutionLogs } from '@/stores/workflow/commands/workflowCommandApi'
 import { ExecutionLogsViewer } from './ExecutionLogsViewer';
 import { Activity, History } from 'lucide-react';
 import ExecutionCard from '@/components/workflow/editor/executions/ExecutionCard';
-import type { ExecutionV1 as DbExecution } from '@neuron/shared/client';
+import type { ExecutionV1 as DbExecution } from '@repo/shared/client';
 
 export default function ExecutionHistoryPanel() {
   const executions = useStore(runtimeStore, (state) => state.executions);

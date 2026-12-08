@@ -4,7 +4,7 @@ import type {
   WorkflowDefinition,
   WorkflowEdge,
   WorkflowNode,
-} from '@neuron/shared';
+} from '@repo/shared';
 import type {
   GraphState,
   WorkflowDeploymentRecord,
@@ -17,7 +17,7 @@ import type {
  *
  * The row shapes below are structural mirrors of the API/Dexie rows currently
  * used by the editor provider. They are declared here so no web store or
- * adapter needs to import `@neuron/shared/client` types.
+ * adapter needs to import `@repo/shared/client` types.
  */
 
 export interface GraphNodeRow {

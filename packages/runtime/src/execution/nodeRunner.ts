@@ -1,7 +1,7 @@
-import {logger} from "@neuron/shared";
-import type {BaseNodeConfig, NodeCompensationContext, NodeExecutorRegistry, NodeType} from "@neuron/shared";
+import {logger} from "@repo/shared";
+import type {BaseNodeConfig, NodeCompensationContext, NodeExecutorRegistry, NodeType} from "@repo/shared";
 import { createExecutionResult, normalizeExecutionPolicy, delay, runWithTimeout, ExecutionTimeoutError } from "../utils";
-import type { ExecutionSignal } from "@neuron/shared";
+import type { ExecutionSignal } from "@repo/shared";
 import type { RuntimeGraphNode } from "../types";
 
 export class NodeRunner {

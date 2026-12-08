@@ -18,7 +18,7 @@ import { cn, getVariableQuery, insertVariable } from '@/lib/utils';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { UpstreamNodePicker } from '@/components/workflow/editor/UpstreamNodePicker';
-import { WorkflowNode } from '@neuron/shared';
+import { WorkflowNode } from '@repo/shared';
 
 interface Props {
   value: string;

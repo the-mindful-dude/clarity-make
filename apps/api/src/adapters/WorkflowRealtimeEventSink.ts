@@ -1,17 +1,17 @@
 import { workflowBroadcast } from "@repo/application/server";
-import {logger} from "@neuron/shared";
-import type {DomainExecutionEvent, WorkflowEventSink} from "@neuron/shared";
+import {logger} from "@repo/shared";
+import type {DomainExecutionEvent, WorkflowEventSink} from "@repo/shared";
 import {z} from "zod";
 import {RealtimeExecutionProjector} from "../application/projectors/realtime-execution.projector.js";
 
-import {NODE_EXECUTION_START, NODE_EXECUTION_SUCCESS, NODE_EXECUTION_ERROR} from "@neuron/shared";
+import {NODE_EXECUTION_START, NODE_EXECUTION_SUCCESS, NODE_EXECUTION_ERROR} from "@repo/shared";
 
 const nodeIdSchema = z.string().min(1).max(256);
 
 /**
  * Boundary schema for events accepted from the runtime. Unknown event types,
  * missing node ids and extra fields are rejected before any transport call.
- * Wire contract literals are imported from @neuron/shared to ensure a single
+ * Wire contract literals are imported from @repo/shared to ensure a single
  * source of truth and preserve the frozen string values per T-111.
  */
 const domainEventSchema = z.discriminatedUnion("type", [

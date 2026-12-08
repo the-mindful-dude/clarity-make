@@ -1,5 +1,5 @@
-import {logger, transformToObject} from "@neuron/shared";
-import type {NodeExecutor, NodeExecutorContext} from "@neuron/shared";
+import {logger, transformToObject} from "@repo/shared";
+import type {NodeExecutor, NodeExecutorContext} from "@repo/shared";
 import {RespondNodeConfig} from "../index.js";
 
 export const respondNodeExecutor: NodeExecutor = async ({

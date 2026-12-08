@@ -4,7 +4,7 @@ import React, { useState, useRef } from 'react';
 import { Eye, EyeOff, Type, Lock, Fingerprint, Hash } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { FieldWrapper } from '../FieldWrapper';
-import { TextFieldSchema } from "@neuron/shared";
+import { TextFieldSchema } from "@repo/shared";
 import { getValueAtPath } from "@/lib/config/path";
 import { cn } from "@/lib/utils";
 import { TextareaField } from "@/components/workflow/editor/config/renderer/fields/TextareaField";

@@ -1,11 +1,11 @@
 'use client';
 
 import { createContext, useCallback, useMemo } from 'react';
-import { NodeMetaType, ValidationError } from '@neuron/shared';
+import { NodeMetaType, ValidationError } from '@repo/shared';
 import { nodeRegistry } from '@/registry/nodeRegistry';
 import { useStoreWithEqualityFn } from 'zustand/traditional';
 import { graphStore } from '@/stores/workflow/graphStore';
-import type { WorkflowNode } from '@neuron/shared';
+import type { WorkflowNode } from '@repo/shared';
 
 export interface WorkflowNodeError extends NodeMetaType {
   errors: ValidationError[];

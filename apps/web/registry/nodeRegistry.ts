@@ -6,7 +6,7 @@ import {
     TriggerNode,
     HttpRequestNode,
     LLMNode,
-} from '@neuron/shared';
+} from '@repo/shared';
 import { ValidationFunction } from '@/types/validation';
 import {
     Zap,

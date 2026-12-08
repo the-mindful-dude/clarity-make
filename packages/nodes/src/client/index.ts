@@ -1,16 +1,16 @@
 import { NodeRegistry } from '../registry';
 
-import { httpNode } from '@neuron/node-http-request';
-import { triggerNode } from '@neuron/node-trigger';
-import { debugNode } from '@neuron/node-debug';
-import { respondNode } from '@neuron/node-respond';
-import { conditionNode } from '@neuron/node-condition';
-import { llmNode } from '@neuron/node-llm';
-import { transformNode } from '@neuron/node-transform';
-import { decisionNode } from '@neuron/node-decision';
-import { integrationNode } from '@neuron/node-integration';
-import { contextNode } from '@neuron/node-context';
-import { outputNode } from '@neuron/node-output';
+import { httpNode } from '@repo/node-http-request';
+import { triggerNode } from '@repo/node-trigger';
+import { debugNode } from '@repo/node-debug';
+import { respondNode } from '@repo/node-respond';
+import { conditionNode } from '@repo/node-condition';
+import { llmNode } from '@repo/node-llm';
+import { transformNode } from '@repo/node-transform';
+import { decisionNode } from '@repo/node-decision';
+import { integrationNode } from '@repo/node-integration';
+import { contextNode } from '@repo/node-context';
+import { outputNode } from '@repo/node-output';
 
 const installedNodes = [
     triggerNode,

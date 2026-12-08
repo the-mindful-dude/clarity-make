@@ -16,7 +16,7 @@ import { runtimeStore } from '@/stores/workflow/runtimeStore';
 import { graphStore } from '@/stores/workflow/graphStore';
 import { uiStore } from '@/stores/workflow/uiStore';
 import { NodePreview, type OutputPreviewConfig } from '@/components/workflow/editor/nodes/NodePreview';
-import type { NodeExecutionStatus, WorkflowNode } from '@neuron/shared';
+import type { NodeExecutionStatus, WorkflowNode } from '@repo/shared';
 
 interface JaguarNodeToolbarProps {
   nodeId: string;

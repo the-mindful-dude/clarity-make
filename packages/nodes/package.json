@@ -1,5 +1,5 @@
 {
-  "name": "@neuron/nodes",
+  "name": "@repo/nodes",
   "version": "1.0.0",
   "type": "module",
   "main": "./dist/index.js",
@@ -19,19 +19,19 @@
     "check-types": "tsc --noEmit --incremental false"
   },
   "dependencies": {
-    "@neuron/node-condition": "workspace:*",
-    "@neuron/node-context": "workspace:*",
-    "@neuron/node-debug": "workspace:*",
-    "@neuron/node-decision": "workspace:*",
-    "@neuron/node-delay": "workspace:*",
-    "@neuron/node-http-request": "workspace:*",
-    "@neuron/node-integration": "workspace:*",
-    "@neuron/node-llm": "workspace:*",
-    "@neuron/node-output": "workspace:*",
-    "@neuron/node-respond": "workspace:*",
-    "@neuron/node-transform": "workspace:*",
-    "@neuron/node-trigger": "workspace:*",
-    "@neuron/shared": "workspace:*",
+    "@repo/node-condition": "workspace:*",
+    "@repo/node-context": "workspace:*",
+    "@repo/node-debug": "workspace:*",
+    "@repo/node-decision": "workspace:*",
+    "@repo/node-delay": "workspace:*",
+    "@repo/node-http-request": "workspace:*",
+    "@repo/node-integration": "workspace:*",
+    "@repo/node-llm": "workspace:*",
+    "@repo/node-output": "workspace:*",
+    "@repo/node-respond": "workspace:*",
+    "@repo/node-transform": "workspace:*",
+    "@repo/node-trigger": "workspace:*",
+    "@repo/shared": "workspace:*",
     "server-only": "^0.0.1"
   }
 }

@@ -1,17 +1,17 @@
-import { transformNodeExecutor } from '@neuron/node-transform/server';
-import { httpNodeExecutor } from '@neuron/node-http-request/server';
-import { triggerNodeExecutor } from '@neuron/node-trigger/server';
-import { debugNodeExecutor } from '@neuron/node-debug/server';
-import { respondNodeExecutor } from '@neuron/node-respond/server';
-import { conditionNodeExecutor } from '@neuron/node-condition/server';
-import { llmNodeExecutor } from '@neuron/node-llm/server';
-import { decisionNodeExecutor } from '@neuron/node-decision/server';
-import { integrationNodeExecutor } from '@neuron/node-integration/server';
-import { contextNodeExecutor } from '@neuron/node-context/server';
-import { outputNodeExecutor } from '@neuron/node-output/server';
-import { delayNodeExecutor } from '@neuron/node-delay/server';
+import { transformNodeExecutor } from '@repo/node-transform/server';
+import { httpNodeExecutor } from '@repo/node-http-request/server';
+import { triggerNodeExecutor } from '@repo/node-trigger/server';
+import { debugNodeExecutor } from '@repo/node-debug/server';
+import { respondNodeExecutor } from '@repo/node-respond/server';
+import { conditionNodeExecutor } from '@repo/node-condition/server';
+import { llmNodeExecutor } from '@repo/node-llm/server';
+import { decisionNodeExecutor } from '@repo/node-decision/server';
+import { integrationNodeExecutor } from '@repo/node-integration/server';
+import { contextNodeExecutor } from '@repo/node-context/server';
+import { outputNodeExecutor } from '@repo/node-output/server';
+import { delayNodeExecutor } from '@repo/node-delay/server';
 
-import { NodeType } from "@neuron/shared";
+import { NodeType } from "@repo/shared";
 
 export const nodeExecutors: Record<NodeType, any> = {
     "Utility.Transform": transformNodeExecutor,

@@ -12,7 +12,7 @@ import { FieldWrapper } from '../FieldWrapper';
 import { getValueAtPath } from "@/lib/config/path";
 import { cn } from "@/lib/utils";
 import { Braces } from 'lucide-react';
-import {JsonFieldSchema} from "@neuron/shared";
+import {JsonFieldSchema} from "@repo/shared";
 
 interface JsonFieldProps {
     field: JsonFieldSchema;

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { normalizeExecutionPolicy } from "./executionPolicy";
-import { NormalizedExecutionPolicy } from "@neuron/shared";
-import { BaseNode, BaseNodeConfig } from "@neuron/shared";
+import { NormalizedExecutionPolicy } from "@repo/shared";
+import { BaseNode, BaseNodeConfig } from "@repo/shared";
 
 describe("normalizeExecutionPolicy", () => {
     const defaultConfig: BaseNode = {

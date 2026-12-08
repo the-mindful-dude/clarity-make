@@ -1,4 +1,4 @@
-import {NodeDefinition, NodeExecutor, NodeType} from "@neuron/shared";
+import {NodeDefinition, NodeExecutor, NodeType} from "@repo/shared";
 
 export interface INodeRegistry {
     register(node: NodeDefinition): void;

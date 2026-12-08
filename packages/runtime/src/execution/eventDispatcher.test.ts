@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from "vitest";
-import type {DomainExecutionEvent, WorkflowEventSink} from "@neuron/shared";
+import type {DomainExecutionEvent, WorkflowEventSink} from "@repo/shared";
 import {WorkflowEventDispatcher} from "./eventDispatcher";
 
 function deferred() {

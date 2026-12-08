@@ -4,10 +4,10 @@ import {
     insertVaultSecret,
     deleteVaultSecretById,
     findSecretById
-} from "@neuron/db";
+} from "@repo/db";
 import {AuthRequest} from "./execution.controller";
-import {encryptSecret, SECRET_PREFIX } from "@neuron/shared/server";
-import {logger} from "@neuron/shared";
+import {encryptSecret, SECRET_PREFIX } from "@repo/shared/server";
+import {logger} from "@repo/shared";
 
 export const listSecrets = async (req: AuthRequest, res: Response) => {
     try {

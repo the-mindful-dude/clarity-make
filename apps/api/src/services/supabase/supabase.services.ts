@@ -1,5 +1,5 @@
 import { supabaseTokenAuthenticator } from "@repo/core/server";
-import { logger } from "@neuron/shared";
+import { logger } from "@repo/shared";
 
 export async function getUserFromRequest(req: any): Promise<{ id: string } | null> {
     const authorization = req.headers.authorization;

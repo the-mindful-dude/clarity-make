@@ -1,5 +1,5 @@
-import {VaultService} from "@neuron/db";
-import type {IVaultResolver} from "@neuron/shared";
+import {VaultService} from "@repo/db";
+import type {IVaultResolver} from "@repo/shared";
 
 /**
  * Adapts the persistence vault service to the engine-owned port.

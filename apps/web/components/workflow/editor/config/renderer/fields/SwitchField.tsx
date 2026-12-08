@@ -4,7 +4,7 @@ import React from 'react';
 import { CheckCircle, Circle } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { FieldWrapper } from '../FieldWrapper';
-import { SwitchFieldSchema } from "@neuron/shared";
+import { SwitchFieldSchema } from "@repo/shared";
 import { getValueAtPath } from "@/lib/config/path";
 import { cn } from "@/lib/utils";
 

@@ -4,7 +4,7 @@ import {
     updateExecutionLog,
     getExecutionLogsByExecutionId,
     deleteExecutionLogsByExecutionId,
-} from "@neuron/db";
+} from "@repo/db";
 import {
     isJsonValue,
     requireInternalRuntimeCaller,

@@ -41,7 +41,7 @@ vi.mock("@repo/core/server", async (importOriginal) => ({
     supabaseTokenAuthenticator: { authenticate: fakes.authenticate },
 }));
 
-vi.mock("@neuron/db", () => ({
+vi.mock("@repo/db", () => ({
     createExecutionLog: fakes.createExecutionLog,
     updateExecutionLog: fakes.updateExecutionLog,
     workflowRuntimeBroadcast: fakes.workflowRuntimeBroadcast,
@@ -56,14 +56,14 @@ vi.mock("@ai-sdk/google", () => ({
     createGoogleGenerativeAI: fakes.createGoogleGenerativeAI,
 }));
 
-import { logger } from "@neuron/shared";
+import { logger } from "@repo/shared";
 import { getUserFromRequest } from "../src/services/supabase/supabase.services";
 import { InternalExecutionService } from "../src/application/internal-execution.service";
 import {
     logNodeExecutionEnd,
     logNodeExecutionStart,
 } from "../src/engine/services/executionLogger";
-import { nodeExecutors } from "@neuron/nodes/server";
+import { nodeExecutors } from "@repo/nodes/server";
 
 const capturedConsole: string[] = [];
 

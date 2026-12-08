@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { WorkflowNode } from '@neuron/shared';
+import type { WorkflowNode } from '@repo/shared';
 import { graphStore } from '@/stores/workflow/graphStore';
 
 describe('workflow graph history', () => {

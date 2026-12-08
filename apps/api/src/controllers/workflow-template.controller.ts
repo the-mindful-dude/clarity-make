@@ -1,6 +1,6 @@
 import type { Response } from "express";
-import { logger } from "@neuron/shared";
-import { createWorkflowTemplate, deleteWorkflowTemplate, getWorkflowById, getWorkflowTemplates, getWorkflowTemplateSnapshot, updateWorkflowTemplate } from "@neuron/db";
+import { logger } from "@repo/shared";
+import { createWorkflowTemplate, deleteWorkflowTemplate, getWorkflowById, getWorkflowTemplates, getWorkflowTemplateSnapshot, updateWorkflowTemplate } from "@repo/db";
 import type { AuthRequest } from "./execution.controller";
 
 export async function listWorkflowTemplatesController(req: AuthRequest, res: Response) {

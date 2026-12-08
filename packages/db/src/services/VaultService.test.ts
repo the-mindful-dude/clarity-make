@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { encryptSecret, SECRET_PREFIX } from "@neuron/shared/server";
+import { encryptSecret, SECRET_PREFIX } from "@repo/shared/server";
 
 const repository = vi.hoisted(() => ({
     findSecretByName: vi.fn(),

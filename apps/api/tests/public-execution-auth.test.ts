@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
     encryptSecret: vi.fn(),
 }));
 
-vi.mock("@neuron/db", () => ({
+vi.mock("@repo/db", () => ({
     createExecution: mocks.createExecution,
     deleteDeploymentByWorkflowId: mocks.deleteDeploymentByWorkflowId,
     getALLDeploymentByWorkflowId: mocks.getALLDeploymentByWorkflowId,
@@ -29,7 +29,7 @@ vi.mock("../src/adapters/executionRepository.js", () => ({
     createExecution: mocks.createExecution,
     updateExecutionStatus: mocks.updateExecutionStatus,
 }));
-vi.mock("@neuron/shared/server", () => ({
+vi.mock("@repo/shared/server", () => ({
     decryptSecret: mocks.decryptSecret,
     encryptSecret: mocks.encryptSecret,
 }));

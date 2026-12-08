@@ -17,7 +17,7 @@ import { WorkspaceCard } from "@/components/workflow/workspace/WorkspaceCard";
 import { CreateWorkspaceDialog } from "@/components/workflow/workspace/CreateWorkspaceDialog";
 import { CreateWorkflowDialog } from "@/components/workflow/CreateWorkflowDialog";
 import { FolderPlus } from "lucide-react";
-import { WorkflowV1 as WorkflowType } from "@neuron/shared/client";
+import { WorkflowV1 as WorkflowType } from "@repo/shared/client";
 
 interface WorkspaceContainerProps {
     workflows: WorkflowType[];

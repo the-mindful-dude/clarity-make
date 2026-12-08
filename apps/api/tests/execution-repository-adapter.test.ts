@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { RuntimeActionType } from "@neuron/shared";
+import { RuntimeActionType } from "@repo/shared";
 
 const mocks = vi.hoisted(() => ({
   createExecutionRecord: vi.fn(),
@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   workflowRuntimeBroadcast: vi.fn(),
 }));
 
-vi.mock("@neuron/db", () => ({
+vi.mock("@repo/db", () => ({
   createExecution: mocks.createExecutionRecord,
   updateExecutionStatus: mocks.updateExecutionStatusRecord,
 }));

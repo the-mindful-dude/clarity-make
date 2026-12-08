@@ -18,7 +18,7 @@ import { useStore } from 'zustand';
 import { graphStore } from '@/stores/workflow/graphStore';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import type { GlobalVariable } from '@neuron/shared';
+import type { GlobalVariable } from '@repo/shared';
 import { debounce } from 'lodash';
 
 function GlobalVariables() {

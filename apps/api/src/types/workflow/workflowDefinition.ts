@@ -1,4 +1,4 @@
-import {WorkflowEdge, WorkflowNode} from "@neuron/db";
+import {WorkflowEdge, WorkflowNode} from "@repo/db";
 
 export type ExecuteWorkflowType = {
     runId: string;

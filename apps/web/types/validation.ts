@@ -1,3 +1,3 @@
-import { WorkflowNode, ValidationError } from '@neuron/shared';
+import { WorkflowNode, ValidationError } from '@repo/shared';
 
 export type ValidationFunction = (node: WorkflowNode) => ValidationError[];

@@ -1,5 +1,5 @@
 {
-  "name": "@neuron/node-context",
+  "name": "@repo/node-context",
   "version": "1.0.0",
   "type": "module",
   "main": "./dist/index.js",
@@ -22,7 +22,7 @@
     "check-types": "tsc --noEmit --incremental false"
   },
   "dependencies": {
-    "@neuron/shared": "workspace:*",
-    "@neuron/nodes-sdk": "workspace:*"
+    "@repo/shared": "workspace:*",
+    "@repo/nodes-sdk": "workspace:*"
   }
 }

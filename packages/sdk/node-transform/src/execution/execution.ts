@@ -1,4 +1,4 @@
-import { NodeExecutor, NodeExecutorContext, ExecutorOutput } from "@neuron/shared";
+import { NodeExecutor, NodeExecutorContext, ExecutorOutput } from "@repo/shared";
 import ivm from "isolated-vm";
 import { TransformNodeConfig } from "../index.js";
 import { Semaphore } from "./semaphore.js";

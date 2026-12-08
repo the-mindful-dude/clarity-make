@@ -1,4 +1,4 @@
-import { authorizedFetch, safeTask } from '@neuron/shared';
+import { authorizedFetch, safeTask } from '@repo/shared';
 
 const URL = process.env.NEXT_PUBLIC_API_ENDPOINT!;
 

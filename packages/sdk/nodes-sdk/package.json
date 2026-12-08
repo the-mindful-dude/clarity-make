@@ -1,5 +1,5 @@
 {
-  "name": "@neuron/nodes-sdk",
+  "name": "@repo/nodes-sdk",
   "version": "1.0.0",
   "type": "module",
 
@@ -22,7 +22,7 @@
   },
 
   "dependencies": {
-    "@neuron/shared": "workspace:*"
+    "@repo/shared": "workspace:*"
   },
 
   "devDependencies": {

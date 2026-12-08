@@ -8,11 +8,11 @@ import { NodeTemplateCard } from './NodeTemplateCard';
 import { SINGLETON_NODE_TYPES } from '@/constants';
 import { useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
-import { nodeCatalog } from '@neuron/nodes/client';
+import { nodeCatalog } from '@repo/nodes/client';
 import { insertTemplateNode } from '@/stores/workflow/commands/graphCommands';
 import { graphStore } from '@/stores/workflow/graphStore';
 import { uiStore } from '@/stores/workflow/uiStore';
-import type { NodeType } from '@neuron/shared';
+import type { NodeType } from '@repo/shared';
 
 const CATEGORIES = ['All', 'Trigger', 'Network', 'AI', 'Logic', 'Utility', 'Integration'];
 

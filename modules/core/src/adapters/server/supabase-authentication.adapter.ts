@@ -5,7 +5,7 @@ let resolvedClient: SupabaseTokenVerificationClient | undefined;
 
 async function getVerificationClient(): Promise<SupabaseTokenVerificationClient> {
   if (resolvedClient) return resolvedClient;
-  const { createSupabaseApiClient } = await import("@neuron/auth/api");
+  const { createSupabaseApiClient } = await import("@repo/auth/api");
   resolvedClient = createSupabaseApiClient();
   return resolvedClient;
 }
