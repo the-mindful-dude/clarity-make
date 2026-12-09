@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
     executeWorkflow: vi.fn(),
     decryptSecret: vi.fn(),
     encryptSecret: vi.fn(),
+    getWorkflowsByUser: vi.fn(async () => []),
 }));
 
 vi.mock("@repo/db", () => ({
@@ -21,6 +22,7 @@ vi.mock("@repo/db", () => ({
     getALLDeploymentByWorkflowId: mocks.getALLDeploymentByWorkflowId,
     getDeploymentById: mocks.getDeploymentById,
     getDeploymentByWorkflowId: mocks.getDeploymentByWorkflowId,
+    getWorkflowsByUser: mocks.getWorkflowsByUser,
     saveDeployWorkflowData: mocks.saveDeployWorkflowData,
     updateExecutionStatus: mocks.updateExecutionStatus,
 }));

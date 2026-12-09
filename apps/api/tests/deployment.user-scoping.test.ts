@@ -103,6 +103,7 @@ const dbMocks = vi.hoisted(() => ({
     getDeploymentByWorkflowId: vi.fn(),
     saveDeployWorkflowData: vi.fn(),
     updateExecutionStatus: vi.fn(),
+    getWorkflowsByUser: vi.fn(async () => []),
 }));
 
 // Same contract-enforcing fake as the vault tests: an omitted userId is the
