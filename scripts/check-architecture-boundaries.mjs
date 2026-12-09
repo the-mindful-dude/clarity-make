@@ -395,7 +395,13 @@ export async function scanBoundaryViolations(root) {
           (relativePath.startsWith("apps/web/lib/supabase/") ||
             relativePath.endsWith("/route.ts") ||
             relativePath.endsWith("/proxy.ts"));
-        if (!isWebFacade && !isServerFacade) {
+        // Provider adapters may be selected only at explicit host composition roots.
+        const isProviderComposition =
+          (relativePath === "apps/web/lib/application.ts" &&
+            specifier === "@repo/core/client") ||
+          (relativePath === "apps/web/lib/supabase/server.ts" &&
+            specifier === "@repo/core/server");
+        if (!isWebFacade && !isServerFacade && !isProviderComposition) {
           violations.push(
             `${relativePath}: the web shell may import the web facade, and the server facade only from server entry files; "${specifier}" is not allowed here.`,
           );

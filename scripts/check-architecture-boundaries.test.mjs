@@ -110,8 +110,18 @@ test("accepts public composition imports and a workspace package behind a core a
     );
     await mkdir(path.join(root, "apps", "web", "lib", "supabase"), { recursive: true });
     await writeFile(
+      path.join(root, "apps", "web", "lib", "application.ts"),
+      [
+        'import { createWebApplication } from "@repo/application/web";',
+        'import { createSupabaseAuthSessionProvider } from "@repo/core/client";',
+      ].join("\\n"),
+    );
+    await writeFile(
       path.join(root, "apps", "web", "lib", "supabase", "server.ts"),
-      'import { createWebServerAuthentication } from "@repo/application/server";\n',
+      [
+        'import { createWebServerAuthentication } from "@repo/application/server";',
+        'import { createSupabaseServerAuthProvider } from "@repo/core/server";',
+      ].join("\\n"),
     );
     await mkdir(path.join(root, "apps", "api"), { recursive: true });
     await writeFile(
@@ -205,6 +215,7 @@ test("rejects private paths, sibling imports, package-to-module imports and clie
         '"use client";',
         'import "@repo/projects/server";',
         'import "@repo/application/server";',
+        'import "@repo/core/client";',
       ].join("\n"),
     );
 
@@ -214,6 +225,7 @@ test("rejects private paths, sibling imports, package-to-module imports and clie
     assert.ok(violations.some((value) => value.includes("only be imported by core adapters")));
     assert.ok(violations.some((value) => value.includes("workspace packages may not import Clarity modules")));
     assert.ok(violations.some((value) => value.includes("client code may not import server-only module")));
+    assert.ok(violations.some((value) => value.includes('apps/web/page.tsx: the web shell may import the web facade')));
   });
 });
 
