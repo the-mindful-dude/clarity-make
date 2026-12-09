@@ -376,6 +376,7 @@ tasks:
       - "Moved API auth-provider selection into apps/api/src/composition/providers.ts; the API authentication service delegates through the application facade."
       - "Moved realtime provider selection into the same API composition root and made application workflow broadcasts consume the provider-neutral RealtimeTransport port."
       - "Extended @repo/application/api with injected workflow and workflow-runtime publishers; migrated execution logging and execution repository broadcasting to apiApplication.realtime so these services no longer import the realtime transport singleton."
+      - "Moved runtime realtime transport selection into the API execution composition root and made createDefaultRuntimeCollaborators accept an explicit RealtimeTransport dependency."
       - "Fixed the execution logger to pass the injected realtime transport to workflowRuntimeBroadcast after CI reported a missing argument."
       - "CI run 48338999135 passed build, typecheck, and lint but exposed stale API test mocks for injected realtime/auth providers; updated the affected test suites to inject the transport and mock the provider factory. Verification of these follow-up commits remains pending."
       - "API route/controller migration and repository/persistence orchestration remain outstanding; legacy @repo/db access is still present in apps/api."
