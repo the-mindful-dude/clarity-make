@@ -104,6 +104,8 @@ const dbMocks = vi.hoisted(() => ({
     getExecutionLogsByExecutionId: vi.fn(),
     deleteExecutionLogsByExecutionId: vi.fn(),
     getWorkflowsByUser: vi.fn(async () => []),
+    createWorkflow: vi.fn(),
+    createWorkflowFromTemplate: vi.fn(),
 }));
 
 // The fake repository models both contract states: an omitted userId is the

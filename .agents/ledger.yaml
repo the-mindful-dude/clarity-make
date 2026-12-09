@@ -375,12 +375,14 @@ tasks:
       - "Added the server-only @repo/application/api entry point with a provider-neutral AccessTokenAuthenticator and workflow/runtime realtime publisher facade."
       - "The API host composition root selects the current Supabase authentication and realtime adapters; application contracts do not expose provider SDK types."
       - "Execution logging and execution repository adapters use facade-owned workflow/runtime publishers; runtime event sinks now receive a workflow-scoped publisher from apiApplication.realtime.workflow and no longer accept RealtimeTransport."
-      - "Added a provider-neutral WorkflowListReader and ApiWorkflowSummary contract to the API facade; host composition injects the existing session-scoped DB reader."
+      - "Added provider-neutral WorkflowListReader and WorkflowCreator contracts plus an ApiWorkflowSummary DTO to the API facade; host composition injects the existing session-scoped DB readers and creation commands."
       - "Migrated workflow-list operations in workflow and workspace controllers to apiApplication.workflows.listByUser, preserving the authenticated user ID and response envelopes."
+      - "Migrated ordinary and template-based workflow creation to apiApplication.workflows.create and createFromTemplate; request validation, session-derived ownership, and 201 response projection remain in the controller."
       - "Added API facade delegation tests and controller regression tests for session-derived workflow-list identity."
       - "CI run 48342962437 passed install, module boundaries, public contracts, and workspace build, then failed API type-checking on stale realtime references corrected in commit b4f76fdb."
       - "CI run 48364096860 passed after commit 2b77b159 updated the stale realtime/auth test mocks and assertions."
-      - "Latest workflow-list facade migration has not yet been verified by GitHub Actions."
+      - "CI run 48365523965 passed install, module boundaries, public contracts, workspace build, type check, lint, and tests on commit 1e52f83; it verifies the workflow-list and scoped realtime-publisher migrations."
+      - "The workflow-creation facade migration and its new controller/facade tests are awaiting CI verification."
       - "Broader controller/use-case migration and provider-neutral repository orchestration remain outstanding; direct @repo/db usage remains in apps/api."
     handoff: .agents/handoffs/FND-030.md
   - id: DOC-001

@@ -172,6 +172,7 @@ const mocks = vi.hoisted(() => ({
     error: vi.fn(),
     createWorkspace: vi.fn(),
     createWorkflow: vi.fn(),
+    createWorkflowFromTemplate: vi.fn(),
     getWorkspacesByUser: vi.fn(),
     getWorkflowsByUser: vi.fn(),
     moveWorkflowToWorkspace: vi.fn(),
@@ -202,7 +203,13 @@ vi.mock("@repo/shared", () => ({
 
 vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: vi.fn() }));
 vi.mock("../src/composition/providers.js", () => ({
-    apiApplication: { workflows: { listByUser: mocks.getWorkflowsByUser } },
+    apiApplication: {
+        workflows: {
+            listByUser: mocks.getWorkflowsByUser,
+            create: mocks.createWorkflow,
+            createFromTemplate: mocks.createWorkflowFromTemplate,
+        },
+    },
 }));
 vi.mock("../src/application/index.js", () => ({
     InternalExecutionService: class {},
@@ -211,6 +218,7 @@ vi.mock("../src/application/index.js", () => ({
 vi.mock("@repo/db", () => ({
     createWorkspace: mocks.createWorkspace,
     createWorkflow: mocks.createWorkflow,
+    createWorkflowFromTemplate: mocks.createWorkflowFromTemplate,
     getWorkspacesByUser: mocks.getWorkspacesByUser,
     getWorkflowsByUser: mocks.getWorkflowsByUser,
     moveWorkflowToWorkspace: mocks.moveWorkflowToWorkspace,
@@ -264,6 +272,35 @@ describe("workflow creation ownership", () => {
             name: "Example",
             userId: "authenticated-user",
         });
+        expect(response.statusCode).toBe(201);
+        expect(response.body).toEqual(workflow);
+    });
+
+
+    it("creates from a template using the authenticated owner rather than a body userId", async () => {
+        const workflow = { id: "workflow-template-1", userId: "authenticated-user" };
+        mocks.createWorkflowFromTemplate.mockResolvedValueOnce(workflow);
+        const response = makeResponse();
+
+        await createWorkflowController({
+            user: { id: "authenticated-user" },
+            body: {
+                name: "  From template  ",
+                templateId: "template-1",
+                description: "Created from a template",
+                workspaceId: "workspace-1",
+                userId: "attacker-controlled-user",
+            },
+        } as any, response as any);
+
+        expect(mocks.createWorkflowFromTemplate).toHaveBeenCalledWith({
+            name: "From template",
+            userId: "authenticated-user",
+            templateId: "template-1",
+            description: "Created from a template",
+            workspaceId: "workspace-1",
+        });
+        expect(mocks.createWorkflow).not.toHaveBeenCalled();
         expect(response.statusCode).toBe(201);
         expect(response.body).toEqual(workflow);
     });

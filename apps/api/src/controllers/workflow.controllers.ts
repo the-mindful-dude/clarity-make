@@ -3,7 +3,7 @@ import type {Request, Response} from "express";
 import {logger} from "@repo/shared";
 import {
     addNodeToWorkflow,
-    createWorkflow, createWorkflowFromTemplate, deleteWorkflow, duplicateWorkflow, updateWorkflowMetadata,
+    deleteWorkflow, duplicateWorkflow, updateWorkflowMetadata,
     getWorkflowGraph,
     saveWorkflowGraph
     // @ts-ignore
@@ -45,14 +45,14 @@ export const createWorkflowController = async (req: AuthRequest, res: Response) 
             return res.status(400).json({ error: "Invalid workflow template" });
         }
         const workflow = typeof body.templateId === "string" && body.templateId.length > 0
-            ? await createWorkflowFromTemplate({
+            ? await apiApplication.workflows.createFromTemplate({
                 name: body.name.trim(),
                 userId: user.id,
                 templateId: body.templateId,
                 ...(typeof body.description === "string" ? { description: body.description } : {}),
                 ...(typeof body.workspaceId === "string" ? { workspaceId: body.workspaceId } : {}),
             })
-            : await createWorkflow({
+            : await apiApplication.workflows.create({
                 name: body.name.trim(),
                 userId: user.id,
                 ...(typeof body.description === "string" ? { description: body.description } : {}),

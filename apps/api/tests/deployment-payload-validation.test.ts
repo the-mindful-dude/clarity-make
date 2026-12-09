@@ -15,10 +15,14 @@ const mocks = vi.hoisted(() => ({
     authenticate: vi.fn(),
     executeWorkflow: vi.fn(),
     getWorkflowsByUser: vi.fn(async () => []),
+    createWorkflow: vi.fn(),
+    createWorkflowFromTemplate: vi.fn(),
 }));
 
 vi.mock("@repo/db", () => ({
     createExecution: mocks.createExecution,
+    createWorkflow: mocks.createWorkflow,
+    createWorkflowFromTemplate: mocks.createWorkflowFromTemplate,
     deleteDeploymentByWorkflowId: mocks.deleteDeploymentByWorkflowId,
     getALLDeploymentByWorkflowId: mocks.getALLDeploymentByWorkflowId,
     getDeploymentById: mocks.getDeploymentById,

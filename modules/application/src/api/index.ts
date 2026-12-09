@@ -30,9 +30,27 @@ export interface WorkflowListReader {
   listByUser(userId: string): Promise<readonly ApiWorkflowSummary[]>;
 }
 
+export interface CreateWorkflowInput {
+  readonly userId: string;
+  readonly name: string;
+  readonly description?: string;
+  readonly workspaceId?: string;
+}
+
+export interface CreateWorkflowFromTemplateInput extends CreateWorkflowInput {
+  readonly templateId: string;
+}
+
+export interface WorkflowCreator {
+  create(input: CreateWorkflowInput): Promise<ApiWorkflowSummary>;
+  createFromTemplate(input: CreateWorkflowFromTemplateInput): Promise<ApiWorkflowSummary>;
+}
+
 export interface ApiApplication {
   readonly workflows: {
     listByUser(userId: string): Promise<readonly ApiWorkflowSummary[]>;
+    create(input: CreateWorkflowInput): Promise<ApiWorkflowSummary>;
+    createFromTemplate(input: CreateWorkflowFromTemplateInput): Promise<ApiWorkflowSummary>;
   };
   readonly realtime: {
     workflow(workflowId: string): WorkflowRealtimePublisher;
@@ -49,6 +67,7 @@ export interface ApiApplicationOptions {
   readonly authenticator: AccessTokenAuthenticator;
   readonly realtimeTransport: RealtimeTransport;
   readonly workflowReader: WorkflowListReader;
+  readonly workflowCreator: WorkflowCreator;
 }
 
 /** Creates the server-side application facade from provider-neutral ports. */
@@ -56,6 +75,8 @@ export function createApiApplication(options: ApiApplicationOptions): ApiApplica
   return {
     workflows: {
       listByUser: (userId) => options.workflowReader.listByUser(userId),
+      create: (input) => options.workflowCreator.create(input),
+      createFromTemplate: (input) => options.workflowCreator.createFromTemplate(input),
     },
     realtime: {
       workflow: (workflowId) => workflowBroadcast(options.realtimeTransport, workflowId),
