@@ -412,7 +412,7 @@ export async function scanBoundaryViolations(root) {
         relativePath === "apps/api/src/composition/providers.ts" &&
         specifier === "@repo/core/server";
       const isTestFile =
-        /(?:^|\\/)(?:tests?|__tests__)\\/|\\.(?:test|spec)\\.[cm]?[jt]sx?$/.test(relativePath);
+        /(?:^|\/)(?:tests?|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/.test(relativePath);
       if (
         hasApiFacade &&
         relativePath.startsWith("apps/api/") &&
