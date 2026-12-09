@@ -28,6 +28,7 @@ vi.mock("@repo/db", () => ({
 vi.mock("@repo/core/server", async (importOriginal) => ({
     ...await importOriginal<typeof import("@repo/core/server")>(),
     supabaseTokenAuthenticator: { authenticate: mocks.authenticate },
+    createSupabaseAccessTokenAuthenticator: () => ({ authenticate: mocks.authenticate }),
 }));
 vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: mocks.executeWorkflow }));
 vi.mock("@repo/shared/server", () => ({
