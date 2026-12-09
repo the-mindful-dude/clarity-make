@@ -188,7 +188,7 @@ Catalogue persistence and trusted publisher-authority resolution remain server/A
 
 ### FND-030 — Establish the API application facade
 
-- **Status:** Not started
+- **Status:** In progress
 - **Depends on:** FND-020, FND-021, FND-022, FND-023, FND-024, FND-011, FND-012, FND-013.
 
 - [ ] Implement `modules/application/api` as the application entry point for API operations.
