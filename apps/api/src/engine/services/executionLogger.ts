@@ -96,7 +96,7 @@ export async function logNodeExecutionEnd({
             throw new Error("Execution log not found or unauthorized");
         }
 
-        const { dispatch } = workflowRuntimeBroadcast(realtimeTransport, workflowId);
+        const { dispatch } = apiApplication.realtime.workflowRuntime(workflowId);
 
         await dispatch(RuntimeActionType.ADD_LOG, {
             id: logId,

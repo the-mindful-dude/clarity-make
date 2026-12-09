@@ -8,6 +8,7 @@ import type {
 import type { RealtimeTransport } from "@repo/core";
 import { workflowBroadcast, workflowRuntimeBroadcast } from "../server/realtime.js";
 export type { RealtimeTransport } from "@repo/core";
+export { workflowBroadcast } from "../server/realtime.js";
 
 export interface WorkflowRealtimePublisher {
   dispatch(type: string, payload: object): Promise<void>;
