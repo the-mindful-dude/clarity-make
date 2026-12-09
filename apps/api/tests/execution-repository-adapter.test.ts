@@ -5,10 +5,7 @@ const mocks = vi.hoisted(() => ({
   createExecutionRecord: vi.fn(),
   updateExecutionStatusRecord: vi.fn(),
   dispatch: vi.fn(),
-  workflowRuntimeBroadcast: vi.fn(),
-  realtimeTransport: {
-    publish: vi.fn(async () => ({ ok: true as const, value: undefined })),
-  },
+  workflowRuntime: vi.fn(),
 }));
 
 vi.mock("@repo/db", () => ({
@@ -16,12 +13,8 @@ vi.mock("@repo/db", () => ({
   updateExecutionStatus: mocks.updateExecutionStatusRecord,
 }));
 
-vi.mock("@repo/application/api", () => ({
-  workflowRuntimeBroadcast: mocks.workflowRuntimeBroadcast,
-}));
-
-vi.mock("../src/adapters/realtime-transport.js", () => ({
-  realtimeTransport: mocks.realtimeTransport,
+vi.mock("../src/composition/providers.js", () => ({
+  apiApplication: { realtime: { workflowRuntime: mocks.workflowRuntime } },
 }));
 
 import {
@@ -32,7 +25,7 @@ import {
 describe("execution repository application adapter", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.workflowRuntimeBroadcast.mockReturnValue({ dispatch: mocks.dispatch });
+    mocks.workflowRuntime.mockReturnValue({ dispatch: mocks.dispatch });
     mocks.createExecutionRecord.mockResolvedValue({
       id: "execution-1",
       workflowId: "workflow-1",
@@ -57,7 +50,7 @@ describe("execution repository application adapter", () => {
       workflowVersionId: "version-1",
       userId: "user-1",
     });
-    expect(mocks.workflowRuntimeBroadcast).toHaveBeenCalledWith(mocks.realtimeTransport, "workflow-1");
+    expect(mocks.workflowRuntime).toHaveBeenCalledWith("workflow-1");
     expect(mocks.dispatch).toHaveBeenCalledWith(
       RuntimeActionType.ADD_EXECUTION,
       { execution },
