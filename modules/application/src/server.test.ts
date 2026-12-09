@@ -9,7 +9,7 @@ describe("server application authentication composition", () => {
       getUser: vi.fn(async () => ok(null)),
       exchangeCodeForSession: vi.fn(async () => ok(undefined)),
       signInWithOAuth: vi.fn(async () => ok("https://identity.example.test/authorize")),
-      getClaims: vi.fn(async () => ok(undefined)),
+      refreshSession: vi.fn(async () => ok(undefined)),
       signOut: vi.fn(async () => ok(undefined)),
     };
     const authentication = createWebServerAuthentication(provider);
@@ -20,13 +20,13 @@ describe("server application authentication composition", () => {
       provider: "github",
       redirectTo: "https://app.example.test/auth/callback",
     })).resolves.toEqual(ok("https://identity.example.test/authorize"));
-    await expect(authentication.getClaims()).resolves.toEqual(ok(undefined));
+    await expect(authentication.refreshSession()).resolves.toEqual(ok(undefined));
     await expect(authentication.signOut()).resolves.toEqual(ok(undefined));
 
     expect(provider.getUser).toHaveBeenCalledOnce();
     expect(provider.exchangeCodeForSession).toHaveBeenCalledWith("code");
     expect(provider.signInWithOAuth).toHaveBeenCalledOnce();
-    expect(provider.getClaims).toHaveBeenCalledOnce();
+    expect(provider.refreshSession).toHaveBeenCalledOnce();
     expect(provider.signOut).toHaveBeenCalledOnce();
   });
 });

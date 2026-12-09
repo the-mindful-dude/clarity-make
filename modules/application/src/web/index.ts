@@ -248,8 +248,8 @@ export function getAuthenticationErrorMessage(error: AuthSessionProviderError): 
       return "The authenticated user could not be verified.";
     case "authentication.code_exchange_failed":
       return "The authentication callback could not be completed.";
-    case "authentication.claims_read_failed":
-      return "The authentication claims could not be refreshed.";
+    case "authentication.session_refresh_failed":
+      return "The authentication session could not be refreshed.";
   }
 }
 

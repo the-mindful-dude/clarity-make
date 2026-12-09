@@ -24,7 +24,7 @@ export interface AuthServerSessionProvider {
     readonly provider: OAuthProvider;
     readonly redirectTo: string;
   }): Promise<Result<string | null, AuthSessionProviderError>>;
-  getClaims(): Promise<Result<void, AuthSessionProviderError>>;
+  refreshSession(): Promise<Result<void, AuthSessionProviderError>>;
   signOut(): Promise<Result<void, AuthSessionProviderError>>;
 }
 

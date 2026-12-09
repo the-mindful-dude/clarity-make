@@ -21,9 +21,9 @@ export async function updateSession(request: NextRequest) {
   });
   const authentication = createWebServerAuthentication(provider);
 
-  const claims = await authentication.getClaims();
-  if (claims.ok === false) {
-    console.error('Unable to refresh authentication claims:', claims.error.code);
+  const refreshed = await authentication.refreshSession();
+  if (refreshed.ok === false) {
+    console.error('Unable to refresh authentication session:', refreshed.error.code);
   }
 
   return response;

@@ -29,7 +29,7 @@ export type AuthSessionProviderError =
   | { readonly code: "authentication.sign_out_failed"; readonly retryable: boolean }
   | { readonly code: "authentication.user_read_failed"; readonly retryable: boolean }
   | { readonly code: "authentication.code_exchange_failed"; readonly retryable: boolean }
-  | { readonly code: "authentication.claims_read_failed"; readonly retryable: boolean };
+  | { readonly code: "authentication.session_refresh_failed"; readonly retryable: boolean };
 
 export interface AuthSessionProvider {
   getSession(): Promise<Result<AuthSession | null, AuthSessionProviderError>>;

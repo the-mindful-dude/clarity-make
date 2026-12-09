@@ -10,7 +10,7 @@ export function createServerAuthenticationService(
     getUser: () => provider.getUser(),
     exchangeCodeForSession: (code) => provider.exchangeCodeForSession(code),
     signInWithOAuth: (input) => provider.signInWithOAuth(input),
-    getClaims: () => provider.getClaims(),
+    refreshSession: () => provider.refreshSession(),
     signOut: () => provider.signOut(),
   };
 }

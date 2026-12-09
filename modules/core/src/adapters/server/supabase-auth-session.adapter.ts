@@ -98,11 +98,11 @@ export async function createSupabaseServerAuthProvider(
         return err(failure("authentication.oauth_sign_in_failed", error));
       }
     },
-    async getClaims() {
+    async refreshSession() {
       try {
         const { error } = await client.auth.getClaims();
         return error
-          ? err(failure("authentication.claims_read_failed", error))
+          ? err(failure("authentication.session_refresh_failed", error))
           : ok(undefined);
       } catch (error) {
         return err(failure("authentication.claims_read_failed", error));
