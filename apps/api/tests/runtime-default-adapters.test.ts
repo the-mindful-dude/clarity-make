@@ -1,5 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {WorkflowEditorActionType} from "@repo/shared";
+import { realtimeTransport } from "../src/adapters/realtime-transport.js";
 
 const wire = vi.hoisted(() => ({channels: [] as string[], sends: [] as any[]}));
 const store = vi.hoisted(() => ({
@@ -8,9 +9,8 @@ const store = vi.hoisted(() => ({
     resolve: vi.fn(async (_key: string) => "decrypted")
 }));
 
-vi.mock("@repo/core/server", async (importOriginal) => ({
-    ...await importOriginal<typeof import("@repo/core/server")>(),
-    supabaseRealtimeTransport: {
+vi.mock("../src/adapters/realtime-transport.js", () => ({
+    realtimeTransport: {
         publish: async (message: {channel: string; event: string; payload: Readonly<Record<string, unknown>>}) => {
             wire.channels.push(message.channel);
             wire.sends.push({ type: "broadcast", event: message.event, payload: message.payload });
@@ -72,7 +72,7 @@ describe("default adapters preserve today's collaborator behavior", () => {
     });
 
     it("keeps the frozen realtime channel, event and payload contract", async () => {
-        const sink = new WorkflowRealtimeEventSink("wf-1");
+        const sink = new WorkflowRealtimeEventSink("wf-1", realtimeTransport);
 
         await sink.emit({type: "node.started", nodeId: "n1"});
         await sink.emit({type: "node.succeeded", nodeId: "n1", output: {ok: true}});
