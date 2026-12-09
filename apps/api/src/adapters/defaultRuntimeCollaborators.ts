@@ -1,5 +1,5 @@
 import type {RuntimeCollaborators} from "../application/execute-workflow.use-case.js";
-import { realtimeTransport } from "./realtime-transport.js";
+import type { RealtimeTransport } from "@repo/core";
 import {DbVaultResolver} from "./DbVaultResolver.js";
 import {DbWorkflowVariableSource} from "./DbWorkflowVariableSource.js";
 import {WorkflowRealtimeEventSink} from "./WorkflowRealtimeEventSink.js";
@@ -11,7 +11,8 @@ import {WorkflowRealtimeEventSink} from "./WorkflowRealtimeEventSink.js";
 
 export function createDefaultRuntimeCollaborators(
     userId: string,
-    workflowId: string
+    workflowId: string,
+    realtimeTransport: RealtimeTransport
 ): RuntimeCollaborators {
     return {
         vault: new DbVaultResolver(userId),
