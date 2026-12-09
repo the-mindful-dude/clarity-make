@@ -2,9 +2,8 @@ import {
   createExecution as createExecutionRecord,
   updateExecutionStatus as updateExecutionStatusRecord,
 } from "@repo/db";
-import { workflowRuntimeBroadcast } from "@repo/application/api";
+import { apiApplication } from "../composition/providers.js";
 import { RuntimeActionType } from "@repo/shared";
-import { realtimeTransport } from "./realtime-transport.js";
 
 export async function createExecution(input: {
   workflowId: string;
@@ -14,7 +13,7 @@ export async function createExecution(input: {
   const execution = await createExecutionRecord(input);
   if (!execution) return execution;
 
-  await workflowRuntimeBroadcast(realtimeTransport, input.workflowId).dispatch(
+  await apiApplication.realtime.workflowRuntime(input.workflowId).dispatch(
     RuntimeActionType.ADD_EXECUTION,
     { execution },
   );
@@ -38,7 +37,7 @@ export async function updateExecutionStatus(
 
   const resolvedWorkflowId = workflowId ?? updated.workflowId;
   if (resolvedWorkflowId) {
-    await workflowRuntimeBroadcast(realtimeTransport, resolvedWorkflowId).dispatch(
+    await apiApplication.realtime.workflowRuntime(resolvedWorkflowId).dispatch(
       RuntimeActionType.UPDATE_EXECUTION,
       {
         executionId: updated.id,
