@@ -107,7 +107,7 @@ describe("default adapters preserve today's collaborator behavior", () => {
     });
 
     it("bundles all three collaborators for the legacy wrapper", () => {
-        const collaborators = createDefaultRuntimeCollaborators("u-1", "wf-1");
+        const collaborators = createDefaultRuntimeCollaborators("u-1", "wf-1", realtimeTransport);
 
         expect(collaborators.vault).toBeInstanceOf(DbVaultResolver);
         expect(collaborators.variables).toBeInstanceOf(DbWorkflowVariableSource);
