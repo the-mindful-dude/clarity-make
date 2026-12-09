@@ -73,7 +73,7 @@ describe("authentication session controller", () => {
 
     controller.start();
     await Promise.resolve();
-    emit("SIGNED_IN", session);
+    emit("session.signed_in", session);
     resolveSession(ok(null));
     await flushMicrotasks();
 
