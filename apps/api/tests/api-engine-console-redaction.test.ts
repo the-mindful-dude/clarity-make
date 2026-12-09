@@ -30,7 +30,7 @@ const fakes = vi.hoisted(() => ({
     updateExecutionStatus: vi.fn(),
     createExecutionLog: vi.fn(),
     updateExecutionLog: vi.fn(),
-    workflowRuntimeBroadcast: vi.fn(),
+    workflowRuntime: vi.fn(),
     generateText: vi.fn(),
     outputObject: vi.fn((schema: unknown) => schema),
     createGoogleGenerativeAI: vi.fn(() => () => "test-model"),
@@ -44,7 +44,10 @@ vi.mock("@repo/core/server", async (importOriginal) => ({
 vi.mock("@repo/db", () => ({
     createExecutionLog: fakes.createExecutionLog,
     updateExecutionLog: fakes.updateExecutionLog,
-    workflowRuntimeBroadcast: fakes.workflowRuntimeBroadcast,
+}));
+
+vi.mock("../src/composition/providers.js", () => ({
+    apiApplication: { realtime: { workflowRuntime: fakes.workflowRuntime } },
 }));
 
 vi.mock("ai", () => ({
@@ -90,7 +93,7 @@ beforeEach(() => {
     loggerSpies = ["error", "warn", "info", "debug"].map((method) =>
         vi.spyOn(logger, method as keyof typeof logger),
     );
-    fakes.workflowRuntimeBroadcast.mockReturnValue({ dispatch: vi.fn(async () => undefined) });
+    fakes.workflowRuntime.mockReturnValue({ dispatch: vi.fn(async () => undefined) });
 });
 
 afterEach(() => {
