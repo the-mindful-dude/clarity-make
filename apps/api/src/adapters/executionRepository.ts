@@ -4,6 +4,7 @@ import {
 } from "@repo/db";
 import { workflowRuntimeBroadcast } from "@repo/application/server";
 import { RuntimeActionType } from "@repo/shared";
+import { realtimeTransport } from "./realtime-transport.js";
 
 export async function createExecution(input: {
   workflowId: string;
@@ -13,7 +14,7 @@ export async function createExecution(input: {
   const execution = await createExecutionRecord(input);
   if (!execution) return execution;
 
-  await workflowRuntimeBroadcast(input.workflowId).dispatch(
+  await workflowRuntimeBroadcast(realtimeTransport, input.workflowId).dispatch(
     RuntimeActionType.ADD_EXECUTION,
     { execution },
   );
@@ -37,7 +38,7 @@ export async function updateExecutionStatus(
 
   const resolvedWorkflowId = workflowId ?? updated.workflowId;
   if (resolvedWorkflowId) {
-    await workflowRuntimeBroadcast(resolvedWorkflowId).dispatch(
+    await workflowRuntimeBroadcast(realtimeTransport, resolvedWorkflowId).dispatch(
       RuntimeActionType.UPDATE_EXECUTION,
       {
         executionId: updated.id,

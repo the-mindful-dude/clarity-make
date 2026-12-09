@@ -5,7 +5,7 @@ import {
     saveDeployWorkflowData
 } from "@repo/db";
 import { createExecution, updateExecutionStatus } from "../adapters/executionRepository.js";
-import { supabaseTokenAuthenticator } from "@repo/core/server";
+import { getUserFromRequest } from "@/services/supabase/supabase.services";
 import {NewDeployedWorkflow} from "@repo/db";
 import {encryptSecret} from "@repo/shared/server";
 import {logger} from "@repo/shared";
@@ -28,15 +28,12 @@ export const deployWorkflowController = async (req: any, res: any) => {
        const token = authHeader.replace("Bearer ", "");
 
        // 2️⃣ Validate user
-       const authentication = await supabaseTokenAuthenticator.authenticate(token);
-
-       if (authentication.ok === false) {
-           return res.status(401).json({
-               error: "Unauthorized",
-           });
+       const user = await getUserFromRequest(req);
+       if (!user) {
+           return res.status(401).json({ error: "Unauthorized" });
        }
 
-       const userId = authentication.value.actorId;
+       const userId = user.id;
 
        const { workflowId } = req.params as any;
 
