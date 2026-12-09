@@ -1,10 +1,11 @@
+import { apiApplication } from "../composition/providers.js";
 import type {Request, Response} from "express";
 import {logger} from "@repo/shared";
 import {
     addNodeToWorkflow,
     createWorkflow, createWorkflowFromTemplate, deleteWorkflow, duplicateWorkflow, updateWorkflowMetadata,
     getWorkflowGraph,
-    getWorkflowsByUser, saveWorkflowGraph
+    saveWorkflowGraph
     // @ts-ignore
 } from "@repo/db";
 import {getGlobalVariables, saveGlobalVariables} from "@repo/db";
@@ -157,7 +158,7 @@ export const getWorkflowController = async (req: AuthRequest, res: Response) => 
             });
         }
 
-        const workflows = await getWorkflowsByUser(user.id);
+        const workflows = await apiApplication.workflows.listByUser(user.id);
 
         // 3. Check for Data Existence
         if (!workflows || workflows.length === 0) {

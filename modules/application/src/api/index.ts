@@ -14,7 +14,27 @@ export interface WorkflowRealtimePublisher {
   dispatch(type: string, payload: object): Promise<void>;
 }
 
+export interface ApiWorkflowSummary {
+  readonly id: string;
+  readonly userId: string;
+  readonly workspaceId: string | null;
+  readonly name: string;
+  readonly description: string | null;
+  readonly runs: number | null;
+  readonly isActive: boolean;
+  readonly status: "draft" | "active" | "archived";
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+export interface WorkflowListReader {
+  listByUser(userId: string): Promise<readonly ApiWorkflowSummary[]>;
+}
+
 export interface ApiApplication {
+  readonly workflows: {
+    listByUser(userId: string): Promise<readonly ApiWorkflowSummary[]>;
+  };
   readonly realtime: {
     workflow(workflowId: string): WorkflowRealtimePublisher;
     workflowRuntime(workflowId: string): WorkflowRealtimePublisher;
@@ -29,11 +49,15 @@ export interface ApiApplication {
 export interface ApiApplicationOptions {
   readonly authenticator: AccessTokenAuthenticator;
   readonly realtimeTransport: RealtimeTransport;
+  readonly workflowReader: WorkflowListReader;
 }
 
 /** Creates the server-side application facade from provider-neutral ports. */
 export function createApiApplication(options: ApiApplicationOptions): ApiApplication {
   return {
+    workflows: {
+      listByUser: (userId) => options.workflowReader.listByUser(userId),
+    },
     realtime: {
       workflow: (workflowId) => workflowBroadcast(options.realtimeTransport, workflowId),
       workflowRuntime: (workflowId) => workflowRuntimeBroadcast(options.realtimeTransport, workflowId),

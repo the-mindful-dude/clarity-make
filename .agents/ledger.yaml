@@ -1,5 +1,5 @@
 version: 1
-updated: 2026-12-07
+updated: 2026-12-09
 tasks:
   - id: FND-002
     objective: Define shared module conventions and validate them with a minimal public-export sample domain fixture.
@@ -372,15 +372,16 @@ tasks:
       - "Provider implementations are injected through core ports and selected only at explicit host composition roots."
     status: in_progress
     evidence:
-      - "Added the server-only @repo/application/api entry point with an injectable AccessTokenAuthenticator and tests for success and normalized failure outcomes."
-      - "Moved API auth-provider selection into apps/api/src/composition/providers.ts; the API authentication service delegates through the application facade."
-      - "Moved realtime provider selection into the same API composition root and made application workflow broadcasts consume the provider-neutral RealtimeTransport port."
-      - "Extended @repo/application/api with injected workflow and workflow-runtime publishers; migrated execution logging and execution repository broadcasting to apiApplication.realtime so these services no longer import the realtime transport singleton."
-      - "Moved runtime realtime transport selection into the API execution composition root and made createDefaultRuntimeCollaborators accept an explicit RealtimeTransport dependency."
-      - "Fixed the execution logger to pass the injected realtime transport to workflowRuntimeBroadcast after CI reported a missing argument."
-      - "CI run 48338999135 passed build, typecheck, and lint but exposed stale API test mocks for injected realtime/auth providers; updated the affected test suites to inject the transport and mock the provider factory. Verification of these follow-up commits remains pending."
-      - "API route/controller migration and repository/persistence orchestration remain outstanding; legacy @repo/db access is still present in apps/api."
-      - "GitHub Actions verification is pending for the current branch head."
+      - "Added the server-only @repo/application/api entry point with a provider-neutral AccessTokenAuthenticator and workflow/runtime realtime publisher facade."
+      - "The API host composition root selects the current Supabase authentication and realtime adapters; application contracts do not expose provider SDK types."
+      - "Execution logging, execution repository adapters, and runtime event sinks now publish through facade-owned workflow/runtime publishers."
+      - "Added a provider-neutral WorkflowListReader and ApiWorkflowSummary contract to the API facade; host composition injects the existing session-scoped DB reader."
+      - "Migrated workflow-list operations in workflow and workspace controllers to apiApplication.workflows.listByUser, preserving the authenticated user ID and response envelopes."
+      - "Added API facade delegation tests and controller regression tests for session-derived workflow-list identity."
+      - "CI run 48342962437 passed install, module boundaries, public contracts, and workspace build, then failed API type-checking on stale realtime references corrected in commit b4f76fdb."
+      - "CI run 48363351634 passed install, module boundaries, public contracts, workspace build, and type-checking; tests then reported two stale test mocks/assertions corrected in commit 2b77b159."
+      - "Latest workflow-list facade migration has not yet been verified by GitHub Actions."
+      - "Broader controller/use-case migration and provider-neutral repository orchestration remain outstanding; direct @repo/db usage remains in apps/api."
     handoff: .agents/handoffs/FND-030.md
   - id: DOC-001
     objective: Reorder the foundation backlog into an evidence-driven checklist and establish repository agent operating rules.

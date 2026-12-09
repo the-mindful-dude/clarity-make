@@ -1,9 +1,10 @@
+import { apiApplication } from "../composition/providers.js";
 import { Response } from "express";
 import {logger} from "@repo/shared";
 import { AuthRequest } from "./execution.controller";
 import {
     createWorkspace,
-    deleteWorkspace, getWorkflowsByUser,
+    deleteWorkspace,
     getWorkspacesByUser,
     moveWorkflowToWorkspace,
     updateWorkspace
@@ -48,7 +49,7 @@ export async function getWorkspacesWithWorkflowsController(req: AuthRequest, res
 
         const [workspaces, workflows] = await Promise.all([
             getWorkspacesByUser(userId),
-            getWorkflowsByUser(userId)
+            apiApplication.workflows.listByUser(userId)
         ])
 
         return res.status(200).json({ workspaces, workflows });

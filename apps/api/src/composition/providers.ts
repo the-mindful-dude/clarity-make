@@ -1,4 +1,5 @@
 import { createApiApplication } from "@repo/application/api";
+import { getWorkflowsByUser } from "@repo/db";
 import {
   createSupabaseAccessTokenAuthenticator,
   createSupabaseRealtimeTransportAdapter,
@@ -10,4 +11,5 @@ export const realtimeTransport = createSupabaseRealtimeTransportAdapter();
 export const apiApplication = createApiApplication({
   authenticator: createSupabaseAccessTokenAuthenticator(),
   realtimeTransport,
+  workflowReader: { listByUser: getWorkflowsByUser },
 });

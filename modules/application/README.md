@@ -26,12 +26,12 @@ realtime implementations; this facade does not choose a provider.
 
 The server facade accepts a provider-neutral server-session implementation and
 returns normalized authentication operations. The API facade accepts a verified
-access-token authenticator and realtime transport through core ports. It exposes
-normalized authentication operations plus workflow and workflow-runtime publishers;
-API services call these facade operations instead of selecting or importing a
-provider-specific transport. The host composition root owns cookie storage and
-constructs the selected provider adapters. The host composition root owns
-cookie storage and constructs the selected provider adapter. Supabase SDK
+access-token authenticator, realtime transport, and workflow-list reader through
+provider-neutral contracts. It exposes normalized authentication operations,
+workflow and workflow-runtime publishers, and session-scoped workflow listing.
+API services call these facade operations rather than selecting or importing
+provider-specific transports or repositories. The API host composition root
+selects the current adapters and injects the workflow reader. Supabase SDK
 clients and types remain behind core adapters. Next.js redirects, route guards,
 and cookie storage remain in the web shell.
 

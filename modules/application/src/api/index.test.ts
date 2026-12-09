@@ -9,6 +9,7 @@ describe("API application facade", () => {
     const application = createApiApplication({
       authenticator: { authenticate: vi.fn(async () => ok({ actorId: "actor-1" })) },
       realtimeTransport: { publish },
+      workflowReader: { listByUser: vi.fn(async () => []) },
     });
 
     await application.realtime.workflow("workflow-1").dispatch("workflow.updated", { revision: 2 });
@@ -31,7 +32,7 @@ describe("API application facade", () => {
     const authenticator: AccessTokenAuthenticator = {
       authenticate: vi.fn(async () => ok({ actorId: "actor-1" })),
     };
-    const application = createApiApplication({ authenticator, realtimeTransport: { publish: vi.fn(async () => ok(undefined)) } });
+    const application = createApiApplication({ authenticator, realtimeTransport: { publish: vi.fn(async () => ok(undefined)) }, workflowReader: { listByUser: vi.fn(async () => []) } });
 
     await expect(
       application.authentication.authenticateAccessToken("verified-token"),
@@ -46,7 +47,7 @@ describe("API application facade", () => {
         retryable: false,
       })),
     };
-    const application = createApiApplication({ authenticator, realtimeTransport: { publish: vi.fn(async () => ok(undefined)) } });
+    const application = createApiApplication({ authenticator, realtimeTransport: { publish: vi.fn(async () => ok(undefined)) }, workflowReader: { listByUser: vi.fn(async () => []) } });
 
     await expect(
       application.authentication.authenticateAccessToken("invalid-token"),
@@ -55,4 +56,29 @@ describe("API application facade", () => {
       retryable: false,
     }));
   });
+  it("delegates authenticated workflow listing to the injected reader", async () => {
+    const createdAt = new Date("2026-12-09T12:00:00.000Z");
+    const workflows = [{
+      id: "workflow-1",
+      userId: "actor-1",
+      workspaceId: null,
+      name: "Example",
+      description: null,
+      runs: 0,
+      isActive: false,
+      status: "draft" as const,
+      createdAt,
+      updatedAt: createdAt,
+    }];
+    const workflowReader = { listByUser: vi.fn(async () => workflows) };
+    const application = createApiApplication({
+      authenticator: { authenticate: vi.fn(async () => ok({ actorId: "actor-1" })) },
+      realtimeTransport: { publish: vi.fn(async () => ok(undefined)) },
+      workflowReader,
+    });
+
+    await expect(application.workflows.listByUser("actor-1")).resolves.toBe(workflows);
+    expect(workflowReader.listByUser).toHaveBeenCalledWith("actor-1");
+  });
+
 });

@@ -201,6 +201,9 @@ vi.mock("@repo/shared", () => ({
 }));
 
 vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: vi.fn() }));
+vi.mock("../src/composition/providers.js", () => ({
+    apiApplication: { workflows: { listByUser: mocks.getWorkflowsByUser } },
+}));
 vi.mock("../src/application/index.js", () => ({
     InternalExecutionService: class {},
 }));
@@ -224,8 +227,8 @@ vi.mock("@repo/db", () => ({
     getRecentExecutions: mocks.getRecentExecutions,
 }));
 
-import { createWorkspaceController } from "../src/controllers/workspace.controller";
-import { createWorkflowController } from "../src/controllers/workflow.controllers";
+import { createWorkspaceController, getWorkspacesWithWorkflowsController } from "../src/controllers/workspace.controller";
+import { createWorkflowController, getWorkflowController } from "../src/controllers/workflow.controllers";
 
 function makeResponse() {
     return {
@@ -276,6 +279,46 @@ describe("workflow creation ownership", () => {
         expect(mocks.createWorkflow).not.toHaveBeenCalled();
         expect(response.statusCode).toBe(400);
         expect(response.body).toEqual({ error: "Name is required" });
+    });
+});
+
+
+describe("workflow listing application facade", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it("passes the authenticated actor to the API workflow reader", async () => {
+        const workflows = [{ id: "workflow-1", userId: "session-user" }];
+        mocks.getWorkflowsByUser.mockResolvedValueOnce(workflows);
+        const response = makeResponse();
+
+        await getWorkflowController(
+            { user: { id: "session-user" } } as any,
+            response as any,
+        );
+
+        expect(mocks.getWorkflowsByUser).toHaveBeenCalledWith("session-user");
+        expect(response.statusCode).toBe(200);
+        expect(response.body).toEqual({ data: workflows });
+    });
+
+    it("uses the API workflow reader when composing workspace and workflow lists", async () => {
+        const workspaces = [{ id: "workspace-1" }];
+        const workflows = [{ id: "workflow-1", userId: "session-user" }];
+        mocks.getWorkspacesByUser.mockResolvedValueOnce(workspaces);
+        mocks.getWorkflowsByUser.mockResolvedValueOnce(workflows);
+        const response = makeResponse();
+
+        await getWorkspacesWithWorkflowsController(
+            { user: { id: "session-user" } } as any,
+            response as any,
+        );
+
+        expect(mocks.getWorkspacesByUser).toHaveBeenCalledWith("session-user");
+        expect(mocks.getWorkflowsByUser).toHaveBeenCalledWith("session-user");
+        expect(response.statusCode).toBe(200);
+        expect(response.body).toEqual({ workspaces, workflows });
     });
 });
 
