@@ -115,6 +115,6 @@ describe("execution repository application adapter", () => {
       userId: "user-1",
       status: "success",
     });
-    expect(mocks.workflowRuntimeBroadcast).toHaveBeenCalledWith("workflow-1");
+    expect(mocks.workflowRuntimeBroadcast).toHaveBeenCalledWith(mocks.realtimeTransport, "workflow-1");
   });
 });
