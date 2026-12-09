@@ -26,8 +26,11 @@ realtime implementations; this facade does not choose a provider.
 
 The server facade accepts a provider-neutral server-session implementation and
 returns normalized authentication operations. The API facade accepts a verified
-access-token authenticator through a core port and exposes a stable authentication
-operation; API transport shells call this facade rather than selecting providers. The host composition root owns
+access-token authenticator and realtime transport through core ports. It exposes
+normalized authentication operations plus workflow and workflow-runtime publishers;
+API services call these facade operations instead of selecting or importing a
+provider-specific transport. The host composition root owns cookie storage and
+constructs the selected provider adapters. The host composition root owns
 cookie storage and constructs the selected provider adapter. Supabase SDK
 clients and types remain behind core adapters. Next.js redirects, route guards,
 and cookie storage remain in the web shell.
