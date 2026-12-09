@@ -61,6 +61,10 @@ export type {
   AuthSessionProviderError,
   AuthSessionUser,
 } from "@repo/core";
+import {
+  createCapabilityCatalogQueryOptions,
+  type CapabilityCatalogReader,
+} from "./capability-catalog.js";
 import { composeApplication } from "../composition.js";
 
 export type WebApplicationError =
@@ -87,6 +91,8 @@ export interface WebApplicationOptions {
   /** Provider implementations are selected by the host composition root. */
   readonly authSessionProvider: AuthSessionProvider;
   readonly realtimeSubscriber: RealtimeSubscriber;
+  /** Optional host-provided catalogue reader; provider and persistence stay outside this facade. */
+  readonly capabilityCatalogReader?: CapabilityCatalogReader;
 }
 
 export interface WebQueryOptions<T> {
@@ -128,6 +134,10 @@ export interface WebApplication {
   readonly assemblies: {
     create(input: CreateAssemblyDraftInput): Result<AssemblyDraft, AssemblyError>;
     revise(input: ReviseAssemblyDraftInput): Result<AssemblyDraft, AssemblyError>;
+  };
+  readonly capabilityCatalog: {
+    readonly reader: CapabilityCatalogReader | null;
+    readonly queries: ReturnType<typeof createCapabilityCatalogQueryOptions> | null;
   };
   readonly workflows: {
     list<T>(accessToken: string, signal?: AbortSignal): Promise<Result<T | null, WebApplicationError>>;
@@ -433,6 +443,12 @@ export function createWebApplication(options: WebApplicationOptions): WebApplica
     assemblies: {
       create: (input) => assemblies.create(input),
       revise: (input) => assemblies.revise(input),
+    },
+    capabilityCatalog: {
+      reader: options.capabilityCatalogReader ?? null,
+      queries: options.capabilityCatalogReader
+        ? createCapabilityCatalogQueryOptions(options.capabilityCatalogReader)
+        : null,
     },
     workflows: {
       list: <T>(accessToken: string, signal?: AbortSignal) =>
