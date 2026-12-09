@@ -2,7 +2,7 @@ import {
   createExecution as createExecutionRecord,
   updateExecutionStatus as updateExecutionStatusRecord,
 } from "@repo/db";
-import { workflowRuntimeBroadcast } from "@repo/application/server";
+import { workflowRuntimeBroadcast } from "@repo/application/api";
 import { RuntimeActionType } from "@repo/shared";
 import { realtimeTransport } from "./realtime-transport.js";
 
