@@ -339,6 +339,7 @@ tasks:
       - "Publisher trust metadata is descriptive; verified labels require evidence and are never used as authorization."
       - "Catalogue draft/publish/withdraw transitions require an explicit matching publisher authority; browser client exports read/query contracts only."
       - "Added application/web Capability catalogue reader and stable query descriptors without adding a TanStack runtime dependency."
+      - "Injected the optional provider-neutral CapabilityCatalogReader into the web facade and exposed search/detail query descriptors; tests cover delegation and the unconfigured state."
       - "Registered the Capability domain through core composition. Catalogue API persistence and trusted authority resolution remain pending."
       - "Workspace frozen install, boundary checks, build, typecheck, lint, Vitest (92 files / 538 tests), and script tests (8) passed locally."
       - "Editor integration, GitHub Actions verification, and remote publication remain pending."
@@ -374,6 +375,7 @@ tasks:
       - "Added the server-only @repo/application/api entry point with an injectable AccessTokenAuthenticator and tests for success and normalized failure outcomes."
       - "Moved API auth-provider selection into apps/api/src/composition/providers.ts; the API authentication service delegates through the application facade."
       - "Moved realtime provider selection into the same API composition root and made application workflow broadcasts consume the provider-neutral RealtimeTransport port."
+      - "Fixed the execution logger to pass the injected realtime transport to workflowRuntimeBroadcast after CI reported a missing argument."
       - "API route/controller migration and repository/persistence orchestration remain outstanding; legacy @repo/db access is still present in apps/api."
       - "GitHub Actions verification is pending for the current branch head."
     handoff: .agents/handoffs/FND-030.md
