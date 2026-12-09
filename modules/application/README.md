@@ -10,6 +10,7 @@ coordinates public domain registrations through core contracts.
 - `@repo/application/client`: browser-safe composition and web facade contracts.
 - `@repo/application/web`: browser-safe authentication and remote application operations.
 - `@repo/application/server`: server-side composition and request-scoped authentication facade.
+- `@repo/application/api`: server-side API application facade and transport-independent API contracts.
 
 The web facade composes the authentication and projects modules. It exposes
 normalized authentication/session use cases, the authentication module's
@@ -24,7 +25,9 @@ port. The host composition root injects the selected authentication and
 realtime implementations; this facade does not choose a provider.
 
 The server facade accepts a provider-neutral server-session implementation and
-returns normalized authentication operations. The host composition root owns
+returns normalized authentication operations. The API facade accepts a verified
+access-token authenticator through a core port and exposes a stable authentication
+operation; API transport shells call this facade rather than selecting providers. The host composition root owns
 cookie storage and constructs the selected provider adapter. Supabase SDK
 clients and types remain behind core adapters. Next.js redirects, route guards,
 and cookie storage remain in the web shell.
