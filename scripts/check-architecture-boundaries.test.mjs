@@ -258,6 +258,11 @@ test("enforces the API facade only after its public export exists", async () => 
         'import { createSupabaseAccessTokenAuthenticator } from "@repo/core/server";',
       ].join("\n"),
     );
+    await mkdir(path.join(root, "apps", "api", "tests"), { recursive: true });
+    await writeFile(
+      path.join(root, "apps", "api", "tests", "provider-adapter.test.ts"),
+      'import "@repo/core/server";\\n',
+    );
     await writeFile(
       path.join(root, "apps", "api", "route.ts"),
       'import "@repo/core/server";\n',
