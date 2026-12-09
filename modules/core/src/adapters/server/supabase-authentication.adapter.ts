@@ -19,5 +19,7 @@ const lazyVerificationClient: SupabaseTokenVerificationClient = {
   },
 };
 
-export const supabaseTokenAuthenticator =
-  createSupabaseTokenAuthenticator(lazyVerificationClient);
+/** Creates the Supabase token-verification adapter for a host composition root. */
+export function createSupabaseAccessTokenAuthenticator() {
+  return createSupabaseTokenAuthenticator(lazyVerificationClient);
+}

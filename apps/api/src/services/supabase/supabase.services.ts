@@ -1,4 +1,7 @@
-import { supabaseTokenAuthenticator } from "@repo/core/server";
+import { createSupabaseAccessTokenAuthenticator } from "@repo/core/server";
+
+// The API host selects its token-verification provider at the composition boundary.
+const supabaseTokenAuthenticator = createSupabaseAccessTokenAuthenticator();
 import { logger } from "@repo/shared";
 
 export async function getUserFromRequest(req: any): Promise<{ id: string } | null> {
