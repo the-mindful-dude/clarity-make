@@ -1,14 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { RealtimeTransport } from "@repo/core";
 
 const mocks = vi.hoisted(() => ({
   publish: vi.fn(),
 }));
 
-vi.mock("@repo/core/server", () => ({
-  supabaseRealtimeTransport: { publish: mocks.publish },
-}));
-
 import { workflowBroadcast, workflowRuntimeBroadcast } from "./realtime.js";
+
+const transport: RealtimeTransport = { publish: mocks.publish };
 
 describe("application server workflow realtime publishing", () => {
   beforeEach(() => {
@@ -17,7 +16,7 @@ describe("application server workflow realtime publishing", () => {
   });
 
   it("publishes workflow actions through the core realtime transport", async () => {
-    await workflowBroadcast("run-1").dispatch("NODE_CREATED", { nodeId: "node-1" });
+    await workflowBroadcast(transport, "run-1").dispatch("NODE_CREATED", { nodeId: "node-1" });
 
     expect(mocks.publish).toHaveBeenCalledWith({
       channel: "workflow_run-1",
@@ -27,7 +26,7 @@ describe("application server workflow realtime publishing", () => {
   });
 
   it("publishes runtime actions through the core realtime transport", async () => {
-    await workflowRuntimeBroadcast("run-2").dispatch("NODE_STARTED", { nodeId: "node-2" });
+    await workflowRuntimeBroadcast(transport, "run-2").dispatch("NODE_STARTED", { nodeId: "node-2" });
 
     expect(mocks.publish).toHaveBeenCalledWith({
       channel: "workflow_run-2",
@@ -43,7 +42,7 @@ describe("application server workflow realtime publishing", () => {
     });
 
     await expect(
-      workflowBroadcast("run-3").dispatch("NODE_FAILED", { nodeId: "node-3" }),
+      workflowBroadcast(transport, "run-3").dispatch("NODE_FAILED", { nodeId: "node-3" }),
     ).rejects.toThrow("Unable to publish workflow realtime event.");
   });
 });
