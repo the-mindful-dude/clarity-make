@@ -4,11 +4,34 @@ import type { AccessTokenAuthenticator, AuthenticationError } from "@repo/core/s
 import { createApiApplication } from "./index.js";
 
 describe("API application facade", () => {
+  it("routes workflow and runtime publishers through the injected transport", async () => {
+    const publish = vi.fn(async () => ok(undefined));
+    const application = createApiApplication({
+      authenticator: { authenticate: vi.fn(async () => ok({ actorId: "actor-1" })) },
+      realtimeTransport: { publish },
+    });
+
+    await application.realtime.workflow("workflow-1").dispatch("workflow.updated", { revision: 2 });
+    await application.realtime.workflowRuntime("workflow-1").dispatch("execution.started", { executionId: "run-1" });
+
+    expect(publish).toHaveBeenNthCalledWith(1, {
+      channel: "workflow_workflow-1",
+      event: "workflow_action",
+      payload: { type: "workflow.updated", revision: 2 },
+    });
+    expect(publish).toHaveBeenNthCalledWith(2, {
+      channel: "workflow_workflow-1",
+      event: "workflow_runtime_action",
+      payload: { type: "execution.started", executionId: "run-1" },
+    });
+  });
+
+
   it("delegates access-token verification to the injected authenticator", async () => {
     const authenticator: AccessTokenAuthenticator = {
       authenticate: vi.fn(async () => ok({ actorId: "actor-1" })),
     };
-    const application = createApiApplication({ authenticator });
+    const application = createApiApplication({ authenticator, realtimeTransport: { publish: vi.fn(async () => ok(undefined)) } });
 
     await expect(
       application.authentication.authenticateAccessToken("verified-token"),
@@ -23,7 +46,7 @@ describe("API application facade", () => {
         retryable: false,
       })),
     };
-    const application = createApiApplication({ authenticator });
+    const application = createApiApplication({ authenticator, realtimeTransport: { publish: vi.fn(async () => ok(undefined)) } });
 
     await expect(
       application.authentication.authenticateAccessToken("invalid-token"),
