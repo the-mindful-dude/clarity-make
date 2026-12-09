@@ -67,8 +67,7 @@ export class WorkflowRealtimeEventSink implements WorkflowEventSink {
         const payload = RealtimeExecutionProjector.toWirePayload(validated.data);
         if (!payload) return;
 
-        // Validation happens before dispatch: workflowBroadcast opens the
-        // Supabase channel inside dispatch, so no wire interaction may precede it.
+        // Validate the complete wire payload before invoking the injected transport.
         if (!wirePayloadSchema.safeParse(payload).success) {
             logger.warn("WorkflowRealtimeEventSink", "Dropped malformed realtime event", {
                 eventType: validated.data.type,

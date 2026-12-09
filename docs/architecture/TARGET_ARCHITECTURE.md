@@ -59,8 +59,10 @@ The actual module list may be adjusted during the inventory task, but each modul
 
 ### Approved architecture decisions
 
-- **Frontend boundary:** `apps/web` consumes Clarity-owned business behavior only through `modules/application/web`. It does not import domain modules, `modules/core`, or workspace packages directly.
+- **Frontend boundary:** `apps/web` consumes Clarity-owned business behavior only through `modules/application/web`. Only the explicit host composition roots (`apps/web/lib/application.ts` and server-side auth composition files) may select adapters from `modules/core`; routes, components, and providers do not import core or domain modules.
 - **Module composition:** application composition wires public domain-module registrations through the generic registration and port contracts owned by `modules/core`. Domain modules never import peer modules.
+- **Provider selection:** application facades accept provider-neutral core ports and do not select concrete providers. Web/API host composition roots construct and inject provider adapters; replacing an authentication or realtime provider should change its adapter and composition binding, not domain or application use cases.
+- **Persistence boundary:** domain/application operations consume repository contracts, not ORM or SQL types. Provider-specific schema, migrations, query construction, and transaction mechanics remain inside server-only persistence adapters. FND-031 must establish organization/workspace ownership and the authoritative atomic expected-revision contract before tenant-scoped persistence is implemented or existing data is cut over.
 - **Authorization:** organization roles are Owner, Admin, and Member; workspace roles are Admin, Editor, and Viewer. Project access inherits from the containing workspace; there are no project-specific role overrides in the initial model.
 - **Nested Assemblies:** defer all subassembly composition until Neuron provides native nested-Assembly support. Clarity implements no flattening, expansion, or emulation in the meantime.
 - **Agent:** Eve is the chosen orchestration framework and is accessed only behind the `AgentService` port.
