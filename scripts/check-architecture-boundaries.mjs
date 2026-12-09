@@ -399,7 +399,7 @@ export async function scanBoundaryViolations(root) {
         const isProviderComposition =
           (relativePath === "apps/web/lib/application.ts" &&
             specifier === "@repo/core/client") ||
-          (relativePath === "apps/web/lib/supabase/server.ts" &&
+          (["apps/web/lib/supabase/server.ts", "apps/web/lib/supabase/proxy.ts"].includes(relativePath) &&
             specifier === "@repo/core/server");
         if (!isWebFacade && !isServerFacade && !isProviderComposition) {
           violations.push(

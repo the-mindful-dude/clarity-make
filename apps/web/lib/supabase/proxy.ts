@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createWebServerAuthentication } from '@repo/application/server';
+import { createSupabaseServerAuthProvider } from '@repo/core/server';
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
-  const authentication = await createWebServerAuthentication({
+  const provider = await createSupabaseServerAuthProvider({
     getAll: () => request.cookies.getAll().map(({ name, value }) => ({ name, value })),
     setAll: (cookiesToSet) => {
       cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
@@ -18,6 +19,7 @@ export async function updateSession(request: NextRequest) {
       });
     },
   });
+  const authentication = createWebServerAuthentication(provider);
 
   const claims = await authentication.getClaims();
   if (claims.ok === false) {

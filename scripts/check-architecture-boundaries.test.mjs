@@ -123,6 +123,13 @@ test("accepts public composition imports and a workspace package behind a core a
         'import { createSupabaseServerAuthProvider } from "@repo/core/server";',
       ].join("\\n"),
     );
+    await writeFile(
+      path.join(root, "apps", "web", "lib", "supabase", "proxy.ts"),
+      [
+        'import { createWebServerAuthentication } from "@repo/application/server";',
+        'import { createSupabaseServerAuthProvider } from "@repo/core/server";',
+      ].join("\\n"),
+    );
     await mkdir(path.join(root, "apps", "api"), { recursive: true });
     await writeFile(
       path.join(root, "apps", "api", "auth.ts"),
