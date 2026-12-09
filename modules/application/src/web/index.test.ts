@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { err, ok, type ApiRequest, type ApiTransport, type ApiResponse, type ApiTransportError, type Result } from "@repo/core";
 import { createWebApplication as createConfiguredWebApplication, type WebApplicationOptions } from "./index.js";
 import type { AuthSessionProvider, RealtimeSubscriber } from "@repo/core";
+import type { CapabilityCatalogReader } from "./capability-catalog.js";
 
 type TestWebApplicationOptions = Omit<WebApplicationOptions, "authSessionProvider" | "realtimeSubscriber"> &
   Partial<Pick<WebApplicationOptions, "authSessionProvider" | "realtimeSubscriber">>;
@@ -289,6 +290,33 @@ describe("web application facade", () => {
       updatedAt: "2026-12-07T08:01:00.000Z",
     });
     expect(revised).toMatchObject({ ok: true, value: { name: "Onboarding v2", revision: 2 } });
+  });
+
+
+  it("exposes injected capability catalogue queries without selecting a persistence provider", async () => {
+    const reader: CapabilityCatalogReader = {
+      search: vi.fn(async () => ok([])),
+      get: vi.fn(async () => ok(null)),
+    };
+    const application = createWebApplication({
+      transport: createTransport(async () => ok({ status: 200, ok: true, data: null })),
+      capabilityCatalogReader: reader,
+    });
+
+    const descriptor = application.capabilityCatalog.queries?.search({ query: "email" });
+    expect(descriptor?.queryKey).toEqual(["capability-catalog", "search", { query: "email" }]);
+    await expect(descriptor?.queryFn()).resolves.toEqual(ok([]));
+    expect(reader.search).toHaveBeenCalledWith({ query: "email" });
+    expect(application.capabilityCatalog.reader).toBe(reader);
+  });
+
+  it("keeps catalogue integration unavailable until the host injects a reader", () => {
+    const application = createWebApplication({
+      transport: createTransport(async () => ok({ status: 200, ok: true, data: null })),
+    });
+
+    expect(application.capabilityCatalog.reader).toBeNull();
+    expect(application.capabilityCatalog.queries).toBeNull();
   });
 
 });
