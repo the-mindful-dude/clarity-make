@@ -25,8 +25,6 @@ export const deployWorkflowController = async (req: any, res: any) => {
            });
        }
 
-       const token = authHeader.replace("Bearer ", "");
-
        // 2️⃣ Validate user
        const user = await getUserFromRequest(req);
        if (!user) {
