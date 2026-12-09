@@ -1,7 +1,6 @@
 import { createExecutionLog, updateExecutionLog } from "@repo/db";
-import { workflowRuntimeBroadcast } from "@repo/application/api";
+import { apiApplication } from "../../composition/providers.js";
 import {RuntimeActionType, logger} from "@repo/shared";
-import { realtimeTransport } from "../../adapters/realtime-transport.js";
 
 const executionOrderMap = new Map<string, number>();
 
@@ -27,7 +26,7 @@ export async function logNodeExecutionStart({
     executionOrderMap.set(runId, currentOrder + 1);
 
     try {
-        const { dispatch } = workflowRuntimeBroadcast(realtimeTransport, workflowId);
+        const { dispatch } = apiApplication.realtime.workflowRuntime(workflowId);
 
         const log = await createExecutionLog({
             executionId: runId,
