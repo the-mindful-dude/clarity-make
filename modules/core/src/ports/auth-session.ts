@@ -15,14 +15,13 @@ export interface AuthSession {
   readonly user: AuthSessionUser;
 }
 
+/** Provider-neutral session lifecycle events. */
 export type AuthSessionEvent =
-  | "INITIAL_SESSION"
-  | "SIGNED_IN"
-  | "SIGNED_OUT"
-  | "TOKEN_REFRESHED"
-  | "USER_UPDATED"
-  | "PASSWORD_RECOVERY"
-  | "MFA_CHALLENGE_VERIFIED";
+  | "session.initialized"
+  | "session.signed_in"
+  | "session.signed_out"
+  | "session.refreshed"
+  | "session.updated";
 
 export type AuthSessionProviderError =
   | { readonly code: "authentication.session_read_failed"; readonly retryable: boolean }

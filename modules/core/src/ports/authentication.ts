@@ -2,7 +2,6 @@ import type { Result } from "../index.js";
 
 export interface AuthenticatedPrincipal {
   readonly actorId: string;
-  readonly issuer: "supabase";
 }
 
 export type AuthenticationError =

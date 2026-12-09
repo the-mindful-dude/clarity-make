@@ -84,4 +84,32 @@ describe("Supabase browser auth-session adapter", () => {
     provider.subscribe(vi.fn())();
     expect(unsubscribe).toHaveBeenCalledOnce();
   });
+  it("normalizes provider event names to the core session lifecycle contract", () => {
+    let notify: ((event: string, session: null) => void) | undefined;
+    const auth = {
+      getSession: vi.fn(),
+      signInWithOAuth: vi.fn(),
+      signOut: vi.fn(),
+      onAuthStateChange: vi.fn((handler: (event: string, session: null) => void) => {
+        notify = handler;
+        return { data: { subscription: { unsubscribe: vi.fn() } } };
+      }),
+    };
+    const provider = createSupabaseAuthSessionProvider(
+      { auth } as unknown as NonNullable<Parameters<typeof createSupabaseAuthSessionProvider>[0]>,
+    );
+    const handler = vi.fn();
+    provider.subscribe(handler);
+
+    notify?.("SIGNED_IN", null);
+    notify?.("TOKEN_REFRESHED", null);
+    notify?.("PASSWORD_RECOVERY", null);
+
+    expect(handler.mock.calls.map(([event]) => event)).toEqual([
+      "session.signed_in",
+      "session.refreshed",
+      "session.updated",
+    ]);
+  });
+
 });

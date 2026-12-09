@@ -83,7 +83,6 @@ export function createAuthorizationContextResolver(
   return {
     async resolve(principal) {
       if (
-        principal.issuer !== "supabase" ||
         !isNonEmptyString(principal.actorId)
       ) {
         return err({

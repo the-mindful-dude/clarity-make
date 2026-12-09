@@ -72,7 +72,6 @@ export function createSupabaseTokenAuthenticator(
 
         const principal: AuthenticatedPrincipal = {
           actorId: data.user.id,
-          issuer: "supabase",
         };
 
         return ok(principal);

@@ -65,6 +65,16 @@ function mapSession(session: SupabaseSession | null): AuthSession | null {
   };
 }
 
+function mapEvent(event: string): AuthSessionEvent {
+  switch (event) {
+    case "INITIAL_SESSION": return "session.initialized";
+    case "SIGNED_IN": return "session.signed_in";
+    case "SIGNED_OUT": return "session.signed_out";
+    case "TOKEN_REFRESHED": return "session.refreshed";
+    default: return "session.updated";
+  }
+}
+
 /** Browser-only Supabase adapter. SDK types stay inside this file. */
 export function createSupabaseAuthSessionProvider(
   client?: SupabaseBrowserAuthClient,
@@ -133,7 +143,7 @@ export function createSupabaseAuthSessionProvider(
 
     subscribe(handler) {
       const { data } = getClient().auth.onAuthStateChange((event, session) => {
-        handler(event as AuthSessionEvent, mapSession(session));
+        handler(mapEvent(event), mapSession(session));
       });
       return () => data.subscription.unsubscribe();
     },

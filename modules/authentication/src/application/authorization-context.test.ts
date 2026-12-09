@@ -6,7 +6,6 @@ import { createAuthorizationContextResolver } from "./authorization-context.js";
 
 const principal: AuthenticatedPrincipal = {
   actorId: "user-1",
-  issuer: "supabase",
 };
 
 const memberships: readonly AuthorizationMembership[] = [

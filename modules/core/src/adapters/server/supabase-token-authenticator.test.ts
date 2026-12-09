@@ -26,7 +26,7 @@ describe("Supabase access-token adapter", () => {
       authenticator.authenticate("verified-bearer-token"),
     ).resolves.toEqual({
       ok: true,
-      value: { actorId: "user-123", issuer: "supabase" },
+      value: { actorId: "user-123" },
     });
   });
 
@@ -46,7 +46,7 @@ describe("Supabase access-token adapter", () => {
 
     await expect(authenticator.authenticate("verified-token")).resolves.toEqual({
       ok: true,
-      value: { actorId: "service-user", issuer: "supabase" },
+      value: { actorId: "service-user" },
     });
   });
 
