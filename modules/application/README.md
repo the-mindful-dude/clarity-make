@@ -20,12 +20,14 @@ descriptors, an in-process event bus, and realtime broadcast/database-change
 subscriptions through a core-owned subscriber port. The in-process bus is not
 a durable or cross-tab realtime transport. Browser broadcast and database-change
 subscriptions are exposed through a separate core-owned realtime subscriber
-port and Supabase adapter.
+port. The host composition root injects the selected authentication and
+realtime implementations; this facade does not choose a provider.
 
-The server facade accepts host-provided cookie storage and returns normalized
-authentication operations. Supabase SDK clients and types remain behind core
-adapters. Next.js redirects, route guards, and cookie storage remain in the web
-shell.
+The server facade accepts a provider-neutral server-session implementation and
+returns normalized authentication operations. The host composition root owns
+cookie storage and constructs the selected provider adapter. Supabase SDK
+clients and types remain behind core adapters. Next.js redirects, route guards,
+and cookie storage remain in the web shell.
 
 This is an incremental migration. Domain query/state ownership and remaining
 feature behavior continue to move into their owning modules in later work.

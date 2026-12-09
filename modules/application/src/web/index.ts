@@ -1,8 +1,4 @@
-import {
-  createFetchApiTransport,
-  createSupabaseAuthSessionProvider,
-  createSupabaseRealtimeSubscriber,
-} from "@repo/core/client";
+import { createFetchApiTransport } from "@repo/core/client";
 import {
   createModuleId,
   err,
@@ -88,8 +84,9 @@ export interface WebApplicationOptions {
   readonly apiBaseUrl?: string;
   readonly fetcher?: typeof fetch;
   readonly eventBus?: EventBus;
-  readonly authSessionProvider?: AuthSessionProvider;
-  readonly realtimeSubscriber?: RealtimeSubscriber;
+  /** Provider implementations are selected by the host composition root. */
+  readonly authSessionProvider: AuthSessionProvider;
+  readonly realtimeSubscriber: RealtimeSubscriber;
 }
 
 export interface WebQueryOptions<T> {
@@ -259,8 +256,8 @@ export function getAuthenticationErrorMessage(error: AuthSessionProviderError): 
 export function createWebApplication(options: WebApplicationOptions): WebApplication {
   const transport = createTransport(options);
   const eventBus = options.eventBus ?? new InMemoryWebEventBus();
-  const authSessionProvider = options.authSessionProvider ?? createSupabaseAuthSessionProvider();
-  const realtimeSubscriber = options.realtimeSubscriber ?? createSupabaseRealtimeSubscriber();
+  const authSessionProvider = options.authSessionProvider;
+  const realtimeSubscriber = options.realtimeSubscriber;
   const eventInfrastructure: ModuleRegistration = {
     id: createModuleId("web-events"),
     version: "0.1.0",

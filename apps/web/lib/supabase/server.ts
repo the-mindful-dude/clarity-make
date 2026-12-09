@@ -1,10 +1,11 @@
 import { cookies } from 'next/headers';
 import { createWebServerAuthentication } from '@repo/application/server';
+import { createSupabaseServerAuthProvider } from '@repo/core/server';
 
 export async function createServerAuthentication() {
   const cookieStore = await cookies();
 
-  return createWebServerAuthentication({
+  const provider = await createSupabaseServerAuthProvider({
     getAll: () => cookieStore.getAll().map(({ name, value }) => ({ name, value })),
     setAll: (cookiesToSet) => {
       try {
@@ -20,4 +21,6 @@ export async function createServerAuthentication() {
       }
     },
   });
+
+  return createWebServerAuthentication(provider);
 }

@@ -1,6 +1,30 @@
 import { describe, expect, it, vi } from "vitest";
 import { err, ok, type ApiRequest, type ApiTransport, type ApiResponse, type ApiTransportError, type Result } from "@repo/core";
-import { createWebApplication } from "./index.js";
+import { createWebApplication as createConfiguredWebApplication, type WebApplicationOptions } from "./index.js";
+import type { AuthSessionProvider, RealtimeSubscriber } from "@repo/core";
+
+type TestWebApplicationOptions = Omit<WebApplicationOptions, "authSessionProvider" | "realtimeSubscriber"> &
+  Partial<Pick<WebApplicationOptions, "authSessionProvider" | "realtimeSubscriber">>;
+
+const defaultAuthSessionProvider: AuthSessionProvider = {
+  getSession: async () => ok(null),
+  signInWithOAuth: async () => ok(undefined),
+  signOut: async () => ok(undefined),
+  subscribe: () => () => undefined,
+};
+
+const defaultRealtimeSubscriber: RealtimeSubscriber = {
+  subscribeBroadcast: () => () => undefined,
+  subscribeTableChanges: () => () => undefined,
+};
+
+function createWebApplication(options: TestWebApplicationOptions) {
+  return createConfiguredWebApplication({
+    ...options,
+    authSessionProvider: options.authSessionProvider ?? defaultAuthSessionProvider,
+    realtimeSubscriber: options.realtimeSubscriber ?? defaultRealtimeSubscriber,
+  });
+}
 
 function createTransport(
   handler: (request: ApiRequest) => Promise<Result<ApiResponse<unknown>, ApiTransportError>>,

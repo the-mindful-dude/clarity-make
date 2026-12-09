@@ -1,21 +1,17 @@
 export * from "./composition.js";
 
-import {
-  createSupabaseServerAuthProvider,
-  type AuthCookieStore,
-} from "@repo/core/server";
+import type { AuthServerSessionProvider } from "@repo/core/server";
 import {
   createServerAuthenticationService,
   type ServerAuthenticationService,
 } from "@repo/authentication/server";
 
-/** Host-framework cookie storage is injected; Supabase SDK details stay in core. */
-export async function createWebServerAuthentication(
-  cookieStore: AuthCookieStore,
-): Promise<ServerAuthenticationService> {
-  const provider = await createSupabaseServerAuthProvider(cookieStore);
+/** The host composition root selects and constructs the authentication provider. */
+export function createWebServerAuthentication(
+  provider: AuthServerSessionProvider,
+): ServerAuthenticationService {
   return createServerAuthenticationService(provider);
 }
 
-export type { AuthCookie, AuthCookieStore } from "@repo/core/server";
+export type { AuthCookie, AuthCookieStore, AuthServerSessionProvider } from "@repo/core/server";
 export * from "./server/realtime.js";
