@@ -408,11 +408,15 @@ export async function scanBoundaryViolations(root) {
         }
       }
 
+      const isApiProviderComposition =
+        relativePath === "apps/api/src/composition/providers.ts" &&
+        specifier === "@repo/core/server";
       if (
         hasApiFacade &&
         relativePath.startsWith("apps/api/") &&
         moduleMatch &&
-        specifier !== "@repo/application/api"
+        specifier !== "@repo/application/api" &&
+        !isApiProviderComposition
       ) {
         violations.push(
           `${relativePath}: the API shell may only import "@repo/application/api", not "${specifier}".`,
