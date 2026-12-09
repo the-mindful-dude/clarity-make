@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
 
-// Capture the raw frames handed to Supabase so the frozen wire strings are
+// Capture frames handed to the injected transport so frozen wire strings are
 // asserted as literals, independent of the editor action enum references.
 const wire = vi.hoisted(() => ({channels: [] as string[], sends: [] as any[]}));
 
