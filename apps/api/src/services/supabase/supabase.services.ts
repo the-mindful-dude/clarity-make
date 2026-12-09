@@ -1,7 +1,4 @@
-import { createSupabaseAccessTokenAuthenticator } from "@repo/core/server";
-
-// The API host selects its token-verification provider at the composition boundary.
-const supabaseTokenAuthenticator = createSupabaseAccessTokenAuthenticator();
+import { apiApplication } from "@/composition/providers";
 import { logger } from "@repo/shared";
 
 export async function getUserFromRequest(req: any): Promise<{ id: string } | null> {
@@ -11,7 +8,7 @@ export async function getUserFromRequest(req: any): Promise<{ id: string } | nul
         : "";
     if (!token) return null;
 
-    const result = await supabaseTokenAuthenticator.authenticate(token);
+    const result = await apiApplication.authentication.authenticateAccessToken(token);
     if (result.ok === false) {
         if (result.error.retryable) {
             logger.warn("Auth", "Authentication verification is temporarily unavailable");
