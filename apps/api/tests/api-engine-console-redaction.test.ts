@@ -36,10 +36,7 @@ const fakes = vi.hoisted(() => ({
     createGoogleGenerativeAI: vi.fn(() => () => "test-model"),
 }));
 
-vi.mock("@repo/core/server", async (importOriginal) => ({
-    ...await importOriginal<typeof import("@repo/core/server")>(),
-    supabaseTokenAuthenticator: { authenticate: fakes.authenticate },
-}));
+
 
 vi.mock("@repo/db", () => ({
     createExecutionLog: fakes.createExecutionLog,
@@ -47,7 +44,10 @@ vi.mock("@repo/db", () => ({
 }));
 
 vi.mock("../src/composition/providers.js", () => ({
-    apiApplication: { realtime: { workflowRuntime: fakes.workflowRuntime } },
+    apiApplication: {
+        authentication: { authenticateAccessToken: fakes.authenticate },
+        realtime: { workflowRuntime: fakes.workflowRuntime },
+    },
 }));
 
 vi.mock("ai", () => ({
