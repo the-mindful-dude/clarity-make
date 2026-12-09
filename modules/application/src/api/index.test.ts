@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { err, ok } from "@repo/core";
-import type { AccessTokenAuthenticator } from "@repo/core/server";
+import type { AccessTokenAuthenticator, AuthenticationError, AuthenticatedPrincipal } from "@repo/core/server";
 import { createApiApplication } from "./index.js";
 
 describe("API application facade", () => {
@@ -18,7 +18,7 @@ describe("API application facade", () => {
 
   it("preserves normalized authentication failures", async () => {
     const authenticator: AccessTokenAuthenticator = {
-      authenticate: vi.fn(async () => err({
+      authenticate: vi.fn(async () => err<AuthenticatedPrincipal, AuthenticationError>({
         code: "authentication.invalid_token",
         retryable: false,
       })),
