@@ -1,5 +1,5 @@
 import { nodeExecutors } from "@repo/nodes/server";
-import { realtimeTransport } from "./providers.js";
+import { apiApplication } from "./providers.js";
 import { createDefaultRuntimeCollaborators } from "../adapters/defaultRuntimeCollaborators.js";
 import {
     ExecuteWorkflowUseCase,
@@ -17,8 +17,7 @@ export async function executeWorkflow(
     const useCase = new ExecuteWorkflowUseCase({
         collaborators: createDefaultRuntimeCollaborators(
             command.userId,
-            command.workflowId,
-            realtimeTransport
+            apiApplication.realtime.workflow(command.workflowId)
         ),
         executors: nodeExecutors,
     });

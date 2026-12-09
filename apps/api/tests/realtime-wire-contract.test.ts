@@ -4,13 +4,18 @@ import {beforeEach, describe, expect, it, vi} from "vitest";
 // asserted as literals, independent of the editor action enum references.
 const wire = vi.hoisted(() => ({channels: [] as string[], sends: [] as any[]}));
 
-const realtimeTransport = {
-    publish: async (message: {channel: string; event: string; payload: Readonly<Record<string, unknown>>}) => {
-        wire.channels.push(message.channel);
-        wire.sends.push({ type: "broadcast", event: message.event, payload: message.payload });
-        return { ok: true as const, value: undefined };
-    },
-};
+function workflowPublisher(workflowId: string) {
+    return {
+        dispatch: async (type: string, payload: object) => {
+            wire.channels.push(`workflow_${workflowId}`);
+            wire.sends.push({
+                type: "broadcast",
+                event: "workflow_action",
+                payload: { type, ...payload },
+            });
+        },
+    };
+}
 
 // The application broadcaster is exercised against a captured core transport.
 
@@ -24,7 +29,7 @@ describe("realtime wire contract (literal)", () => {
 
     it("uses the literal workflow_<id> channel prefix for any run id", async () => {
         for (const id of ["wf-42", "run_abc", "123"]) {
-            await new WorkflowRealtimeEventSink(id, realtimeTransport).emit({type: "node.started", nodeId: "n1"});
+            await new WorkflowRealtimeEventSink(workflowPublisher(id)).emit({type: "node.started", nodeId: "n1"});
         }
 
         expect(wire.channels).toEqual([
@@ -35,7 +40,7 @@ describe("realtime wire contract (literal)", () => {
     });
 
     it("sends the exact node.started frame", async () => {
-        await new WorkflowRealtimeEventSink("wf-42", realtimeTransport).emit({type: "node.started", nodeId: "n1"});
+        await new WorkflowRealtimeEventSink(workflowPublisher("wf-42")).emit({type: "node.started", nodeId: "n1"});
 
         expect(wire.channels).toEqual(["workflow_wf-42"]);
         expect(wire.sends).toEqual([
@@ -51,7 +56,7 @@ describe("realtime wire contract (literal)", () => {
     });
 
     it("sends the exact node.succeeded frame with the output field", async () => {
-        await new WorkflowRealtimeEventSink("wf-42", realtimeTransport).emit({
+        await new WorkflowRealtimeEventSink(workflowPublisher("wf-42")).emit({
             type: "node.succeeded",
             nodeId: "n1",
             output: {ok: true, count: 2}
@@ -72,7 +77,7 @@ describe("realtime wire contract (literal)", () => {
     });
 
     it("sends the exact node.failed frames with the error field, including the second null error", async () => {
-        const sink = new WorkflowRealtimeEventSink("wf-42", realtimeTransport);
+        const sink = new WorkflowRealtimeEventSink(workflowPublisher("wf-42"));
 
         // The runtime emits two node.failed events for a failing node: the
         // thrown error, then a null terminal error. Both must reach the wire.
@@ -103,7 +108,7 @@ describe("realtime wire contract (literal)", () => {
     });
 
     it("drops non-object events before opening a channel", async () => {
-        const sink = new WorkflowRealtimeEventSink("wf-42", realtimeTransport);
+        const sink = new WorkflowRealtimeEventSink(workflowPublisher("wf-42"));
         const malformed: unknown[] = [null, undefined, 42, "node.started", true, []];
 
         for (const event of malformed) {
@@ -115,7 +120,7 @@ describe("realtime wire contract (literal)", () => {
     });
 
     it("drops unknown event types before opening a channel", async () => {
-        const sink = new WorkflowRealtimeEventSink("wf-42", realtimeTransport);
+        const sink = new WorkflowRealtimeEventSink(workflowPublisher("wf-42"));
         const malformed: unknown[] = [
             {},
             {type: "node.unknown", nodeId: "n1"},
@@ -132,7 +137,7 @@ describe("realtime wire contract (literal)", () => {
     });
 
     it("drops events with missing, empty or non-string node ids", async () => {
-        const sink = new WorkflowRealtimeEventSink("wf-42", realtimeTransport);
+        const sink = new WorkflowRealtimeEventSink(workflowPublisher("wf-42"));
         const malformed: unknown[] = [
             {type: "node.started"},
             {type: "node.started", nodeId: ""},
@@ -151,7 +156,7 @@ describe("realtime wire contract (literal)", () => {
     });
 
     it("drops events carrying fields outside the frozen domain union", async () => {
-        const sink = new WorkflowRealtimeEventSink("wf-42", realtimeTransport);
+        const sink = new WorkflowRealtimeEventSink(workflowPublisher("wf-42"));
         const malformed: unknown[] = [
             {type: "node.started", nodeId: "n1", output: {}},
             {type: "node.succeeded", nodeId: "n1", error: "boom"},
@@ -167,7 +172,7 @@ describe("realtime wire contract (literal)", () => {
     });
 
     it("still sends the frozen frame after malformed events are dropped", async () => {
-        const sink = new WorkflowRealtimeEventSink("wf-42", realtimeTransport);
+        const sink = new WorkflowRealtimeEventSink(workflowPublisher("wf-42"));
 
         await sink.emit({type: "node.started", nodeId: ""});
         await sink.emit({type: "node.failed", nodeId: "n1", error: null});

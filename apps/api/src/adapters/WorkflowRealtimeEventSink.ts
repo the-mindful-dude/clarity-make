@@ -1,4 +1,4 @@
-import { workflowBroadcast, type RealtimeTransport } from "@repo/application/api";
+import type { WorkflowRealtimePublisher } from "@repo/application/api";
 import {logger} from "@repo/shared";
 import type {DomainExecutionEvent, WorkflowEventSink} from "@repo/shared";
 import {z} from "zod";
@@ -47,11 +47,7 @@ function describeEventType(event: unknown): string {
  * changes are required.
  */
 export class WorkflowRealtimeEventSink implements WorkflowEventSink {
-    private readonly dispatch: (type: string, payload: object) => Promise<void>;
-
-    constructor(workflowId: string, transport: RealtimeTransport) {
-        this.dispatch = workflowBroadcast(transport, workflowId).dispatch;
-    }
+    constructor(private readonly publisher: WorkflowRealtimePublisher) {}
 
     async emit(event: DomainExecutionEvent): Promise<void> {
         const validated = domainEventSchema.safeParse(event);
@@ -75,6 +71,6 @@ export class WorkflowRealtimeEventSink implements WorkflowEventSink {
             return;
         }
 
-        await this.dispatch(payload.type, payload);
+        await this.publisher.dispatch(payload.type, payload);
     }
 }

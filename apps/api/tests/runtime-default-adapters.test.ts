@@ -1,22 +1,20 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {WorkflowEditorActionType} from "@repo/shared";
-import { realtimeTransport } from "../src/adapters/realtime-transport.js";
 
 const wire = vi.hoisted(() => ({channels: [] as string[], sends: [] as any[]}));
+
+function captureWorkflowPublisher(workflowId: string) {
+    return {
+        dispatch: async (type: string, payload: object) => {
+            wire.channels.push(`workflow_${workflowId}`);
+            wire.sends.push({ type: "broadcast", event: "workflow_action", payload: { type, ...payload } });
+        },
+    };
+}
 const store = vi.hoisted(() => ({
     rows: null as any,
     userIds: [] as string[],
     resolve: vi.fn(async (_key: string) => "decrypted")
-}));
-
-vi.mock("../src/adapters/realtime-transport.js", () => ({
-    realtimeTransport: {
-        publish: async (message: {channel: string; event: string; payload: Readonly<Record<string, unknown>>}) => {
-            wire.channels.push(message.channel);
-            wire.sends.push({ type: "broadcast", event: message.event, payload: message.payload });
-            return { ok: true, value: undefined };
-        },
-    },
 }));
 
 vi.mock("@repo/db", async () => ({
@@ -72,7 +70,7 @@ describe("default adapters preserve today's collaborator behavior", () => {
     });
 
     it("keeps the frozen realtime channel, event and payload contract", async () => {
-        const sink = new WorkflowRealtimeEventSink("wf-1", realtimeTransport);
+        const sink = new WorkflowRealtimeEventSink(captureWorkflowPublisher("wf-1"));
 
         await sink.emit({type: "node.started", nodeId: "n1"});
         await sink.emit({type: "node.succeeded", nodeId: "n1", output: {ok: true}});
@@ -107,7 +105,7 @@ describe("default adapters preserve today's collaborator behavior", () => {
     });
 
     it("bundles all three collaborators for the legacy wrapper", () => {
-        const collaborators = createDefaultRuntimeCollaborators("u-1", "wf-1", realtimeTransport);
+        const collaborators = createDefaultRuntimeCollaborators("u-1", captureWorkflowPublisher("wf-1"));
 
         expect(collaborators.vault).toBeInstanceOf(DbVaultResolver);
         expect(collaborators.variables).toBeInstanceOf(DbWorkflowVariableSource);

@@ -374,12 +374,12 @@ tasks:
     evidence:
       - "Added the server-only @repo/application/api entry point with a provider-neutral AccessTokenAuthenticator and workflow/runtime realtime publisher facade."
       - "The API host composition root selects the current Supabase authentication and realtime adapters; application contracts do not expose provider SDK types."
-      - "Execution logging, execution repository adapters, and runtime event sinks now publish through facade-owned workflow/runtime publishers."
+      - "Execution logging and execution repository adapters use facade-owned workflow/runtime publishers; runtime event sinks now receive a workflow-scoped publisher from apiApplication.realtime.workflow and no longer accept RealtimeTransport."
       - "Added a provider-neutral WorkflowListReader and ApiWorkflowSummary contract to the API facade; host composition injects the existing session-scoped DB reader."
       - "Migrated workflow-list operations in workflow and workspace controllers to apiApplication.workflows.listByUser, preserving the authenticated user ID and response envelopes."
       - "Added API facade delegation tests and controller regression tests for session-derived workflow-list identity."
       - "CI run 48342962437 passed install, module boundaries, public contracts, and workspace build, then failed API type-checking on stale realtime references corrected in commit b4f76fdb."
-      - "CI run 48363351634 passed install, module boundaries, public contracts, workspace build, and type-checking; tests then reported two stale test mocks/assertions corrected in commit 2b77b159."
+      - "CI run 48364096860 passed after commit 2b77b159 updated the stale realtime/auth test mocks and assertions."
       - "Latest workflow-list facade migration has not yet been verified by GitHub Actions."
       - "Broader controller/use-case migration and provider-neutral repository orchestration remain outstanding; direct @repo/db usage remains in apps/api."
     handoff: .agents/handoffs/FND-030.md
