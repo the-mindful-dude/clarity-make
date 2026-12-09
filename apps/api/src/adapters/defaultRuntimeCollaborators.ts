@@ -1,5 +1,5 @@
 import type {RuntimeCollaborators} from "../application/execute-workflow.use-case.js";
-import type { RealtimeTransport } from "@repo/core";
+import type { RealtimeTransport } from "@repo/application/api";
 import {DbVaultResolver} from "./DbVaultResolver.js";
 import {DbWorkflowVariableSource} from "./DbWorkflowVariableSource.js";
 import {WorkflowRealtimeEventSink} from "./WorkflowRealtimeEventSink.js";
