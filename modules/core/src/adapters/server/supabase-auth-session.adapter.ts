@@ -105,7 +105,7 @@ export async function createSupabaseServerAuthProvider(
           ? err(failure("authentication.session_refresh_failed", error))
           : ok(undefined);
       } catch (error) {
-        return err(failure("authentication.claims_read_failed", error));
+        return err(failure("authentication.session_refresh_failed", error));
       }
     },
     async signOut() {

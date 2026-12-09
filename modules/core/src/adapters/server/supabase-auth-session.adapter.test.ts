@@ -70,7 +70,7 @@ describe("Supabase server auth-session adapter", () => {
       ok: true,
       value: "https://identity.example.test/authorize",
     });
-    await expect(provider.getClaims()).resolves.toEqual({ ok: true, value: undefined });
+    await expect(provider.refreshSession()).resolves.toEqual({ ok: true, value: undefined });
     await expect(provider.signOut()).resolves.toEqual({ ok: true, value: undefined });
     expect(mocks.createClient).toHaveBeenCalledOnce();
   });
