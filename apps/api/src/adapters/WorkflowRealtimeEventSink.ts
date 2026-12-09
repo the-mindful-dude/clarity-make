@@ -1,5 +1,4 @@
-import { workflowBroadcast } from "@repo/application/server";
-import type { RealtimeTransport } from "@repo/core";
+import { workflowBroadcast, type RealtimeTransport } from "@repo/application/api";
 import {logger} from "@repo/shared";
 import type {DomainExecutionEvent, WorkflowEventSink} from "@repo/shared";
 import {z} from "zod";
