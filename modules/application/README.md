@@ -32,6 +32,8 @@ cookie storage and constructs the selected provider adapter. Supabase SDK
 clients and types remain behind core adapters. Next.js redirects, route guards,
 and cookie storage remain in the web shell.
 
+The web facade can additionally receive an optional provider-neutral Capability catalogue reader from the host and exposes stable search/detail query descriptors to editor consumers. The facade does not choose the reader's API or persistence implementation; the host supplies that adapter when available.
+
 This is an incremental migration. Domain query/state ownership and remaining
 feature behavior continue to move into their owning modules in later work.
 
