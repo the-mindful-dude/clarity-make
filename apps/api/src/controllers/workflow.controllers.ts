@@ -374,7 +374,13 @@ export const executeWorkflowController = async (req: AuthRequest, res: Response)
 
     const { workflowId } = req.params as any;
 
-    const graph = await apiApplication.workflows.getGraph({ workflowId, userId });
+    const graphSnapshot = await apiApplication.workflows.getGraph({ workflowId, userId });
+    // Runtime execution collaborators accept mutable graph arrays. Keep the
+    // facade's shared graph DTO immutable and copy the collections at this boundary.
+    const graph = {
+        nodes: [...graphSnapshot.nodes],
+        edges: [...graphSnapshot.edges],
+    };
 
     // Same orchestration entry as deployed execution; the projector below owns
     // the 202 response while completion is projected by the service.

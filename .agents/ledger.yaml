@@ -390,7 +390,7 @@ tasks:
       - "CI run 48366777336 passed install, boundaries, public contracts, workspace build, type check, and lint, with 544 tests passing; one HTTP execution-projector test fixture omitted createWorkflowFromTemplate and was corrected in commit 7ab32d7."
       - "CI run 48515893264 passed all gates on commit ffcabcca, verifying workspace mutation facade work."
       - "CI run 48518720597 passed all gates on commit 8a68f5c, verifying workflow management and node insertion facade changes."
-      - "Workflow graph-reader facade migration is awaiting fresh CI verification."
+      - "CI run 48519658604 passed install, boundaries, public contracts, and workspace build but failed type checking on readonly graph arrays passed to the mutable execution runtime; controller copies arrays at the runtime boundary, and fresh verification is pending."
       - "AGENTS.md now establishes platform UI/theme visual continuity as a repository-wide invariant: non-UI work must leave UI and theme files untouched, and visual changes require explicit user authorization."
       - "Broader controller/use-case migration and provider-neutral repository orchestration remain outstanding; direct @repo/db usage remains in apps/api."
     handoff: .agents/handoffs/FND-030.md
