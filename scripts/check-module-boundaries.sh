@@ -80,4 +80,57 @@ if [[ "$provider_count" != "1" ]]; then
   exit 1
 fi
 
+
+# Validate module package identity, documentation, and public runtime entry points.
+shopt -s nullglob
+module_dirs=(modules/*)
+for module_dir in "\${module_dirs[@]}"; do
+  [[ -d "$module_dir" ]] || continue
+  module_name="\${module_dir##*/}"
+  package_json="$module_dir/package.json"
+  if [[ ! -f "$package_json" || ! -f "$module_dir/README.md" ]]; then
+    echo "Every module requires package.json and README.md: $module_dir" >&2
+    exit 1
+  fi
+
+  package_name="$(node -p "require('./$package_json').name")"
+  if [[ "$package_name" != "@repo/$module_name" ]]; then
+    echo "Module package must be named @repo/$module_name; found $package_name" >&2
+    exit 1
+  fi
+  node -e 'const p=require(process.argv[1]); if (!p.exports?.["./server"] || !p.exports?.["./client"]) process.exit(1)' "./$package_json" || {
+    echo "Module must export both ./server and ./client: $module_dir" >&2
+    exit 1
+  }
+
+  if [[ "$module_name" != "application" ]]; then
+    for peer_dir in "\${module_dirs[@]}"; do
+      peer_name="\${peer_dir##*/}"
+      [[ "$peer_name" == "$module_name" || "$peer_name" == "core" || "$peer_name" == "application" ]] && continue
+      peer_package="$(node -p "require('./$peer_dir/package.json').name")"
+      fail_on_match "$module_name must not import sibling domain module $peer_package" \
+        "from ['\"]\${peer_package}(/|['\"])" "$module_dir/src"
+    done
+  fi
+done
+
+fail_on_match "modules must not use the legacy @clarity namespace" "@clarity/" modules
+fail_on_match "packages must not import product modules" \
+  "from ['\"]@repo/(core|application|authentication|projects)(/|['\"])" packages
+fail_on_match "web must use only the application web facade" \
+  "from ['\"]@repo/(core|authentication|projects|application/(api|server|client)|application['\"])" apps/web
+fail_on_match "API must use only the application API facade" \
+  "from ['\"]@repo/(core|authentication|projects|application/(web|client)|application['\"])" apps/api
+
+# Negative fixture proves the sibling-module import rule rejects an invalid edge.
+fixture_dir="$(mktemp -d)"
+trap 'rm -rf "$fixture_dir"' EXIT
+printf "import { projectAccessPort } from '@repo/projects';\n" > "$fixture_dir/forbidden.ts"
+if ( fail_on_match "negative fixture" "from ['\"]@repo/projects" "$fixture_dir" ) >/dev/null 2>&1; then
+  echo "Module boundary checker failed to reject a forbidden module import." >&2
+  exit 1
+fi
+rm -rf "$fixture_dir"
+trap - EXIT
+
 echo "Module boundaries verified."
