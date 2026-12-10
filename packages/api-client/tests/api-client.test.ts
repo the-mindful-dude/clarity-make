@@ -3,7 +3,7 @@ import { createApiClient } from "../src/client.js";
 
 describe("@repo/api-client", () => {
   it("uses the configured origin and injects an access token", async () => {
-    const fetcherMock = vi.fn(async () => new Response(JSON.stringify({ id: "p-1" }), {
+    const fetcherMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({ id: "p-1" }), {
       status: 200,
       headers: { "content-type": "application/json" }
     }));
@@ -17,9 +17,9 @@ describe("@repo/api-client", () => {
     const result = await client.request<{ id: string }>("projects", { method: "GET" });
 
     expect(result).toEqual({ ok: true, data: { id: "p-1" }, status: 200 });
-    const [, init] = fetcherMock.mock.calls[0] ?? [];
-    expect(init?.headers).toBeInstanceOf(Headers);
-    expect(new Headers(init?.headers).get("authorization")).toBe("Bearer access-token");
+    const firstCall = fetcherMock.mock.calls[0];
+    expect(firstCall?.[1]?.headers).toBeInstanceOf(Headers);
+    expect(new Headers(firstCall?.[1]?.headers).get("authorization")).toBe("Bearer access-token");
   });
 
   it("rejects requests that escape the configured origin", async () => {
