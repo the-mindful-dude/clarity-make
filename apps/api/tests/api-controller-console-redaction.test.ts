@@ -208,6 +208,12 @@ vi.mock("../src/composition/providers.js", () => ({
             listByUser: mocks.getWorkflowsByUser,
             create: mocks.createWorkflow,
             createFromTemplate: mocks.createWorkflowFromTemplate,
+            moveToWorkspace: mocks.moveWorkflowToWorkspace,
+        },
+        workspaces: {
+            create: mocks.createWorkspace,
+            update: mocks.updateWorkspace,
+            delete: mocks.deleteWorkspace,
         },
     },
 }));
@@ -235,7 +241,7 @@ vi.mock("@repo/db", () => ({
     getRecentExecutions: mocks.getRecentExecutions,
 }));
 
-import { createWorkspaceController, getWorkspacesWithWorkflowsController } from "../src/controllers/workspace.controller";
+import { createWorkspaceController, getWorkspacesWithWorkflowsController, updateWorkspaceController, deleteWorkspaceController, assignWorkflowToWorkspaceController } from "../src/controllers/workspace.controller";
 import { createWorkflowController, getWorkflowController } from "../src/controllers/workflow.controllers";
 
 function makeResponse() {
@@ -362,6 +368,61 @@ describe("workflow listing application facade", () => {
 describe("workspace controller runtime logging", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+    });
+
+
+    it("updates only supported workspace fields through the API facade", async () => {
+        const updated = { id: "workspace-1", userId: "user-1", name: "Updated" };
+        mocks.updateWorkspace.mockResolvedValueOnce(updated);
+        const response = makeResponse();
+
+        await updateWorkspaceController({
+            user: { id: "user-1" },
+            params: { id: "workspace-1" },
+            body: { name: "Updated", description: null, userId: "attacker-id" },
+        } as any, response as any);
+
+        expect(mocks.updateWorkspace).toHaveBeenCalledWith({
+            id: "workspace-1",
+            userId: "user-1",
+            data: { name: "Updated", description: null },
+        });
+        expect(response.statusCode).toBe(200);
+        expect(response.body).toEqual(updated);
+    });
+
+    it("deletes a workspace using the authenticated owner through the facade", async () => {
+        const response = makeResponse();
+
+        await deleteWorkspaceController({
+            user: { id: "user-1" },
+            params: { id: "workspace-1" },
+        } as any, response as any);
+
+        expect(mocks.deleteWorkspace).toHaveBeenCalledWith({ id: "workspace-1", userId: "user-1" });
+        expect(response.statusCode).toBe(204);
+    });
+
+    it("assigns a workflow using the authenticated owner through the facade", async () => {
+        const result = { id: "workflow-1", workspaceId: "workspace-1" };
+        mocks.moveWorkflowToWorkspace.mockResolvedValueOnce(result);
+        const response = makeResponse();
+
+        await assignWorkflowToWorkspaceController({
+            user: { id: "user-1" },
+            body: { workflowId: "workflow-1", workspaceId: "workspace-1", userId: "attacker-id" },
+        } as any, response as any);
+
+        expect(mocks.moveWorkflowToWorkspace).toHaveBeenCalledWith({
+            workflowId: "workflow-1",
+            workspaceId: "workspace-1",
+            userId: "user-1",
+        });
+        expect(response.statusCode).toBe(200);
+        expect(response.body).toEqual({
+            message: "Workflow reassigned successfully",
+            result,
+        });
     });
 
     it("emits progress through the shared logger and keeps the 201 body", async () => {

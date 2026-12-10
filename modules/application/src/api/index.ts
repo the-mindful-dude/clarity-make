@@ -46,11 +46,59 @@ export interface WorkflowCreator {
   createFromTemplate(input: CreateWorkflowFromTemplateInput): Promise<ApiWorkflowSummary>;
 }
 
+export interface ApiWorkspaceSummary {
+  readonly id: string;
+  readonly userId: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+export interface CreateWorkspaceInput {
+  readonly userId: string;
+  readonly name: string;
+  readonly description?: string;
+}
+
+export interface UpdateWorkspaceInput {
+  readonly id: string;
+  readonly userId: string;
+  readonly data: {
+    readonly name?: string;
+    readonly description?: string | null;
+  };
+}
+
+export interface WorkspaceCommands {
+  create(input: CreateWorkspaceInput): Promise<ApiWorkspaceSummary | undefined>;
+  update(input: UpdateWorkspaceInput): Promise<ApiWorkspaceSummary | undefined>;
+  delete(input: { readonly id: string; readonly userId: string }): Promise<void>;
+}
+
+export interface WorkflowWorkspaceMover {
+  moveToWorkspace(input: {
+    readonly workflowId: string;
+    readonly workspaceId: string | null;
+    readonly userId: string;
+  }): Promise<ApiWorkflowSummary | undefined>;
+}
+
 export interface ApiApplication {
   readonly workflows: {
     listByUser(userId: string): Promise<readonly ApiWorkflowSummary[]>;
     create(input: CreateWorkflowInput): Promise<ApiWorkflowSummary>;
     createFromTemplate(input: CreateWorkflowFromTemplateInput): Promise<ApiWorkflowSummary>;
+    moveToWorkspace(input: {
+      readonly workflowId: string;
+      readonly workspaceId: string | null;
+      readonly userId: string;
+    }): Promise<ApiWorkflowSummary | undefined>;
+  };
+  readonly workspaces: {
+    create(input: CreateWorkspaceInput): Promise<ApiWorkspaceSummary | undefined>;
+    update(input: UpdateWorkspaceInput): Promise<ApiWorkspaceSummary | undefined>;
+    delete(input: { readonly id: string; readonly userId: string }): Promise<void>;
   };
   readonly realtime: {
     workflow(workflowId: string): WorkflowRealtimePublisher;
@@ -68,6 +116,8 @@ export interface ApiApplicationOptions {
   readonly realtimeTransport: RealtimeTransport;
   readonly workflowReader: WorkflowListReader;
   readonly workflowCreator: WorkflowCreator;
+  readonly workspaceCommands: WorkspaceCommands;
+  readonly workflowWorkspaceMover: WorkflowWorkspaceMover;
 }
 
 /** Creates the server-side application facade from provider-neutral ports. */
@@ -77,6 +127,12 @@ export function createApiApplication(options: ApiApplicationOptions): ApiApplica
       listByUser: (userId) => options.workflowReader.listByUser(userId),
       create: (input) => options.workflowCreator.create(input),
       createFromTemplate: (input) => options.workflowCreator.createFromTemplate(input),
+      moveToWorkspace: (input) => options.workflowWorkspaceMover.moveToWorkspace(input),
+    },
+    workspaces: {
+      create: (input) => options.workspaceCommands.create(input),
+      update: (input) => options.workspaceCommands.update(input),
+      delete: (input) => options.workspaceCommands.delete(input),
     },
     realtime: {
       workflow: (workflowId) => workflowBroadcast(options.realtimeTransport, workflowId),

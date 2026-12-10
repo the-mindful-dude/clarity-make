@@ -9,7 +9,8 @@ describe("API application facade", () => {
     const application = createApiApplication({
       authenticator: { authenticate: vi.fn(async () => ok({ actorId: "actor-1" })) },
       realtimeTransport: { publish },
-      workflowReader: { listByUser: vi.fn(async () => []) }, workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() },
+      workflowReader: { listByUser: vi.fn(async () => []) }, workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() }, workspaceCommands: { create: vi.fn(), update: vi.fn(), delete: vi.fn(async () => undefined) },
+      workflowWorkspaceMover: { moveToWorkspace: vi.fn() },
     });
 
     await application.realtime.workflow("workflow-1").dispatch("workflow.updated", { revision: 2 });
@@ -32,7 +33,8 @@ describe("API application facade", () => {
     const authenticator: AccessTokenAuthenticator = {
       authenticate: vi.fn(async () => ok({ actorId: "actor-1" })),
     };
-    const application = createApiApplication({ authenticator, realtimeTransport: { publish: vi.fn(async () => ok(undefined)) }, workflowReader: { listByUser: vi.fn(async () => []) }, workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() } });
+    const application = createApiApplication({ authenticator, realtimeTransport: { publish: vi.fn(async () => ok(undefined)) }, workflowReader: { listByUser: vi.fn(async () => []) }, workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() }, workspaceCommands: { create: vi.fn(), update: vi.fn(), delete: vi.fn(async () => undefined) },
+      workflowWorkspaceMover: { moveToWorkspace: vi.fn() }, });
 
     await expect(
       application.authentication.authenticateAccessToken("verified-token"),
@@ -47,7 +49,8 @@ describe("API application facade", () => {
         retryable: false,
       })),
     };
-    const application = createApiApplication({ authenticator, realtimeTransport: { publish: vi.fn(async () => ok(undefined)) }, workflowReader: { listByUser: vi.fn(async () => []) }, workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() } });
+    const application = createApiApplication({ authenticator, realtimeTransport: { publish: vi.fn(async () => ok(undefined)) }, workflowReader: { listByUser: vi.fn(async () => []) }, workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() }, workspaceCommands: { create: vi.fn(), update: vi.fn(), delete: vi.fn(async () => undefined) },
+      workflowWorkspaceMover: { moveToWorkspace: vi.fn() }, });
 
     await expect(
       application.authentication.authenticateAccessToken("invalid-token"),
@@ -75,7 +78,8 @@ describe("API application facade", () => {
       authenticator: { authenticate: vi.fn(async () => ok({ actorId: "actor-1" })) },
       realtimeTransport: { publish: vi.fn(async () => ok(undefined)) },
       workflowReader,
-      workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() },
+      workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() }, workspaceCommands: { create: vi.fn(), update: vi.fn(), delete: vi.fn(async () => undefined) },
+      workflowWorkspaceMover: { moveToWorkspace: vi.fn() },
     });
 
     await expect(application.workflows.listByUser("actor-1")).resolves.toBe(workflows);
@@ -105,6 +109,8 @@ describe("API application facade", () => {
       realtimeTransport: { publish: vi.fn(async () => ok(undefined)) },
       workflowReader: { listByUser: vi.fn(async () => []) },
       workflowCreator,
+      workspaceCommands: { create: vi.fn(), update: vi.fn(), delete: vi.fn(async () => undefined) },
+      workflowWorkspaceMover: { moveToWorkspace: vi.fn() },
     });
 
     const createInput = { userId: "actor-1", name: "Example", description: "Description" };
@@ -113,6 +119,59 @@ describe("API application facade", () => {
     await expect(application.workflows.createFromTemplate(templateInput)).resolves.toBe(workflow);
     expect(workflowCreator.create).toHaveBeenCalledWith(createInput);
     expect(workflowCreator.createFromTemplate).toHaveBeenCalledWith(templateInput);
+  });
+
+  it("delegates workspace mutations and workflow reassignment to injected commands", async () => {
+    const createdAt = new Date("2026-12-10T09:00:00.000Z");
+    const workspace = {
+      id: "workspace-1",
+      userId: "actor-1",
+      name: "Workspace",
+      description: null,
+      createdAt,
+      updatedAt: createdAt,
+    };
+    const workflow = {
+      id: "workflow-1",
+      userId: "actor-1",
+      workspaceId: "workspace-1",
+      name: "Example",
+      description: null,
+      runs: 0,
+      isActive: true,
+      status: "draft" as const,
+      createdAt,
+      updatedAt: createdAt,
+    };
+    const workspaceCommands = {
+      create: vi.fn(async () => workspace),
+      update: vi.fn(async () => workspace),
+      delete: vi.fn(async () => undefined),
+    };
+    const workflowWorkspaceMover = { moveToWorkspace: vi.fn(async () => workflow) };
+    const application = createApiApplication({
+      authenticator: { authenticate: vi.fn(async () => ok({ actorId: "actor-1" })) },
+      realtimeTransport: { publish: vi.fn(async () => ok(undefined)) },
+      workflowReader: { listByUser: vi.fn(async () => []) },
+      workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() },
+      workspaceCommands,
+      workflowWorkspaceMover,
+    });
+
+    const createInput = { userId: "actor-1", name: "Workspace" };
+    const updateInput = { id: "workspace-1", userId: "actor-1", data: { name: "Renamed" } };
+    const deleteInput = { id: "workspace-1", userId: "actor-1" };
+    const moveInput = { workflowId: "workflow-1", workspaceId: "workspace-1", userId: "actor-1" };
+
+    await expect(application.workspaces.create(createInput)).resolves.toBe(workspace);
+    await expect(application.workspaces.update(updateInput)).resolves.toBe(workspace);
+    await expect(application.workspaces.delete(deleteInput)).resolves.toBeUndefined();
+    await expect(application.workflows.moveToWorkspace(moveInput)).resolves.toBe(workflow);
+
+    expect(workspaceCommands.create).toHaveBeenCalledWith(createInput);
+    expect(workspaceCommands.update).toHaveBeenCalledWith(updateInput);
+    expect(workspaceCommands.delete).toHaveBeenCalledWith(deleteInput);
+    expect(workflowWorkspaceMover.moveToWorkspace).toHaveBeenCalledWith(moveInput);
   });
 
 });

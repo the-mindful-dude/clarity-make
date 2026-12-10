@@ -1,5 +1,5 @@
 version: 1
-updated: 2026-12-09
+updated: 2026-12-10
 tasks:
   - id: FND-002
     objective: Define shared module conventions and validate them with a minimal public-export sample domain fixture.
@@ -378,11 +378,14 @@ tasks:
       - "Added provider-neutral WorkflowListReader and WorkflowCreator contracts plus an ApiWorkflowSummary DTO to the API facade; host composition injects the existing session-scoped DB readers and creation commands."
       - "Migrated workflow-list operations in workflow and workspace controllers to apiApplication.workflows.listByUser, preserving the authenticated user ID and response envelopes."
       - "Migrated ordinary and template-based workflow creation to apiApplication.workflows.create and createFromTemplate; request validation, session-derived ownership, and 201 response projection remain in the controller."
+      - "Migrated workspace create/update/delete and workflow-to-workspace assignment behind WorkspaceCommands and WorkflowWorkspaceMover contracts; workspace controllers retain input handling and HTTP response projection."
       - "Added API facade delegation tests and controller regression tests for session-derived workflow-list identity."
       - "CI run 48342962437 passed install, module boundaries, public contracts, and workspace build, then failed API type-checking on stale realtime references corrected in commit b4f76fdb."
       - "CI run 48364096860 passed after commit 2b77b159 updated the stale realtime/auth test mocks and assertions."
       - "CI run 48365523965 passed install, module boundaries, public contracts, workspace build, type check, lint, and tests on commit 1e52f83; it verifies the workflow-list and scoped realtime-publisher migrations."
-      - "The workflow-creation facade migration and its new controller/facade tests are awaiting CI verification."
+      - "CI run 48366777336 passed install, boundaries, public contracts, workspace build, type check, and lint, with 544 tests passing; one HTTP execution-projector test fixture omitted createWorkflowFromTemplate and was corrected in commit 7ab32d7."
+      - "The workspace command facade migration and its new tests are awaiting CI verification."
+      - "AGENTS.md now establishes platform UI/theme visual continuity as a repository-wide invariant: non-UI work must leave UI and theme files untouched, and visual changes require explicit user authorization."
       - "Broader controller/use-case migration and provider-neutral repository orchestration remain outstanding; direct @repo/db usage remains in apps/api."
     handoff: .agents/handoffs/FND-030.md
   - id: DOC-001

@@ -1,5 +1,8 @@
 import { createApiApplication } from "@repo/application/api";
-import { createWorkflow, createWorkflowFromTemplate, getWorkflowsByUser } from "@repo/db";
+import {
+  createWorkflow, createWorkflowFromTemplate, getWorkflowsByUser,
+  createWorkspace, updateWorkspace, deleteWorkspace, moveWorkflowToWorkspace,
+} from "@repo/db";
 import {
   createSupabaseAccessTokenAuthenticator,
   createSupabaseRealtimeTransportAdapter,
@@ -13,4 +16,10 @@ export const apiApplication = createApiApplication({
   realtimeTransport,
   workflowReader: { listByUser: getWorkflowsByUser },
   workflowCreator: { create: createWorkflow, createFromTemplate: createWorkflowFromTemplate },
+  workspaceCommands: {
+    create: createWorkspace,
+    update: updateWorkspace,
+    delete: async ({ id, userId }) => { await deleteWorkspace(id, userId); },
+  },
+  workflowWorkspaceMover: { moveToWorkspace: moveWorkflowToWorkspace },
 });

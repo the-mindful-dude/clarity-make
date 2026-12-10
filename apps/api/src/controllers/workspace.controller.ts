@@ -2,13 +2,7 @@ import { apiApplication } from "../composition/providers.js";
 import { Response } from "express";
 import {logger} from "@repo/shared";
 import { AuthRequest } from "./execution.controller";
-import {
-    createWorkspace,
-    deleteWorkspace,
-    getWorkspacesByUser,
-    moveWorkflowToWorkspace,
-    updateWorkspace
-} from "@repo/db";
+import { getWorkspacesByUser } from "@repo/db";
 
 export async function createWorkspaceController(req: AuthRequest, res: Response) {
     try {
@@ -19,7 +13,7 @@ export async function createWorkspaceController(req: AuthRequest, res: Response)
         const { name, description } = req.body;
         if (!name) return res.status(400).json({ error: "Name is required" });
 
-        const workspace = await createWorkspace({ userId, name, description });
+        const workspace = await apiApplication.workspaces.create({ userId, name, description });
         return res.status(201).json(workspace);
     } catch (error: any) {
         logger.error("WorkspaceController", "Create Workspace Error", error);
@@ -66,7 +60,11 @@ export async function updateWorkspaceController(req: AuthRequest, res: Response)
         if (!userId) return res.status(401).json({ error: "Unauthorized" });
 
         const { id } = req.params as any;
-        const updated = await updateWorkspace({ id, userId, data: req.body });
+        const body = req.body ?? {};
+        const data: { name?: string; description?: string | null } = {};
+        if (typeof body.name === "string") data.name = body.name;
+        if (typeof body.description === "string" || body.description === null) data.description = body.description;
+        const updated = await apiApplication.workspaces.update({ id, userId, data });
 
         if (!updated) return res.status(404).json({ error: "Workspace not found" });
         return res.status(200).json(updated);
@@ -83,7 +81,7 @@ export async function deleteWorkspaceController(req: AuthRequest, res: Response)
         if (!userId) return res.status(401).json({ error: "Unauthorized" });
 
         const { id } = req.params as any;
-        await deleteWorkspace(id, userId);
+        await apiApplication.workspaces.delete({ id, userId });
 
         return res.status(204).json({ success: true, message: "workspace deleted." });
     } catch (error: any) {
@@ -104,7 +102,7 @@ export async function assignWorkflowToWorkspaceController(req: AuthRequest, res:
             return res.status(400).json({ error: "Workflow ID is required" });
         }
 
-        const result = await moveWorkflowToWorkspace({
+        const result = await apiApplication.workflows.moveToWorkspace({
             workflowId,
             workspaceId: workspaceId || null,
             userId
