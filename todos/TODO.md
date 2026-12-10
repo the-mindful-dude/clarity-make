@@ -27,6 +27,8 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 - Acceptance: every current business capability has one proposed owner; every package dependency has a planned core adapter; no unresolved ownership conflict is hidden in the move plan.
 
 ### FND-002 — Shared contracts and module conventions
+- Status: **In progress**. Module conventions are documented and the first shared contracts are implemented; clean-install and CI verification remain pending.
+
 
 - Define module naming, public entry-point, versioning, error/result, request-context, authorization-context, port, and event conventions.
 - Define when a module needs `domain`, `application`, `queries`, `state`, and `tests`; do not create empty boilerplate directories.
@@ -36,6 +38,8 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 ## Phase 1 — Establish the module skeleton and enforceable boundaries
 
 ### FND-010 — Create the modules workspace
+- Status: **In progress**. The workspace glob and initial core, application, authentication, and projects packages are added; clean-install/build verification remains pending.
+
 
 - Establish `modules/core`, `modules/application`, and the first domain module roots under `modules/`.
 - Add package/workspace manifests, TypeScript project references, export maps, build ordering, and test discovery.
@@ -43,6 +47,8 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 - Acceptance: a clean install can build and typecheck the skeleton; every module has an explicit public entry point; no circular dependency exists.
 
 ### FND-011 — Define core contracts and registration
+- Status: **In progress**. Domain-neutral result/context/event/port contracts and module registration primitives are implemented with integration tests; CI verification remains pending.
+
 
 - Implement stable domain-neutral contracts for IDs, results/errors, request and actor context, access decisions, ports, events, and module registration.
 - Keep domain rules out of core.

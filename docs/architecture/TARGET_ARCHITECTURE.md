@@ -55,7 +55,7 @@ todos/
   TODO.md
 ~~~
 
-The actual module list may be adjusted during the inventory task, but each module must have one declared responsibility and an explicit public entry point.
+The actual module list may be adjusted during the inventory task, but each module must have one declared responsibility and an explicit public entry point. Module package naming, exports, contracts, and registration conventions are specified in [Module Conventions](MODULE_CONVENTIONS.md).
 
 ### Approved architecture decisions
 

@@ -27,6 +27,8 @@ Use the architecture document as the source of truth for dependency direction. I
 ### Product modules
 
 - New product/domain logic belongs in `modules/<domain>/`, not in `apps/web`, `apps/api`, or `packages/`.
+- Name new module packages `@repo/<module>`; do not introduce `@clarity/*` package names.
+- Every module package must expose explicit `./server` and `./client` entry points; keep server-only implementation out of client exports.
 - Use `modules/core` for shared contracts, ports, events, registration primitives, and replaceable workspace-package adapters.
 - A domain module must not import another domain module. Communicate through core contracts, ports, and events.
 - Each domain module exposes a deliberate public registration contract. `modules/application` imports those registrations and wires them through the generic registry/port/event contracts in `modules/core`.
