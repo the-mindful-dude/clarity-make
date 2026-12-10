@@ -77,6 +77,18 @@ Use the architecture document as the source of truth for dependency direction. I
 
 ## UI, design system, and theme
 
+### Visual continuity is a repository-wide invariant
+
+- Preserve the current Clarity platform UI design and theme. The existing visual language, page layouts, navigation, component appearance, typography, spacing, color palette, theme tokens and values, radii, borders, shadows, gradients, and interactive-state styling must remain consistent.
+- Do not redesign, restyle, modernize, re-theme, recolor, rearrange, or otherwise change the existing UI as part of API, architecture, foundation, runtime, domain, infrastructure, maintenance, or bug-fix work.
+- Do not modify theme configuration, CSS variables, global stylesheets, Tailwind theme configuration, shared visual tokens, or UI component styling unless the user explicitly requests a scoped visual change.
+- When a new capability requires UI integration, use the existing components, design language, and semantic tokens. New functionality must blend into the current platform without introducing a new design system or changing unrelated screens.
+- Treat a UI/theme change as out of scope by default. An explicit user request is required before changing existing visual design. Do not interpret routine product or architecture requests as permission to redesign.
+- For non-UI work, leave frontend presentation and theme files untouched. Prefer changes to modules, API contracts, server composition, tests, and documentation.
+- If a user explicitly authorizes a visual change in a future task, keep it narrowly scoped, preserve all unrelated screens and flows, support both light and dark themes, and verify both themes visually.
+
+### Existing design-system requirements
+
 - Follow the existing Clarity visual language and semantic tokens. Do not introduce a new palette, typography system, spacing scale, or component style without an explicit architecture/design decision.
 - Every new or modified UI element must support both light and dark themes, including menus, hovers, pressed/selected states, focus rings, dropdowns, inputs, dialogs, sheets, panels, cards, charts, and empty/loading/error states.
 - Use semantic tokens (`background`, `foreground`, `card`, `popover`, `primary`, `secondary`, `muted`, `accent`, `border`, `input`, `ring`, `success`, `warning`, `destructive`, `signal`) rather than raw colors or palette-specific Tailwind classes.
@@ -84,7 +96,6 @@ Use the architecture document as the source of truth for dependency direction. I
 - Do not hardcode dark-only or light-only surface colors in reusable components.
 - Maintain readable contrast, visible keyboard focus, responsive layouts, and reduced-motion support.
 - Check each changed UI in both themes. A compile/test pass is not visual theme verification.
-- Architecture and foundation work must not change existing UI styling, theme tokens, component styling, spacing, or layout unless the task explicitly requests a visual change.
 
 ## Engineering standards
 

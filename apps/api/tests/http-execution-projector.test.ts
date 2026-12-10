@@ -16,6 +16,7 @@ vi.mock("@repo/db", () => ({
     addNodeToWorkflow: vi.fn(),
     createExecution: mocks.createExecution,
     createWorkflow: vi.fn(),
+    createWorkflowFromTemplate: vi.fn(),
     deleteDeploymentByWorkflowId: vi.fn(),
     deleteWorkflow: vi.fn(),
     getALLDeploymentByWorkflowId: vi.fn(),
