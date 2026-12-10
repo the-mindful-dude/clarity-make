@@ -11,6 +11,7 @@ describe("API application facade", () => {
       realtimeTransport: { publish },
       workflowReader: { listByUser: vi.fn(async () => []) }, workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() }, workspaceCommands: { create: vi.fn(), update: vi.fn(), delete: vi.fn(async () => undefined) },
       workflowWorkspaceMover: { moveToWorkspace: vi.fn() }, workspaceReader: { listByUser: vi.fn(async () => []) },
+      workflowManagement: { duplicate: vi.fn(), delete: vi.fn(async () => undefined), updateMetadata: vi.fn() },
     });
 
     await application.realtime.workflow("workflow-1").dispatch("workflow.updated", { revision: 2 });
@@ -40,7 +41,8 @@ describe("API application facade", () => {
       application.authentication.authenticateAccessToken("verified-token"),
     ).resolves.toEqual(ok({ actorId: "actor-1" }));
     expect(authenticator.authenticate).toHaveBeenCalledWith("verified-token");
-  });
+      workflowManagement: { duplicate: vi.fn(), delete: vi.fn(async () => undefined), updateMetadata: vi.fn() },
+    });
 
   it("preserves normalized authentication failures", async () => {
     const authenticator: AccessTokenAuthenticator = {
@@ -58,7 +60,8 @@ describe("API application facade", () => {
       code: "authentication.invalid_token",
       retryable: false,
     }));
-  });
+      workflowManagement: { duplicate: vi.fn(), delete: vi.fn(async () => undefined), updateMetadata: vi.fn() },
+    });
   it("delegates authenticated workflow listing to the injected reader", async () => {
     const createdAt = new Date("2026-12-09T12:00:00.000Z");
     const workflows = [{
@@ -80,6 +83,7 @@ describe("API application facade", () => {
       workflowReader,
       workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() }, workspaceCommands: { create: vi.fn(), update: vi.fn(), delete: vi.fn(async () => undefined) },
       workflowWorkspaceMover: { moveToWorkspace: vi.fn() }, workspaceReader: { listByUser: vi.fn(async () => []) },
+      workflowManagement: { duplicate: vi.fn(), delete: vi.fn(async () => undefined), updateMetadata: vi.fn() },
     });
 
     await expect(application.workflows.listByUser("actor-1")).resolves.toBe(workflows);
@@ -111,6 +115,7 @@ describe("API application facade", () => {
       workflowCreator,
       workspaceCommands: { create: vi.fn(), update: vi.fn(), delete: vi.fn(async () => undefined) },
       workflowWorkspaceMover: { moveToWorkspace: vi.fn() }, workspaceReader: { listByUser: vi.fn(async () => []) },
+      workflowManagement: { duplicate: vi.fn(), delete: vi.fn(async () => undefined), updateMetadata: vi.fn() },
     });
 
     const createInput = { userId: "actor-1", name: "Example", description: "Description" };
@@ -157,6 +162,7 @@ describe("API application facade", () => {
       workspaceCommands,
       workflowWorkspaceMover,
       workspaceReader: { listByUser: vi.fn(async () => []) },
+      workflowManagement: { duplicate: vi.fn(), delete: vi.fn(async () => undefined), updateMetadata: vi.fn() },
     });
 
     const createInput = { userId: "actor-1", name: "Workspace" };
@@ -206,10 +212,57 @@ describe("API application facade", () => {
       workspaceCommands: { create: vi.fn(), update: vi.fn(), delete: vi.fn(async () => undefined) },
       workspaceReader,
       workflowWorkspaceMover: { moveToWorkspace: vi.fn() },
+      workflowManagement: { duplicate: vi.fn(), delete: vi.fn(async () => undefined), updateMetadata: vi.fn() },
     });
 
     await expect(application.workspaces.listByUser("actor-1")).resolves.toBe(workspaces);
     expect(workspaceReader.listByUser).toHaveBeenCalledWith("actor-1");
+  });
+
+  it("delegates workflow duplicate, delete, and metadata updates to injected management commands", async () => {
+    const createdAt = new Date("2026-12-10T10:00:00.000Z");
+    const workflow = {
+      id: "workflow-1",
+      userId: "actor-1",
+      workspaceId: null,
+      name: "Example",
+      description: null,
+      runs: 0,
+      isActive: true,
+      status: "draft" as const,
+      createdAt,
+      updatedAt: createdAt,
+    };
+    const workflowManagement = {
+      duplicate: vi.fn(async () => workflow),
+      delete: vi.fn(async () => undefined),
+      updateMetadata: vi.fn(async () => workflow),
+    };
+    const application = createApiApplication({
+      authenticator: { authenticate: vi.fn(async () => ok({ actorId: "actor-1" })) },
+      realtimeTransport: { publish: vi.fn(async () => ok(undefined)) },
+      workflowReader: { listByUser: vi.fn(async () => []) },
+      workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() },
+      workflowManagement,
+      workspaceCommands: { create: vi.fn(), update: vi.fn(), delete: vi.fn(async () => undefined) },
+      workspaceReader: { listByUser: vi.fn(async () => []) },
+      workflowWorkspaceMover: { moveToWorkspace: vi.fn() },
+    });
+
+    const duplicateInput = { workflowId: "workflow-1", userId: "actor-1", name: "Copy" };
+    const deleteInput = { workflowId: "workflow-1", userId: "actor-1" };
+    const updateInput = {
+      workflowId: "workflow-1",
+      userId: "actor-1",
+      updates: { name: "Renamed", status: "active" as const },
+    };
+
+    await expect(application.workflows.duplicate(duplicateInput)).resolves.toBe(workflow);
+    await expect(application.workflows.delete(deleteInput)).resolves.toBeUndefined();
+    await expect(application.workflows.updateMetadata(updateInput)).resolves.toBe(workflow);
+    expect(workflowManagement.duplicate).toHaveBeenCalledWith(duplicateInput);
+    expect(workflowManagement.delete).toHaveBeenCalledWith(deleteInput);
+    expect(workflowManagement.updateMetadata).toHaveBeenCalledWith(updateInput);
   });
 
 });

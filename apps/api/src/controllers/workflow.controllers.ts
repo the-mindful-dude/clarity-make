@@ -3,7 +3,6 @@ import type {Request, Response} from "express";
 import {logger} from "@repo/shared";
 import {
     addNodeToWorkflow,
-    deleteWorkflow, duplicateWorkflow, updateWorkflowMetadata,
     getWorkflowGraph,
     saveWorkflowGraph
     // @ts-ignore
@@ -85,7 +84,7 @@ export async function duplicateWorkflowController(req: AuthRequest, res: Respons
         if (name !== undefined && (typeof name !== "string" || !name.trim())) {
             return res.status(400).json({ error: "Invalid workflow name" });
         }
-        const duplicated = await duplicateWorkflow({
+        const duplicated = await apiApplication.workflows.duplicate({
             workflowId,
             userId,
             ...(typeof name === "string" ? { name } : {}),
@@ -197,7 +196,7 @@ export async function deleteWorkflowController(req: AuthRequest, res: Response){
             });
         }
 
-       await deleteWorkflow(workflowId, user.id);
+       await apiApplication.workflows.delete({ workflowId, userId: user.id });
 
         return res.json({ success: true, message: "Workflow deleted successfully" });
     } catch (error) {
@@ -460,7 +459,7 @@ export const updateWorkflowMetadataController = async (req: AuthRequest, res: Re
             return res.status(400).json({ error: "No supported workflow fields provided" });
         }
 
-        const workflow = await updateWorkflowMetadata({ workflowId, userId: user.id, updates });
+        const workflow = await apiApplication.workflows.updateMetadata({ workflowId, userId: user.id, updates });
         if (!workflow) return res.status(404).json({ error: "Workflow not found" });
         return res.status(200).json(workflow);
     } catch (error) {

@@ -172,6 +172,9 @@ const mocks = vi.hoisted(() => ({
     error: vi.fn(),
     createWorkspace: vi.fn(),
     createWorkflow: vi.fn(),
+    duplicateWorkflow: vi.fn(),
+    deleteWorkflow: vi.fn(),
+    updateWorkflowMetadata: vi.fn(),
     createWorkflowFromTemplate: vi.fn(),
     getWorkspacesByUser: vi.fn(),
     getWorkflowsByUser: vi.fn(),
@@ -208,6 +211,9 @@ vi.mock("../src/composition/providers.js", () => ({
             listByUser: mocks.getWorkflowsByUser,
             create: mocks.createWorkflow,
             createFromTemplate: mocks.createWorkflowFromTemplate,
+            duplicate: mocks.duplicateWorkflow,
+            delete: mocks.deleteWorkflow,
+            updateMetadata: mocks.updateWorkflowMetadata,
             moveToWorkspace: mocks.moveWorkflowToWorkspace,
         },
         workspaces: {
@@ -225,6 +231,9 @@ vi.mock("../src/application/index.js", () => ({
 vi.mock("@repo/db", () => ({
     createWorkspace: mocks.createWorkspace,
     createWorkflow: mocks.createWorkflow,
+    duplicateWorkflow: mocks.duplicateWorkflow,
+    deleteWorkflow: mocks.deleteWorkflow,
+    updateWorkflowMetadata: mocks.updateWorkflowMetadata,
     createWorkflowFromTemplate: mocks.createWorkflowFromTemplate,
     getWorkspacesByUser: mocks.getWorkspacesByUser,
     getWorkflowsByUser: mocks.getWorkflowsByUser,
@@ -243,7 +252,7 @@ vi.mock("@repo/db", () => ({
 }));
 
 import { createWorkspaceController, getWorkspacesController, getWorkspacesWithWorkflowsController, updateWorkspaceController, deleteWorkspaceController, assignWorkflowToWorkspaceController } from "../src/controllers/workspace.controller";
-import { createWorkflowController, getWorkflowController } from "../src/controllers/workflow.controllers";
+import { createWorkflowController, getWorkflowController, duplicateWorkflowController, deleteWorkflowController, updateWorkflowMetadataController } from "../src/controllers/workflow.controllers";
 
 function makeResponse() {
     return {
@@ -310,6 +319,62 @@ describe("workflow creation ownership", () => {
         expect(mocks.createWorkflow).not.toHaveBeenCalled();
         expect(response.statusCode).toBe(201);
         expect(response.body).toEqual(workflow);
+    });
+
+
+    it("duplicates a workflow through the API facade using the authenticated owner", async () => {
+        const duplicated = { id: "copy-1", userId: "session-user" };
+        mocks.duplicateWorkflow.mockResolvedValueOnce(duplicated);
+        const response = makeResponse();
+
+        await duplicateWorkflowController({
+            user: { id: "session-user" },
+            params: { workflowId: "source-1" },
+            body: { name: "Copy", userId: "attacker-id" },
+        } as any, response as any);
+
+        expect(mocks.duplicateWorkflow).toHaveBeenCalledWith({
+            workflowId: "source-1",
+            userId: "session-user",
+            name: "Copy",
+        });
+        expect(response.statusCode).toBe(201);
+        expect(response.body).toEqual(duplicated);
+    });
+
+    it("deletes a workflow through the API facade using the authenticated owner", async () => {
+        const response = makeResponse();
+
+        await deleteWorkflowController({
+            user: { id: "session-user" },
+            params: { workflowId: "workflow-1" },
+        } as any, response as any);
+
+        expect(mocks.deleteWorkflow).toHaveBeenCalledWith({
+            workflowId: "workflow-1",
+            userId: "session-user",
+        });
+        expect(response.body).toEqual({ success: true, message: "Workflow deleted successfully" });
+    });
+
+    it("updates workflow metadata through the API facade without accepting body ownership", async () => {
+        const updated = { id: "workflow-1", userId: "session-user", name: "Renamed" };
+        mocks.updateWorkflowMetadata.mockResolvedValueOnce(updated);
+        const response = makeResponse();
+
+        await updateWorkflowMetadataController({
+            user: { id: "session-user" },
+            params: { workflowId: "workflow-1" },
+            body: { name: "Renamed", status: "active", userId: "attacker-id" },
+        } as any, response as any);
+
+        expect(mocks.updateWorkflowMetadata).toHaveBeenCalledWith({
+            workflowId: "workflow-1",
+            userId: "session-user",
+            updates: { name: "Renamed", status: "active" },
+        });
+        expect(response.statusCode).toBe(200);
+        expect(response.body).toEqual(updated);
     });
 
     it("rejects missing or blank workflow names before persistence", async () => {

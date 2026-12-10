@@ -46,6 +46,21 @@ export interface WorkflowCreator {
   createFromTemplate(input: CreateWorkflowFromTemplateInput): Promise<ApiWorkflowSummary>;
 }
 
+export interface WorkflowManagement {
+  duplicate(input: { readonly workflowId: string; readonly userId: string; readonly name?: string }): Promise<ApiWorkflowSummary>;
+  delete(input: { readonly workflowId: string; readonly userId: string }): Promise<void>;
+  updateMetadata(input: {
+    readonly workflowId: string;
+    readonly userId: string;
+    readonly updates: {
+      readonly name?: string;
+      readonly description?: string | null;
+      readonly status?: "draft" | "active" | "archived";
+      readonly isActive?: boolean;
+    };
+  }): Promise<ApiWorkflowSummary | null>;
+}
+
 export interface ApiWorkspaceSummary {
   readonly id: string;
   readonly userId: string;
@@ -97,6 +112,18 @@ export interface ApiApplication {
     listByUser(userId: string): Promise<readonly ApiWorkflowSummary[]>;
     create(input: CreateWorkflowInput): Promise<ApiWorkflowSummary>;
     createFromTemplate(input: CreateWorkflowFromTemplateInput): Promise<ApiWorkflowSummary>;
+    duplicate(input: { readonly workflowId: string; readonly userId: string; readonly name?: string }): Promise<ApiWorkflowSummary>;
+    delete(input: { readonly workflowId: string; readonly userId: string }): Promise<void>;
+    updateMetadata(input: {
+      readonly workflowId: string;
+      readonly userId: string;
+      readonly updates: {
+        readonly name?: string;
+        readonly description?: string | null;
+        readonly status?: "draft" | "active" | "archived";
+        readonly isActive?: boolean;
+      };
+    }): Promise<ApiWorkflowSummary | null>;
     moveToWorkspace(input: {
       readonly workflowId: string;
       readonly workspaceId: string | null;
@@ -125,6 +152,7 @@ export interface ApiApplicationOptions {
   readonly realtimeTransport: RealtimeTransport;
   readonly workflowReader: WorkflowListReader;
   readonly workflowCreator: WorkflowCreator;
+  readonly workflowManagement: WorkflowManagement;
   readonly workspaceCommands: WorkspaceCommands;
   readonly workspaceReader: WorkspaceListReader;
   readonly workflowWorkspaceMover: WorkflowWorkspaceMover;
@@ -137,6 +165,9 @@ export function createApiApplication(options: ApiApplicationOptions): ApiApplica
       listByUser: (userId) => options.workflowReader.listByUser(userId),
       create: (input) => options.workflowCreator.create(input),
       createFromTemplate: (input) => options.workflowCreator.createFromTemplate(input),
+      duplicate: (input) => options.workflowManagement.duplicate(input),
+      delete: (input) => options.workflowManagement.delete(input),
+      updateMetadata: (input) => options.workflowManagement.updateMetadata(input),
       moveToWorkspace: (input) => options.workflowWorkspaceMover.moveToWorkspace(input),
     },
     workspaces: {

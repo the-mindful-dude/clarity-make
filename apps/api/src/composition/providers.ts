@@ -1,6 +1,7 @@
 import { createApiApplication } from "@repo/application/api";
 import {
   createWorkflow, createWorkflowFromTemplate, getWorkflowsByUser,
+  duplicateWorkflow, deleteWorkflow, updateWorkflowMetadata,
   createWorkspace, updateWorkspace, deleteWorkspace, moveWorkflowToWorkspace, getWorkspacesByUser,
 } from "@repo/db";
 import {
@@ -16,6 +17,11 @@ export const apiApplication = createApiApplication({
   realtimeTransport,
   workflowReader: { listByUser: getWorkflowsByUser },
   workflowCreator: { create: createWorkflow, createFromTemplate: createWorkflowFromTemplate },
+  workflowManagement: {
+    duplicate: duplicateWorkflow,
+    delete: async ({ workflowId, userId }) => { await deleteWorkflow(workflowId, userId); },
+    updateMetadata: updateWorkflowMetadata,
+  },
   workspaceReader: { listByUser: getWorkspacesByUser },
   workspaceCommands: {
     create: createWorkspace,
