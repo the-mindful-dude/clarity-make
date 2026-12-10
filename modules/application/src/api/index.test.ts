@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { err, ok } from "@repo/core";
+import type { AccessTokenAuthenticator, AuthenticationError } from "@repo/core/server";
 import type {
-  AccessTokenAuthenticator,
   ApiApplicationOptions,
   ApiWorkflowSummary,
   ApiWorkspaceWithWorkflows,
-  AuthenticationError,
 } from "./index.js";
 import { createApiApplication } from "./index.js";
 
