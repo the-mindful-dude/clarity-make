@@ -104,6 +104,7 @@ const dbMocks = vi.hoisted(() => ({
     saveDeployWorkflowData: vi.fn(),
     updateExecutionStatus: vi.fn(),
     getWorkflowsByUser: vi.fn(async () => []),
+    getWorkspacesByUser: vi.fn(async () => []),
     createWorkflow: vi.fn(),
     createWorkflowFromTemplate: vi.fn(),
     createWorkspace: vi.fn(),

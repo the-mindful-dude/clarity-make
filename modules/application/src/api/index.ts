@@ -55,6 +55,14 @@ export interface ApiWorkspaceSummary {
   readonly updatedAt: Date;
 }
 
+export interface ApiWorkspaceWithWorkflows extends ApiWorkspaceSummary {
+  readonly workflows: readonly ApiWorkflowSummary[];
+}
+
+export interface WorkspaceListReader {
+  listByUser(userId: string): Promise<readonly ApiWorkspaceWithWorkflows[]>;
+}
+
 export interface CreateWorkspaceInput {
   readonly userId: string;
   readonly name: string;
@@ -96,6 +104,7 @@ export interface ApiApplication {
     }): Promise<ApiWorkflowSummary | undefined>;
   };
   readonly workspaces: {
+    listByUser(userId: string): Promise<readonly ApiWorkspaceWithWorkflows[]>;
     create(input: CreateWorkspaceInput): Promise<ApiWorkspaceSummary | undefined>;
     update(input: UpdateWorkspaceInput): Promise<ApiWorkspaceSummary | undefined>;
     delete(input: { readonly id: string; readonly userId: string }): Promise<void>;
@@ -117,6 +126,7 @@ export interface ApiApplicationOptions {
   readonly workflowReader: WorkflowListReader;
   readonly workflowCreator: WorkflowCreator;
   readonly workspaceCommands: WorkspaceCommands;
+  readonly workspaceReader: WorkspaceListReader;
   readonly workflowWorkspaceMover: WorkflowWorkspaceMover;
 }
 
@@ -130,6 +140,7 @@ export function createApiApplication(options: ApiApplicationOptions): ApiApplica
       moveToWorkspace: (input) => options.workflowWorkspaceMover.moveToWorkspace(input),
     },
     workspaces: {
+      listByUser: (userId) => options.workspaceReader.listByUser(userId),
       create: (input) => options.workspaceCommands.create(input),
       update: (input) => options.workspaceCommands.update(input),
       delete: (input) => options.workspaceCommands.delete(input),

@@ -35,6 +35,7 @@ vi.mock("@repo/db", () => ({
     getDeploymentById: mocks.getDeploymentById,
     getDeploymentByWorkflowId: mocks.getDeploymentByWorkflowId,
     getWorkflowsByUser: mocks.getWorkflowsByUser,
+    getWorkspacesByUser: vi.fn(async () => []),
     saveDeployWorkflowData: mocks.saveDeployWorkflowData,
     updateExecutionStatus: mocks.updateExecutionStatus,
 }));

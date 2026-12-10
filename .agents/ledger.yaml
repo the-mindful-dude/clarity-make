@@ -379,6 +379,7 @@ tasks:
       - "Migrated workflow-list operations in workflow and workspace controllers to apiApplication.workflows.listByUser, preserving the authenticated user ID and response envelopes."
       - "Migrated ordinary and template-based workflow creation to apiApplication.workflows.create and createFromTemplate; request validation, session-derived ownership, and 201 response projection remain in the controller."
       - "Migrated workspace create/update/delete and workflow-to-workspace assignment behind WorkspaceCommands and WorkflowWorkspaceMover contracts; workspace controllers retain input handling and HTTP response projection."
+      - "Migrated workspace listing through a typed WorkspaceListReader that preserves the workspace-with-workflows result shape; workspace controllers no longer import @repo/db."
       - "Added API facade delegation tests and controller regression tests for session-derived workflow-list identity."
       - "CI run 48342962437 passed install, module boundaries, public contracts, and workspace build, then failed API type-checking on stale realtime references corrected in commit b4f76fdb."
       - "CI run 48364096860 passed after commit 2b77b159 updated the stale realtime/auth test mocks and assertions."

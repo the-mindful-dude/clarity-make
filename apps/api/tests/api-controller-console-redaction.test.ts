@@ -211,6 +211,7 @@ vi.mock("../src/composition/providers.js", () => ({
             moveToWorkspace: mocks.moveWorkflowToWorkspace,
         },
         workspaces: {
+            listByUser: mocks.getWorkspacesByUser,
             create: mocks.createWorkspace,
             update: mocks.updateWorkspace,
             delete: mocks.deleteWorkspace,
@@ -241,7 +242,7 @@ vi.mock("@repo/db", () => ({
     getRecentExecutions: mocks.getRecentExecutions,
 }));
 
-import { createWorkspaceController, getWorkspacesWithWorkflowsController, updateWorkspaceController, deleteWorkspaceController, assignWorkflowToWorkspaceController } from "../src/controllers/workspace.controller";
+import { createWorkspaceController, getWorkspacesController, getWorkspacesWithWorkflowsController, updateWorkspaceController, deleteWorkspaceController, assignWorkflowToWorkspaceController } from "../src/controllers/workspace.controller";
 import { createWorkflowController, getWorkflowController } from "../src/controllers/workflow.controllers";
 
 function makeResponse() {
@@ -346,7 +347,23 @@ describe("workflow listing application facade", () => {
         expect(response.body).toEqual({ data: workflows });
     });
 
-    it("uses the API workflow reader when composing workspace and workflow lists", async () => {
+
+    it("lists workspaces through the API facade for the authenticated owner", async () => {
+        const workspaces = [{ id: "workspace-1", userId: "session-user", workflows: [] }];
+        mocks.getWorkspacesByUser.mockResolvedValueOnce(workspaces);
+        const response = makeResponse();
+
+        await getWorkspacesController(
+            { user: { id: "session-user" } } as any,
+            response as any,
+        );
+
+        expect(mocks.getWorkspacesByUser).toHaveBeenCalledWith("session-user");
+        expect(response.statusCode).toBe(200);
+        expect(response.body).toEqual({ data: workspaces });
+    });
+
+    it("uses the API workspace and workflow readers when composing their lists", async () => {
         const workspaces = [{ id: "workspace-1" }];
         const workflows = [{ id: "workflow-1", userId: "session-user" }];
         mocks.getWorkspacesByUser.mockResolvedValueOnce(workspaces);

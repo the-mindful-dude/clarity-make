@@ -2,7 +2,6 @@ import { apiApplication } from "../composition/providers.js";
 import { Response } from "express";
 import {logger} from "@repo/shared";
 import { AuthRequest } from "./execution.controller";
-import { getWorkspacesByUser } from "@repo/db";
 
 export async function createWorkspaceController(req: AuthRequest, res: Response) {
     try {
@@ -27,7 +26,7 @@ export async function getWorkspacesController(req: AuthRequest, res: Response) {
         const userId = req.user?.id;
         if (!userId) return res.status(401).json({ error: "Unauthorized" });
 
-        const workspaces = await getWorkspacesByUser(userId);
+        const workspaces = await apiApplication.workspaces.listByUser(userId);
         return res.status(200).json({ data: workspaces });
     } catch (error: any) {
         logger.error("WorkspaceController", "Get Workspaces Error", error);
@@ -42,7 +41,7 @@ export async function getWorkspacesWithWorkflowsController(req: AuthRequest, res
         if (!userId) return res.status(401).json({ error: "Unauthorized" });
 
         const [workspaces, workflows] = await Promise.all([
-            getWorkspacesByUser(userId),
+            apiApplication.workspaces.listByUser(userId),
             apiApplication.workflows.listByUser(userId)
         ])
 

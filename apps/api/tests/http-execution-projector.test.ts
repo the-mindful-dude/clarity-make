@@ -31,6 +31,7 @@ vi.mock("@repo/db", () => ({
     getGlobalVariables: vi.fn(),
     getWorkflowGraph: mocks.getWorkflowGraph,
     getWorkflowsByUser: vi.fn(),
+    getWorkspacesByUser: vi.fn(),
     saveDeployWorkflowData: vi.fn(),
     saveGlobalVariables: vi.fn(),
     updateExecutionStatus: mocks.updateExecutionStatus,

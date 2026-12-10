@@ -10,7 +10,7 @@ describe("API application facade", () => {
       authenticator: { authenticate: vi.fn(async () => ok({ actorId: "actor-1" })) },
       realtimeTransport: { publish },
       workflowReader: { listByUser: vi.fn(async () => []) }, workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() }, workspaceCommands: { create: vi.fn(), update: vi.fn(), delete: vi.fn(async () => undefined) },
-      workflowWorkspaceMover: { moveToWorkspace: vi.fn() },
+      workflowWorkspaceMover: { moveToWorkspace: vi.fn() }, workspaceReader: { listByUser: vi.fn(async () => []) },
     });
 
     await application.realtime.workflow("workflow-1").dispatch("workflow.updated", { revision: 2 });
@@ -34,7 +34,7 @@ describe("API application facade", () => {
       authenticate: vi.fn(async () => ok({ actorId: "actor-1" })),
     };
     const application = createApiApplication({ authenticator, realtimeTransport: { publish: vi.fn(async () => ok(undefined)) }, workflowReader: { listByUser: vi.fn(async () => []) }, workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() }, workspaceCommands: { create: vi.fn(), update: vi.fn(), delete: vi.fn(async () => undefined) },
-      workflowWorkspaceMover: { moveToWorkspace: vi.fn() }, });
+      workflowWorkspaceMover: { moveToWorkspace: vi.fn() }, workspaceReader: { listByUser: vi.fn(async () => []) }, });
 
     await expect(
       application.authentication.authenticateAccessToken("verified-token"),
@@ -50,7 +50,7 @@ describe("API application facade", () => {
       })),
     };
     const application = createApiApplication({ authenticator, realtimeTransport: { publish: vi.fn(async () => ok(undefined)) }, workflowReader: { listByUser: vi.fn(async () => []) }, workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() }, workspaceCommands: { create: vi.fn(), update: vi.fn(), delete: vi.fn(async () => undefined) },
-      workflowWorkspaceMover: { moveToWorkspace: vi.fn() }, });
+      workflowWorkspaceMover: { moveToWorkspace: vi.fn() }, workspaceReader: { listByUser: vi.fn(async () => []) }, });
 
     await expect(
       application.authentication.authenticateAccessToken("invalid-token"),
@@ -79,7 +79,7 @@ describe("API application facade", () => {
       realtimeTransport: { publish: vi.fn(async () => ok(undefined)) },
       workflowReader,
       workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() }, workspaceCommands: { create: vi.fn(), update: vi.fn(), delete: vi.fn(async () => undefined) },
-      workflowWorkspaceMover: { moveToWorkspace: vi.fn() },
+      workflowWorkspaceMover: { moveToWorkspace: vi.fn() }, workspaceReader: { listByUser: vi.fn(async () => []) },
     });
 
     await expect(application.workflows.listByUser("actor-1")).resolves.toBe(workflows);
@@ -110,7 +110,7 @@ describe("API application facade", () => {
       workflowReader: { listByUser: vi.fn(async () => []) },
       workflowCreator,
       workspaceCommands: { create: vi.fn(), update: vi.fn(), delete: vi.fn(async () => undefined) },
-      workflowWorkspaceMover: { moveToWorkspace: vi.fn() },
+      workflowWorkspaceMover: { moveToWorkspace: vi.fn() }, workspaceReader: { listByUser: vi.fn(async () => []) },
     });
 
     const createInput = { userId: "actor-1", name: "Example", description: "Description" };
@@ -156,6 +156,7 @@ describe("API application facade", () => {
       workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() },
       workspaceCommands,
       workflowWorkspaceMover,
+      workspaceReader: { listByUser: vi.fn(async () => []) },
     });
 
     const createInput = { userId: "actor-1", name: "Workspace" };
@@ -172,6 +173,43 @@ describe("API application facade", () => {
     expect(workspaceCommands.update).toHaveBeenCalledWith(updateInput);
     expect(workspaceCommands.delete).toHaveBeenCalledWith(deleteInput);
     expect(workflowWorkspaceMover.moveToWorkspace).toHaveBeenCalledWith(moveInput);
+  });
+
+  it("delegates workspace-with-workflows listing to the injected reader", async () => {
+    const createdAt = new Date("2026-12-10T09:30:00.000Z");
+    const workspaces = [{
+      id: "workspace-1",
+      userId: "actor-1",
+      name: "Workspace",
+      description: null,
+      createdAt,
+      updatedAt: createdAt,
+      workflows: [{
+        id: "workflow-1",
+        userId: "actor-1",
+        workspaceId: "workspace-1",
+        name: "Example",
+        description: null,
+        runs: 0,
+        isActive: true,
+        status: "draft" as const,
+        createdAt,
+        updatedAt: createdAt,
+      }],
+    }];
+    const workspaceReader = { listByUser: vi.fn(async () => workspaces) };
+    const application = createApiApplication({
+      authenticator: { authenticate: vi.fn(async () => ok({ actorId: "actor-1" })) },
+      realtimeTransport: { publish: vi.fn(async () => ok(undefined)) },
+      workflowReader: { listByUser: vi.fn(async () => []) },
+      workflowCreator: { create: vi.fn(), createFromTemplate: vi.fn() },
+      workspaceCommands: { create: vi.fn(), update: vi.fn(), delete: vi.fn(async () => undefined) },
+      workspaceReader,
+      workflowWorkspaceMover: { moveToWorkspace: vi.fn() },
+    });
+
+    await expect(application.workspaces.listByUser("actor-1")).resolves.toBe(workspaces);
+    expect(workspaceReader.listByUser).toHaveBeenCalledWith("actor-1");
   });
 
 });
