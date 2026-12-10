@@ -1,10 +1,10 @@
 import type { ApiClient } from "@repo/api-client/client";
 import { failure, success } from "../contracts/result.js";
-import type { ApiTransportPort } from "../ports/api-transport.js";
+import type { ApiTransportPort, ApiTransportRequest } from "../ports/api-transport.js";
 
 export function createApiTransportAdapter(client: ApiClient): ApiTransportPort {
   return {
-    async request<T>(path, request) {
+    async request<T>(path: string, request?: ApiTransportRequest) {
       const options: RequestInit = {
         ...(request?.method ? { method: request.method } : {}),
         ...(request?.body !== undefined ? { body: request.body } : {}),
