@@ -66,6 +66,8 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 ### FND-013 — Add automated dependency-boundary checks
 
+- Status: **In progress (initial module checks)**. Module manifests, README/export presence, sibling-domain imports, package-to-module imports, and app facade entry points are now checked. Full negative fixtures for every planned boundary remain outstanding.
+
 - Add a deterministic boundary checker to the repository's validation pipeline.
 - Enforce: domain modules cannot import sibling modules; only core adapters can import workspace packages; packages cannot import modules; `apps/web` may import Clarity-owned code only through `modules/application/web`; `apps/api` business operations can only enter through `modules/application/api`.
 - Reject direct `apps/web` imports of any domain module, `modules/core`, or workspace package (including `packages/ui` and `packages/api-client`). Allow only app-local imports and the framework/runtime dependencies required by the Next.js shell.
