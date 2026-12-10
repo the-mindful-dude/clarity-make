@@ -5,6 +5,7 @@ import { DeployedExecutionService } from "../src/application/deployed-execution.
 const mocks = vi.hoisted(() => ({
     getDeploymentById: vi.fn(),
     createExecution: vi.fn(),
+    addNodeToWorkflow: vi.fn(),
     updateExecutionStatus: vi.fn(),
     saveDeployWorkflowData: vi.fn(),
     getDeploymentByWorkflowId: vi.fn(),
@@ -27,6 +28,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@repo/db", () => ({
     createExecution: mocks.createExecution,
+    addNodeToWorkflow: mocks.addNodeToWorkflow,
     createWorkflow: mocks.createWorkflow,
     duplicateWorkflow: mocks.duplicateWorkflow,
     deleteWorkflow: mocks.deleteWorkflow,

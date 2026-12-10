@@ -40,6 +40,9 @@ function makeApplication(overrides: Partial<ApiApplicationOptions> = {}) {
     workflowWorkspaceMover: {
       moveToWorkspace: vi.fn(async () => undefined),
     },
+    workflowNodeAppender: {
+      addNode: vi.fn(async () => undefined),
+    },
   };
 
   return createApiApplication({ ...defaults, ...overrides });
@@ -255,4 +258,30 @@ describe("API application facade", () => {
     await expect(application.workspaces.listByUser("actor-1")).resolves.toBe(workspaces);
     expect(workspaceReader.listByUser).toHaveBeenCalledWith("actor-1");
   });
+  it("delegates node insertion to the injected workflow node appender", async () => {
+    const insertedNode = {
+      id: "node-1",
+      workflowId: "workflow-1",
+      type: "Utility.Debug",
+      config: { meta: { label: "Debug" } },
+      positionX: 120,
+      positionY: 80,
+    };
+    const workflowNodeAppender = { addNode: vi.fn(async () => insertedNode) };
+    const application = makeApplication({ workflowNodeAppender });
+    const input = {
+      workflowId: "workflow-1",
+      userId: "actor-1",
+      node: {
+        id: "node-1",
+        type: "Utility.Debug",
+        position: { x: 120, y: 80 },
+        config: { meta: { label: "Debug" } },
+      },
+    };
+
+    await expect(application.workflows.addNode(input)).resolves.toBe(insertedNode);
+    expect(workflowNodeAppender.addNode).toHaveBeenCalledWith(input);
+  });
+
 });

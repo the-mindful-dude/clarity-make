@@ -2,7 +2,6 @@ import { apiApplication } from "../composition/providers.js";
 import type {Request, Response} from "express";
 import {logger} from "@repo/shared";
 import {
-    addNodeToWorkflow,
     getWorkflowGraph,
     saveWorkflowGraph
     // @ts-ignore
@@ -353,7 +352,7 @@ export async function addNodeController(
             });
         }
 
-        const insertedNode = await addNodeToWorkflow({
+        const insertedNode = await apiApplication.workflows.addNode({
             workflowId,
             userId,
             node,

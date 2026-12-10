@@ -106,6 +106,7 @@ const dbMocks = vi.hoisted(() => ({
     getWorkflowsByUser: vi.fn(async () => []),
     getWorkspacesByUser: vi.fn(async () => []),
     createWorkflow: vi.fn(),
+    addNodeToWorkflow: vi.fn(),
     duplicateWorkflow: vi.fn(),
     deleteWorkflow: vi.fn(),
     updateWorkflowMetadata: vi.fn(),

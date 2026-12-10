@@ -107,6 +107,30 @@ export interface WorkflowWorkspaceMover {
   }): Promise<ApiWorkflowSummary | undefined>;
 }
 
+export interface ApiWorkflowNode {
+  readonly id: string;
+  readonly workflowId: string;
+  readonly type: string;
+  readonly config: unknown;
+  readonly positionX: number | null;
+  readonly positionY: number | null;
+}
+
+export interface AddWorkflowNodeInput {
+  readonly workflowId: string;
+  readonly userId: string;
+  readonly node: {
+    readonly id: string;
+    readonly type: string;
+    readonly position: { readonly x: number; readonly y: number };
+    readonly config: unknown;
+  };
+}
+
+export interface WorkflowNodeAppender {
+  addNode(input: AddWorkflowNodeInput): Promise<ApiWorkflowNode | undefined>;
+}
+
 export interface ApiApplication {
   readonly workflows: {
     listByUser(userId: string): Promise<readonly ApiWorkflowSummary[]>;
@@ -129,6 +153,7 @@ export interface ApiApplication {
       readonly workspaceId: string | null;
       readonly userId: string;
     }): Promise<ApiWorkflowSummary | undefined>;
+    addNode(input: AddWorkflowNodeInput): Promise<ApiWorkflowNode | undefined>;
   };
   readonly workspaces: {
     listByUser(userId: string): Promise<readonly ApiWorkspaceWithWorkflows[]>;
@@ -156,6 +181,7 @@ export interface ApiApplicationOptions {
   readonly workspaceCommands: WorkspaceCommands;
   readonly workspaceReader: WorkspaceListReader;
   readonly workflowWorkspaceMover: WorkflowWorkspaceMover;
+  readonly workflowNodeAppender: WorkflowNodeAppender;
 }
 
 /** Creates the server-side application facade from provider-neutral ports. */
@@ -169,6 +195,7 @@ export function createApiApplication(options: ApiApplicationOptions): ApiApplica
       delete: (input) => options.workflowManagement.delete(input),
       updateMetadata: (input) => options.workflowManagement.updateMetadata(input),
       moveToWorkspace: (input) => options.workflowWorkspaceMover.moveToWorkspace(input),
+      addNode: (input) => options.workflowNodeAppender.addNode(input),
     },
     workspaces: {
       listByUser: (userId) => options.workspaceReader.listByUser(userId),

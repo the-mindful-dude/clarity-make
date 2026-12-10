@@ -5,6 +5,7 @@ import { deployPayloadSchema } from "../src/schemas/deployment";
 const mocks = vi.hoisted(() => ({
     saveDeployWorkflowData: vi.fn(),
     createExecution: vi.fn(),
+    addNodeToWorkflow: vi.fn(),
     deleteDeploymentByWorkflowId: vi.fn(),
     getALLDeploymentByWorkflowId: vi.fn(),
     getDeploymentById: vi.fn(),
@@ -28,6 +29,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@repo/db", () => ({
     createExecution: mocks.createExecution,
+    addNodeToWorkflow: mocks.addNodeToWorkflow,
     createWorkflow: mocks.createWorkflow,
     duplicateWorkflow: mocks.duplicateWorkflow,
     deleteWorkflow: mocks.deleteWorkflow,

@@ -172,6 +172,7 @@ const mocks = vi.hoisted(() => ({
     error: vi.fn(),
     createWorkspace: vi.fn(),
     createWorkflow: vi.fn(),
+    addNodeToWorkflow: vi.fn(),
     duplicateWorkflow: vi.fn(),
     deleteWorkflow: vi.fn(),
     updateWorkflowMetadata: vi.fn(),
@@ -215,6 +216,7 @@ vi.mock("../src/composition/providers.js", () => ({
             delete: mocks.deleteWorkflow,
             updateMetadata: mocks.updateWorkflowMetadata,
             moveToWorkspace: mocks.moveWorkflowToWorkspace,
+            addNode: mocks.addNodeToWorkflow,
         },
         workspaces: {
             listByUser: mocks.getWorkspacesByUser,
@@ -231,6 +233,7 @@ vi.mock("../src/application/index.js", () => ({
 vi.mock("@repo/db", () => ({
     createWorkspace: mocks.createWorkspace,
     createWorkflow: mocks.createWorkflow,
+    addNodeToWorkflow: mocks.addNodeToWorkflow,
     duplicateWorkflow: mocks.duplicateWorkflow,
     deleteWorkflow: mocks.deleteWorkflow,
     updateWorkflowMetadata: mocks.updateWorkflowMetadata,
@@ -252,7 +255,7 @@ vi.mock("@repo/db", () => ({
 }));
 
 import { createWorkspaceController, getWorkspacesController, getWorkspacesWithWorkflowsController, updateWorkspaceController, deleteWorkspaceController, assignWorkflowToWorkspaceController } from "../src/controllers/workspace.controller";
-import { createWorkflowController, getWorkflowController, duplicateWorkflowController, deleteWorkflowController, updateWorkflowMetadataController } from "../src/controllers/workflow.controllers";
+import { createWorkflowController, getWorkflowController, duplicateWorkflowController, deleteWorkflowController, updateWorkflowMetadataController, addNodeController } from "../src/controllers/workflow.controllers";
 
 function makeResponse() {
     return {
@@ -375,6 +378,46 @@ describe("workflow creation ownership", () => {
         });
         expect(response.statusCode).toBe(200);
         expect(response.body).toEqual(updated);
+    });
+
+
+    it("adds a workflow node through the API facade using the authenticated owner", async () => {
+        const node = {
+            id: "node-1",
+            workflowId: "workflow-1",
+            type: "Utility.Debug",
+            config: { meta: { label: "Debug" } },
+            positionX: 120,
+            positionY: 80,
+        };
+        mocks.addNodeToWorkflow.mockResolvedValueOnce(node);
+        const response = makeResponse();
+
+        await addNodeController({
+            user: { id: "session-user" },
+            params: { workflowId: "workflow-1" },
+            body: {
+                node: {
+                    id: "node-1",
+                    type: "Utility.Debug",
+                    position: { x: 120, y: 80 },
+                    config: { meta: { label: "Debug" } },
+                },
+            },
+        } as any, response as any);
+
+        expect(mocks.addNodeToWorkflow).toHaveBeenCalledWith({
+            workflowId: "workflow-1",
+            userId: "session-user",
+            node: {
+                id: "node-1",
+                type: "Utility.Debug",
+                position: { x: 120, y: 80 },
+                config: { meta: { label: "Debug" } },
+            },
+        });
+        expect(response.statusCode).toBe(201);
+        expect(response.body).toEqual(node);
     });
 
     it("rejects missing or blank workflow names before persistence", async () => {

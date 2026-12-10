@@ -1,7 +1,7 @@
 import { createApiApplication } from "@repo/application/api";
 import {
   createWorkflow, createWorkflowFromTemplate, getWorkflowsByUser,
-  duplicateWorkflow, deleteWorkflow, updateWorkflowMetadata,
+  duplicateWorkflow, deleteWorkflow, updateWorkflowMetadata, addNodeToWorkflow,
   createWorkspace, updateWorkspace, deleteWorkspace, moveWorkflowToWorkspace, getWorkspacesByUser,
 } from "@repo/db";
 import {
@@ -29,4 +29,11 @@ export const apiApplication = createApiApplication({
     delete: async ({ id, userId }) => { await deleteWorkspace(id, userId); },
   },
   workflowWorkspaceMover: { moveToWorkspace: moveWorkflowToWorkspace },
+  workflowNodeAppender: {
+    addNode: async (input) => addNodeToWorkflow({
+      workflowId: input.workflowId,
+      userId: input.userId,
+      node: input.node as Parameters<typeof addNodeToWorkflow>[0]["node"],
+    }),
+  },
 });
