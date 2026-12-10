@@ -10,7 +10,7 @@ Domain-neutral contracts and runtime primitives shared by Clarity product module
 
 ## Responsibilities
 
-Defines stable Result/error types, trusted actor/request context, typed versioned events, port tokens/registry, and generic module registration. Core must remain domain-neutral; do not add organization, project, Assembly, or provider-specific policy.
+Defines stable Result/error types, trusted actor/request context, typed versioned events, port tokens/registry, generic module registration, and the domain-neutral API transport port. Its server entry point adapts the technical API client package. Core must remain domain-neutral; do not add organization, project, Assembly, or provider-specific policy.
 
 ## Tests
 

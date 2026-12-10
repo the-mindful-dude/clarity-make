@@ -11,6 +11,7 @@
     "./server": { "types": "./dist/server.d.ts", "import": "./dist/server.js" }
   },
   "files": ["dist"],
+  "dependencies": { "@repo/api-client": "workspace:*" },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "check-types": "tsc -p tsconfig.json --noEmit"
