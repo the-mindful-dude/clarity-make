@@ -131,6 +131,50 @@ export interface WorkflowNodeAppender {
   addNode(input: AddWorkflowNodeInput): Promise<ApiWorkflowNode | undefined>;
 }
 
+export interface ApiWorkflowGraphNode {
+  readonly id: string;
+  readonly workflowId: string;
+  readonly type: string;
+  readonly config: unknown;
+  readonly positionX: number | null;
+  readonly positionY: number | null;
+}
+
+export interface ApiWorkflowGraphEdge {
+  readonly id: string;
+  readonly workflowId: string;
+  readonly source: string;
+  readonly target: string;
+  readonly sourceHandle: string;
+  readonly targetHandle: string | null;
+  readonly config: unknown;
+}
+
+export interface ApiWorkflowGraph {
+  readonly nodes: readonly ApiWorkflowGraphNode[];
+  readonly edges: readonly ApiWorkflowGraphEdge[];
+}
+
+export interface ApiGlobalVariableSummary {
+  readonly id: string;
+  readonly workflowId: string;
+  readonly key: string;
+  readonly value: string | null;
+  readonly type: string;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+export interface ApiWorkflowGraphState {
+  readonly graph: ApiWorkflowGraph;
+  readonly globalVariables: readonly ApiGlobalVariableSummary[];
+}
+
+export interface WorkflowGraphReader {
+  getGraph(input: { readonly workflowId: string; readonly userId: string }): Promise<ApiWorkflowGraph>;
+  getGraphState(input: { readonly workflowId: string; readonly userId: string }): Promise<ApiWorkflowGraphState>;
+}
+
 export interface ApiApplication {
   readonly workflows: {
     listByUser(userId: string): Promise<readonly ApiWorkflowSummary[]>;
@@ -154,6 +198,8 @@ export interface ApiApplication {
       readonly userId: string;
     }): Promise<ApiWorkflowSummary | undefined>;
     addNode(input: AddWorkflowNodeInput): Promise<ApiWorkflowNode | undefined>;
+    getGraph(input: { readonly workflowId: string; readonly userId: string }): Promise<ApiWorkflowGraph>;
+    getGraphState(input: { readonly workflowId: string; readonly userId: string }): Promise<ApiWorkflowGraphState>;
   };
   readonly workspaces: {
     listByUser(userId: string): Promise<readonly ApiWorkspaceWithWorkflows[]>;
@@ -182,6 +228,7 @@ export interface ApiApplicationOptions {
   readonly workspaceReader: WorkspaceListReader;
   readonly workflowWorkspaceMover: WorkflowWorkspaceMover;
   readonly workflowNodeAppender: WorkflowNodeAppender;
+  readonly workflowGraphReader: WorkflowGraphReader;
 }
 
 /** Creates the server-side application facade from provider-neutral ports. */
@@ -196,6 +243,8 @@ export function createApiApplication(options: ApiApplicationOptions): ApiApplica
       updateMetadata: (input) => options.workflowManagement.updateMetadata(input),
       moveToWorkspace: (input) => options.workflowWorkspaceMover.moveToWorkspace(input),
       addNode: (input) => options.workflowNodeAppender.addNode(input),
+      getGraph: (input) => options.workflowGraphReader.getGraph(input),
+      getGraphState: (input) => options.workflowGraphReader.getGraphState(input),
     },
     workspaces: {
       listByUser: (userId) => options.workspaceReader.listByUser(userId),

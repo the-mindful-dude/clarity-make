@@ -1,12 +1,8 @@
 import { apiApplication } from "../composition/providers.js";
 import type {Request, Response} from "express";
 import {logger} from "@repo/shared";
-import {
-    getWorkflowGraph,
-    saveWorkflowGraph
-    // @ts-ignore
-} from "@repo/db";
-import {getGlobalVariables, saveGlobalVariables} from "@repo/db";
+import { saveWorkflowGraph } from "@repo/db";
+import {saveGlobalVariables} from "@repo/db";
 import { getExecutionsByWorkflow } from "@repo/db";
 import { createExecution, updateExecutionStatus } from "../adapters/executionRepository.js";
 import {AuthRequest} from "./execution.controller";
@@ -116,16 +112,15 @@ export async function getWorkflowFullStateController(
         }
 
         // 3️⃣ Fetch everything in parallel (IMPORTANT)
-        const [graph, globalVariables, executions] = await Promise.all([
-            getWorkflowGraph({ workflowId, userId }),
-            getGlobalVariables(workflowId),
+        const [graphState, executions] = await Promise.all([
+            apiApplication.workflows.getGraphState({ workflowId, userId }),
             getExecutionsByWorkflow(userId, workflowId),
         ]);
 
         // 4️⃣ Response
         return res.status(200).json({
-            graph,
-            globalVariables: globalVariables ?? [],
+            graph: graphState.graph,
+            globalVariables: graphState.globalVariables,
             executions,
         });
 
@@ -233,14 +228,12 @@ export async function fetchWorkflowGraphController(
         }
 
         // Graph
-        const graph = await getWorkflowGraph({
-            workflowId,
-            userId,
+        const graphState = await apiApplication.workflows.getGraphState({ workflowId, userId });
+
+        return res.status(200).json({
+            graph: graphState.graph,
+            globalVariables: graphState.globalVariables,
         });
-
-        const globalVariables = await getGlobalVariables(workflowId);
-
-        return res.status(200).json({ graph, globalVariables });
     } catch (error: any) {
         logger.error("WorkflowController", "Fetch Workflow Graph Error", error);
 
@@ -381,10 +374,7 @@ export const executeWorkflowController = async (req: AuthRequest, res: Response)
 
     const { workflowId } = req.params as any;
 
-    const graph = await getWorkflowGraph({
-        workflowId,
-        userId,
-    });
+    const graph = await apiApplication.workflows.getGraph({ workflowId, userId });
 
     // Same orchestration entry as deployed execution; the projector below owns
     // the 202 response while completion is projected by the service.

@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
     getDeploymentById: vi.fn(),
     createExecution: vi.fn(),
     addNodeToWorkflow: vi.fn(),
+    getWorkflowGraph: vi.fn(),
+    getGlobalVariables: vi.fn(),
     updateExecutionStatus: vi.fn(),
     saveDeployWorkflowData: vi.fn(),
     getDeploymentByWorkflowId: vi.fn(),
@@ -29,6 +31,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@repo/db", () => ({
     createExecution: mocks.createExecution,
     addNodeToWorkflow: mocks.addNodeToWorkflow,
+    getWorkflowGraph: mocks.getWorkflowGraph,
+    getGlobalVariables: mocks.getGlobalVariables,
     createWorkflow: mocks.createWorkflow,
     duplicateWorkflow: mocks.duplicateWorkflow,
     deleteWorkflow: mocks.deleteWorkflow,

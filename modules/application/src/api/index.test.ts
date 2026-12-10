@@ -42,6 +42,10 @@ function makeApplication(overrides: Partial<ApiApplicationOptions> = {}) {
     workflowNodeAppender: {
       addNode: vi.fn(async () => undefined),
     },
+    workflowGraphReader: {
+      getGraph: vi.fn(async () => ({ nodes: [], edges: [] })),
+      getGraphState: vi.fn(async () => ({ graph: { nodes: [], edges: [] }, globalVariables: [] })),
+    },
   };
 
   return createApiApplication({ ...defaults, ...overrides });
@@ -283,4 +287,45 @@ describe("API application facade", () => {
     expect(workflowNodeAppender.addNode).toHaveBeenCalledWith(input);
   });
 
+  it("delegates graph and graph-state reads to the injected reader", async () => {
+    const graph = {
+      nodes: [{
+        id: "node-1",
+        workflowId: "workflow-1",
+        type: "Utility.Debug",
+        config: { meta: { label: "Debug" } },
+        positionX: 10,
+        positionY: 20,
+      }],
+      edges: [{
+        id: "edge-1",
+        workflowId: "workflow-1",
+        source: "node-1",
+        target: "node-2",
+        sourceHandle: "out",
+        targetHandle: null,
+        config: {},
+      }],
+    };
+    const globalVariables = [{
+      id: "variable-1",
+      workflowId: "workflow-1",
+      key: "TOKEN",
+      value: "value",
+      type: "string",
+      createdAt: new Date("2026-12-10T10:00:00.000Z"),
+      updatedAt: new Date("2026-12-10T10:00:00.000Z"),
+    }];
+    const workflowGraphReader = {
+      getGraph: vi.fn(async () => graph),
+      getGraphState: vi.fn(async () => ({ graph, globalVariables })),
+    };
+    const application = makeApplication({ workflowGraphReader });
+    const input = { workflowId: "workflow-1", userId: "actor-1" };
+
+    await expect(application.workflows.getGraph(input)).resolves.toBe(graph);
+    await expect(application.workflows.getGraphState(input)).resolves.toEqual({ graph, globalVariables });
+    expect(workflowGraphReader.getGraph).toHaveBeenCalledWith(input);
+    expect(workflowGraphReader.getGraphState).toHaveBeenCalledWith(input);
+  });
 });

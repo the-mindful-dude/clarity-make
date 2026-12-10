@@ -173,6 +173,9 @@ const mocks = vi.hoisted(() => ({
     createWorkspace: vi.fn(),
     createWorkflow: vi.fn(),
     addNodeToWorkflow: vi.fn(),
+    getWorkflowGraph: vi.fn(),
+    getGlobalVariables: vi.fn(),
+    readWorkflowGraphState: vi.fn(),
     duplicateWorkflow: vi.fn(),
     deleteWorkflow: vi.fn(),
     updateWorkflowMetadata: vi.fn(),
@@ -217,6 +220,8 @@ vi.mock("../src/composition/providers.js", () => ({
             updateMetadata: mocks.updateWorkflowMetadata,
             moveToWorkspace: mocks.moveWorkflowToWorkspace,
             addNode: mocks.addNodeToWorkflow,
+            getGraph: mocks.getWorkflowGraph,
+            getGraphState: mocks.readWorkflowGraphState,
         },
         workspaces: {
             listByUser: mocks.getWorkspacesByUser,
@@ -234,6 +239,8 @@ vi.mock("@repo/db", () => ({
     createWorkspace: mocks.createWorkspace,
     createWorkflow: mocks.createWorkflow,
     addNodeToWorkflow: mocks.addNodeToWorkflow,
+    getWorkflowGraph: mocks.getWorkflowGraph,
+    getGlobalVariables: mocks.getGlobalVariables,
     duplicateWorkflow: mocks.duplicateWorkflow,
     deleteWorkflow: mocks.deleteWorkflow,
     updateWorkflowMetadata: mocks.updateWorkflowMetadata,
@@ -255,7 +262,7 @@ vi.mock("@repo/db", () => ({
 }));
 
 import { createWorkspaceController, getWorkspacesController, getWorkspacesWithWorkflowsController, updateWorkspaceController, deleteWorkspaceController, assignWorkflowToWorkspaceController } from "../src/controllers/workspace.controller";
-import { createWorkflowController, getWorkflowController, duplicateWorkflowController, deleteWorkflowController, updateWorkflowMetadataController, addNodeController } from "../src/controllers/workflow.controllers";
+import { createWorkflowController, getWorkflowController, duplicateWorkflowController, deleteWorkflowController, updateWorkflowMetadataController, addNodeController, fetchWorkflowGraphController } from "../src/controllers/workflow.controllers";
 
 function makeResponse() {
     return {
@@ -418,6 +425,26 @@ describe("workflow creation ownership", () => {
         });
         expect(response.statusCode).toBe(201);
         expect(response.body).toEqual(node);
+    });
+
+
+    it("reads workflow graph state through the API facade with session ownership", async () => {
+        const graph = { nodes: [{ id: "node-1" }], edges: [] };
+        const globalVariables = [{ id: "variable-1", key: "TOKEN", value: "value", type: "string" }];
+        mocks.readWorkflowGraphState.mockResolvedValueOnce({ graph, globalVariables });
+        const response = makeResponse();
+
+        await fetchWorkflowGraphController({
+            user: { id: "session-user" },
+            params: { workflowId: "workflow-1" },
+        } as any, response as any);
+
+        expect(mocks.readWorkflowGraphState).toHaveBeenCalledWith({
+            workflowId: "workflow-1",
+            userId: "session-user",
+        });
+        expect(response.statusCode).toBe(200);
+        expect(response.body).toEqual({ graph, globalVariables });
     });
 
     it("rejects missing or blank workflow names before persistence", async () => {
