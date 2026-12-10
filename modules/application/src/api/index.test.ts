@@ -28,6 +28,7 @@ function makeApplication(overrides: Partial<ApiApplicationOptions> = {}) {
       delete: vi.fn(async () => undefined),
       updateMetadata: vi.fn(async (): Promise<ApiWorkflowSummary | null> => { throw new Error("Unexpected workflow update"); }),
     },
+    workflowExecutionReader: { listByWorkflow: vi.fn(async () => []) },
     workspaceCommands: {
       create: vi.fn(async () => undefined),
       update: vi.fn(async () => undefined),
@@ -348,6 +349,26 @@ describe("API application facade", () => {
 
     await expect(application.workflows.saveGraph(input)).resolves.toBe(saveResult);
     expect(workflowGraphWriter.save).toHaveBeenCalledWith(input);
+  });
+
+  it("delegates workflow execution history reads to the injected reader", async () => {
+    const startedAt = new Date("2026-12-10T10:15:00.000Z");
+    const executions = [{
+      id: "execution-1",
+      workflowId: "workflow-1",
+      userId: "actor-1",
+      workflowVersionId: null,
+      status: "success" as const,
+      startedAt,
+      finishedAt: startedAt,
+      result: { ok: true },
+    }];
+    const workflowExecutionReader = { listByWorkflow: vi.fn(async () => executions) };
+    const application = makeApplication({ workflowExecutionReader });
+    const input = { workflowId: "workflow-1", userId: "actor-1" };
+
+    await expect(application.workflows.listExecutionsByWorkflow(input)).resolves.toBe(executions);
+    expect(workflowExecutionReader.listByWorkflow).toHaveBeenCalledWith(input);
   });
 
 });

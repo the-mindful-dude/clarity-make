@@ -46,6 +46,21 @@ export interface WorkflowCreator {
   createFromTemplate(input: CreateWorkflowFromTemplateInput): Promise<ApiWorkflowSummary>;
 }
 
+export interface ApiWorkflowExecutionSummary {
+  readonly id: string;
+  readonly workflowId: string;
+  readonly userId: string;
+  readonly workflowVersionId: string | null;
+  readonly status: "pending" | "running" | "success" | "failed";
+  readonly startedAt: Date;
+  readonly finishedAt: Date | null;
+  readonly result: unknown;
+}
+
+export interface WorkflowExecutionReader {
+  listByWorkflow(input: { readonly workflowId: string; readonly userId: string }): Promise<readonly ApiWorkflowExecutionSummary[]>;
+}
+
 export interface WorkflowManagement {
   duplicate(input: { readonly workflowId: string; readonly userId: string; readonly name?: string }): Promise<ApiWorkflowSummary>;
   delete(input: { readonly workflowId: string; readonly userId: string }): Promise<void>;
@@ -202,6 +217,7 @@ export interface ApiApplication {
     createFromTemplate(input: CreateWorkflowFromTemplateInput): Promise<ApiWorkflowSummary>;
     duplicate(input: { readonly workflowId: string; readonly userId: string; readonly name?: string }): Promise<ApiWorkflowSummary>;
     delete(input: { readonly workflowId: string; readonly userId: string }): Promise<void>;
+    listExecutionsByWorkflow(input: { readonly workflowId: string; readonly userId: string }): Promise<readonly ApiWorkflowExecutionSummary[]>;
     updateMetadata(input: {
       readonly workflowId: string;
       readonly userId: string;
@@ -245,6 +261,7 @@ export interface ApiApplicationOptions {
   readonly workflowReader: WorkflowListReader;
   readonly workflowCreator: WorkflowCreator;
   readonly workflowManagement: WorkflowManagement;
+  readonly workflowExecutionReader: WorkflowExecutionReader;
   readonly workspaceCommands: WorkspaceCommands;
   readonly workspaceReader: WorkspaceListReader;
   readonly workflowWorkspaceMover: WorkflowWorkspaceMover;
@@ -263,6 +280,7 @@ export function createApiApplication(options: ApiApplicationOptions): ApiApplica
       duplicate: (input) => options.workflowManagement.duplicate(input),
       delete: (input) => options.workflowManagement.delete(input),
       updateMetadata: (input) => options.workflowManagement.updateMetadata(input),
+      listExecutionsByWorkflow: (input) => options.workflowExecutionReader.listByWorkflow(input),
       moveToWorkspace: (input) => options.workflowWorkspaceMover.moveToWorkspace(input),
       addNode: (input) => options.workflowNodeAppender.addNode(input),
       getGraph: (input) => options.workflowGraphReader.getGraph(input),

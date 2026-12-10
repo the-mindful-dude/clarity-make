@@ -384,6 +384,7 @@ tasks:
       - "Added a WorkflowNodeAppender port with an application-owned node DTO; node insertion now passes through apiApplication and the provider composition root adapts the existing persistence function."
       - "Added a WorkflowGraphReader port with explicit node/edge/global-variable DTOs; full-state and graph-fetch controllers now read graph data through apiApplication, while runtime execution receives the graph through the same facade."
       - "Added a WorkflowGraphWriter port; graph and global-variable save operations now flow through apiApplication, with the host adapter preserving the existing sequential order and separate-transaction semantics."
+      - "Added a WorkflowExecutionReader port and migrated workflow full-state execution-history lookup through apiApplication.workflows.listExecutionsByWorkflow; session-derived owner identity is preserved."
       - "Added API facade delegation tests and controller regression tests for session-derived workflow-list identity."
       - "CI run 48342962437 passed install, module boundaries, public contracts, and workspace build, then failed API type-checking on stale realtime references corrected in commit b4f76fdb."
       - "CI run 48364096860 passed after commit 2b77b159 updated the stale realtime/auth test mocks and assertions."

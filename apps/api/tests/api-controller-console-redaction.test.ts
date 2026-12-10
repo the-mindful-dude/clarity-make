@@ -219,6 +219,7 @@ vi.mock("../src/composition/providers.js", () => ({
             duplicate: mocks.duplicateWorkflow,
             delete: mocks.deleteWorkflow,
             updateMetadata: mocks.updateWorkflowMetadata,
+            listExecutionsByWorkflow: mocks.getExecutionsByWorkflow,
             moveToWorkspace: mocks.moveWorkflowToWorkspace,
             addNode: mocks.addNodeToWorkflow,
             getGraph: mocks.getWorkflowGraph,
@@ -264,7 +265,7 @@ vi.mock("@repo/db", () => ({
 }));
 
 import { createWorkspaceController, getWorkspacesController, getWorkspacesWithWorkflowsController, updateWorkspaceController, deleteWorkspaceController, assignWorkflowToWorkspaceController } from "../src/controllers/workspace.controller";
-import { createWorkflowController, getWorkflowController, duplicateWorkflowController, deleteWorkflowController, updateWorkflowMetadataController, addNodeController, fetchWorkflowGraphController, saveWorkflowGraphController } from "../src/controllers/workflow.controllers";
+import { createWorkflowController, getWorkflowController, getWorkflowFullStateController, duplicateWorkflowController, deleteWorkflowController, updateWorkflowMetadataController, addNodeController, fetchWorkflowGraphController, saveWorkflowGraphController } from "../src/controllers/workflow.controllers";
 
 function makeResponse() {
     return {
@@ -452,6 +453,28 @@ describe("workflow creation ownership", () => {
         });
         expect(response.statusCode).toBe(200);
         expect(response.body).toEqual({ message: "Graph saved successfully", result, variables });
+    });
+
+
+    it("reads workflow execution history through the API facade with session ownership", async () => {
+        const graph = { nodes: [{ id: "node-1" }], edges: [] };
+        const globalVariables = [{ id: "variable-1", key: "TOKEN", value: "value", type: "string" }];
+        const executions = [{ id: "execution-1", workflowId: "workflow-1", userId: "session-user" }];
+        mocks.readWorkflowGraphState.mockResolvedValueOnce({ graph, globalVariables });
+        mocks.getExecutionsByWorkflow.mockResolvedValueOnce(executions);
+        const response = makeResponse();
+
+        await getWorkflowFullStateController({
+            user: { id: "session-user" },
+            params: { workflowId: "workflow-1" },
+        } as any, response as any);
+
+        expect(mocks.getExecutionsByWorkflow).toHaveBeenCalledWith({
+            workflowId: "workflow-1",
+            userId: "session-user",
+        });
+        expect(response.statusCode).toBe(200);
+        expect(response.body).toEqual({ graph, globalVariables, executions });
     });
 
     it("reads workflow graph state through the API facade with session ownership", async () => {

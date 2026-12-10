@@ -1,7 +1,6 @@
 import { apiApplication } from "../composition/providers.js";
 import type {Request, Response} from "express";
 import {logger} from "@repo/shared";
-import { getExecutionsByWorkflow } from "@repo/db";
 import { createExecution, updateExecutionStatus } from "../adapters/executionRepository.js";
 import {AuthRequest} from "./execution.controller";
 import {executeWorkflow} from "@/composition/executeWorkflow";
@@ -112,7 +111,7 @@ export async function getWorkflowFullStateController(
         // 3️⃣ Fetch everything in parallel (IMPORTANT)
         const [graphState, executions] = await Promise.all([
             apiApplication.workflows.getGraphState({ workflowId, userId }),
-            getExecutionsByWorkflow(userId, workflowId),
+            apiApplication.workflows.listExecutionsByWorkflow({ workflowId, userId }),
         ]);
 
         // 4️⃣ Response

@@ -28,7 +28,7 @@ The server facade accepts a provider-neutral server-session implementation and
 returns normalized authentication operations. The API facade accepts a verified
 access-token authenticator, realtime transport, and workflow-list reader through
 provider-neutral contracts. It exposes normalized authentication operations,
-workflow and workflow-runtime publishers, and session-scoped workflow listing and creation (including template-based creation), workflow duplication, deletion, metadata updates, node insertion, graph/graph-state reads and graph writes, plus workspace listing, mutation, and workflow workspace-assignment operations. The current graph writer preserves the existing sequential graph-then-global-variable persistence order; the two writes are not a single atomic transaction. Runtime event sinks receive scoped publishers rather than raw transports.
+workflow and workflow-runtime publishers, and session-scoped workflow listing and creation (including template-based creation), workflow duplication, deletion, metadata updates, node insertion, graph/graph-state reads and graph writes, plus owner-scoped workflow execution-history reads and workspace listing, mutation, and workflow workspace-assignment operations. The current graph writer preserves the existing sequential graph-then-global-variable persistence order; the two writes are not a single atomic transaction. Runtime event sinks receive scoped publishers rather than raw transports.
 API services call these facade operations rather than selecting or importing
 provider-specific transports or repositories. The API host composition root
 selects the current adapters and injects the workflow reader. Supabase SDK
