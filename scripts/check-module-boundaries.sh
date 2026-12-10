@@ -84,9 +84,9 @@ fi
 # Validate module package identity, documentation, and public runtime entry points.
 shopt -s nullglob
 module_dirs=(modules/*)
-for module_dir in "\${module_dirs[@]}"; do
+for module_dir in "${module_dirs[@]}"; do
   [[ -d "$module_dir" ]] || continue
-  module_name="\${module_dir##*/}"
+  module_name="${module_dir##*/}"
   package_json="$module_dir/package.json"
   if [[ ! -f "$package_json" || ! -f "$module_dir/README.md" ]]; then
     echo "Every module requires package.json and README.md: $module_dir" >&2
@@ -104,12 +104,12 @@ for module_dir in "\${module_dirs[@]}"; do
   }
 
   if [[ "$module_name" != "application" ]]; then
-    for peer_dir in "\${module_dirs[@]}"; do
-      peer_name="\${peer_dir##*/}"
+    for peer_dir in "${module_dirs[@]}"; do
+      peer_name="${peer_dir##*/}"
       [[ "$peer_name" == "$module_name" || "$peer_name" == "core" || "$peer_name" == "application" ]] && continue
       peer_package="$(node -p "require('./$peer_dir/package.json').name")"
       fail_on_match "$module_name must not import sibling domain module $peer_package" \
-        "from ['\"]\${peer_package}(/|['\"])" "$module_dir/src"
+        "from ['\"]${peer_package}(/|['\"])" "$module_dir/src"
     done
   fi
 done
