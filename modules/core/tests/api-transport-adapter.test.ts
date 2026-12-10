@@ -5,9 +5,10 @@ import { createApiTransportAdapter } from "../src/server.js";
 
 describe("core API transport adapter", () => {
   it("maps the technical client result to the core Result contract", async () => {
-    const client: ApiClient = {
-      request: vi.fn(async () => ({ ok: true as const, data: { id: "p-1" }, status: 200 }))
-    };
+    const request = vi.fn(async <T>() => ({
+      ok: true as const, data: { id: "p-1" } as T, status: 200
+    }));
+    const client: ApiClient = { request };
     const adapter = createApiTransportAdapter(client);
 
     await expect(adapter.request<{ id: string }>("projects/p-1")).resolves.toEqual(
@@ -18,10 +19,10 @@ describe("core API transport adapter", () => {
 
   it("maps transport errors without leaking provider-specific response types", async () => {
     const client: ApiClient = {
-      request: vi.fn(async () => ({
+      request: async <T>() => ({
         ok: false as const,
         error: { code: "HTTP_503", message: "Service unavailable", retryable: true, status: 503 }
-      }))
+      })
     };
     const adapter = createApiTransportAdapter(client);
 

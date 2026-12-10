@@ -58,7 +58,7 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 ### FND-012 — Build replaceable package adapters in core
 
-- Status: **In progress**. The existing `@neuron/client` is a legacy workflow/workspace/execution client with environment coupling and untyped request payloads, so a separate generic `@repo/api-client` transport and core `ApiTransportPort` adapter are being established. Authentication, persistence, and realtime adapters remain outstanding.
+- Status: **In progress**. Added a generic `@repo/api-client`, the core `ApiTransportPort` adapter, and contract tests. The legacy `@neuron/client` remains a migration source. Authentication, persistence, and realtime adapters remain outstanding.
 
 - Inventory current dependencies on `@neuron/*` and other workspace packages.
 - Add a typed `packages/api-client` where the current API client package does not provide the required stable contract.
