@@ -176,6 +176,7 @@ const mocks = vi.hoisted(() => ({
     getWorkflowGraph: vi.fn(),
     getGlobalVariables: vi.fn(),
     readWorkflowGraphState: vi.fn(),
+    saveGraph: vi.fn(),
     duplicateWorkflow: vi.fn(),
     deleteWorkflow: vi.fn(),
     updateWorkflowMetadata: vi.fn(),
@@ -222,6 +223,7 @@ vi.mock("../src/composition/providers.js", () => ({
             addNode: mocks.addNodeToWorkflow,
             getGraph: mocks.getWorkflowGraph,
             getGraphState: mocks.readWorkflowGraphState,
+            saveGraph: mocks.saveGraph,
         },
         workspaces: {
             listByUser: mocks.getWorkspacesByUser,
@@ -262,7 +264,7 @@ vi.mock("@repo/db", () => ({
 }));
 
 import { createWorkspaceController, getWorkspacesController, getWorkspacesWithWorkflowsController, updateWorkspaceController, deleteWorkspaceController, assignWorkflowToWorkspaceController } from "../src/controllers/workspace.controller";
-import { createWorkflowController, getWorkflowController, duplicateWorkflowController, deleteWorkflowController, updateWorkflowMetadataController, addNodeController, fetchWorkflowGraphController } from "../src/controllers/workflow.controllers";
+import { createWorkflowController, getWorkflowController, duplicateWorkflowController, deleteWorkflowController, updateWorkflowMetadataController, addNodeController, fetchWorkflowGraphController, saveWorkflowGraphController } from "../src/controllers/workflow.controllers";
 
 function makeResponse() {
     return {
@@ -427,6 +429,30 @@ describe("workflow creation ownership", () => {
         expect(response.body).toEqual(node);
     });
 
+
+
+    it("saves graph and global variables through the API facade with session ownership", async () => {
+        const result = { nodes: [{ id: "node-1" }], edges: [{ id: "edge-1" }] };
+        const variables = [{ key: "TOKEN", value: "value", type: "string" }];
+        mocks.saveGraph.mockResolvedValueOnce({ result, variables });
+        const response = makeResponse();
+
+        await saveWorkflowGraphController({
+            user: { id: "session-user" },
+            params: { workflowId: "workflow-1" },
+            body: { graph: { nodes: result.nodes, edges: result.edges }, globalVariables: variables },
+        } as any, response as any);
+
+        expect(mocks.saveGraph).toHaveBeenCalledWith({
+            workflowId: "workflow-1",
+            userId: "session-user",
+            nodes: result.nodes,
+            edges: result.edges,
+            globalVariables: variables,
+        });
+        expect(response.statusCode).toBe(200);
+        expect(response.body).toEqual({ message: "Graph saved successfully", result, variables });
+    });
 
     it("reads workflow graph state through the API facade with session ownership", async () => {
         const graph = { nodes: [{ id: "node-1" }], edges: [] };

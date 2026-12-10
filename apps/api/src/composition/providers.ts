@@ -3,7 +3,7 @@ import {
   createWorkflow, createWorkflowFromTemplate, getWorkflowsByUser,
   duplicateWorkflow, deleteWorkflow, updateWorkflowMetadata, addNodeToWorkflow,
   createWorkspace, updateWorkspace, deleteWorkspace, moveWorkflowToWorkspace, getWorkspacesByUser,
-  getWorkflowGraph, getGlobalVariables,
+  getWorkflowGraph, getGlobalVariables, saveWorkflowGraph, saveGlobalVariables,
 } from "@repo/db";
 import {
   createSupabaseAccessTokenAuthenticator,
@@ -45,6 +45,21 @@ export const apiApplication = createApiApplication({
         getGlobalVariables(input.workflowId),
       ]);
       return { graph, globalVariables: globalVariables ?? [] };
+    },
+  },
+  workflowGraphWriter: {
+    save: async (input) => {
+      const result = await saveWorkflowGraph({
+        workflowId: input.workflowId,
+        userId: input.userId,
+        nodesData: [...input.nodes] as Parameters<typeof saveWorkflowGraph>[0]["nodesData"],
+        edgesData: [...input.edges] as Parameters<typeof saveWorkflowGraph>[0]["edgesData"],
+      });
+      const variables = await saveGlobalVariables(
+        input.workflowId,
+        [...input.globalVariables] as Parameters<typeof saveGlobalVariables>[1],
+      );
+      return { result, variables };
     },
   },
 });

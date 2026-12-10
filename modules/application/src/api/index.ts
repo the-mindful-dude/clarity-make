@@ -175,6 +175,26 @@ export interface WorkflowGraphReader {
   getGraphState(input: { readonly workflowId: string; readonly userId: string }): Promise<ApiWorkflowGraphState>;
 }
 
+export interface SaveWorkflowGraphInput {
+  readonly workflowId: string;
+  readonly userId: string;
+  readonly nodes: readonly unknown[];
+  readonly edges: readonly unknown[];
+  readonly globalVariables: readonly unknown[];
+}
+
+export interface SaveWorkflowGraphResult {
+  readonly result: {
+    readonly nodes: readonly unknown[];
+    readonly edges: readonly unknown[];
+  };
+  readonly variables: readonly unknown[];
+}
+
+export interface WorkflowGraphWriter {
+  save(input: SaveWorkflowGraphInput): Promise<SaveWorkflowGraphResult>;
+}
+
 export interface ApiApplication {
   readonly workflows: {
     listByUser(userId: string): Promise<readonly ApiWorkflowSummary[]>;
@@ -200,6 +220,7 @@ export interface ApiApplication {
     addNode(input: AddWorkflowNodeInput): Promise<ApiWorkflowNode | undefined>;
     getGraph(input: { readonly workflowId: string; readonly userId: string }): Promise<ApiWorkflowGraph>;
     getGraphState(input: { readonly workflowId: string; readonly userId: string }): Promise<ApiWorkflowGraphState>;
+    saveGraph(input: SaveWorkflowGraphInput): Promise<SaveWorkflowGraphResult>;
   };
   readonly workspaces: {
     listByUser(userId: string): Promise<readonly ApiWorkspaceWithWorkflows[]>;
@@ -229,6 +250,7 @@ export interface ApiApplicationOptions {
   readonly workflowWorkspaceMover: WorkflowWorkspaceMover;
   readonly workflowNodeAppender: WorkflowNodeAppender;
   readonly workflowGraphReader: WorkflowGraphReader;
+  readonly workflowGraphWriter: WorkflowGraphWriter;
 }
 
 /** Creates the server-side application facade from provider-neutral ports. */
@@ -245,6 +267,7 @@ export function createApiApplication(options: ApiApplicationOptions): ApiApplica
       addNode: (input) => options.workflowNodeAppender.addNode(input),
       getGraph: (input) => options.workflowGraphReader.getGraph(input),
       getGraphState: (input) => options.workflowGraphReader.getGraphState(input),
+      saveGraph: (input) => options.workflowGraphWriter.save(input),
     },
     workspaces: {
       listByUser: (userId) => options.workspaceReader.listByUser(userId),

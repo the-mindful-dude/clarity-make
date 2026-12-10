@@ -1,8 +1,6 @@
 import { apiApplication } from "../composition/providers.js";
 import type {Request, Response} from "express";
 import {logger} from "@repo/shared";
-import { saveWorkflowGraph } from "@repo/db";
-import {saveGlobalVariables} from "@repo/db";
 import { getExecutionsByWorkflow } from "@repo/db";
 import { createExecution, updateExecutionStatus } from "../adapters/executionRepository.js";
 import {AuthRequest} from "./execution.controller";
@@ -285,14 +283,13 @@ export async function saveWorkflowGraphController(
         }
 
         // 5️⃣ Save graph
-        const result = await saveWorkflowGraph({
+        const { result, variables } = await apiApplication.workflows.saveGraph({
             workflowId,
             userId,
-            nodesData: nodes,
-            edgesData: edges,
+            nodes,
+            edges,
+            globalVariables,
         });
-
-        const variables = await saveGlobalVariables(workflowId, globalVariables);
 
         return res.status(200).json({
             message: "Graph saved successfully",

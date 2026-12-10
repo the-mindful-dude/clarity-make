@@ -383,6 +383,7 @@ tasks:
       - "Added a WorkflowManagement port to @repo/application/api and migrated workflow duplicate/delete/metadata-update controller operations through it; authenticated user identity remains the owner input."
       - "Added a WorkflowNodeAppender port with an application-owned node DTO; node insertion now passes through apiApplication and the provider composition root adapts the existing persistence function."
       - "Added a WorkflowGraphReader port with explicit node/edge/global-variable DTOs; full-state and graph-fetch controllers now read graph data through apiApplication, while runtime execution receives the graph through the same facade."
+      - "Added a WorkflowGraphWriter port; graph and global-variable save operations now flow through apiApplication, with the host adapter preserving the existing sequential order and separate-transaction semantics."
       - "Added API facade delegation tests and controller regression tests for session-derived workflow-list identity."
       - "CI run 48342962437 passed install, module boundaries, public contracts, and workspace build, then failed API type-checking on stale realtime references corrected in commit b4f76fdb."
       - "CI run 48364096860 passed after commit 2b77b159 updated the stale realtime/auth test mocks and assertions."
@@ -390,7 +391,8 @@ tasks:
       - "CI run 48366777336 passed install, boundaries, public contracts, workspace build, type check, and lint, with 544 tests passing; one HTTP execution-projector test fixture omitted createWorkflowFromTemplate and was corrected in commit 7ab32d7."
       - "CI run 48515893264 passed all gates on commit ffcabcca, verifying workspace mutation facade work."
       - "CI run 48518720597 passed all gates on commit 8a68f5c, verifying workflow management and node insertion facade changes."
-      - "CI run 48519658604 passed install, boundaries, public contracts, and workspace build but failed type checking on readonly graph arrays passed to the mutable execution runtime; controller copies arrays at the runtime boundary, and fresh verification is pending."
+      - "CI run 48519658604 passed install, boundaries, public contracts, and workspace build but failed type checking on readonly graph arrays passed to the mutable execution runtime; commit 7948745 copies arrays at the runtime boundary, and fresh verification is pending."
+      - "Graph writer facade migration preserves the current sequential graph/global-variable persistence order; it does not make the two operations atomic and requires fresh CI verification."
       - "AGENTS.md now establishes platform UI/theme visual continuity as a repository-wide invariant: non-UI work must leave UI and theme files untouched, and visual changes require explicit user authorization."
       - "Broader controller/use-case migration and provider-neutral repository orchestration remain outstanding; direct @repo/db usage remains in apps/api."
     handoff: .agents/handoffs/FND-030.md

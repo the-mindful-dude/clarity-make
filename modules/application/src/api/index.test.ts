@@ -46,6 +46,9 @@ function makeApplication(overrides: Partial<ApiApplicationOptions> = {}) {
       getGraph: vi.fn(async () => ({ nodes: [], edges: [] })),
       getGraphState: vi.fn(async () => ({ graph: { nodes: [], edges: [] }, globalVariables: [] })),
     },
+    workflowGraphWriter: {
+      save: vi.fn(async () => ({ result: { nodes: [], edges: [] }, variables: [] })),
+    },
   };
 
   return createApiApplication({ ...defaults, ...overrides });
@@ -328,4 +331,23 @@ describe("API application facade", () => {
     expect(workflowGraphReader.getGraph).toHaveBeenCalledWith(input);
     expect(workflowGraphReader.getGraphState).toHaveBeenCalledWith(input);
   });
+  it("delegates graph and global-variable persistence to the injected writer", async () => {
+    const saveResult = {
+      result: { nodes: [{ id: "node-1" }], edges: [{ id: "edge-1" }] },
+      variables: [{ key: "TOKEN", value: "value", type: "string" }],
+    };
+    const workflowGraphWriter = { save: vi.fn(async () => saveResult) };
+    const application = makeApplication({ workflowGraphWriter });
+    const input = {
+      workflowId: "workflow-1",
+      userId: "actor-1",
+      nodes: [{ id: "node-1" }],
+      edges: [{ id: "edge-1" }],
+      globalVariables: [{ key: "TOKEN", value: "value", type: "string" }],
+    };
+
+    await expect(application.workflows.saveGraph(input)).resolves.toBe(saveResult);
+    expect(workflowGraphWriter.save).toHaveBeenCalledWith(input);
+  });
+
 });
