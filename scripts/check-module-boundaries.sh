@@ -122,14 +122,38 @@ fail_on_match "web must use only the application web facade" \
 fail_on_match "API must use only the application API facade" \
   "from ['\"]@repo/(core|authentication|projects|application/(web|client)|application['\"])" apps/api
 
-# Negative fixture proves the sibling-module import rule rejects an invalid edge.
+# Negative fixtures prove each enforced dependency direction rejects an invalid edge.
 fixture_dir="$(mktemp -d)"
 trap 'rm -rf "$fixture_dir"' EXIT
-printf "import { projectAccessPort } from '@repo/projects';\n" > "$fixture_dir/forbidden.ts"
-if ( fail_on_match "negative fixture" "from ['\"]@repo/projects" "$fixture_dir" ) >/dev/null 2>&1; then
-  echo "Module boundary checker failed to reject a forbidden module import." >&2
-  exit 1
-fi
+
+assert_rejected_fixture() {
+  local description="$1"
+  local statement="$2"
+  local pattern="$3"
+
+  printf '%s\n' "$statement" > "$fixture_dir/forbidden.ts"
+  if ( fail_on_match "$description" "$pattern" "$fixture_dir" ) >/dev/null 2>&1; then
+    echo "Module boundary checker failed to reject: $description" >&2
+    exit 1
+  fi
+}
+
+assert_rejected_fixture "domain modules cannot import sibling modules" \
+  "import { projectAccessPort } from '@repo/projects/client';" \
+  "from ['\"]@repo/projects(/|['\"])"
+
+assert_rejected_fixture "packages cannot import modules" \
+  "import type { ActorContext } from '@repo/core/client';" \
+  "from ['\"]@repo/(core|application|authentication|projects)(/|['\"])"
+
+assert_rejected_fixture "web cannot import core or domain modules" \
+  "import type { ActorContext } from '@repo/core/client';" \
+  "from ['\"]@repo/(core|authentication|projects|application/(api|server|client)|application['\"])"
+
+assert_rejected_fixture "API cannot import web or client facades" \
+  "import type { WebApplicationFacade } from '@repo/application/web';" \
+  "from ['\"]@repo/(core|authentication|projects|application/(web|client)|application['\"])"
+
 rm -rf "$fixture_dir"
 trap - EXIT
 
