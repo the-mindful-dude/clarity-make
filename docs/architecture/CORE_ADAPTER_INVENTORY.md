@@ -18,20 +18,29 @@ This is not a suitable domain-neutral application transport contract for the tar
 ### Existing `@neuron/auth`
 
 - Uses Supabase SSR and Supabase JS.
-- Has `./client` and `./server` export paths, but the root entry point combines browser/server clients, API client setup, and Supabase SDK types.
-- The current server helper accepts an untyped cookie parameter and suppresses cookie-write errors.
+- Has explicit `./client` and `./server` export paths, but the root entry point combines browser/server clients, API client setup, and Supabase SDK types.
+- The current server cookie helper still accepts an untyped cookie parameter. Its cookie-write catch now documents that some server-side rendering contexts expose read-only cookie stores.
+- The server entry point now exposes a stateless Supabase API-client factory. It is initialized only when called, avoiding provider environment access during module import.
 
-Core adapters must import only the required explicit entry point, keep browser and server implementations separate, and expose a framework-neutral authentication port. The provider SDK types must not appear in domain-module contracts.
+### Implemented core adapter
+
+`modules/core/src/adapters/supabase-authentication.ts` implements the provider-neutral authentication adapter contract using `@neuron/auth/server`.
+
+- Verifies bearer access tokens through Supabase `auth.getUser`; it does not decode JWTs locally or trust client-supplied identity metadata.
+- Maps only the provider-verified user ID and request correlation ID into `ActorContext`. Organization/workspace claims are intentionally not inferred until their trusted claim contract is defined.
+- Normalizes missing credentials, invalid credentials, and provider outages into safe `ApplicationError` values; unexpected provider failures are retryable.
+- Accepts an injectable verifier for deterministic contract tests. The concrete Supabase client is created only when the adapter factory is invoked.
+- Provider SDK types do not enter `modules/authentication` or application-facing contracts.
 
 ## Persistence
 
 ### Existing `@neuron/db`
 
-- The root entry point exports the Drizzle client, schema, repositories, services, types, and realtime broadcast functions together.
+- The root entry point exports the Drizzle client, schema, repositories, services, and realtime broadcast functions together.
 - The database client reads `DATABASE_URL` during module initialization and creates a Postgres connection.
 - The package does not currently expose a dedicated `./server` export.
 
-Persistence adapters must remain server-only under `modules/core`. Do not import the root package from client-facing code or expose Drizzle/Postgres types through domain contracts.
+Persistence adapters must remain server-only under `modules/core`. Do not import the root package from client-facing code or expose Drizzle/Postgres types through domain contracts. A concrete repository adapter is deferred until the owning module's aggregate and authorization contracts are defined; wrapping legacy repository functions now would freeze workflow/workspace semantics into core.
 
 ## Realtime
 
@@ -41,6 +50,7 @@ Persistence adapters must remain server-only under `modules/core`. Do not import
 
 ## Current implementation boundary
 
-- Implemented in this foundation slice: generic `@repo/api-client` and the core `ApiTransportPort` adapter.
-- Not yet implemented: Supabase authentication adapters, Drizzle repository adapters, realtime provider adapters, and adapter contract tests for those providers.
+- Implemented: generic `@repo/api-client` and the core `ApiTransportPort` adapter.
+- Implemented: a server-only Supabase access-token authentication adapter and injectable verifier contract tests.
+- Not yet implemented: Drizzle persistence/repository adapters, realtime provider/event transport adapters, and their contract tests.
 - No application routes or UI components are switched to the new adapters yet; that migration belongs to subsequent facade work.

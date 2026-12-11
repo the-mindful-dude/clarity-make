@@ -10,8 +10,10 @@ Owns the Clarity authentication domain contract. Provider-specific Supabase clie
 
 ## Contract and dependencies
 
-The `AuthenticationPort` accepts credentials and trusted `RequestContext`, returning `Result<ActorContext>`. Concrete provider integration is injected through the port. This module depends only on `@repo/core`, not on peer modules or workspace/provider packages.
+The `AuthenticationPort` is an alias of the provider-neutral authentication adapter contract in `@repo/core`. It accepts credentials and trusted `RequestContext`, returning `Result<ActorContext>`. This module depends only on `@repo/core`, not on peer modules or workspace/provider packages.
+
+The concrete Supabase implementation is `createSupabaseAuthenticationAdapter` from `@repo/core/server`. It verifies access tokens with Supabase and returns only the verified user ID plus the request correlation ID; organization and workspace identity are not inferred until their trusted claim contract is established.
 
 ## Tests
 
-Composition is covered by application integration tests under `modules/application/tests/`.
+The provider adapter has contract tests under `modules/core/tests/`; application composition is covered by integration tests under `modules/application/tests/`.

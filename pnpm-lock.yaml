@@ -31,6 +31,9 @@ importers:
 
   modules/core:
     dependencies:
+      '@neuron/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@repo/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client

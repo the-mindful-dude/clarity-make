@@ -27,7 +27,7 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 - Acceptance: every current business capability has one proposed owner; every package dependency has a planned core adapter; no unresolved ownership conflict is hidden in the move plan.
 
 ### FND-002 — Shared contracts and module conventions
-- Status: **In progress**. Module conventions are documented and the first shared contracts are implemented; clean-install and CI verification remain pending.
+- Status: **In progress**. Module conventions and initial shared contracts are implemented. GitHub CI has passed dependency installation, build, typecheck, lint, tests, and boundary checks; broader access and event contract coverage remains open.
 
 
 - Define module naming, public entry-point, versioning, error/result, request-context, authorization-context, port, and event conventions.
@@ -38,7 +38,7 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 ## Phase 1 — Establish the module skeleton and enforceable boundaries
 
 ### FND-010 — Create the modules workspace
-- Status: **In progress**. The workspace glob and initial core, application, authentication, and projects packages are added; clean-install/build verification remains pending.
+- Status: **In progress**. The workspace glob and initial core, application, authentication, and projects packages are added. GitHub CI has passed dependency installation, build, typecheck, lint, tests, and module-boundary checks; broader foundation criteria remain open.
 
 
 - Establish `modules/core`, `modules/application`, and the first domain module roots under `modules/`.
@@ -47,7 +47,7 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 - Acceptance: a clean install can build and typecheck the skeleton; every module has an explicit public entry point; no circular dependency exists.
 
 ### FND-011 — Define core contracts and registration
-- Status: **In progress**. Domain-neutral result/context/event/port contracts and module registration primitives are implemented with integration tests; CI verification remains pending.
+- Status: **In progress**. Domain-neutral result/context/event/port contracts and module registration primitives are implemented with integration tests. GitHub CI has passed for the current foundation slice; broader authorization and event-contract coverage remains open.
 
 
 - Implement stable domain-neutral contracts for IDs, results/errors, request and actor context, access decisions, ports, events, and module registration.
@@ -58,7 +58,7 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 ### FND-012 — Build replaceable package adapters in core
 
-- Status: **In progress**. Added a generic `@repo/api-client`, the core `ApiTransportPort` adapter, and contract tests. The legacy `@neuron/client` remains a migration source. Authentication, persistence, and realtime adapters remain outstanding.
+- Status: **In progress**. Added a generic `@repo/api-client` and core `ApiTransportPort` adapter, plus a server-only Supabase access-token adapter using `@neuron/auth/server` with injectable verifier contract tests. The legacy `@neuron/client` remains a migration source. Drizzle persistence and realtime/event transport adapters remain outstanding.
 
 - Inventory current dependencies on `@neuron/*` and other workspace packages.
 - Add a typed `packages/api-client` where the current API client package does not provide the required stable contract.
@@ -68,7 +68,7 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 ### FND-013 — Add automated dependency-boundary checks
 
-- Status: **In progress (initial module checks)**. Module manifests, README/export presence, sibling-domain imports, package-to-module imports, and app facade entry points are now checked. Full negative fixtures for every planned boundary remain outstanding.
+- Status: **In progress (initial module checks)**. Module manifests, README/export presence, sibling-domain imports, package-to-module imports, and app facade entry points are checked and pass CI. Full negative fixtures for every planned boundary remain outstanding.
 
 - Add a deterministic boundary checker to the repository's validation pipeline.
 - Enforce: domain modules cannot import sibling modules; only core adapters can import workspace packages; packages cannot import modules; `apps/web` may import Clarity-owned code only through `modules/application/web`; `apps/api` business operations can only enter through `modules/application/api`.
