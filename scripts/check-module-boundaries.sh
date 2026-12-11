@@ -122,6 +122,18 @@ fail_on_match "web must use only the application web facade" \
 fail_on_match "API must use only the application API facade" \
   "from ['\"]@repo/(core|authentication|projects|application/(web|client)|application['\"])" apps/api
 
+# Only core adapters may depend on provider/technical workspace packages.
+for module_dir in "${module_dirs[@]}"; do
+  module_name="${module_dir##*/}"
+  [[ "$module_name" == "core" ]] && continue
+  fail_on_match "$module_name must depend on provider integrations through core" \
+    "from ['\"](@neuron/|@repo/api-client/)" "$module_dir/src"
+done
+
+# Consumers must import module public exports, never private source/build paths.
+fail_on_match "module consumers must use public export paths" \
+  "from ['\"]@repo/(core|application|authentication|projects)/(src|dist|tests|internal)(/|['\"])" modules apps
+
 # Negative fixtures prove each enforced dependency direction rejects an invalid edge.
 fixture_dir="$(mktemp -d)"
 trap 'rm -rf "$fixture_dir"' EXIT
@@ -153,6 +165,14 @@ assert_rejected_fixture "web cannot import core or domain modules" \
 assert_rejected_fixture "API cannot import web or client facades" \
   "import type { WebApplicationFacade } from '@repo/application/web';" \
   "from ['\"]@repo/(core|authentication|projects|application/(web|client)|application['\"])"
+
+assert_rejected_fixture "domain modules cannot import provider packages directly" \
+  "import { supabase } from '@neuron/auth/server';" \
+  "from ['\"](@neuron/|@repo/api-client/)"
+
+assert_rejected_fixture "module consumers cannot import private module files" \
+  "import type { ActorContext } from '@repo/core/src/contracts/context.js';" \
+  "from ['\"]@repo/(core|application|authentication|projects)/(src|dist|tests|internal)(/|['\"])"
 
 rm -rf "$fixture_dir"
 trap - EXIT

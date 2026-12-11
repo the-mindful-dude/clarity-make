@@ -68,7 +68,7 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 ### FND-013 — Add automated dependency-boundary checks
 
-- Status: **In progress (initial module checks)**. Module manifests, README/export presence, sibling-domain imports, package-to-module imports, and app facade entry points are checked and pass CI. Full negative fixtures for every planned boundary remain outstanding.
+- Status: **In progress (expanded automated checks)**. CI checks module manifests, README/public exports, sibling-domain imports, provider-package isolation outside core, private module paths, package-to-module imports, and web/API facade entry points. Negative fixtures cover sibling imports, provider-package imports, private paths, package-to-module imports, web-to-core/domain imports, and API-to-web/client-facade imports. Runtime server/client bundle separation, cross-package relative imports, and circular-dependency verification remain outstanding.
 
 - Add a deterministic boundary checker to the repository's validation pipeline.
 - Enforce: domain modules cannot import sibling modules; only core adapters can import workspace packages; packages cannot import modules; `apps/web` may import Clarity-owned code only through `modules/application/web`; `apps/api` business operations can only enter through `modules/application/api`.
