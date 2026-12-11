@@ -2,3 +2,4 @@ export * from "./contracts/index.js";
 export * from "./ports/token.js";
 export * from "./ports/api-transport.js";
 export * from "./ports/authentication.js";
+export * from "./ports/persistence.js";

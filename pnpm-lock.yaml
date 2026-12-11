@@ -34,6 +34,9 @@ importers:
       '@neuron/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@neuron/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@repo/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client

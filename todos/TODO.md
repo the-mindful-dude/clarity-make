@@ -58,11 +58,12 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 ### FND-012 — Build replaceable package adapters in core
 
-- Status: **In progress**. Added a generic `@repo/api-client` and core `ApiTransportPort` adapter, plus a server-only Supabase access-token adapter using `@neuron/auth/server` with injectable verifier contract tests. The legacy `@neuron/client` remains a migration source. Drizzle persistence and realtime/event transport adapters remain outstanding.
+- Status: **In progress**. Added a generic `@repo/api-client` and core `ApiTransportPort` adapter, a server-only Supabase access-token adapter using `@neuron/auth/server`, and a low-level PostgreSQL query/transaction adapter behind a provider-neutral persistence port. Both provider adapters have injectable contract tests. The PostgreSQL slice does not define domain repositories; domain-owned Drizzle repository adapters and realtime/event transport adapters remain outstanding.
 
 - Inventory current dependencies on `@neuron/*` and other workspace packages.
 - Add a typed `packages/api-client` where the current API client package does not provide the required stable contract.
 - Implement core adapters around API transport, authentication, persistence, realtime/event transport, and other required workspace package APIs.
+- Keep generic SQL execution separate from domain-owned repository contracts; do not promote legacy workflow/workspace semantics into core.
 - Keep browser and server adapter exports separate.
 - Acceptance: only `modules/core` adapter code imports workspace packages; domain modules and apps do not.
 

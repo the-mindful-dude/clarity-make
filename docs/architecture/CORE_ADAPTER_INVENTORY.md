@@ -42,6 +42,18 @@ This is not a suitable domain-neutral application transport contract for the tar
 
 Persistence adapters must remain server-only under `modules/core`. Do not import the root package from client-facing code or expose Drizzle/Postgres types through domain contracts. A concrete repository adapter is deferred until the owning module's aggregate and authorization contracts are defined; wrapping legacy repository functions now would freeze workflow/workspace semantics into core.
 
+### Implemented core persistence adapter
+
+`modules/core/src/adapters/postgres-persistence.ts` implements the provider-neutral `PersistencePort` using the legacy `@neuron/db/server` client factory.
+
+- Exposes parameterized SQL statements with separate values; the adapter forwards parameters to postgres.js `unsafe` rather than interpolating them into SQL text.
+- Supports transaction-scoped query execution through postgres.js `begin`.
+- Returns safe structured failures and does not expose database exception messages or connection details.
+- Allows error classification to be injected so applications can distinguish retryable infrastructure failures from constraint/validation failures.
+- The database client factory is lazy and available only through the server export. The existing Drizzle singleton remains compatible and now uses the same factory.
+
+This is a low-level technical persistence port only. It intentionally does not adapt legacy workflow/workspace repositories or define project-domain tables/authorization semantics.
+
 ## Realtime
 
 ### Existing workflow broadcast
@@ -52,5 +64,6 @@ Persistence adapters must remain server-only under `modules/core`. Do not import
 
 - Implemented: generic `@repo/api-client` and the core `ApiTransportPort` adapter.
 - Implemented: a server-only Supabase access-token authentication adapter and injectable verifier contract tests.
-- Not yet implemented: Drizzle persistence/repository adapters, realtime provider/event transport adapters, and their contract tests.
+- Implemented: a low-level PostgreSQL query/transaction adapter behind a provider-neutral persistence port, with parameter forwarding, transaction-scope, and safe-error contract tests. This is not a domain repository adapter.
+- Not yet implemented: domain-owned Drizzle repository adapters, realtime provider/event transport adapters, and their contract tests.
 - No application routes or UI components are switched to the new adapters yet; that migration belongs to subsequent facade work.
