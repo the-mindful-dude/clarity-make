@@ -6,3 +6,4 @@ export * from "./runtime.js";
 export * from "./adapters/api-transport.js";
 export * from "./adapters/supabase-authentication.js";
 export * from "./adapters/postgres-persistence.js";
+export * from "./adapters/supabase-event-transport.js";

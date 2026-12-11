@@ -60,10 +60,24 @@ This is a low-level technical persistence port only. It intentionally does not a
 
 `packages/db/src/realtime/workflowBroadcast.ts` uses the Supabase client from `@neuron/auth` and emits legacy workflow action strings with untyped payloads. This is a migration source, not the target event contract. Core realtime adapters must implement typed, versioned event transport and must not leak Supabase channel types.
 
+### Implemented core realtime adapter
+
+`modules/core/src/adapters/supabase-event-transport.ts` bridges typed, versioned `DomainEvent` values to Supabase broadcast channels.
+
+- Publishes the complete event envelope and uses the event type as the broadcast event key.
+- Subscriptions validate the event envelope before invoking typed handlers.
+- Subscription lifecycle is explicit: callers receive an unsubscribe function only after Supabase confirms the subscription.
+- Send/subscription failures are normalized into safe errors with retryability metadata; database/provider details are not exposed.
+- Async handler failures can be observed through an injected error reporter.
+- Uses the scoped server-side Supabase client factory; it does not import the legacy global `@neuron/auth` client.
+
+This adapter provides broadcast transport only. It does not claim durable delivery, replay, ordering, exactly-once semantics, or transactional outbox guarantees. Those require a separate persistence-backed delivery design.
+
 ## Current implementation boundary
 
 - Implemented: generic `@repo/api-client` and the core `ApiTransportPort` adapter.
 - Implemented: a server-only Supabase access-token authentication adapter and injectable verifier contract tests.
 - Implemented: a low-level PostgreSQL query/transaction adapter behind a provider-neutral persistence port, with parameter forwarding, transaction-scope, and safe-error contract tests. This is not a domain repository adapter.
-- Not yet implemented: domain-owned Drizzle repository adapters, realtime provider/event transport adapters, and their contract tests.
+- Implemented: a Supabase broadcast adapter for typed versioned core events, including publish, subscription lifecycle, payload validation, safe failure mapping, and contract tests.
+- Not yet implemented: domain-owned Drizzle repository adapters, durable event delivery/outbox, and cross-provider realtime adapters.
 - No application routes or UI components are switched to the new adapters yet; that migration belongs to subsequent facade work.
