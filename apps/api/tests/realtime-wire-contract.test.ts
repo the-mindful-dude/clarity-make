@@ -20,7 +20,7 @@ vi.mock("@neuron/auth", () => ({
 // Re-export the real broadcaster from source so its literal channel/event
 // strings are exercised; only the persistence barrel is replaced.
 vi.mock("@neuron/db", async () => {
-    const {workflowBroadcast} = await import("../../../packages/db/src/realtime/workflowBroadcast");
+    const {workflowBroadcast} = await import("@neuron/db/realtime");
     return {workflowBroadcast};
 });
 
