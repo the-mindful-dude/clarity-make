@@ -247,7 +247,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     for (const event of events) await expect(store.enqueue(event)).resolves.toMatchObject({ ok: true });
 
     const claimed = await store.claim({
-      limit: events.length,
+      limit: 100,
       leaseDurationMs: 24 * 60 * 60_000,
       now: new Date()
     });
