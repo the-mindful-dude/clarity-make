@@ -210,7 +210,7 @@ export function createPostgresEventOutboxAdapter(
           WHERE "id" = $1
             AND "status" = 'processing'
             AND "lease_token" = $2
-            AND "lease_expires_at" > $3
+            AND "lease_expires_at" > now()
           RETURNING "id"`,
         values: [eventId, leaseToken, publishedAt]
       });
