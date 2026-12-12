@@ -11,6 +11,22 @@ jobs:
   build:
     name: Build and Test
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: clarity
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d clarity"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://ci:ci@localhost:5432/clarity
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
@@ -58,6 +74,15 @@ jobs:
 
       - name: Lint
         run: pnpm lint
+
+      - name: Prepare legacy auth schema for baseline migrations
+        run: >-
+          pnpm --filter @neuron/db exec node --input-type=module -e
+          'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL);
+          await sql.unsafe("CREATE SCHEMA IF NOT EXISTS auth"); await sql.end();'
+
+      - name: Apply database migrations
+        run: pnpm --filter @neuron/db db:migrate
 
       - name: Test
         run: pnpm test
