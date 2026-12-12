@@ -2,7 +2,7 @@ import { failure, success } from "../contracts/result.js";
 import type { ApplicationError, Result } from "../contracts/result.js";
 import type { DomainEvent } from "../contracts/events.js";
 import type { EventOutboxPort, LeasedOutboxEvent } from "../ports/event-outbox.js";
-import type { PersistencePort } from "../ports/persistence.js";
+import type { PersistencePort, PersistenceSession, SqlStatement } from "../ports/persistence.js";
 
 interface OutboxRow extends Record<string, unknown> {
   id: string;
@@ -272,4 +272,38 @@ export function createPostgresEventOutboxAdapter(
         : failure(result.error);
     }
   };
+}
+
+
+/**
+ * Creates an outbox adapter bound to an existing persistence transaction.
+ *
+ * Use this inside PersistencePort.transaction when the event must commit or
+ * roll back atomically with the domain write. A failed Result must be thrown
+ * or otherwise abort the surrounding transaction by the caller.
+ */
+export function createPostgresEventOutboxTransactionAdapter(
+  session: PersistenceSession
+): EventOutboxPort {
+  const transactionPersistence: PersistencePort = {
+    async query<T extends Record<string, unknown>>(statement: SqlStatement) {
+      try {
+        return success(await session.query<T>(statement));
+      } catch {
+        return failure({
+          code: "OUTBOX_TRANSACTION_QUERY_FAILED",
+          message: "The transactional outbox operation could not be completed.",
+          retryable: true
+        });
+      }
+    },
+    async transaction<T>() {
+      return failure({
+        code: "OUTBOX_NESTED_TRANSACTION_UNSUPPORTED",
+        message: "The transaction-bound outbox adapter cannot start a nested transaction.",
+        retryable: false
+      });
+    }
+  };
+  return createPostgresEventOutboxAdapter(transactionPersistence);
 }
