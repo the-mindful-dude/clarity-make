@@ -34,6 +34,9 @@ jobs:
       - name: Check module boundaries
         run: pnpm check-boundaries
 
+      - name: Check dependency graph
+        run: node scripts/check-module-graphs.mjs
+
       - name: Build workspace packages
         # Generate package declaration outputs before typechecking workspace consumers.
         # CI placeholders satisfy build-time configuration only; no production credentials are used.
