@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "feat/**", "refactor/**"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "refactor/**"]
   workflow_dispatch:
 
 jobs:
@@ -33,6 +33,9 @@ jobs:
 
       - name: Check module boundaries
         run: pnpm check-boundaries
+
+      - name: Check dependency graph
+        run: node scripts/check-module-graphs.mjs
 
       - name: Build workspace packages
         # Generate package declaration outputs before typechecking workspace consumers.

@@ -80,4 +80,101 @@ if [[ "$provider_count" != "1" ]]; then
   exit 1
 fi
 
+
+# Validate module package identity, documentation, and public runtime entry points.
+shopt -s nullglob
+module_dirs=(modules/*)
+for module_dir in "${module_dirs[@]}"; do
+  [[ -d "$module_dir" ]] || continue
+  module_name="${module_dir##*/}"
+  package_json="$module_dir/package.json"
+  if [[ ! -f "$package_json" || ! -f "$module_dir/README.md" ]]; then
+    echo "Every module requires package.json and README.md: $module_dir" >&2
+    exit 1
+  fi
+
+  package_name="$(node -p "require('./$package_json').name")"
+  if [[ "$package_name" != "@repo/$module_name" ]]; then
+    echo "Module package must be named @repo/$module_name; found $package_name" >&2
+    exit 1
+  fi
+  node -e 'const p=require(process.argv[1]); if (!p.exports?.["./server"] || !p.exports?.["./client"]) process.exit(1)' "./$package_json" || {
+    echo "Module must export both ./server and ./client: $module_dir" >&2
+    exit 1
+  }
+
+  if [[ "$module_name" != "application" ]]; then
+    for peer_dir in "${module_dirs[@]}"; do
+      peer_name="${peer_dir##*/}"
+      [[ "$peer_name" == "$module_name" || "$peer_name" == "core" || "$peer_name" == "application" ]] && continue
+      peer_package="$(node -p "require('./$peer_dir/package.json').name")"
+      fail_on_match "$module_name must not import sibling domain module $peer_package" \
+        "from ['\"]${peer_package}(/|['\"])" "$module_dir/src"
+    done
+  fi
+done
+
+fail_on_match "modules must not use the legacy @clarity namespace" "@clarity/" modules
+fail_on_match "packages must not import product modules" \
+  "from ['\"]@repo/(core|application|authentication|projects)(/|['\"])" packages
+fail_on_match "web must use only the application web facade" \
+  "from ['\"]@repo/(core|authentication|projects|application/(api|server|client)|application['\"])" apps/web
+fail_on_match "API must use only the application API facade" \
+  "from ['\"]@repo/(core|authentication|projects|application/(web|client)|application['\"])" apps/api
+
+# Only core adapters may depend on provider/technical workspace packages.
+for module_dir in "${module_dirs[@]}"; do
+  module_name="${module_dir##*/}"
+  [[ "$module_name" == "core" ]] && continue
+  fail_on_match "$module_name must depend on provider integrations through core" \
+    "from ['\"](@neuron/|@repo/api-client/)" "$module_dir/src"
+done
+
+# Consumers must import module public exports, never private source/build paths.
+fail_on_match "module consumers must use public export paths" \
+  "from ['\"]@repo/(core|application|authentication|projects)/(src|dist|tests|internal)(/|['\"])" modules apps
+
+# Negative fixtures prove each enforced dependency direction rejects an invalid edge.
+fixture_dir="$(mktemp -d)"
+trap 'rm -rf "$fixture_dir"' EXIT
+
+assert_rejected_fixture() {
+  local description="$1"
+  local statement="$2"
+  local pattern="$3"
+
+  printf '%s\n' "$statement" > "$fixture_dir/forbidden.ts"
+  if ( fail_on_match "$description" "$pattern" "$fixture_dir" ) >/dev/null 2>&1; then
+    echo "Module boundary checker failed to reject: $description" >&2
+    exit 1
+  fi
+}
+
+assert_rejected_fixture "domain modules cannot import sibling modules" \
+  "import { projectAccessPort } from '@repo/projects/client';" \
+  "from ['\"]@repo/projects(/|['\"])"
+
+assert_rejected_fixture "packages cannot import modules" \
+  "import type { ActorContext } from '@repo/core/client';" \
+  "from ['\"]@repo/(core|application|authentication|projects)(/|['\"])"
+
+assert_rejected_fixture "web cannot import core or domain modules" \
+  "import type { ActorContext } from '@repo/core/client';" \
+  "from ['\"]@repo/(core|authentication|projects|application/(api|server|client)|application['\"])"
+
+assert_rejected_fixture "API cannot import web or client facades" \
+  "import type { WebApplicationFacade } from '@repo/application/web';" \
+  "from ['\"]@repo/(core|authentication|projects|application/(web|client)|application['\"])"
+
+assert_rejected_fixture "domain modules cannot import provider packages directly" \
+  "import { supabase } from '@neuron/auth/server';" \
+  "from ['\"](@neuron/|@repo/api-client/)"
+
+assert_rejected_fixture "module consumers cannot import private module files" \
+  "import type { ActorContext } from '@repo/core/src/contracts/context.js';" \
+  "from ['\"]@repo/(core|application|authentication|projects)/(src|dist|tests|internal)(/|['\"])"
+
+rm -rf "$fixture_dir"
+trap - EXIT
+
 echo "Module boundaries verified."

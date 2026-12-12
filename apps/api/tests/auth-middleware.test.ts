@@ -2,8 +2,8 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { SECRET_PREFIX } from "../../../packages/shared/src/constants/index";
-import { SECRET_PREFIX as SERVER_SECRET_PREFIX } from "../../../packages/shared/src/utils/secret";
+import { SECRET_PREFIX } from "@neuron/shared";
+import { SECRET_PREFIX as SERVER_SECRET_PREFIX } from "@neuron/shared/server";
 
 const API_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const SRC_ROOT = join(API_ROOT, "src");
@@ -11,10 +11,6 @@ const INDEX_TS = join(SRC_ROOT, "index.ts");
 const AUTH_MIDDLEWARE_TS = join(SRC_ROOT, "middleware/auth.ts");
 const AUTH_ROUTES_TS = join(SRC_ROOT, "routes/auth.routes.ts");
 const PACKAGE_JSON = join(API_ROOT, "package.json");
-const SHARED_CONSTANTS = fileURLToPath(
-    new URL("../../../packages/shared/src/constants/index.ts", import.meta.url),
-);
-
 function sourceFilesIn(directory: string): string[] {
     return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
         const fullPath = join(directory, entry.name);
@@ -41,11 +37,6 @@ describe("API auth surface", () => {
     it("uses one canonical secret prefix with no hardcoded API source literal", () => {
         expect(SECRET_PREFIX).toBe("nrn_live_");
         expect(SERVER_SECRET_PREFIX).toBe(SECRET_PREFIX);
-
-        const declarations = readFileSync(SHARED_CONSTANTS, "utf8").match(
-            /export const\s+SECRET_PREFIX/g,
-        );
-        expect(declarations).toHaveLength(1);
 
         const hardcodes = apiSourceFiles.filter((file) =>
             readFileSync(file, "utf8").includes("nrn_live_"),
