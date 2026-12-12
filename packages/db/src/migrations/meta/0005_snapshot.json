@@ -1303,6 +1303,10 @@
         "event_outbox_failed_state_check": {
           "name": "event_outbox_failed_state_check",
           "value": "(\"status\" <> 'failed' OR (\"failure_code\" IS NOT NULL AND length(\"failure_code\") > 0))"
+        },
+        "event_outbox_event_identity_check": {
+          "name": "event_outbox_event_identity_check",
+          "value": "length(\"id\") > 0 AND length(\"event_type\") > 0 AND \"event_version\" > 0 AND length(\"correlation_id\") > 0"
         }
       },
       "isRLSEnabled": false
