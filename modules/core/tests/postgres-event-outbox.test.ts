@@ -1,0 +1,189 @@
+import { describe, expect, it, vi } from "vitest";
+import { failure, success } from "../src/contracts/result.js";
+import type { DomainEvent } from "../src/contracts/events.js";
+import type { PersistencePort } from "../src/ports/persistence.js";
+import { createPostgresEventOutboxAdapter } from "../src/adapters/postgres-event-outbox.js";
+
+const event: DomainEvent<"project.updated.v1", { projectId: string }> = {
+  id: "event-1",
+  type: "project.updated.v1",
+  version: 1,
+  occurredAt: "2026-12-12T00:00:00.000Z",
+  correlationId: "request-1",
+  payload: { projectId: "project-1" }
+};
+
+function setup() {
+  let rows: readonly Record<string, unknown>[] = [];
+  const query = vi.fn(async <T extends Record<string, unknown>>() => success(rows as readonly T[]));
+  const persistence: PersistencePort = {
+    query,
+    transaction: async <T>() => success(undefined as T)
+  };
+  return {
+    outbox: createPostgresEventOutboxAdapter(persistence),
+    query,
+    setRows(value: readonly Record<string, unknown>[]) {
+      rows = value;
+    }
+  };
+}
+
+const claimedRow = {
+  id: event.id,
+  event_type: event.type,
+  event_version: event.version,
+  occurred_at: new Date(event.occurredAt),
+  correlation_id: event.correlationId,
+  payload: event.payload,
+  lease_token: "00000000-0000-4000-8000-000000000001",
+  attempts: 1
+};
+
+describe("PostgreSQL event outbox adapter", () => {
+  it("enqueues a versioned event using parameterized JSONB and event-id idempotency", async () => {
+    const { outbox, query } = setup();
+
+    await expect(outbox.enqueue(event)).resolves.toEqual(success(undefined));
+    expect(query).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('ON CONFLICT ("id") DO NOTHING'),
+      values: [
+        event.id,
+        event.type,
+        event.version,
+        new Date(event.occurredAt),
+        event.correlationId,
+        JSON.stringify(event.payload)
+      ]
+    }));
+    expect(query.mock.calls[0]?.[0].text).toContain("$6::jsonb");
+  });
+
+  it("rejects invalid events without issuing SQL", async () => {
+    const { outbox, query } = setup();
+
+    await expect(outbox.enqueue({ ...event, version: 0 })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "INVALID_OUTBOX_EVENT" }
+    });
+    await expect(outbox.enqueue({
+      ...event,
+      payload: undefined
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "INVALID_OUTBOX_EVENT" }
+    });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("claims due and expired records atomically with SKIP LOCKED and fresh lease tokens", async () => {
+    const { outbox, query, setRows } = setup();
+    setRows([claimedRow]);
+    const now = new Date("2026-12-12T12:00:00.000Z");
+
+    await expect(outbox.claim({ limit: 5, leaseDurationMs: 30_000, now }))
+      .resolves.toEqual(success([{
+        event,
+        leaseToken: claimedRow.lease_token,
+        attempts: 1
+      }]));
+
+    const statement = query.mock.calls[0]?.[0];
+    expect(statement.text).toContain("FOR UPDATE SKIP LOCKED");
+    expect(statement.text).toContain('"attempts" = "outbox"."attempts" + 1');
+    expect(statement.text).toContain('"lease_token" = gen_random_uuid()');
+    expect(statement.values).toEqual([
+      now,
+      5,
+      new Date(now.getTime() + 30_000)
+    ]);
+  });
+
+  it("rejects invalid claim bounds before querying", async () => {
+    const { outbox, query } = setup();
+
+    await expect(outbox.claim({
+      limit: 0,
+      leaseDurationMs: 30_000,
+      now: new Date()
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "INVALID_OUTBOX_CLAIM" }
+    });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("fences publication acknowledgements by status, token, and lease expiry", async () => {
+    const { outbox, query, setRows } = setup();
+    const publishedAt = new Date("2026-12-12T12:00:10.000Z");
+    setRows([{ id: event.id }]);
+
+    await expect(outbox.markPublished(event.id, claimedRow.lease_token, publishedAt))
+      .resolves.toEqual(success(undefined));
+    const statement = query.mock.calls[0]?.[0];
+    expect(statement.text).toContain('"lease_token" = $2');
+    expect(statement.text).toContain('"lease_expires_at" > $3');
+    expect(statement.values).toEqual([event.id, claimedRow.lease_token, publishedAt]);
+  });
+
+  it("returns a lease-lost result when a stale worker updates no row", async () => {
+    const { outbox, setRows } = setup();
+    setRows([]);
+
+    await expect(outbox.markPublished(
+      event.id,
+      claimedRow.lease_token,
+      new Date("2026-12-12T12:00:10.000Z")
+    )).resolves.toMatchObject({
+      ok: false,
+      error: { code: "OUTBOX_LEASE_LOST" }
+    });
+  });
+
+  it("clears leases when rescheduling or dead-lettering and guards both updates", async () => {
+    const { outbox, query, setRows } = setup();
+    setRows([{ id: event.id }]);
+
+    await expect(outbox.reschedule(
+      event.id,
+      claimedRow.lease_token,
+      new Date("2026-12-12T12:01:00.000Z"),
+      "TEMPORARY_FAILURE"
+    )).resolves.toEqual(success(undefined));
+    expect(query.mock.calls[0]?.[0].text).toContain('"lease_expires_at" > now()');
+    expect(query.mock.calls[0]?.[0].text).toContain('"lease_token" = NULL');
+    expect(query.mock.calls[0]?.[0].values).toEqual([
+      event.id,
+      claimedRow.lease_token,
+      new Date("2026-12-12T12:01:00.000Z"),
+      "TEMPORARY_FAILURE"
+    ]);
+
+    query.mockClear();
+    await expect(outbox.markFailed(
+      event.id,
+      claimedRow.lease_token,
+      "PERMANENT_FAILURE"
+    )).resolves.toEqual(success(undefined));
+    expect(query.mock.calls[0]?.[0].text).toContain('"status" = \'failed\'');
+    expect(query.mock.calls[0]?.[0].text).toContain('"lease_token" = $2');
+  });
+
+  it("propagates persistence failures without exposing driver errors", async () => {
+    const query = vi.fn(async () => failure({
+      code: "PERSISTENCE_QUERY_FAILED",
+      message: "The persistence operation could not be completed.",
+      retryable: true
+    }));
+    const persistence: PersistencePort = {
+      query,
+      transaction: async <T>() => success(undefined as T)
+    };
+    const outbox = createPostgresEventOutboxAdapter(persistence);
+
+    await expect(outbox.enqueue(event)).resolves.toMatchObject({
+      ok: false,
+      error: { code: "PERSISTENCE_QUERY_FAILED", retryable: true }
+    });
+  });
+});
