@@ -92,10 +92,11 @@ describe("PostgreSQL event outbox adapter", () => {
     expect(statement?.text).toContain("FOR UPDATE SKIP LOCKED");
     expect(statement?.text).toContain('"attempts" = "outbox"."attempts" + 1');
     expect(statement?.text).toContain('"lease_token" = gen_random_uuid()');
+    expect(statement?.text).toContain("now() + ($3::double precision * interval '1 millisecond')");
     expect(statement?.values).toEqual([
       now,
       5,
-      new Date(now.getTime() + 30_000)
+      30_000
     ]);
   });
 
