@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { failure, success } from "../src/contracts/result.js";
 import type { DomainEvent } from "../src/contracts/events.js";
-import type { PersistencePort, SqlStatement } from "../src/ports/persistence.js";
-import { createPostgresEventOutboxAdapter } from "../src/adapters/postgres-event-outbox.js";
+import type { PersistencePort, PersistenceSession, SqlStatement } from "../src/ports/persistence.js";
+import { createPostgresEventOutboxAdapter, createPostgresEventOutboxTransactionAdapter } from "../src/adapters/postgres-event-outbox.js";
 
 const event: DomainEvent<"project.updated.v1", { projectId: string }> = {
   id: "event-1",
@@ -167,6 +167,18 @@ describe("PostgreSQL event outbox adapter", () => {
     )).resolves.toEqual(success(undefined));
     expect(query.mock.calls[0]?.[0]?.text).toContain('"status" = \'failed\'');
     expect(query.mock.calls[0]?.[0]?.text).toContain('"lease_token" = $2');
+  });
+
+  it("binds enqueue to the caller's transaction session", async () => {
+    const query = vi.fn(async <T extends Record<string, unknown>>(_statement: SqlStatement) => [
+      { id: event.id } as T
+    ]);
+    const session: PersistenceSession = { query };
+    const outbox = createPostgresEventOutboxTransactionAdapter(session);
+
+    await expect(outbox.enqueue(event)).resolves.toEqual(success(undefined));
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0]?.[0]?.text).toContain("INSERT INTO");
   });
 
   it("propagates persistence failures without exposing driver errors", async () => {
