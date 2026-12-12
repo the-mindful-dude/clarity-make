@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { createDatabaseClient } from "@neuron/db/server";
 import { createPostgresPersistenceAdapter } from "../src/adapters/postgres-persistence.js";
-import { createPostgresEventOutboxAdapter } from "../src/adapters/postgres-event-outbox.js";
+import { createPostgresEventOutboxAdapter, createPostgresEventOutboxTransactionAdapter } from "../src/adapters/postgres-event-outbox.js";
 import type { DomainEvent } from "../src/contracts/events.js";
 import type { EventOutboxPort } from "../src/ports/event-outbox.js";
 import type { PersistencePort } from "../src/ports/persistence.js";
@@ -172,6 +172,37 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     expect(claim).toMatchObject({ ok: true });
     if (!claim.ok) throw new Error("Outbox claim failed after rejected invalid updates");
     expect(claim.value[0]!.event.id).toBe(event.id);
+  });
+
+  it("commits and rolls back event enqueue with the surrounding domain transaction", async () => {
+    const rolledBackEvent = makeEvent("transaction-rollback");
+    const rolledBack = await persistence!.transaction(async session => {
+      const transactionOutbox = createPostgresEventOutboxTransactionAdapter(session);
+      const enqueued = await transactionOutbox.enqueue(rolledBackEvent);
+      if (!enqueued.ok) throw new Error("Transactional enqueue failed");
+      throw new Error("Force rollback after enqueue");
+    });
+    expect(rolledBack.ok).toBe(false);
+
+    const absent = await persistence!.query<{ id: string }>({
+      text: 'SELECT "id" FROM "event_outbox" WHERE "id" = $1',
+      values: [rolledBackEvent.id]
+    });
+    expect(absent).toMatchObject({ ok: true, value: [] });
+
+    const committedEvent = makeEvent("transaction-commit");
+    const committed = await persistence!.transaction(async session => {
+      const transactionOutbox = createPostgresEventOutboxTransactionAdapter(session);
+      const enqueued = await transactionOutbox.enqueue(committedEvent);
+      if (!enqueued.ok) throw new Error("Transactional enqueue failed");
+    });
+    expect(committed.ok).toBe(true);
+
+    const present = await persistence!.query<{ id: string }>({
+      text: 'SELECT "id" FROM "event_outbox" WHERE "id" = $1',
+      values: [committedEvent.id]
+    });
+    expect(present).toMatchObject({ ok: true, value: [{ id: committedEvent.id }] });
   });
 
   it("can be recovered by a newly constructed adapter instance", async () => {
