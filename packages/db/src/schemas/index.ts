@@ -26,3 +26,4 @@ export const workflowsRelations = relations(workflows, ({ one }) => ({
     }),
 }));
 export * from "./workflowTemplateSchema.js";
+export * from "./eventOutboxSchema.js";
