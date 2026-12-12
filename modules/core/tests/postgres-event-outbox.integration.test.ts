@@ -147,12 +147,16 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
       "PERMANENT_FAILURE"
     )).resolves.toMatchObject({ ok: true });
 
+    // Other tests may still have valid processing leases. Do not advance the
+    // global claim clock to their expiry; assert this terminal event is absent.
     const terminal = await store.claim({
       limit: 1,
       leaseDurationMs: 24 * 60 * 60_000,
-      now: new Date(now.getTime() + 24 * 60 * 60_000)
+      now: new Date()
     });
-    expect(terminal).toMatchObject({ ok: true, value: [] });
+    expect(terminal.ok).toBe(true);
+    if (!terminal.ok) throw new Error("Terminal-state claim failed");
+    expect(terminal.value.some(record => record.event.id === event.id)).toBe(false);
   });
 
   it("enforces persisted status and lease-state invariants", async () => {
