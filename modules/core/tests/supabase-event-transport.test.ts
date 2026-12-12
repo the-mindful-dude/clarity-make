@@ -73,6 +73,34 @@ describe("core Supabase event transport adapter", () => {
     });
   });
 
+  it("normalizes synchronous channel creation failures during publish", async () => {
+    const client: SupabaseRealtimeClient = {
+      channel: vi.fn(() => {
+        throw new Error("client is unavailable");
+      }),
+      removeChannel: vi.fn(async () => "ok")
+    };
+    const transport = createSupabaseEventTransport(client);
+
+    await expect(transport.publish("projects:project-1", event)).resolves.toMatchObject({
+      ok: false,
+      error: { code: "EVENT_TRANSPORT_UNAVAILABLE", retryable: true }
+    });
+  });
+
+  it("does not let synchronous cleanup errors replace a successful publish", async () => {
+    const { client } = createClient();
+    client.removeChannel = vi.fn(() => {
+      throw new Error("cleanup failed");
+    });
+    const transport = createSupabaseEventTransport(client);
+
+    await expect(transport.publish("projects:project-1", event)).resolves.toEqual({
+      ok: true,
+      value: undefined
+    });
+  });
+
   it("delivers valid typed events and ignores malformed payloads", async () => {
     const { client, emit } = createClient();
     const handler = vi.fn();
@@ -98,7 +126,44 @@ describe("core Supabase event transport adapter", () => {
     expect(client.removeChannel).toHaveBeenCalledTimes(1);
   });
 
-  it("normalizes subscription failures and removes the failed channel", async () => {
+  it("normalizes subscription channel creation failures", async () => {
+    const client: SupabaseRealtimeClient = {
+      channel: vi.fn(() => {
+        throw new Error("client is unavailable");
+      }),
+      removeChannel: vi.fn(async () => "ok")
+    };
+    const transport = createSupabaseEventTransport(client);
+
+    await expect(transport.subscribe(
+      "projects:project-1",
+      "project.updated.v1",
+      vi.fn()
+    )).resolves.toMatchObject({
+      ok: false,
+      error: { code: "EVENT_SUBSCRIPTION_FAILED", retryable: false }
+    });
+  });
+
+  it("normalizes synchronous subscription setup failures and removes the channel", async () => {
+    const { client, channel } = createClient();
+    vi.mocked(channel.on).mockImplementationOnce(() => {
+      throw new Error("registration failed");
+    });
+    const transport = createSupabaseEventTransport(client);
+
+    await expect(transport.subscribe(
+      "projects:project-1",
+      "project.updated.v1",
+      vi.fn()
+    )).resolves.toMatchObject({
+      ok: false,
+      error: { code: "EVENT_SUBSCRIPTION_FAILED", retryable: false }
+    });
+    expect(client.removeChannel).toHaveBeenCalledWith(channel);
+  });
+
+  it("normalizes subscription status failures and removes the failed channel", async () => {
     const { client, channel } = createClient();
     vi.mocked(channel.subscribe).mockImplementationOnce((callback) => {
       callback("CHANNEL_ERROR");
@@ -117,6 +182,24 @@ describe("core Supabase event transport adapter", () => {
         message: "The event subscription could not be established.",
         retryable: false
       }
+    });
+    expect(client.removeChannel).toHaveBeenCalledWith(channel);
+  });
+
+  it("normalizes synchronous subscribe errors and removes the channel", async () => {
+    const { client, channel } = createClient();
+    vi.mocked(channel.subscribe).mockImplementationOnce(() => {
+      throw new Error("subscribe failed");
+    });
+    const transport = createSupabaseEventTransport(client);
+
+    await expect(transport.subscribe(
+      "projects:project-1",
+      "project.updated.v1",
+      vi.fn()
+    )).resolves.toMatchObject({
+      ok: false,
+      error: { code: "EVENT_SUBSCRIPTION_FAILED", retryable: false }
     });
     expect(client.removeChannel).toHaveBeenCalledWith(channel);
   });

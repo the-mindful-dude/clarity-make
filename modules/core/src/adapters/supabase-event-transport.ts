@@ -43,11 +43,19 @@ function isDomainEvent<TType extends string, TPayload>(
     && "payload" in candidate;
 }
 
+/**
+ * Channel cleanup is best-effort. Supabase clients and injected test clients
+ * may throw before returning a promise, or return a promise that rejects.
+ */
 function safeRemoveChannel(
   client: SupabaseRealtimeClient,
   channel: SupabaseBroadcastChannel
 ): void {
-  void client.removeChannel(channel).catch(() => undefined);
+  try {
+    void Promise.resolve(client.removeChannel(channel)).catch(() => undefined);
+  } catch {
+    // Cleanup must never replace the result of the primary operation.
+  }
 }
 
 function reportHandlerError(
@@ -61,6 +69,14 @@ function reportHandlerError(
   }
 }
 
+function subscriptionFailure(): Result<never> {
+  return failure({
+    code: "EVENT_SUBSCRIPTION_FAILED",
+    message: "The event subscription could not be established.",
+    retryable: false
+  });
+}
+
 /** Bridges typed, versioned core events to Supabase broadcast channels. */
 export function createSupabaseEventTransport(
   client: SupabaseRealtimeClient = createSupabaseApiClient() as unknown as SupabaseRealtimeClient,
@@ -71,8 +87,9 @@ export function createSupabaseEventTransport(
       channelName: string,
       event: DomainEvent<TType, TPayload>
     ): Promise<Result<void>> {
-      const channel = client.channel(channelName);
+      let channel: SupabaseBroadcastChannel | undefined;
       try {
+        channel = client.channel(channelName);
         const status = await channel.send({
           type: "broadcast",
           event: event.type,
@@ -91,7 +108,7 @@ export function createSupabaseEventTransport(
           retryable: true
         });
       } finally {
-        safeRemoveChannel(client, channel);
+        if (channel) safeRemoveChannel(client, channel);
       }
     },
 
@@ -100,43 +117,59 @@ export function createSupabaseEventTransport(
       eventType: TType,
       handler: (event: DomainEvent<TType, TPayload>) => void | Promise<void>
     ): Promise<Result<() => void>> {
-      const channel = client.channel(channelName);
-      channel.on("broadcast", { event: eventType }, ({ payload }) => {
-        if (!isDomainEvent<TType, TPayload>(payload, eventType)) return;
-        try {
-          void Promise.resolve(handler(payload)).catch((error: unknown) => {
-            reportHandlerError(options.onHandlerError, error);
-          });
-        } catch (error) {
-          reportHandlerError(options.onHandlerError, error);
-        }
-      });
+      let channel: SupabaseBroadcastChannel;
+      try {
+        channel = client.channel(channelName);
+      } catch {
+        return subscriptionFailure();
+      }
 
       return new Promise((resolve) => {
         let settled = false;
-        channel.subscribe((status) => {
-          if (settled) return;
-          if (status === "SUBSCRIBED") {
-            settled = true;
-            let active = true;
-            resolve(success(() => {
-              if (!active) return;
-              active = false;
-              safeRemoveChannel(client, channel);
-            }));
-            return;
-          }
 
-          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-            settled = true;
-            safeRemoveChannel(client, channel);
-            resolve(failure({
-              code: "EVENT_SUBSCRIPTION_FAILED",
-              message: "The event subscription could not be established.",
-              retryable: status === "TIMED_OUT"
-            }));
-          }
-        });
+        const fail = (retryable = false): void => {
+          if (settled) return;
+          settled = true;
+          safeRemoveChannel(client, channel);
+          resolve(failure({
+            code: "EVENT_SUBSCRIPTION_FAILED",
+            message: "The event subscription could not be established.",
+            retryable
+          }));
+        };
+
+        try {
+          channel.on("broadcast", { event: eventType }, ({ payload }) => {
+            if (!isDomainEvent<TType, TPayload>(payload, eventType)) return;
+            try {
+              void Promise.resolve(handler(payload)).catch((error: unknown) => {
+                reportHandlerError(options.onHandlerError, error);
+              });
+            } catch (error) {
+              reportHandlerError(options.onHandlerError, error);
+            }
+          });
+
+          channel.subscribe((status) => {
+            if (settled) return;
+            if (status === "SUBSCRIBED") {
+              settled = true;
+              let active = true;
+              resolve(success(() => {
+                if (!active) return;
+                active = false;
+                safeRemoveChannel(client, channel);
+              }));
+              return;
+            }
+
+            if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+              fail(status === "TIMED_OUT");
+            }
+          });
+        } catch {
+          fail();
+        }
       });
     }
   };
