@@ -14,4 +14,4 @@ Defines stable Result/error types, trusted actor/request context, typed versione
 
 ## Tests
 
-Contract tests live in `tests/` and run in the repository Vitest modules project. Provider adapters use injectable interfaces so their contract tests do not require live credentials.
+Contract tests live in `modules/core/tests/` and run in the repository Vitest modules project. PostgreSQL integration tests run when `DATABASE_URL` is available; CI provisions PostgreSQL, applies migrations, and runs them. Provider adapters use injectable interfaces so their contract tests do not require live credentials.
