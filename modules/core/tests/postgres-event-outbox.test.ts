@@ -122,7 +122,7 @@ describe("PostgreSQL event outbox adapter", () => {
       .resolves.toEqual(success(undefined));
     const statement = query.mock.calls[0]?.[0];
     expect(statement?.text).toContain('"lease_token" = $2');
-    expect(statement?.text).toContain('"lease_expires_at" > $3');
+    expect(statement?.text).toContain('"lease_expires_at" > now()');
     expect(statement?.values).toEqual([event.id, claimedRow.lease_token, publishedAt]);
   });
 
