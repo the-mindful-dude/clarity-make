@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { failure, success } from "../src/contracts/result.js";
 import type { DomainEvent } from "../src/contracts/events.js";
-import type { PersistencePort } from "../src/ports/persistence.js";
+import type { PersistencePort, SqlStatement } from "../src/ports/persistence.js";
 import { createPostgresEventOutboxAdapter } from "../src/adapters/postgres-event-outbox.js";
 
 const event: DomainEvent<"project.updated.v1", { projectId: string }> = {
@@ -15,7 +15,7 @@ const event: DomainEvent<"project.updated.v1", { projectId: string }> = {
 
 function setup() {
   let rows: readonly Record<string, unknown>[] = [];
-  const query = vi.fn(async <T extends Record<string, unknown>>() => success(rows as readonly T[]));
+  const query = vi.fn(async <T extends Record<string, unknown>>(_statement: SqlStatement) => success(rows as readonly T[]));
   const persistence: PersistencePort = {
     query,
     transaction: async <T>() => success(undefined as T)
@@ -56,7 +56,7 @@ describe("PostgreSQL event outbox adapter", () => {
         JSON.stringify(event.payload)
       ]
     }));
-    expect(query.mock.calls[0]?.[0].text).toContain("$6::jsonb");
+    expect(query.mock.calls[0]?.[0]?.text).toContain("$6::jsonb");
   });
 
   it("rejects invalid events without issuing SQL", async () => {
@@ -68,7 +68,7 @@ describe("PostgreSQL event outbox adapter", () => {
     });
     await expect(outbox.enqueue({
       ...event,
-      payload: undefined
+      payload: undefined as unknown as { projectId: string }
     })).resolves.toMatchObject({
       ok: false,
       error: { code: "INVALID_OUTBOX_EVENT" }
@@ -89,10 +89,10 @@ describe("PostgreSQL event outbox adapter", () => {
       }]));
 
     const statement = query.mock.calls[0]?.[0];
-    expect(statement.text).toContain("FOR UPDATE SKIP LOCKED");
+    expect(statement?.text).toContain("FOR UPDATE SKIP LOCKED");
     expect(statement.text).toContain('"attempts" = "outbox"."attempts" + 1');
     expect(statement.text).toContain('"lease_token" = gen_random_uuid()');
-    expect(statement.values).toEqual([
+    expect(statement?.values).toEqual([
       now,
       5,
       new Date(now.getTime() + 30_000)
@@ -152,7 +152,7 @@ describe("PostgreSQL event outbox adapter", () => {
     )).resolves.toEqual(success(undefined));
     expect(query.mock.calls[0]?.[0].text).toContain('"lease_expires_at" > now()');
     expect(query.mock.calls[0]?.[0].text).toContain('"lease_token" = NULL');
-    expect(query.mock.calls[0]?.[0].values).toEqual([
+    expect(query.mock.calls[0]?.[0]?.values).toEqual([
       event.id,
       claimedRow.lease_token,
       new Date("2026-12-12T12:01:00.000Z"),
