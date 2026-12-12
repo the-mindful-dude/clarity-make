@@ -241,7 +241,7 @@ describe("PostgreSQL event outbox adapter", () => {
     const nextPage = await outbox.replayPublished({ limit: 1, after: page.value.nextCursor! });
     expect(nextPage.ok).toBe(true);
     const nextStatement = query.mock.calls[1]?.[0];
-    expect(nextStatement?.values).toEqual([secondPublishedAt, "event-1", 2]);
+    expect(nextStatement?.values).toEqual([firstPublishedAt, "event-1", 2]);
   });
 
   it("rejects invalid replay cursors and page sizes without querying", async () => {
