@@ -237,6 +237,11 @@ describe("PostgreSQL event outbox adapter", () => {
     expect(statement?.text).toContain('("published_at", "id") > ($1::timestamptz, $2::text)');
     expect(statement?.text).toContain('ORDER BY "published_at" ASC, "id" ASC');
     expect(statement?.values).toEqual([null, null, 2]);
+
+    const nextPage = await outbox.replayPublished({ limit: 1, after: page.value.nextCursor! });
+    expect(nextPage.ok).toBe(true);
+    const nextStatement = query.mock.calls[1]?.[0];
+    expect(nextStatement?.values).toEqual([secondPublishedAt, "event-1", 2]);
   });
 
   it("rejects invalid replay cursors and page sizes without querying", async () => {
