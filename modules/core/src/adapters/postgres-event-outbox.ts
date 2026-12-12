@@ -31,6 +31,7 @@ interface PublishedOutboxRow extends Record<string, unknown> {
 }
 
 interface EventReplayPosition {
+  readonly version: 1;
   readonly publishedAt: string;
   readonly eventId: string;
 }
@@ -41,16 +42,18 @@ function encodeReplayCursor(position: EventReplayPosition): string {
 
 function decodeReplayCursor(cursor: string): Result<EventReplayPosition> {
   try {
+    if (cursor.length > 2_048) throw new Error("Cursor is too large");
     const parsed: unknown = JSON.parse(decodeURIComponent(cursor));
     if (
       typeof parsed !== "object" || parsed === null ||
+      !("version" in parsed) || parsed.version !== 1 ||
       !("publishedAt" in parsed) || typeof parsed.publishedAt !== "string" ||
       !("eventId" in parsed) || typeof parsed.eventId !== "string" || parsed.eventId.length === 0 ||
       !Number.isFinite(Date.parse(parsed.publishedAt))
     ) {
       throw new Error("Invalid cursor");
     }
-    return success({ publishedAt: new Date(parsed.publishedAt).toISOString(), eventId: parsed.eventId });
+    return success({ version: 1, publishedAt: new Date(parsed.publishedAt).toISOString(), eventId: parsed.eventId });
   } catch {
     return failure({
       code: "INVALID_EVENT_REPLAY_CURSOR",
@@ -305,6 +308,7 @@ export function createPostgresEventOutboxAdapter(
         if (!mapped.ok) return mapped;
         events.push(mapped.value.event);
         lastPosition = {
+          version: 1,
           publishedAt: mapped.value.publishedAt.toISOString(),
           eventId: mapped.value.event.id
         };
