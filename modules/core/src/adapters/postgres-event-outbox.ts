@@ -54,18 +54,19 @@ function serializeEvent(event: DomainEvent): Result<string> {
 }
 
 function mapLeasedEvent(row: OutboxRow): Result<LeasedOutboxEvent> {
-  const occurredAt = row.occurred_at instanceof Date
-    ? row.occurred_at.toISOString()
-    : new Date(row.occurred_at).toISOString();
+  const occurredAtDate = row.occurred_at instanceof Date
+    ? row.occurred_at
+    : new Date(row.occurred_at);
 
   if (
+    !validDate(occurredAtDate) ||
     typeof row.id !== "string" ||
     typeof row.event_type !== "string" ||
     !Number.isSafeInteger(Number(row.event_version)) ||
     typeof row.correlation_id !== "string" ||
     typeof row.lease_token !== "string" ||
     !Number.isSafeInteger(Number(row.attempts)) ||
-    !Number.isFinite(Date.parse(occurredAt))
+    !Number.isFinite(occurredAtDate.getTime())
   ) {
     return failure({
       code: "OUTBOX_ROW_INVALID",
@@ -79,7 +80,7 @@ function mapLeasedEvent(row: OutboxRow): Result<LeasedOutboxEvent> {
       id: row.id,
       type: row.event_type,
       version: Number(row.event_version),
-      occurredAt,
+      occurredAt: occurredAtDate.toISOString(),
       correlationId: row.correlation_id,
       payload: row.payload
     },
