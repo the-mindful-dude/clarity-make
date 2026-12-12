@@ -58,7 +58,7 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 ### FND-012 — Build replaceable package adapters in core
 
-- Status: **In progress**. Added a generic `@repo/api-client` and core `ApiTransportPort` adapter, a server-only Supabase access-token adapter using `@neuron/auth/server`, and a low-level PostgreSQL query/transaction adapter behind a provider-neutral persistence port. Added a Supabase broadcast adapter for typed versioned events, with publish/subscribe lifecycle and contract tests. Provider adapters use injectable clients/verifiers. The PostgreSQL slice does not define domain repositories; domain-owned Drizzle repository adapters and durable outbox/replay semantics remain outstanding.
+- Status: **In progress**. Added a generic `@repo/api-client` and core `ApiTransportPort` adapter, a server-only Supabase access-token adapter using `@neuron/auth/server`, and a low-level PostgreSQL query/transaction adapter behind a provider-neutral persistence port. Added a Supabase broadcast adapter for typed versioned events, with publish/subscribe lifecycle and contract tests. Added a provider-neutral outbox port and server dispatcher with lease-token guarded acknowledgement, retry scheduling, terminal failure handling, and at-least-once semantics. Provider adapters use injectable clients/verifiers. Durable PostgreSQL outbox storage/migrations, replay cursor APIs, and domain-owned Drizzle repository adapters remain outstanding.
 
 - Inventory current dependencies on `@neuron/*` and other workspace packages.
 - Add a typed `packages/api-client` where the current API client package does not provide the required stable contract.

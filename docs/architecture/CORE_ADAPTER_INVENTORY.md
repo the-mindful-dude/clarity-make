@@ -72,7 +72,7 @@ This is a low-level technical persistence port only. It intentionally does not a
 - Async handler failures can be observed through an injected error reporter.
 - Uses the scoped server-side Supabase client factory; it does not import the legacy global `@neuron/auth` client.
 
-This adapter provides broadcast transport only. It does not claim durable delivery, replay, ordering, exactly-once semantics, or transactional outbox guarantees. Those require a separate persistence-backed delivery design.
+This adapter provides broadcast transport only. It does not claim durable delivery, replay, ordering, or exactly-once semantics. A separate core outbox port and dispatcher now define leased, retryable at-least-once delivery orchestration; a production storage adapter and database migration are still required before durable delivery is available.
 
 ## Current implementation boundary
 
@@ -80,5 +80,6 @@ This adapter provides broadcast transport only. It does not claim durable delive
 - Implemented: a server-only Supabase access-token authentication adapter and injectable verifier contract tests.
 - Implemented: a low-level PostgreSQL query/transaction adapter behind a provider-neutral persistence port, with parameter forwarding, transaction-scope, and safe-error contract tests. This is not a domain repository adapter.
 - Implemented: a Supabase broadcast adapter for typed versioned core events, including publish, subscription lifecycle, payload validation, safe failure mapping, and contract tests.
-- Not yet implemented: domain-owned Drizzle repository adapters, durable event delivery/outbox, and cross-provider realtime adapters.
+- Implemented: provider-neutral event outbox contract and server-side dispatcher with lease ownership, acknowledgement, retry scheduling, terminal failure handling, and contract tests. The dispatcher is storage-agnostic and documents at-least-once delivery; it does not itself persist events.
+- Not yet implemented: PostgreSQL outbox storage and migration, replay cursor APIs, domain-owned Drizzle repository adapters, and cross-provider realtime adapters.
 - No application routes or UI components are switched to the new adapters yet; that migration belongs to subsequent facade work.

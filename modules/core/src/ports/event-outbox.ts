@@ -1,0 +1,50 @@
+import type { DomainEvent } from "../contracts/events.js";
+import type { Result } from "../contracts/result.js";
+import { createPortToken } from "./token.js";
+
+export interface LeasedOutboxEvent {
+  readonly event: DomainEvent;
+  /** Opaque token that prevents an expired worker from acknowledging a newer lease. */
+  readonly leaseToken: string;
+  /** Number of delivery attempts, including the current claim. */
+  readonly attempts: number;
+}
+
+export interface ClaimOutboxEvents {
+  readonly limit: number;
+  readonly leaseDurationMs: number;
+  readonly now: Date;
+}
+
+/**
+ * Durable storage contract for transactional event delivery.
+ *
+ * Implementations must claim records atomically, make enqueue idempotent by
+ * event ID, and require the current lease token for every terminal/retry update.
+ */
+export interface EventOutboxPort {
+  enqueue(event: DomainEvent): Promise<Result<void>>;
+
+  claim(input: ClaimOutboxEvents): Promise<Result<readonly LeasedOutboxEvent[]>>;
+
+  markPublished(
+    eventId: string,
+    leaseToken: string,
+    publishedAt: Date
+  ): Promise<Result<void>>;
+
+  reschedule(
+    eventId: string,
+    leaseToken: string,
+    availableAt: Date,
+    failureCode: string
+  ): Promise<Result<void>>;
+
+  markFailed(
+    eventId: string,
+    leaseToken: string,
+    failureCode: string
+  ): Promise<Result<void>>;
+}
+
+export const eventOutboxPort = createPortToken<EventOutboxPort>("core.event-outbox");
