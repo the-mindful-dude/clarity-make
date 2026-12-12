@@ -25,6 +25,8 @@ export const eventOutbox = pgTable("event_outbox", {
 }, (table) => ({
   dispatchIdx: index("event_outbox_dispatch_idx")
     .on(table.status, table.availableAt, table.createdAt),
+  publishedCursorIdx: index("event_outbox_published_cursor_idx")
+    .on(table.publishedAt, table.id),
   leaseExpiryIdx: index("event_outbox_lease_expiry_idx")
     .on(table.leaseExpiresAt),
   eventIdentityCheck: check(
