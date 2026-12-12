@@ -14,11 +14,11 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
   let client: ReturnType<typeof createDatabaseClient>;
   let persistence: PersistencePort;
   let outbox: EventOutboxPort;
-  const prefix = \`outbox-it-\${randomUUID()}\`;
+  const prefix = `outbox-it-${randomUUID()}`;
 
   function makeEvent(suffix: string): DomainEvent<"integration.test.v1", { suffix: string }> {
     return {
-      id: \`\${prefix}-\${suffix}\`,
+      id: `${prefix}-${suffix}`,
       type: "integration.test.v1",
       version: 1,
       occurredAt: new Date().toISOString(),
@@ -38,7 +38,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     if (persistence) {
       await persistence.query({
         text: 'DELETE FROM "event_outbox" WHERE "id" LIKE $1',
-        values: [\`\${prefix}%\`]
+        values: [`${prefix}%`]
       });
     }
     if (client) await client.end({ timeout: 5 });
