@@ -213,4 +213,46 @@ describe("PostgreSQL event outbox adapter", () => {
       error: { code: "PERSISTENCE_QUERY_FAILED", retryable: true }
     });
   });
+  it("replays published events with a stable published-at and id keyset cursor", async () => {
+    const { outbox, query, setRows } = setup();
+    const firstPublishedAt = new Date("2026-12-12T12:00:00.000Z");
+    const secondPublishedAt = new Date("2026-12-12T12:00:01.000Z");
+    setRows([
+      { ...claimedRow, published_at: firstPublishedAt },
+      { ...claimedRow, id: "event-2", published_at: secondPublishedAt }
+    ]);
+
+    const page = await outbox.replayPublished({ limit: 1 });
+    expect(page).toMatchObject({
+      ok: true,
+      value: {
+        events: [event],
+        hasMore: true
+      }
+    });
+    if (!page.ok) throw new Error("Published event replay failed");
+    expect(page.value.nextCursor).toBeTruthy();
+
+    const statement = query.mock.calls[0]?.[0];
+    expect(statement?.text).toContain('("published_at", "id") > ($1::timestamptz, $2::text)');
+    expect(statement?.text).toContain('ORDER BY "published_at" ASC, "id" ASC');
+    expect(statement?.values).toEqual([null, null, 2]);
+  });
+
+  it("rejects invalid replay cursors and page sizes without querying", async () => {
+    const { outbox, query } = setup();
+
+    await expect(outbox.replayPublished({ limit: 1, after: "not-a-cursor" }))
+      .resolves.toMatchObject({
+        ok: false,
+        error: { code: "INVALID_EVENT_REPLAY_CURSOR" }
+      });
+    await expect(outbox.replayPublished({ limit: 501 }))
+      .resolves.toMatchObject({
+        ok: false,
+        error: { code: "INVALID_EVENT_REPLAY_LIMIT" }
+      });
+    expect(query).not.toHaveBeenCalled();
+  });
+
 });
