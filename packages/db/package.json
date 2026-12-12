@@ -8,10 +8,15 @@
     ".": "./dist/index.js",
     "./db": "./dist/client/index.js",
     "./types": "./dist/types/index.js",
-    "./schemas": "./dist/schemas/index.js"
+    "./schemas": "./dist/schemas/index.js",
+    "./server": "./dist/server.js",
+    "./realtime": {
+      "types": "./dist/realtime.d.ts",
+      "import": "./dist/realtime.js"
+    }
   },
   "scripts": {
-    "build": "tsup src/index.ts --dts --format esm",
+    "build": "tsup src/index.ts src/server.ts src/realtime.ts --dts --format esm",
     "check-types": "tsc --noEmit --incremental false",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { workflowSchema, executionSchema, executionLogSchema } from "../../../packages/shared/src/client";
-import { schemaVersion } from "../../../packages/shared/src/client";
+import { workflowSchema, executionSchema, executionLogSchema } from "@neuron/shared/client";
+import { schemaVersion } from "@neuron/shared/client";
 
 vi.mock("@neuron/db", () => ({}));
 

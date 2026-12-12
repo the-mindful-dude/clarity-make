@@ -4,7 +4,7 @@ const fakes = vi.hoisted(() => ({
     executors: {} as Record<string, (ctx: any) => Promise<{success: boolean; output: any}>>,
 }));
 
-import {Runtime} from "../../../packages/runtime/src/execution/runtime";
+import {Runtime} from "@neuron/runtime";
 
 function config(extra: Record<string, any> = {}) {
     return {

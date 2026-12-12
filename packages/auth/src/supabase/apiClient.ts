@@ -1,12 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
-import {getSupabaseEnvironmentVariables} from "../utils/index.js";
+import { createSupabaseApiClient } from "./apiClientFactory.js";
 
-const { supabaseUrl, supabaseAnonKey } = getSupabaseEnvironmentVariables();
-
-
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-    auth: {
-        autoRefreshToken: false,
-        persistSession: false
-    }
-});
+/** Legacy shared API client; new server code should create a scoped client. */
+export const supabase = createSupabaseApiClient();

@@ -27,6 +27,8 @@ Use the architecture document as the source of truth for dependency direction. I
 ### Product modules
 
 - New product/domain logic belongs in `modules/<domain>/`, not in `apps/web`, `apps/api`, or `packages/`.
+- Name new module packages `@repo/<module>`; do not introduce `@clarity/*` package names.
+- Every module package must expose explicit `./server` and `./client` entry points; keep server-only implementation out of client exports.
 - Use `modules/core` for shared contracts, ports, events, registration primitives, and replaceable workspace-package adapters.
 - A domain module must not import another domain module. Communicate through core contracts, ports, and events.
 - Each domain module exposes a deliberate public registration contract. `modules/application` imports those registrations and wires them through the generic registry/port/event contracts in `modules/core`.
@@ -116,3 +118,12 @@ A task is complete only when:
 - No unrelated files or stale tasks are carried into this change.
 
 Do not push unrelated work, merge a PR, or claim a validation that has not actually run.
+
+## Required boundary verification
+
+After changing workspace manifests, module imports, public exports, or client/server entry points, run both checks:
+
+- `pnpm check-boundaries` validates module identity, README/export requirements, declared dependency directions, application facade restrictions, and its negative import fixtures.
+- `node scripts/check-module-graphs.mjs` resolves statically declared TypeScript/JavaScript imports across workspace package roots, rejects cross-package relative source imports, checks module package/file dependency cycles, and follows module `src/client.ts` entry points for server-only workspace dependencies.
+
+Treat these as static dependency checks, not proof that every generated application bundle is safe. Keep generated-bundle and framework-bundler verification as separate validation work; do not claim it is complete unless the relevant client bundles have actually been inspected or tested.

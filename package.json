@@ -11,7 +11,8 @@
     "start:api": "dotenv -e .env -- turbo run start --filter=backend",
     "start:web": "dotenv -e .env -- turbo run start --filter=frontend",
     "start": "dotenv -e .env -- turbo run start",
-    "check-boundaries": "bash scripts/check-module-boundaries.sh"
+    "check-boundaries": "bash scripts/check-module-boundaries.sh",
+    "check-db-migrations": "node scripts/check-db-migrations.mjs"
   },
   "devDependencies": {
     "dotenv-cli": "^11.0.0",
