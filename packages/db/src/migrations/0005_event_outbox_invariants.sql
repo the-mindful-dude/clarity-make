@@ -1,4 +1,6 @@
 ALTER TABLE "event_outbox"
+  ADD CONSTRAINT "event_outbox_event_identity_check"
+    CHECK (length("id") > 0 AND length("event_type") > 0 AND "event_version" > 0 AND length("correlation_id") > 0),
   ADD CONSTRAINT "event_outbox_status_check"
     CHECK ("status" IN ('pending', 'processing', 'published', 'failed')),
   ADD CONSTRAINT "event_outbox_attempts_check"
