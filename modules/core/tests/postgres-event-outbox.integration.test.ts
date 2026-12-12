@@ -151,6 +151,29 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     expect(terminal).toMatchObject({ ok: true, value: [] });
   });
 
+  it("enforces persisted status and lease-state invariants", async () => {
+    const store = outbox!;
+    const event = makeEvent("database-invariants");
+    await store.enqueue(event);
+
+    const invalidStatus = await persistence!.query({
+      text: 'UPDATE "event_outbox" SET "status" = $2 WHERE "id" = $1',
+      values: [event.id, "unknown"]
+    });
+    expect(invalidStatus.ok).toBe(false);
+
+    const invalidLease = await persistence!.query({
+      text: 'UPDATE "event_outbox" SET "status" = $2 WHERE "id" = $1',
+      values: [event.id, "processing"]
+    });
+    expect(invalidLease.ok).toBe(false);
+
+    const claim = await store.claim({ limit: 1, leaseDurationMs: 60_000, now: new Date() });
+    expect(claim).toMatchObject({ ok: true });
+    if (!claim.ok) throw new Error("Outbox claim failed after rejected invalid updates");
+    expect(claim.value[0]!.event.id).toBe(event.id);
+  });
+
   it("can be recovered by a newly constructed adapter instance", async () => {
     const store = outbox!;
     const event = makeEvent("adapter-restart");
