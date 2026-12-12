@@ -241,6 +241,20 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     expect(recovered.value[0]!.event.id).toBe(event.id);
     expect(recovered.value[0]!.attempts).toBe(2);
   });
+  it("installs the published-event keyset index", async () => {
+    const indexes = await persistence!.query<{ indexname: string }>({
+      text: `SELECT "indexname" FROM "pg_indexes"
+        WHERE "schemaname" = 'public'
+          AND "tablename" = 'event_outbox'
+          AND "indexname" = 'event_outbox_published_cursor_idx'`,
+      values: []
+    });
+    expect(indexes).toMatchObject({
+      ok: true,
+      value: [{ indexname: "event_outbox_published_cursor_idx" }]
+    });
+  });
+
   it("replays published events across pages without gaps or duplicates", async () => {
     const store = outbox!;
     const events = [makeEvent("replay-a"), makeEvent("replay-b"), makeEvent("replay-c")];
