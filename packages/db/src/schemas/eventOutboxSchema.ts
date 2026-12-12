@@ -29,7 +29,7 @@ export const eventOutbox = pgTable("event_outbox", {
     .on(table.leaseExpiresAt),
   eventIdentityCheck: check(
     "event_outbox_event_identity_check",
-    sql.raw('"id" <> \'\' AND "event_type" <> \'\' AND "event_version" > 0 AND "correlation_id" <> \'\'')
+    sql.raw('length("id") > 0 AND length("event_type") > 0 AND "event_version" > 0 AND length("correlation_id") > 0')
   ),
   statusCheck: check(
     "event_outbox_status_check",
