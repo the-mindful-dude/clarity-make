@@ -203,6 +203,10 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
       values: [committedEvent.id]
     });
     expect(present).toMatchObject({ ok: true, value: [{ id: committedEvent.id }] });
+    await persistence!.query({
+      text: 'DELETE FROM "event_outbox" WHERE "id" = $1',
+      values: [committedEvent.id]
+    });
   });
 
   it("can be recovered by a newly constructed adapter instance", async () => {
