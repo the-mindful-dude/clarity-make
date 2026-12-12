@@ -37,8 +37,9 @@ This is not a suitable domain-neutral application transport contract for the tar
 ### Existing `@neuron/db`
 
 - The root entry point exports the Drizzle client, schema, repositories, services, and realtime broadcast functions together.
-- The database client reads `DATABASE_URL` during module initialization and creates a Postgres connection.
-- The package does not currently expose a dedicated `./server` export.
+- The legacy root entry point exports the Drizzle client, schema, repositories, services, and realtime broadcasters together. Importing the root still initializes the Drizzle/Postgres client and reads `DATABASE_URL`.
+- The package now exposes a lazy `./server` entry point with `createDatabaseClient`; importing it does not read environment variables or open a connection.
+- The package also exposes `./realtime` for the legacy workflow broadcast functions. This is a deliberate public subpath so consumers and tests do not reach into private source files.
 
 Persistence adapters must remain server-only under `modules/core`. Do not import the root package from client-facing code or expose Drizzle/Postgres types through domain contracts. A concrete repository adapter is deferred until the owning module's aggregate and authorization contracts are defined; wrapping legacy repository functions now would freeze workflow/workspace semantics into core.
 
@@ -51,6 +52,7 @@ Persistence adapters must remain server-only under `modules/core`. Do not import
 - Returns safe structured failures and does not expose database exception messages or connection details.
 - Allows error classification to be injected so applications can distinguish retryable infrastructure failures from constraint/validation failures.
 - The database client factory is lazy and available only through the server export. The existing Drizzle singleton remains compatible and now uses the same factory.
+- The legacy `workflowBroadcast` functions are available through the package's `./realtime` export rather than requiring relative imports into `src/realtime`.
 
 This is a low-level technical persistence port only. It intentionally does not adapt legacy workflow/workspace repositories or define project-domain tables/authorization semantics.
 
