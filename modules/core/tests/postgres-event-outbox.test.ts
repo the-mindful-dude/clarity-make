@@ -91,7 +91,7 @@ describe("PostgreSQL event outbox adapter", () => {
     const statement = query.mock.calls[0]?.[0];
     expect(statement?.text).toContain("FOR UPDATE SKIP LOCKED");
     expect(statement?.text).toContain('"attempts" = "outbox"."attempts" + 1');
-    expect(statement.text).toContain('"lease_token" = gen_random_uuid()');
+    expect(statement?.text).toContain('"lease_token" = gen_random_uuid()');
     expect(statement?.values).toEqual([
       now,
       5,
@@ -121,8 +121,8 @@ describe("PostgreSQL event outbox adapter", () => {
     await expect(outbox.markPublished(event.id, claimedRow.lease_token, publishedAt))
       .resolves.toEqual(success(undefined));
     const statement = query.mock.calls[0]?.[0];
-    expect(statement.text).toContain('"lease_token" = $2');
-    expect(statement.text).toContain('"lease_expires_at" > $3');
+    expect(statement?.text).toContain('"lease_token" = $2');
+    expect(statement?.text).toContain('"lease_expires_at" > $3');
     expect(statement?.values).toEqual([event.id, claimedRow.lease_token, publishedAt]);
   });
 
@@ -151,7 +151,7 @@ describe("PostgreSQL event outbox adapter", () => {
       "TEMPORARY_FAILURE"
     )).resolves.toEqual(success(undefined));
     expect(query.mock.calls[0]?.[0]?.text).toContain('"lease_expires_at" > now()');
-    expect(query.mock.calls[0]?.[0].text).toContain('"lease_token" = NULL');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('"lease_token" = NULL');
     expect(query.mock.calls[0]?.[0]?.values).toEqual([
       event.id,
       claimedRow.lease_token,
@@ -165,8 +165,8 @@ describe("PostgreSQL event outbox adapter", () => {
       claimedRow.lease_token,
       "PERMANENT_FAILURE"
     )).resolves.toEqual(success(undefined));
-    expect(query.mock.calls[0]?.[0].text).toContain('"status" = \'failed\'');
-    expect(query.mock.calls[0]?.[0].text).toContain('"lease_token" = $2');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('"status" = \'failed\'');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('"lease_token" = $2');
   });
 
   it("propagates persistence failures without exposing driver errors", async () => {
