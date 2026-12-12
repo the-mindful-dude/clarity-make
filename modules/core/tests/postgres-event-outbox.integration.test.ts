@@ -241,4 +241,43 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     expect(recovered.value[0]!.event.id).toBe(event.id);
     expect(recovered.value[0]!.attempts).toBe(2);
   });
+  it("replays published events across pages without gaps or duplicates", async () => {
+    const store = outbox!;
+    const events = [makeEvent("replay-a"), makeEvent("replay-b"), makeEvent("replay-c")];
+    for (const event of events) await expect(store.enqueue(event)).resolves.toMatchObject({ ok: true });
+
+    const claimed = await store.claim({
+      limit: events.length,
+      leaseDurationMs: 24 * 60 * 60_000,
+      now: new Date()
+    });
+    expect(claimed.ok).toBe(true);
+    if (!claimed.ok) throw new Error("Replay fixture claim failed");
+    const fixtureIds = new Set(events.map(event => event.id));
+    const fixtureClaims = claimed.value.filter(record => fixtureIds.has(record.event.id));
+    expect(fixtureClaims).toHaveLength(events.length);
+
+    for (const record of fixtureClaims) {
+      await expect(store.markPublished(record.event.id, record.leaseToken, new Date()))
+        .resolves.toMatchObject({ ok: true });
+    }
+
+    const replayedIds = new Set<string>();
+    let cursor: string | null = null;
+    for (let pageNumber = 0; pageNumber < 100; pageNumber += 1) {
+      const page = await store.replayPublished({ after: cursor, limit: 2 });
+      expect(page.ok).toBe(true);
+      if (!page.ok) throw new Error("Published event replay failed");
+      for (const event of page.value.events) {
+        expect(replayedIds.has(event.id)).toBe(false);
+        replayedIds.add(event.id);
+      }
+      if (!page.value.hasMore) break;
+      expect(page.value.nextCursor).toBeTruthy();
+      cursor = page.value.nextCursor;
+    }
+
+    for (const id of fixtureIds) expect(replayedIds.has(id)).toBe(true);
+  });
+
 });
