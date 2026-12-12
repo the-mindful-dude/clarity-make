@@ -99,6 +99,20 @@ describe("PostgreSQL event outbox adapter", () => {
     ]);
   });
 
+  it("rejects malformed persisted event rows", async () => {
+    const { outbox, setRows } = setup();
+    setRows([{ ...claimedRow, event_version: 0 }]);
+
+    await expect(outbox.claim({
+      limit: 1,
+      leaseDurationMs: 30_000,
+      now: new Date()
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "OUTBOX_ROW_INVALID" }
+    });
+  });
+
   it("rejects invalid claim bounds before querying", async () => {
     const { outbox, query } = setup();
 
