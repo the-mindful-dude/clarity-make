@@ -242,6 +242,22 @@ describe("PostgreSQL event outbox adapter", () => {
     expect(nextPage.ok).toBe(true);
     const nextStatement = query.mock.calls[1]?.[0];
     expect(nextStatement?.values).toEqual([firstPublishedAt, "event-1", 2]);
+
+    setRows([{ ...claimedRow, published_at: firstPublishedAt }]);
+    const finalPage = await outbox.replayPublished({ limit: 1, after: page.value.nextCursor! });
+    expect(finalPage).toMatchObject({
+      ok: true,
+      value: { hasMore: false, nextCursor: null, events: [event] }
+    });
+  });
+
+  it("rejects malformed published rows rather than emitting an incomplete event", async () => {
+    const { outbox, setRows } = setup();
+    setRows([{ ...claimedRow, published_at: "not-a-timestamp" }]);
+    await expect(outbox.replayPublished({ limit: 10 })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "OUTBOX_ROW_INVALID" }
+    });
   });
 
   it("rejects invalid replay cursors and page sizes without querying", async () => {
