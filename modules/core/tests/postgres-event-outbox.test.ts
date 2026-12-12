@@ -90,7 +90,7 @@ describe("PostgreSQL event outbox adapter", () => {
 
     const statement = query.mock.calls[0]?.[0];
     expect(statement?.text).toContain("FOR UPDATE SKIP LOCKED");
-    expect(statement.text).toContain('"attempts" = "outbox"."attempts" + 1');
+    expect(statement?.text).toContain('"attempts" = "outbox"."attempts" + 1');
     expect(statement.text).toContain('"lease_token" = gen_random_uuid()');
     expect(statement?.values).toEqual([
       now,
@@ -123,7 +123,7 @@ describe("PostgreSQL event outbox adapter", () => {
     const statement = query.mock.calls[0]?.[0];
     expect(statement.text).toContain('"lease_token" = $2');
     expect(statement.text).toContain('"lease_expires_at" > $3');
-    expect(statement.values).toEqual([event.id, claimedRow.lease_token, publishedAt]);
+    expect(statement?.values).toEqual([event.id, claimedRow.lease_token, publishedAt]);
   });
 
   it("returns a lease-lost result when a stale worker updates no row", async () => {
@@ -150,7 +150,7 @@ describe("PostgreSQL event outbox adapter", () => {
       new Date("2026-12-12T12:01:00.000Z"),
       "TEMPORARY_FAILURE"
     )).resolves.toEqual(success(undefined));
-    expect(query.mock.calls[0]?.[0].text).toContain('"lease_expires_at" > now()');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('"lease_expires_at" > now()');
     expect(query.mock.calls[0]?.[0].text).toContain('"lease_token" = NULL');
     expect(query.mock.calls[0]?.[0]?.values).toEqual([
       event.id,
