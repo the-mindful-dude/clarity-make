@@ -90,12 +90,16 @@ function resolveRelativeImport(fromFile, specifier) {
   return resolveSourceFile(path.resolve(path.dirname(fromFile), specifier));
 }
 
-function getSourceFile(file) {
+function createSourceFile(file, sourceText) {
   const extension = path.extname(file);
   const scriptKind = extension === ".tsx" ? ts.ScriptKind.TSX
     : [".js", ".jsx", ".mjs", ".cjs"].includes(extension) ? ts.ScriptKind.JS
     : ts.ScriptKind.TS;
-  return ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, scriptKind);
+  return ts.createSourceFile(file, sourceText, ts.ScriptTarget.Latest, true, scriptKind);
+}
+
+function getSourceFile(file) {
+  return createSourceFile(file, fs.readFileSync(file, "utf8"));
 }
 
 function importIsTypeOnly(clause) {
@@ -116,8 +120,7 @@ function exportIsTypeOnly(statement) {
     && statement.exportClause.elements.every(element => element.isTypeOnly);
 }
 
-function extractImports(file) {
-  const source = getSourceFile(file);
+function extractImportsFromSource(source) {
   const imports = [];
 
   for (const statement of source.statements) {
@@ -152,6 +155,10 @@ function extractImports(file) {
 
   for (const statement of source.statements) visit(statement);
   return imports;
+}
+
+function extractImports(file) {
+  return extractImportsFromSource(getSourceFile(file));
 }
 
 function stronglyConnectedComponents(graph) {
@@ -196,6 +203,33 @@ function stronglyConnectedComponents(graph) {
     if (!indices.has(node)) connect(node);
   }
   return components;
+}
+
+function assertImportExtractionSelfTest() {
+  const sample = [
+    'import type { TypeOnly } from "type-import";',
+    'import { type InlineType } from "inline-type-import";',
+    'import { type MixedType, runtimeValue } from "mixed-import";',
+    'export type { TypeOnlyExport } from "type-export";',
+    'export { runtimeExport } from "runtime-export";',
+    'const dynamic = import("dynamic-import");',
+    'const required = require("required-import");',
+    'const computed = import("./" + name);'
+  ].join("\n");
+  const parsed = createSourceFile("dependency-graph-self-test.ts", sample);
+  const actual = extractImportsFromSource(parsed);
+  const expected = [
+    { specifier: "type-import", runtime: false },
+    { specifier: "inline-type-import", runtime: false },
+    { specifier: "mixed-import", runtime: true },
+    { specifier: "type-export", runtime: false },
+    { specifier: "runtime-export", runtime: true },
+    { specifier: "dynamic-import", runtime: true },
+    { specifier: "required-import", runtime: true }
+  ];
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    throw new Error("Dependency graph import parser failed its self-test.");
+  }
 }
 
 function assertGraphCheckerSelfTest() {
@@ -387,6 +421,7 @@ function checkClientEntryPoints(workspace) {
 
 function main() {
   assertGraphCheckerSelfTest();
+  assertImportExtractionSelfTest();
   const workspace = collectWorkspace();
   const violations = [
     ...checkRelativeBoundaries(workspace),
@@ -402,7 +437,7 @@ function main() {
   }
 
   console.log(
-    `Dependency graph verified: ${workspace.sourceFiles.length} source files, ${workspace.packageFiles.length} packages; no cross-package relative imports, module cycles, or server-only client dependencies.`
+    `Dependency graph verified: ${workspace.sourceFiles.length} source files, ${workspace.packageFiles.length} packages; no statically resolved cross-package relative imports, module cycles, or server-only client dependencies.`
   );
 }
 

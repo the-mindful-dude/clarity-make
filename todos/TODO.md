@@ -69,13 +69,14 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 ### FND-013 — Add automated dependency-boundary checks
 
-- Status: **In progress (expanded automated checks)**. CI checks module manifests, README/public exports, sibling-domain imports, provider-package isolation outside core, private module paths, package-to-module imports, and web/API facade entry points. Negative fixtures cover sibling imports, provider-package imports, private paths, package-to-module imports, web-to-core/domain imports, and API-to-web/client-facade imports. Runtime server/client bundle separation, cross-package relative imports, and circular-dependency verification remain outstanding.
+- Status: **In progress (static dependency checks implemented; generated-bundle verification outstanding)**. CI checks module manifests, README/public exports, sibling-domain imports, provider-package isolation outside core, private module paths, package-to-module imports, web/API facade entry points, cross-package relative source imports, module file/package cycles, and statically reachable server-only dependencies from module client entry points. Negative fixtures cover representative forbidden import directions. The graph parser has self-tests for type-only imports/exports, runtime imports/exports, literal dynamic imports, and literal require calls. Framework-generated browser bundle inspection and computed/dynamic import resolution remain outstanding.
 
 - Add a deterministic boundary checker to the repository's validation pipeline.
 - Enforce: domain modules cannot import sibling modules; only core adapters can import workspace packages; packages cannot import modules; `apps/web` may import Clarity-owned code only through `modules/application/web`; `apps/api` business operations can only enter through `modules/application/api`.
 - Reject direct `apps/web` imports of any domain module, `modules/core`, or workspace package (including `packages/ui` and `packages/api-client`). Allow only app-local imports and the framework/runtime dependencies required by the Next.js shell.
-- Reject cross-package relative imports, server code in client bundles, circular dependencies, and private module-path imports.
-- Acceptance: negative fixtures intentionally violating each rule fail CI; approved imports pass; checks run in clean checkout.
+- Reject statically resolvable cross-package relative imports, server-only workspace dependencies reachable from module client entry points, circular module dependencies, and private module-path imports.
+- Treat the graph checker as static analysis: computed imports and final framework-generated browser chunks require separate verification.
+- Acceptance: negative fixtures intentionally violating each rule fail CI; approved imports pass; checks run in clean checkout; generated browser bundles are separately inspected before foundation exit.
 
 ## Phase 2 — Application facades and frontend extraction
 

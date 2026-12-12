@@ -36,8 +36,7 @@ This is not a suitable domain-neutral application transport contract for the tar
 
 ### Existing `@neuron/db`
 
-- The root entry point exports the Drizzle client, schema, repositories, services, and realtime broadcast functions together.
-- The legacy root entry point exports the Drizzle client, schema, repositories, services, and realtime broadcasters together. Importing the root still initializes the Drizzle/Postgres client and reads `DATABASE_URL`.
+- The root entry point exports the Drizzle client, schema, repositories, services, and realtime broadcasters together. Importing the root still initializes the Drizzle/Postgres client and reads `DATABASE_URL`.
 - The package now exposes a lazy `./server` entry point with `createDatabaseClient`; importing it does not read environment variables or open a connection.
 - The package also exposes `./realtime` for the legacy workflow broadcast functions. This is a deliberate public subpath so consumers and tests do not reach into private source files.
 
