@@ -105,11 +105,11 @@ export function createPostgresEventOutboxAdapter(
       if (!serialized.ok) return serialized;
 
       const result = await persistence.query({
-        text: \`INSERT INTO "event_outbox"
+        text: `INSERT INTO "event_outbox"
           ("id", "event_type", "event_version", "occurred_at", "correlation_id", "payload")
           VALUES ($1, $2, $3, $4, $5, $6::jsonb)
           ON CONFLICT ("id") DO NOTHING
-          RETURNING "id"\`,
+          RETURNING "id"`,
         values: [
           event.id,
           event.type,
@@ -145,7 +145,7 @@ export function createPostgresEventOutboxAdapter(
       }
 
       const result = await persistence.query<OutboxRow>({
-        text: \`WITH "candidates" AS (
+        text: `WITH "candidates" AS (
           SELECT "id"
           FROM "event_outbox"
           WHERE
@@ -178,7 +178,7 @@ export function createPostgresEventOutboxAdapter(
             "outbox"."lease_token",
             "outbox"."attempts"
         )
-        SELECT * FROM "claimed"\`,
+        SELECT * FROM "claimed"`,
         values: [input.now, input.limit, leaseExpiresAt]
       });
       if (!result.ok) return failure(result.error);
@@ -201,7 +201,7 @@ export function createPostgresEventOutboxAdapter(
         });
       }
       const result = await persistence.query({
-        text: \`UPDATE "event_outbox"
+        text: `UPDATE "event_outbox"
           SET "status" = 'published',
               "published_at" = $3,
               "lease_token" = NULL,
@@ -211,7 +211,7 @@ export function createPostgresEventOutboxAdapter(
             AND "status" = 'processing'
             AND "lease_token" = $2
             AND "lease_expires_at" > $3
-          RETURNING "id"\`,
+          RETURNING "id"`,
         values: [eventId, leaseToken, publishedAt]
       });
       return result.ok
@@ -228,7 +228,7 @@ export function createPostgresEventOutboxAdapter(
         });
       }
       const result = await persistence.query({
-        text: \`UPDATE "event_outbox"
+        text: `UPDATE "event_outbox"
           SET "status" = 'pending',
               "available_at" = $3,
               "lease_token" = NULL,
@@ -238,7 +238,7 @@ export function createPostgresEventOutboxAdapter(
             AND "status" = 'processing'
             AND "lease_token" = $2
             AND "lease_expires_at" > now()
-          RETURNING "id"\`,
+          RETURNING "id"`,
         values: [eventId, leaseToken, availableAt, failureCode]
       });
       return result.ok
@@ -255,7 +255,7 @@ export function createPostgresEventOutboxAdapter(
         });
       }
       const result = await persistence.query({
-        text: \`UPDATE "event_outbox"
+        text: `UPDATE "event_outbox"
           SET "status" = 'failed',
               "lease_token" = NULL,
               "lease_expires_at" = NULL,
@@ -264,7 +264,7 @@ export function createPostgresEventOutboxAdapter(
             AND "status" = 'processing'
             AND "lease_token" = $2
             AND "lease_expires_at" > now()
-          RETURNING "id"\`,
+          RETURNING "id"`,
         values: [eventId, leaseToken, failureCode]
       });
       return result.ok
