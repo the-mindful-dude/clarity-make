@@ -164,7 +164,7 @@ export function createPostgresEventOutboxAdapter(
             "status" = 'processing',
             "attempts" = "outbox"."attempts" + 1,
             "lease_token" = gen_random_uuid(),
-            "lease_expires_at" = $3,
+            "lease_expires_at" = now() + ($3::double precision * interval '1 millisecond'),
             "failure_code" = NULL
           FROM "candidates"
           WHERE "outbox"."id" = "candidates"."id"
@@ -179,7 +179,7 @@ export function createPostgresEventOutboxAdapter(
             "outbox"."attempts"
         )
         SELECT * FROM "claimed"`,
-        values: [input.now, input.limit, leaseExpiresAt]
+        values: [input.now, input.limit, input.leaseDurationMs]
       });
       if (!result.ok) return failure(result.error);
 
