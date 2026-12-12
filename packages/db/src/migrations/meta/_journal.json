@@ -43,6 +43,13 @@
       "when": 1797000001000,
       "tag": "0005_event_outbox_invariants",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797100000000,
+      "tag": "0006_event_outbox_published_cursor",
+      "breakpoints": true
     }
   ]
 }
