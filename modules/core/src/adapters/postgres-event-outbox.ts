@@ -155,8 +155,8 @@ export function createPostgresEventOutboxAdapter(
             CASE WHEN "status" = 'pending' THEN "available_at" ELSE "lease_expires_at" END,
             "created_at",
             "id"
-          FOR UPDATE SKIP LOCKED
           LIMIT $2
+          FOR UPDATE SKIP LOCKED
         ),
         "claimed" AS (
           UPDATE "event_outbox" AS "outbox"
