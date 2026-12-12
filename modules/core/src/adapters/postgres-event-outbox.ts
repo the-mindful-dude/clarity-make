@@ -1,7 +1,12 @@
 import { failure, success } from "../contracts/result.js";
 import type { ApplicationError, Result } from "../contracts/result.js";
 import type { DomainEvent } from "../contracts/events.js";
-import type { EventOutboxPort, LeasedOutboxEvent } from "../ports/event-outbox.js";
+import type {
+  EventOutboxPort,
+  LeasedOutboxEvent,
+  PublishedOutboxEventPage,
+  ReplayPublishedEvents
+} from "../ports/event-outbox.js";
 import type { PersistencePort, PersistenceSession, SqlStatement } from "../ports/persistence.js";
 
 interface OutboxRow extends Record<string, unknown> {
@@ -13,6 +18,76 @@ interface OutboxRow extends Record<string, unknown> {
   payload: unknown;
   lease_token: string;
   attempts: number;
+}
+
+interface PublishedOutboxRow extends Record<string, unknown> {
+  id: string;
+  event_type: string;
+  event_version: number;
+  occurred_at: Date | string;
+  correlation_id: string;
+  payload: unknown;
+  published_at: Date | string;
+}
+
+interface EventReplayPosition {
+  readonly publishedAt: string;
+  readonly eventId: string;
+}
+
+function encodeReplayCursor(position: EventReplayPosition): string {
+  return encodeURIComponent(JSON.stringify(position));
+}
+
+function decodeReplayCursor(cursor: string): Result<EventReplayPosition> {
+  try {
+    const parsed: unknown = JSON.parse(decodeURIComponent(cursor));
+    if (
+      typeof parsed !== "object" || parsed === null ||
+      !("publishedAt" in parsed) || typeof parsed.publishedAt !== "string" ||
+      !("eventId" in parsed) || typeof parsed.eventId !== "string" || parsed.eventId.length === 0 ||
+      !Number.isFinite(Date.parse(parsed.publishedAt))
+    ) {
+      throw new Error("Invalid cursor");
+    }
+    return success({ publishedAt: new Date(parsed.publishedAt).toISOString(), eventId: parsed.eventId });
+  } catch {
+    return failure({
+      code: "INVALID_EVENT_REPLAY_CURSOR",
+      message: "The published-event replay cursor is invalid.",
+      retryable: false
+    });
+  }
+}
+
+function mapPublishedEvent(row: PublishedOutboxRow): Result<{ event: DomainEvent; publishedAt: Date }> {
+  const occurredAt = row.occurred_at instanceof Date ? row.occurred_at : new Date(row.occurred_at);
+  const publishedAt = row.published_at instanceof Date ? row.published_at : new Date(row.published_at);
+  if (
+    typeof row.id !== "string" || row.id.length === 0 ||
+    typeof row.event_type !== "string" || row.event_type.length === 0 ||
+    !Number.isSafeInteger(Number(row.event_version)) || Number(row.event_version) < 1 ||
+    typeof row.correlation_id !== "string" || row.correlation_id.length === 0 ||
+    !validDate(occurredAt) || !validDate(publishedAt) ||
+    row.payload === undefined
+  ) {
+    return failure({
+      code: "OUTBOX_ROW_INVALID",
+      message: "A persisted published event could not be decoded.",
+      retryable: false
+    });
+  }
+  return success({
+    event: {
+      id: row.id,
+      type: row.event_type,
+      version: Number(row.event_version),
+      occurredAt: occurredAt.toISOString(),
+      correlationId: row.correlation_id,
+      payload: row.payload
+    },
+    publishedAt
+  });
 }
 
 const LEASE_LOST: ApplicationError = {
@@ -190,6 +265,56 @@ export function createPostgresEventOutboxAdapter(
         records.push(mapped.value);
       }
       return success(records);
+    },
+
+    async replayPublished(input: ReplayPublishedEvents): Promise<Result<PublishedOutboxEventPage>> {
+      if (!Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > 500) {
+        return failure({
+          code: "INVALID_EVENT_REPLAY_LIMIT",
+          message: "The replay page size must be an integer between 1 and 500.",
+          retryable: false
+        });
+      }
+
+      const position = input.after ? decodeReplayCursor(input.after) : null;
+      if (position && !position.ok) return position;
+
+      const cursor = position?.ok ? position.value : null;
+      const result = await persistence.query<PublishedOutboxRow>({
+        text: `SELECT
+            "id", "event_type", "event_version", "occurred_at",
+            "correlation_id", "payload", "published_at"
+          FROM "event_outbox"
+          WHERE "status" = 'published'
+            AND (
+              $1::timestamptz IS NULL
+              OR ("published_at", "id") > ($1::timestamptz, $2::text)
+            )
+          ORDER BY "published_at" ASC, "id" ASC
+          LIMIT $3`,
+        values: [cursor ? new Date(cursor.publishedAt) : null, cursor?.eventId ?? null, input.limit + 1]
+      });
+      if (!result.ok) return failure(result.error);
+
+      const hasMore = result.value.length > input.limit;
+      const rows = result.value.slice(0, input.limit);
+      const events: DomainEvent[] = [];
+      let lastPosition: EventReplayPosition | null = null;
+      for (const row of rows) {
+        const mapped = mapPublishedEvent(row);
+        if (!mapped.ok) return mapped;
+        events.push(mapped.value.event);
+        lastPosition = {
+          publishedAt: mapped.value.publishedAt.toISOString(),
+          eventId: mapped.value.event.id
+        };
+      }
+
+      return success({
+        events,
+        hasMore,
+        nextCursor: hasMore && lastPosition ? encodeReplayCursor(lastPosition) : null
+      });
     },
 
     async markPublished(eventId, leaseToken, publishedAt) {
