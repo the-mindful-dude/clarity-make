@@ -60,12 +60,12 @@ function mapLeasedEvent(row: OutboxRow): Result<LeasedOutboxEvent> {
 
   if (
     !validDate(occurredAtDate) ||
-    typeof row.id !== "string" ||
-    typeof row.event_type !== "string" ||
-    !Number.isSafeInteger(Number(row.event_version)) ||
-    typeof row.correlation_id !== "string" ||
-    typeof row.lease_token !== "string" ||
-    !Number.isSafeInteger(Number(row.attempts)) ||
+    typeof row.id !== "string" || row.id.length === 0 ||
+    typeof row.event_type !== "string" || row.event_type.length === 0 ||
+    !Number.isSafeInteger(Number(row.event_version)) || Number(row.event_version) < 1 ||
+    typeof row.correlation_id !== "string" || row.correlation_id.length === 0 ||
+    typeof row.lease_token !== "string" || row.lease_token.length === 0 ||
+    !Number.isSafeInteger(Number(row.attempts)) || Number(row.attempts) < 1 ||
     !Number.isFinite(occurredAtDate.getTime())
   ) {
     return failure({
