@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { createDatabaseClient } from "@neuron/db/server";
 import { createPostgresPersistenceAdapter } from "../src/adapters/postgres-persistence.js";
 import { createPostgresEventOutboxAdapter } from "../src/adapters/postgres-event-outbox.js";
@@ -11,14 +11,14 @@ const databaseUrl = process.env.DATABASE_URL;
 const describeWithDatabase = databaseUrl ? describe : describe.skip;
 
 describeWithDatabase("PostgreSQL event outbox integration", () => {
-  let client: ReturnType<typeof createDatabaseClient>;
-  let persistence: PersistencePort;
-  let outbox: EventOutboxPort;
-  const prefix = `outbox-it-${randomUUID()}`;
+  const client = databaseUrl ? createDatabaseClient(databaseUrl) : undefined;
+  const persistence = client ? createPostgresPersistenceAdapter(client) : undefined;
+  const outbox = persistence ? createPostgresEventOutboxAdapter(persistence) : undefined;
+  const prefix = "outbox-it-" + randomUUID();
 
   function makeEvent(suffix: string): DomainEvent<"integration.test.v1", { suffix: string }> {
     return {
-      id: `${prefix}-${suffix}`,
+      id: prefix + "-" + suffix,
       type: "integration.test.v1",
       version: 1,
       occurredAt: new Date().toISOString(),
@@ -27,32 +27,26 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     };
   }
 
-  beforeAll(() => {
-    if (!databaseUrl) throw new Error("DATABASE_URL is required for this suite");
-    client = createDatabaseClient(databaseUrl);
-    persistence = createPostgresPersistenceAdapter(client);
-    outbox = createPostgresEventOutboxAdapter(persistence);
-  });
-
   afterAll(async () => {
     if (persistence) {
       await persistence.query({
         text: 'DELETE FROM "event_outbox" WHERE "id" LIKE $1',
-        values: [`${prefix}%`]
+        values: [prefix + "%"]
       });
     }
     if (client) await client.end({ timeout: 5 });
   });
 
   it("makes enqueue idempotent and distributes concurrent claims without overlap", async () => {
+    const store = outbox!;
     const events = Array.from({ length: 12 }, (_, index) => makeEvent(String(index)));
-    for (const event of events) await expect(outbox.enqueue(event)).resolves.toMatchObject({ ok: true });
-    await expect(outbox.enqueue(events[0]!)).resolves.toMatchObject({ ok: true });
+    for (const event of events) await expect(store.enqueue(event)).resolves.toMatchObject({ ok: true });
+    await expect(store.enqueue(events[0]!)).resolves.toMatchObject({ ok: true });
 
     const now = new Date();
     const [workerA, workerB] = await Promise.all([
-      outbox.claim({ limit: 6, leaseDurationMs: 60_000, now }),
-      outbox.claim({ limit: 6, leaseDurationMs: 60_000, now })
+      store.claim({ limit: 6, leaseDurationMs: 60_000, now }),
+      store.claim({ limit: 6, leaseDurationMs: 60_000, now })
     ]);
 
     expect(workerA.ok).toBe(true);
@@ -68,10 +62,11 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
   });
 
   it("recovers expired leases and rejects acknowledgement from the previous worker", async () => {
+    const store = outbox!;
     const event = makeEvent("lease-recovery");
-    await outbox.enqueue(event);
+    await store.enqueue(event);
     const firstNow = new Date();
-    const first = await outbox.claim({
+    const first = await store.claim({
       limit: 1,
       leaseDurationMs: 1_000,
       now: firstNow
@@ -81,7 +76,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     expect(first.value).toHaveLength(1);
 
     const recoveryNow = new Date(firstNow.getTime() + 1_001);
-    const second = await outbox.claim({
+    const second = await store.claim({
       limit: 1,
       leaseDurationMs: 60_000,
       now: recoveryNow
@@ -92,7 +87,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     expect(second.value[0]!.attempts).toBe(2);
     expect(second.value[0]!.leaseToken).not.toBe(first.value[0]!.leaseToken);
 
-    await expect(outbox.markPublished(
+    await expect(store.markPublished(
       event.id,
       first.value[0]!.leaseToken,
       new Date(recoveryNow.getTime() + 1)
@@ -101,7 +96,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
       error: { code: "OUTBOX_LEASE_LOST" }
     });
 
-    await expect(outbox.markPublished(
+    await expect(store.markPublished(
       event.id,
       second.value[0]!.leaseToken,
       new Date(recoveryNow.getTime() + 2)
@@ -109,29 +104,30 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
   });
 
   it("reschedules retryable work and terminally fails after the next claim", async () => {
+    const store = outbox!;
     const event = makeEvent("retry-terminal");
-    await outbox.enqueue(event);
+    await store.enqueue(event);
     const now = new Date();
-    const first = await outbox.claim({ limit: 1, leaseDurationMs: 120_000, now });
+    const first = await store.claim({ limit: 1, leaseDurationMs: 120_000, now });
     expect(first.ok).toBe(true);
     if (!first.ok) throw new Error("Initial claim failed");
 
     const availableAt = new Date(now.getTime() + 60_000);
-    await expect(outbox.reschedule(
+    await expect(store.reschedule(
       event.id,
       first.value[0]!.leaseToken,
       availableAt,
       "TEMPORARY_FAILURE"
     )).resolves.toMatchObject({ ok: true });
 
-    const tooEarly = await outbox.claim({
+    const tooEarly = await store.claim({
       limit: 1,
       leaseDurationMs: 120_000,
       now: new Date(now.getTime() + 30_000)
     });
     expect(tooEarly).toMatchObject({ ok: true, value: [] });
 
-    const retry = await outbox.claim({
+    const retry = await store.claim({
       limit: 1,
       leaseDurationMs: 120_000,
       now: new Date(now.getTime() + 61_000)
@@ -141,13 +137,13 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     expect(retry.value).toHaveLength(1);
     expect(retry.value[0]!.attempts).toBe(2);
 
-    await expect(outbox.markFailed(
+    await expect(store.markFailed(
       event.id,
       retry.value[0]!.leaseToken,
       "PERMANENT_FAILURE"
     )).resolves.toMatchObject({ ok: true });
 
-    const terminal = await outbox.claim({
+    const terminal = await store.claim({
       limit: 1,
       leaseDurationMs: 120_000,
       now: new Date(now.getTime() + 24 * 60 * 60_000)
@@ -156,14 +152,15 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
   });
 
   it("can be recovered by a newly constructed adapter instance", async () => {
+    const store = outbox!;
     const event = makeEvent("adapter-restart");
-    await outbox.enqueue(event);
+    await store.enqueue(event);
     const now = new Date();
-    const first = await outbox.claim({ limit: 1, leaseDurationMs: 1_000, now });
+    const first = await store.claim({ limit: 1, leaseDurationMs: 1_000, now });
     expect(first.ok).toBe(true);
     if (!first.ok) throw new Error("Initial claim failed");
 
-    const restartedOutbox = createPostgresEventOutboxAdapter(persistence);
+    const restartedOutbox: EventOutboxPort = createPostgresEventOutboxAdapter(persistence!);
     const recovered = await restartedOutbox.claim({
       limit: 1,
       leaseDurationMs: 60_000,
