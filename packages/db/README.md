@@ -11,7 +11,7 @@ PostgreSQL database client, Drizzle schema, migrations, and persistence primitiv
 
 ## Durable event outbox
 
-The `event_outbox` table stores versioned domain-event envelopes and delivery state. Migration `0004_event_outbox` creates the table and dispatch/lease indexes; `0005_event_outbox_invariants` adds database checks for status, attempts, lease ownership, publication state, and terminal failure state.
+The `event_outbox` table stores versioned domain-event envelopes and delivery state. Migration `0004_event_outbox` creates the table and dispatch/lease indexes; `0005_event_outbox_invariants` adds database checks for event identity, status, attempts, lease ownership, publication state, and terminal failure state.
 
 The core adapter owns SQL orchestration through the provider-neutral persistence port. Claims are atomic and use `FOR UPDATE SKIP LOCKED`; lease tokens fence updates from stale workers. Delivery is at-least-once, so downstream consumers must be idempotent. A database migration must be applied before enabling the dispatcher against a deployment.
 
