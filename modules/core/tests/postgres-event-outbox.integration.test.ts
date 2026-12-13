@@ -270,20 +270,15 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     const events = [makeEvent("replay-a"), makeEvent("replay-b"), makeEvent("replay-c")];
     for (const event of events) await expect(store.enqueue(event)).resolves.toMatchObject({ ok: true });
 
-    const claimed = await store.claim({
-      limit: 100,
-      leaseDurationMs: 24 * 60 * 60_000,
-      now: new Date()
-    });
-    expect(claimed.ok).toBe(true);
-    if (!claimed.ok) throw new Error("Replay fixture claim failed");
     const fixtureIds = new Set(events.map(event => event.id));
-    const fixtureClaims = claimed.value.filter(record => fixtureIds.has(record.event.id));
-    expect(fixtureClaims).toHaveLength(events.length);
-
-    for (const record of fixtureClaims) {
-      await expect(store.markPublished(record.event.id, record.leaseToken, new Date()))
-        .resolves.toMatchObject({ ok: true });
+    // Set up only this test's rows as published. Claim is deliberately global
+    // across the outbox, so using it here would make replay pagination depend
+    // on unrelated pending fixtures and worker activity in other tests.
+    for (const [index, event] of events.entries()) {
+      await expect(persistence!.query({
+        text: 'UPDATE "event_outbox" SET "status" = \'published\', "published_at" = now() + ($2::integer * interval \'1 millisecond\') WHERE "id" = $1',
+        values: [event.id, index]
+      })).resolves.toMatchObject({ ok: true });
     }
 
     const replayedIds = new Set<string>();
