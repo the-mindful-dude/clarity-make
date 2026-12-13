@@ -266,6 +266,11 @@ describe("PostgreSQL event outbox adapter", () => {
         ok: false,
         error: { code: "INVALID_EVENT_REPLAY_CURSOR" }
       });
+    await expect(outbox.replayPublished({ limit: 1, after: "" }))
+      .resolves.toMatchObject({
+        ok: false,
+        error: { code: "INVALID_EVENT_REPLAY_CURSOR" }
+      });
     await expect(outbox.replayPublished({ limit: 501 }))
       .resolves.toMatchObject({
         ok: false,
