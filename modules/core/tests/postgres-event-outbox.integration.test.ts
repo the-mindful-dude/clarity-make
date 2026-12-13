@@ -424,7 +424,8 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
       }
       if (!page.value.hasMore) break;
       expect(page.value.nextCursor).toBeTruthy();
-      cursor = page.value.nextCursor;
+      // Resume from the durable checkpoint rather than the in-memory page cursor.
+      cursor = checkpoint.value.cursor;
     }
 
     for (const id of fixtureIds) expect(replayedIds.has(id)).toBe(true);
