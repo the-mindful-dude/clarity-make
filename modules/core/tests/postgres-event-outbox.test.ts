@@ -79,9 +79,7 @@ describe("PostgreSQL event outbox adapter", () => {
   it("claims due and expired records atomically with SKIP LOCKED and fresh lease tokens", async () => {
     const { outbox, query, setRows } = setup();
     setRows([claimedRow]);
-    const now = new Date("2026-12-12T12:00:00.000Z");
-
-    await expect(outbox.claim({ limit: 5, leaseDurationMs: 30_000, now }))
+    await expect(outbox.claim({ limit: 5, leaseDurationMs: 30_000 }))
       .resolves.toEqual(success([{
         event,
         leaseToken: claimedRow.lease_token,
@@ -92,13 +90,10 @@ describe("PostgreSQL event outbox adapter", () => {
     expect(statement?.text).toContain("FOR UPDATE SKIP LOCKED");
     expect(statement?.text).toContain('"attempts" = "outbox"."attempts" + 1');
     expect(statement?.text).toContain('"lease_token" = gen_random_uuid()');
-    expect(statement?.text).toContain("now() + ($3::double precision * interval '1 millisecond')");
-    expect(statement?.text).toContain('"lease_expires_at" <= now()');
-    expect(statement?.values).toEqual([
-      now,
-      5,
-      30_000
-    ]);
+    expect(statement?.text).toContain("clock_timestamp() + ($2::double precision * interval '1 millisecond')");
+    expect(statement?.text).toContain('"available_at" <= clock_timestamp()');
+    expect(statement?.text).toContain('"lease_expires_at" <= clock_timestamp()');
+    expect(statement?.values).toEqual([5, 30_000]);
   });
 
   it("rejects malformed persisted event rows", async () => {
@@ -107,8 +102,7 @@ describe("PostgreSQL event outbox adapter", () => {
 
     await expect(outbox.claim({
       limit: 1,
-      leaseDurationMs: 30_000,
-      now: new Date()
+      leaseDurationMs: 30_000
     })).resolves.toMatchObject({
       ok: false,
       error: { code: "OUTBOX_ROW_INVALID" }
@@ -120,8 +114,7 @@ describe("PostgreSQL event outbox adapter", () => {
 
     await expect(outbox.claim({
       limit: 0,
-      leaseDurationMs: 30_000,
-      now: new Date()
+      leaseDurationMs: 30_000
     })).resolves.toMatchObject({
       ok: false,
       error: { code: "INVALID_OUTBOX_CLAIM" }
@@ -138,7 +131,7 @@ describe("PostgreSQL event outbox adapter", () => {
     const statement = query.mock.calls[0]?.[0];
     expect(statement?.text).toContain('"published_at" = clock_timestamp()');
     expect(statement?.text).toContain('"lease_token" = $2');
-    expect(statement?.text).toContain('"lease_expires_at" > now()');
+    expect(statement?.text).toContain('"lease_expires_at" > clock_timestamp()');
     expect(statement?.values).toEqual([event.id, claimedRow.lease_token]);
   });
 
@@ -165,7 +158,7 @@ describe("PostgreSQL event outbox adapter", () => {
       60_000,
       "TEMPORARY_FAILURE"
     )).resolves.toEqual(success(undefined));
-    expect(query.mock.calls[0]?.[0]?.text).toContain('"lease_expires_at" > now()');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('"lease_expires_at" > clock_timestamp()');
     expect(query.mock.calls[0]?.[0]?.text).toContain('"lease_token" = NULL');
     expect(query.mock.calls[0]?.[0]?.text).toContain("clock_timestamp() + ($3::double precision * interval '1 millisecond')");
     expect(query.mock.calls[0]?.[0]?.values).toEqual([
