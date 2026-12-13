@@ -21,25 +21,16 @@ CREATE TABLE "event_log_retention_state" (
 INSERT INTO "event_log_retention_state" ("id") VALUES (1);
 
 -- Backfill immutable history before enabling the dual-write enqueue path.
--- Row-number microseconds make the replay key unique when created_at values tie.
-WITH "ordered_outbox" AS (
-  SELECT
-    "id", "event_type", "event_version", "occurred_at", "correlation_id", "payload",
-    "created_at" + (
-      (row_number() OVER (ORDER BY "created_at", "id") - 1)::double precision
-      * interval '1 microsecond'
-    ) AS "recorded_at"
-  FROM "event_outbox"
-)
+-- Legacy ties remain stable via the event ID component of the replay key.
 INSERT INTO "event_log" (
   "event_id", "event_type", "event_version", "occurred_at",
   "correlation_id", "payload", "recorded_at"
 )
 SELECT
   "id", "event_type", "event_version", "occurred_at",
-  "correlation_id", "payload", "recorded_at"
-FROM "ordered_outbox"
-ORDER BY "recorded_at", "id";
+  "correlation_id", "payload", "created_at"
+FROM "event_outbox"
+ORDER BY "created_at", "id";
 
 UPDATE "event_log_retention_state"
 SET
