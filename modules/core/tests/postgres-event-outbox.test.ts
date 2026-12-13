@@ -216,7 +216,8 @@ describe("PostgreSQL event outbox adapter", () => {
   it("replays published events with a stable published-at and id keyset cursor", async () => {
     const { outbox, query, setRows } = setup();
     const firstPublishedAt = new Date("2026-12-12T12:00:00.000Z");
-    const secondPublishedAt = new Date("2026-12-12T12:00:01.000Z");
+    // Equal publication timestamps exercise the event-ID tie-breaker in the keyset.
+    const secondPublishedAt = firstPublishedAt;
     setRows([
       { ...claimedRow, published_at: firstPublishedAt },
       { ...claimedRow, id: "event-2", published_at: secondPublishedAt }
