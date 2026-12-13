@@ -348,6 +348,10 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     }
 
     const replayedIds = new Set<string>();
+    const checkpoints = createPostgresEventConsumerCheckpointAdapter(persistence!);
+    const consumerId = prefix + "-replay-consumer";
+    let checkpoint = await checkpoints.load(consumerId);
+    if (!checkpoint.ok) throw new Error("Replay checkpoint load failed");
     let cursor: string | null = null;
     for (let pageNumber = 0; pageNumber < 100; pageNumber += 1) {
       const page = await store.replayPublished({ after: cursor, limit: 2 });
@@ -357,12 +361,27 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
         expect(replayedIds.has(event.id), `duplicate event ${event.id} on page ${pageNumber}; cursor=${cursor ?? "initial"}`).toBe(false);
         replayedIds.add(event.id);
       }
+      if (page.value.checkpointCursor) {
+        const advanced = await checkpoints.advance({
+          consumerId,
+          expectedRevision: checkpoint.value.revision,
+          cursor: page.value.checkpointCursor
+        });
+        expect(advanced.ok).toBe(true);
+        if (!advanced.ok) throw new Error("Replay checkpoint advance failed");
+        checkpoint = advanced;
+      }
       if (!page.value.hasMore) break;
       expect(page.value.nextCursor).toBeTruthy();
       cursor = page.value.nextCursor;
     }
 
     for (const id of fixtureIds) expect(replayedIds.has(id)).toBe(true);
+    const persisted = await checkpoints.load(consumerId);
+    expect(persisted).toMatchObject({
+      ok: true,
+      value: { revision: expect.any(Number), cursor: expect.any(String) }
+    });
   });
 
 });
