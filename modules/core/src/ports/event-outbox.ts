@@ -28,7 +28,6 @@ export interface PublishedOutboxEventPage {
 export interface ClaimOutboxEvents {
   readonly limit: number;
   readonly leaseDurationMs: number;
-  readonly now: Date;
 }
 
 /**
