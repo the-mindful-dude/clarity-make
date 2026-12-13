@@ -25,7 +25,10 @@ The dispatcher claims bounded batches and must acknowledge, reschedule, or
 terminally fail each record with the lease token returned by that claim. A
 worker must stop acting on a record after its lease expires; a later worker may
 already own a new lease. Delivery is at-least-once, so transport consumers must
-deduplicate by event ID and make side effects idempotent.
+deduplicate by event ID and make side effects idempotent. Re-enqueuing the
+same event ID with identical content is idempotent; reusing that ID with a
+different type, version, timestamp, correlation ID, or payload returns a
+non-retryable event identity conflict instead of silently dropping the new event.
 
 `replayPublished` is a bounded administrative/read-side scan of currently
 retained published outbox rows. Its cursor is a keyset position, not a durable
