@@ -274,10 +274,11 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     // Set up only this test's rows as published. Claim is deliberately global
     // across the outbox, so using it here would make replay pagination depend
     // on unrelated pending fixtures and worker activity in other tests.
-    for (const [index, event] of events.entries()) {
+    const sharedPublishedAt = new Date("2026-12-01T00:00:00.123456Z");
+    for (const event of events) {
       await expect(persistence!.query({
-        text: 'UPDATE "event_outbox" SET "status" = \'published\', "published_at" = now() + ($2::integer * interval \'1 millisecond\') WHERE "id" = $1',
-        values: [event.id, index]
+        text: 'UPDATE "event_outbox" SET "status" = \'published\', "published_at" = $2::timestamptz WHERE "id" = $1',
+        values: [event.id, sharedPublishedAt]
       })).resolves.toMatchObject({ ok: true });
     }
 
@@ -288,7 +289,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
       expect(page.ok).toBe(true);
       if (!page.ok) throw new Error("Published event replay failed");
       for (const event of page.value.events) {
-        expect(replayedIds.has(event.id)).toBe(false);
+        expect(replayedIds.has(event.id), `duplicate event ${event.id} on page ${pageNumber}; cursor=${cursor ?? "initial"}`).toBe(false);
         replayedIds.add(event.id);
       }
       if (!page.value.hasMore) break;
