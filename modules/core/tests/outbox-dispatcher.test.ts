@@ -38,14 +38,12 @@ function setup(overrides: {
     publish: overrides.publish ?? vi.fn(async () => success(undefined)),
     subscribe: vi.fn(async () => success(() => undefined))
   };
-  const now = new Date("2026-12-12T12:00:00.000Z");
   const dispatcher = createEventOutboxDispatcher({
     outbox,
     transport,
     channelForEvent: () => "projects:project-1",
-    now: () => now
   });
-  return { dispatcher, outbox, transport, record, now };
+  return { dispatcher, outbox, transport, record };
 }
 
 describe("core event outbox dispatcher", () => {
