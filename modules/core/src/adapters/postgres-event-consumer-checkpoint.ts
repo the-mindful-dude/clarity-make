@@ -25,7 +25,9 @@ function mapCheckpoint(row: CheckpointRow): Result<EventConsumerCheckpoint> {
   if (
     typeof row.consumer_id !== "string" || row.consumer_id.length === 0 ||
     (row.cursor !== null && (typeof row.cursor !== "string" || row.cursor.length === 0)) ||
-    !Number.isSafeInteger(Number(row.revision)) || Number(row.revision) < 1 ||
+    !Number.isSafeInteger(Number(row.revision)) || Number(row.revision) < 0 ||
+    (Number(row.revision) === 0 && row.cursor !== null) ||
+    (Number(row.revision) > 0 && row.cursor === null) ||
     !Number.isFinite(updatedAt.getTime())
   ) {
     return failure({
