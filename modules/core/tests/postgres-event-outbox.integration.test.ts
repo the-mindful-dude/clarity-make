@@ -323,6 +323,16 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     ]);
     expect([workerA.ok, workerB.ok].filter(Boolean)).toHaveLength(1);
     expect([workerA, workerB].filter(result => !result.ok)).toHaveLength(1);
+    const missingCheckpoint = await checkpoints.advance({
+      consumerId: prefix + "-missing-revision",
+      expectedRevision: 1,
+      cursor: "must-not-insert"
+    });
+    expect(missingCheckpoint).toMatchObject({
+      ok: false,
+      error: { code: "EVENT_CONSUMER_CHECKPOINT_CONFLICT" }
+    });
+
     const current = await checkpoints.load(consumerId);
     expect(current.ok).toBe(true);
     if (!current.ok) throw new Error("Checkpoint reload failed");
@@ -339,7 +349,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     // Set up only this test's rows as published. Claim is deliberately global
     // across the outbox, so using it here would make replay pagination depend
     // on unrelated pending fixtures and worker activity in other tests.
-    const sharedPublishedAt = new Date("2026-12-01T00:00:00.123456Z");
+    const sharedPublishedAt = "2026-12-01T00:00:00.123456Z";
     for (const event of events) {
       await expect(persistence!.query({
         text: 'UPDATE "event_outbox" SET "status" = \'published\', "published_at" = $2::timestamptz WHERE "id" = $1',
