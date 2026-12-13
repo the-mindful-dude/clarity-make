@@ -58,8 +58,7 @@ async function dispatchOne(
     try {
       const acknowledgement = await options.outbox.markPublished(
         record.event.id,
-        record.leaseToken,
-        now()
+        record.leaseToken
       );
       return acknowledgement.ok
         ? { published: 1, rescheduled: 0, deadLettered: 0, failed: 0 }
@@ -92,7 +91,7 @@ async function dispatchOne(
     const scheduled = await options.outbox.reschedule(
       record.event.id,
       record.leaseToken,
-      new Date(now().getTime() + delay),
+      delay,
       result.error.code
     );
     return scheduled.ok
