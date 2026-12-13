@@ -22,3 +22,16 @@ Migration `0006_event_outbox_published_cursor` adds the replay keyset index. Mig
 Run `pnpm check-db-migrations` from the repository root to verify sequential journal indices, migration SQL presence, PostgreSQL snapshot presence, unique snapshot IDs, and the Drizzle snapshot predecessor chain.
 
 Run `pnpm --filter @neuron/db db:migrate` with `DATABASE_URL` configured to apply migrations.
+
+## Immutable event history
+
+Migration `0008_event_history_retention` creates `event_log` and its singleton
+`event_log_retention_state`. It backfills history from existing outbox rows.
+New event enqueue writes the delivery record and immutable history envelope
+atomically. Event history survives outbox deletion and failed delivery attempts.
+
+The retention watermark advances only after all rows before the requested
+cutoff have been removed. Pruning is bounded and must be repeated until the
+result reports `complete: true`. Replay cursors older than the watermark are
+explicitly expired; consumers must rebuild from a fresh snapshot instead of
+silently continuing with a gap.
