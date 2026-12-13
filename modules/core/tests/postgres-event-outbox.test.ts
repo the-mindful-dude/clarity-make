@@ -234,9 +234,11 @@ describe("PostgreSQL event outbox adapter", () => {
     });
     if (!page.ok) throw new Error("Published event replay failed");
     expect(page.value.nextCursor).toBeTruthy();
+    expect(page.value.checkpointCursor).toBe(page.value.nextCursor);
 
     const statement = query.mock.calls[0]?.[0];
-    expect(statement?.text).toContain('("published_at", "id") > ($1::timestamptz, $2::text)');
+    expect(statement?.text).toContain('"published_at" > $1::timestamptz');
+    expect(statement?.text).toContain('"published_at" = $1::timestamptz AND "id" > $2::text');
     expect(statement?.text).toContain('ORDER BY "published_at" ASC, "id" ASC');
     expect(statement?.text).toContain('"published_at" AT TIME ZONE \'UTC\'');
     expect(statement?.values).toEqual([null, null, 2]);
@@ -250,7 +252,7 @@ describe("PostgreSQL event outbox adapter", () => {
     const finalPage = await outbox.replayPublished({ limit: 1, after: page.value.nextCursor! });
     expect(finalPage).toMatchObject({
       ok: true,
-      value: { hasMore: false, nextCursor: null, events: [event] }
+      value: { hasMore: false, nextCursor: null, checkpointCursor: expect.any(String), events: [event] }
     });
   });
 
