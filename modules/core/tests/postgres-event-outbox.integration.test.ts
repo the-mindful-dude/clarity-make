@@ -9,6 +9,7 @@ import {
 } from "../src/adapters/postgres-event-consumer-checkpoint.js";
 import type { DomainEvent } from "../src/contracts/events.js";
 import type { EventOutboxPort } from "../src/ports/event-outbox.js";
+import { createPostgresEventHistoryAdapter } from "../src/adapters/postgres-event-history.js";
 import type { PersistencePort } from "../src/ports/persistence.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -18,6 +19,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
   const client = databaseUrl ? createDatabaseClient(databaseUrl) : undefined;
   const persistence = client ? createPostgresPersistenceAdapter(client) : undefined;
   const outbox = persistence ? createPostgresEventOutboxAdapter(persistence) : undefined;
+  const eventHistory = persistence ? createPostgresEventHistoryAdapter(persistence) : undefined;
   const prefix = "outbox-it-" + randomUUID();
 
   function makeEvent(suffix: string): DomainEvent<"integration.test.v1", { suffix: string }> {
@@ -36,6 +38,10 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
   beforeEach(async () => {
     if (!persistence) return;
     await persistence.query({
+      text: 'DELETE FROM "event_log" WHERE "event_id" LIKE $1',
+      values: [prefix + "%"]
+    });
+    await persistence.query({
       text: 'DELETE FROM "event_outbox" WHERE "id" LIKE $1',
       values: [prefix + "%"]
     });
@@ -47,6 +53,10 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
 
   afterAll(async () => {
     if (persistence) {
+      await persistence.query({
+        text: 'DELETE FROM "event_log" WHERE "event_id" LIKE $1',
+        values: [prefix + "%"]
+      });
       await persistence.query({
         text: 'DELETE FROM "event_outbox" WHERE "id" LIKE $1',
         values: [prefix + "%"]
@@ -212,6 +222,11 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
       throw new Error("Force rollback after enqueue");
     });
     expect(rolledBack.ok).toBe(false);
+    const rolledBackHistory = await persistence!.query<{ event_id: string }>({
+      text: 'SELECT "event_id" FROM "event_log" WHERE "event_id" = $1',
+      values: [rolledBackEvent.id]
+    });
+    expect(rolledBackHistory).toMatchObject({ ok: true, value: [] });
 
     const absent = await persistence!.query<{ id: string }>({
       text: 'SELECT "id" FROM "event_outbox" WHERE "id" = $1',
@@ -226,6 +241,13 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
       if (!enqueued.ok) throw new Error("Transactional enqueue failed");
     });
     expect(committed.ok).toBe(true);
+    const committedHistory = await persistence!.query<{ event_id: string; recorded_at: Date }>({
+      text: 'SELECT "event_id", "recorded_at" FROM "event_log" WHERE "event_id" = $1',
+      values: [committedEvent.id]
+    });
+    expect(committedHistory).toMatchObject({
+      ok: true, value: [{ event_id: committedEvent.id, recorded_at: expect.any(Date) }]
+    });
 
     const present = await persistence!.query<{ id: string }>({
       text: 'SELECT "id" FROM "event_outbox" WHERE "id" = $1',
@@ -260,6 +282,58 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     expect(recovered.value[0]!.event.id).toBe(event.id);
     expect(recovered.value[0]!.attempts).toBe(2);
   });
+  it("replays immutable history after outbox deletion and enforces a bounded retention boundary", async () => {
+    let baselineCursor: string | null = null;
+    let baselineComplete = false;
+    for (let pageNumber = 0; pageNumber < 1_000; pageNumber += 1) {
+      const baseline = await eventHistory!.replay({ after: baselineCursor, limit: 500 });
+      if (!baseline.ok) throw new Error("Could not establish event-history replay boundary");
+      if (!baseline.value.hasMore) {
+        baselineCursor = baseline.value.checkpointCursor ?? baselineCursor;
+        baselineComplete = true;
+        break;
+      }
+      baselineCursor = baseline.value.nextCursor;
+    }
+    expect(baselineComplete).toBe(true);
+    const events = [makeEvent("history-retention-a"), makeEvent("history-retention-b"), makeEvent("history-retention-c")];
+    for (const event of events) await expect(outbox!.enqueue(event)).resolves.toMatchObject({ ok: true });
+    const firstPage = await eventHistory!.replay({ after: baselineCursor, limit: 2 });
+    expect(firstPage).toMatchObject({ ok: true, value: { records: expect.any(Array), hasMore: true } });
+    if (!firstPage.ok || !firstPage.value.nextCursor) throw new Error("Expected a paginated event-history result");
+    expect(firstPage.value.records.map(record => record.event.id)).toEqual(events.slice(0,2).map(event => event.id));
+    await persistence!.query({
+      text: 'DELETE FROM "event_outbox" WHERE "id" LIKE $1',
+      values: [prefix + "-history-retention-%"]
+    });
+    const secondPage = await eventHistory!.replay({ after: firstPage.value.nextCursor, limit: 2 });
+    expect(secondPage).toMatchObject({
+      ok: true, value: { records: [{ event: { id: events[2]!.id } }], hasMore: false }
+    });
+    const cutoffResult = await persistence!.query<{ cutoff: string }>({
+      text: 'SELECT to_char(clock_timestamp() AT TIME ZONE \'UTC\', \'YYYY-MM-DD"T"HH24:MI:SS.US"Z"\') AS "cutoff"',
+      values: []
+    });
+    if (!cutoffResult.ok) throw new Error("Could not obtain database retention cutoff");
+    const cutoff = cutoffResult.value[0]!.cutoff;
+    let prunedTotal = 0;
+    let complete = false;
+    for (let batch=0; batch<1_000 && !complete; batch+=1) {
+      const pruned = await eventHistory!.pruneBefore({ before: cutoff, limit: 2 });
+      if (!pruned.ok) throw new Error("Event-history retention pass failed");
+      prunedTotal += pruned.value.prunedCount;
+      complete = pruned.value.complete;
+    }
+    expect(complete).toBe(true);
+    expect(prunedTotal).toBeGreaterThanOrEqual(3);
+    await expect(eventHistory!.replay({ after:firstPage.value.nextCursor, limit:2 })).resolves.toMatchObject({
+      ok:false, error:{ code:"EVENT_HISTORY_CURSOR_EXPIRED", retryable:false }
+    });
+    await expect(eventHistory!.replay({ limit:10 })).resolves.toMatchObject({
+      ok:true, value:{ records:[], hasMore:false }
+    });
+  });
+
   it("installs the published-event keyset index", async () => {
     const indexes = await persistence!.query<{ indexname: string }>({
       text: `SELECT "indexname" FROM "pg_indexes"
