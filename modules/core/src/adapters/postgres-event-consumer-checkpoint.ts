@@ -101,7 +101,11 @@ export function createPostgresEventConsumerCheckpointAdapter(
         text: `INSERT INTO "event_consumer_checkpoints"
             ("consumer_id", "cursor", "revision", "updated_at")
           SELECT $1, $3, 1, clock_timestamp()
-          WHERE $2 = 0
+          WHERE $2 = 0 OR EXISTS (
+            SELECT 1
+            FROM "event_consumer_checkpoints" AS "existing"
+            WHERE "existing"."consumer_id" = $1
+          )
           ON CONFLICT ("consumer_id") DO UPDATE
           SET
             "cursor" = EXCLUDED."cursor",
