@@ -208,7 +208,7 @@ export function createPostgresEventOutboxAdapter(
       ) {
         return failure({
           code: "INVALID_OUTBOX_CLAIM",
-          message: "The outbox claim limit, lease duration, and timestamp must be valid.",
+          message: "The outbox claim limit and lease duration must be valid.",
           retryable: false
         });
       }
