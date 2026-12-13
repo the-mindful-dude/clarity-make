@@ -355,7 +355,7 @@ export function createPostgresEventOutboxAdapter(
             AND "lease_token" = $2
             AND "lease_expires_at" > clock_timestamp()
           RETURNING "id"`,
-        values: [eventId, leaseToken, availableAt, failureCode]
+        values: [eventId, leaseToken, delayMs, failureCode]
       });
       return result.ok
         ? result.value.length === 1 ? success(undefined) : failure(LEASE_LOST)
