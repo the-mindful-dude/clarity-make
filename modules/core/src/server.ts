@@ -9,3 +9,4 @@ export * from "./adapters/postgres-persistence.js";
 export * from "./adapters/supabase-event-transport.js";
 export * from "./events/outbox-dispatcher.js";
 export * from "./adapters/postgres-event-outbox.js";
+export * from "./adapters/postgres-event-consumer-checkpoint.js";
