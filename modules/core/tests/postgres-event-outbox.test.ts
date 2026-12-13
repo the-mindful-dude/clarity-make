@@ -42,11 +42,12 @@ const claimedRow = {
 
 describe("PostgreSQL event outbox adapter", () => {
   it("enqueues a versioned event using parameterized JSONB and event-id idempotency", async () => {
-    const { outbox, query } = setup();
+    const { outbox, query, setRows } = setup();
+    setRows([{ id: event.id }]);
 
     await expect(outbox.enqueue(event)).resolves.toEqual(success(undefined));
     expect(query).toHaveBeenCalledWith(expect.objectContaining({
-      text: expect.stringContaining('ON CONFLICT ("id") DO NOTHING'),
+      text: expect.stringContaining('ON CONFLICT ("id") DO UPDATE'),
       values: [
         event.id,
         event.type,
@@ -57,6 +58,21 @@ describe("PostgreSQL event outbox adapter", () => {
       ]
     }));
     expect(query.mock.calls[0]?.[0]?.text).toContain("$6::jsonb");
+    expect(query.mock.calls[0]?.[0]?.text).toContain('"event_outbox"."payload" = EXCLUDED."payload"');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('"event_outbox"."event_type" = EXCLUDED."event_type"');
+  });
+
+  it("rejects event ID reuse when the persisted event has different contents", async () => {
+    const { outbox, setRows } = setup();
+    setRows([]);
+
+    await expect(outbox.enqueue({
+      ...event,
+      payload: { projectId: "different-project" }
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "OUTBOX_EVENT_ID_CONFLICT", retryable: false }
+    });
   });
 
   it("rejects invalid events without issuing SQL", async () => {
