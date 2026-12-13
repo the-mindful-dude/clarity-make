@@ -276,24 +276,37 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
       value: { consumerId, cursor: null, revision: 0, updatedAt: null }
     });
 
+    const rolledBackEvent = makeEvent("checkpoint-transaction-rollback");
     const rolledBack = await persistence!.transaction(async session => {
+      const transactionOutbox = createPostgresEventOutboxTransactionAdapter(session);
       const transactionCheckpoints = createPostgresEventConsumerCheckpointTransactionAdapter(session);
+      const enqueued = await transactionOutbox.enqueue(rolledBackEvent);
+      if (!enqueued.ok) throw new Error("Transactional outbox enqueue failed");
       const advanced = await transactionCheckpoints.advance({
         consumerId,
         expectedRevision: 0,
         cursor: "cursor-rolled-back"
       });
       if (!advanced.ok) throw new Error("Transactional checkpoint advance failed");
-      throw new Error("Force rollback after checkpoint advance");
+      throw new Error("Force rollback after both writes");
     });
     expect(rolledBack.ok).toBe(false);
     await expect(checkpoints.load(consumerId)).resolves.toMatchObject({
       ok: true,
       value: { cursor: null, revision: 0 }
     });
+    const rolledBackEventRow = await persistence!.query<{ id: string }>({
+      text: 'SELECT "id" FROM "event_outbox" WHERE "id" = $1',
+      values: [rolledBackEvent.id]
+    });
+    expect(rolledBackEventRow).toMatchObject({ ok: true, value: [] });
 
+    const committedEvent = makeEvent("checkpoint-transaction-commit");
     const committed = await persistence!.transaction(async session => {
+      const transactionOutbox = createPostgresEventOutboxTransactionAdapter(session);
       const transactionCheckpoints = createPostgresEventConsumerCheckpointTransactionAdapter(session);
+      const enqueued = await transactionOutbox.enqueue(committedEvent);
+      if (!enqueued.ok) throw new Error("Transactional outbox enqueue failed");
       const advanced = await transactionCheckpoints.advance({
         consumerId,
         expectedRevision: 0,
@@ -305,6 +318,14 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     expect(committed).toMatchObject({
       ok: true,
       value: { consumerId, cursor: "cursor-1", revision: 1 }
+    });
+    const committedEventRow = await persistence!.query<{ id: string }>({
+      text: 'SELECT "id" FROM "event_outbox" WHERE "id" = $1',
+      values: [committedEvent.id]
+    });
+    expect(committedEventRow).toMatchObject({
+      ok: true,
+      value: [{ id: committedEvent.id }]
     });
 
     const [workerA, workerB] = await Promise.all([
