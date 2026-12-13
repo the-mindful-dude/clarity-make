@@ -1371,7 +1371,7 @@
       "checkConstraints": {
         "event_consumer_checkpoints_consumer_id_check": {
           "name": "event_consumer_checkpoints_consumer_id_check",
-          "value": "length(\"consumer_id\") > 0 AND length(\"consumer_id\") <= 200"
+          "value": "length(btrim(\"consumer_id\")) > 0 AND length(\"consumer_id\") <= 200"
         },
         "event_consumer_checkpoints_cursor_check": {
           "name": "event_consumer_checkpoints_cursor_check",
@@ -1379,7 +1379,7 @@
         },
         "event_consumer_checkpoints_revision_check": {
           "name": "event_consumer_checkpoints_revision_check",
-          "value": "\"revision\" >= 0"
+          "value": "\"revision\" >= 0 AND ((\"revision\" = 0 AND \"cursor\" IS NULL) OR (\"revision\" > 0 AND \"cursor\" IS NOT NULL))"
         }
       },
       "isRLSEnabled": false
