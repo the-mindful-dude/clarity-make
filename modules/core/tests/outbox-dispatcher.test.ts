@@ -29,7 +29,7 @@ function setup(overrides: {
   const outbox: EventOutboxPort = {
     enqueue: vi.fn(async () => success(undefined)),
     claim: overrides.claim ?? vi.fn(async () => success([record])),
-    replayPublished: vi.fn(async () => success({ events: [], nextCursor: null, hasMore: false })),
+    replayPublished: vi.fn(async () => success({ events: [], nextCursor: null, checkpointCursor: null, hasMore: false })),
     markPublished: overrides.markPublished ?? vi.fn(async () => success(undefined)),
     reschedule: overrides.reschedule ?? vi.fn(async () => success(undefined)),
     markFailed: overrides.markFailed ?? vi.fn(async () => success(undefined))
