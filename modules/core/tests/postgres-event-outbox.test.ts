@@ -178,6 +178,30 @@ describe("PostgreSQL event outbox adapter", () => {
     expect(query.mock.calls[0]?.[0]?.text).toContain('"lease_token" = $2');
   });
 
+
+  it("rejects invalid retry delays before issuing SQL", async () => {
+    const { outbox, query } = setup();
+    await expect(outbox.reschedule(
+      event.id,
+      claimedRow.lease_token,
+      -1,
+      "TEMPORARY_FAILURE"
+    )).resolves.toMatchObject({
+      ok: false,
+      error: { code: "INVALID_OUTBOX_RESCHEDULE" }
+    });
+    await expect(outbox.reschedule(
+      event.id,
+      claimedRow.lease_token,
+      Number.NaN,
+      "TEMPORARY_FAILURE"
+    )).resolves.toMatchObject({
+      ok: false,
+      error: { code: "INVALID_OUTBOX_RESCHEDULE" }
+    });
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("binds enqueue to the caller's transaction session", async () => {
     const query = vi.fn(async <T extends Record<string, unknown>>(_statement: SqlStatement) => [
       { id: event.id } as T
