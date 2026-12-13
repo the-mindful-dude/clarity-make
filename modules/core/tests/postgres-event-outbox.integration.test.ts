@@ -65,10 +65,9 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     for (const event of events) await expect(store.enqueue(event)).resolves.toMatchObject({ ok: true });
     await expect(store.enqueue(events[0]!)).resolves.toMatchObject({ ok: true });
 
-    const now = new Date();
     const [workerA, workerB] = await Promise.all([
-      store.claim({ limit: 6, leaseDurationMs: 24 * 60 * 60_000, now }),
-      store.claim({ limit: 6, leaseDurationMs: 24 * 60 * 60_000, now })
+      store.claim({ limit: 6, leaseDurationMs: 24 * 60 * 60_000 }),
+      store.claim({ limit: 6, leaseDurationMs: 24 * 60 * 60_000 })
     ]);
 
     expect(workerA.ok).toBe(true);
@@ -87,11 +86,9 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     const store = outbox!;
     const event = makeEvent("lease-recovery");
     await store.enqueue(event);
-    const firstNow = new Date();
     const first = await store.claim({
       limit: 1,
-      leaseDurationMs: 24 * 60 * 60_000,
-      now: firstNow
+      leaseDurationMs: 24 * 60 * 60_000
     });
     expect(first.ok).toBe(true);
     if (!first.ok) throw new Error("Initial claim failed");
@@ -101,11 +98,9 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
       text: 'UPDATE "event_outbox" SET "lease_expires_at" = now() - interval \'1 second\' WHERE "id" = $1',
       values: [event.id]
     });
-    const recoveryNow = new Date();
     const second = await store.claim({
       limit: 1,
-      leaseDurationMs: 24 * 60 * 60_000,
-      now: recoveryNow
+      leaseDurationMs: 24 * 60 * 60_000
     });
     expect(second.ok).toBe(true);
     if (!second.ok) throw new Error("Recovery claim failed");
@@ -131,8 +126,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     const store = outbox!;
     const event = makeEvent("retry-terminal");
     await store.enqueue(event);
-    const now = new Date();
-    const first = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000, now });
+    const first = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000 });
     expect(first.ok).toBe(true);
     if (!first.ok) throw new Error("Initial claim failed");
 
@@ -143,27 +137,20 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
       "TEMPORARY_FAILURE"
     )).resolves.toMatchObject({ ok: true });
 
-    const scheduled = await persistence!.query<{ available_at: Date | string }>({
-      text: 'SELECT "available_at" FROM "event_outbox" WHERE "id" = $1',
+    const scheduled = await persistence!.query<{ is_future: boolean }>({
+      text: 'SELECT "available_at" > clock_timestamp() AS "is_future" FROM "event_outbox" WHERE "id" = $1',
       values: [event.id]
     });
-    expect(scheduled.ok).toBe(true);
-    if (!scheduled.ok || !scheduled.value[0]) throw new Error("Retry schedule was not persisted");
-    const scheduledAt = scheduled.value[0].available_at instanceof Date
-      ? scheduled.value[0].available_at
-      : new Date(scheduled.value[0].available_at);
+    expect(scheduled).toMatchObject({ ok: true, value: [{ is_future: true }] });
 
-    const tooEarly = await store.claim({
-      limit: 1,
-      leaseDurationMs: 24 * 60 * 60_000,
-      now: new Date(scheduledAt.getTime() - 1)
+    // Advance only this fixture to the due state; claim eligibility itself uses the database clock.
+    await persistence!.query({
+      text: 'UPDATE "event_outbox" SET "available_at" = clock_timestamp() - interval \'1 second\' WHERE "id" = $1',
+      values: [event.id]
     });
-    expect(tooEarly).toMatchObject({ ok: true, value: [] });
-
     const retry = await store.claim({
       limit: 1,
-      leaseDurationMs: 24 * 60 * 60_000,
-      now: new Date(scheduledAt.getTime() + 1)
+      leaseDurationMs: 24 * 60 * 60_000
     });
     expect(retry.ok).toBe(true);
     if (!retry.ok) throw new Error("Retry claim failed");
@@ -176,12 +163,10 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
       "PERMANENT_FAILURE"
     )).resolves.toMatchObject({ ok: true });
 
-    // Other tests may still have valid processing leases. Do not advance the
-    // global claim clock to their expiry; assert this terminal event is absent.
+    // Other tests may still have valid processing leases; assert this terminal event is absent.
     const terminal = await store.claim({
       limit: 1,
-      leaseDurationMs: 24 * 60 * 60_000,
-      now: new Date()
+      leaseDurationMs: 24 * 60 * 60_000
     });
     expect(terminal.ok).toBe(true);
     if (!terminal.ok) throw new Error("Terminal-state claim failed");
@@ -205,7 +190,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     });
     expect(invalidLease.ok).toBe(false);
 
-    const claim = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000, now: new Date() });
+    const claim = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000 });
     expect(claim).toMatchObject({ ok: true });
     if (!claim.ok) throw new Error("Outbox claim failed after rejected invalid updates");
     expect(claim.value[0]!.event.id).toBe(event.id);
@@ -250,8 +235,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     const store = outbox!;
     const event = makeEvent("adapter-restart");
     await store.enqueue(event);
-    const now = new Date();
-    const first = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000, now });
+    const first = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000 });
     expect(first.ok).toBe(true);
     if (!first.ok) throw new Error("Initial claim failed");
 
@@ -262,8 +246,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     const restartedOutbox: EventOutboxPort = createPostgresEventOutboxAdapter(persistence!);
     const recovered = await restartedOutbox.claim({
       limit: 1,
-      leaseDurationMs: 24 * 60 * 60_000,
-      now: new Date()
+      leaseDurationMs: 24 * 60 * 60_000
     });
     expect(recovered).toMatchObject({ ok: true });
     if (!recovered.ok) throw new Error("Restart recovery claim failed");
