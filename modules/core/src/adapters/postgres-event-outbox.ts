@@ -270,7 +270,9 @@ export function createPostgresEventOutboxAdapter(
         });
       }
 
-      const position = input.after ? decodeReplayCursor(input.after) : null;
+      const position = input.after !== undefined && input.after !== null
+        ? decodeReplayCursor(input.after)
+        : null;
       if (position && !position.ok) return position;
 
       const cursor = position?.ok ? position.value : null;
