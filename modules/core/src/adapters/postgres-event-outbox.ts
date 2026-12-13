@@ -325,18 +325,11 @@ export function createPostgresEventOutboxAdapter(
       });
     },
 
-    async markPublished(eventId, leaseToken, publishedAt) {
-      if (!validDate(publishedAt)) {
-        return failure({
-          code: "INVALID_OUTBOX_TIMESTAMP",
-          message: "The publication timestamp must be valid.",
-          retryable: false
-        });
-      }
+    async markPublished(eventId, leaseToken) {
       const result = await persistence.query({
         text: `UPDATE "event_outbox"
           SET "status" = 'published',
-              "published_at" = $3,
+              "published_at" = clock_timestamp(),
               "lease_token" = NULL,
               "lease_expires_at" = NULL,
               "failure_code" = NULL
@@ -345,25 +338,25 @@ export function createPostgresEventOutboxAdapter(
             AND "lease_token" = $2
             AND "lease_expires_at" > now()
           RETURNING "id"`,
-        values: [eventId, leaseToken, publishedAt]
+        values: [eventId, leaseToken]
       });
       return result.ok
         ? result.value.length === 1 ? success(undefined) : failure(LEASE_LOST)
         : failure(result.error);
     },
 
-    async reschedule(eventId, leaseToken, availableAt, failureCode) {
-      if (!validDate(availableAt) || failureCode.length === 0) {
+    async reschedule(eventId, leaseToken, delayMs, failureCode) {
+      if (!Number.isFinite(delayMs) || delayMs < 0 || failureCode.length === 0) {
         return failure({
           code: "INVALID_OUTBOX_RESCHEDULE",
-          message: "A valid availability timestamp and failure code are required.",
+          message: "A non-negative retry delay and failure code are required.",
           retryable: false
         });
       }
       const result = await persistence.query({
         text: `UPDATE "event_outbox"
           SET "status" = 'pending',
-              "available_at" = $3,
+              "available_at" = clock_timestamp() + ($3::double precision * interval '1 millisecond'),
               "lease_token" = NULL,
               "lease_expires_at" = NULL,
               "failure_code" = $4
