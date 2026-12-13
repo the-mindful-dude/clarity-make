@@ -93,6 +93,7 @@ describe("PostgreSQL event outbox adapter", () => {
     expect(statement?.text).toContain('"attempts" = "outbox"."attempts" + 1');
     expect(statement?.text).toContain('"lease_token" = gen_random_uuid()');
     expect(statement?.text).toContain("now() + ($3::double precision * interval '1 millisecond')");
+    expect(statement?.text).toContain('"lease_expires_at" <= now()');
     expect(statement?.values).toEqual([
       now,
       5,
@@ -219,8 +220,8 @@ describe("PostgreSQL event outbox adapter", () => {
     // Equal publication timestamps exercise the event-ID tie-breaker in the keyset.
     const secondPublishedAt = firstPublishedAt;
     setRows([
-      { ...claimedRow, published_at: firstPublishedAt },
-      { ...claimedRow, id: "event-2", published_at: secondPublishedAt }
+      { ...claimedRow, published_at: firstPublishedAt, published_at_cursor: "2026-12-12T12:00:00.123456Z" },
+      { ...claimedRow, id: "event-2", published_at: secondPublishedAt, published_at_cursor: "2026-12-12T12:00:00.123456Z" }
     ]);
 
     const page = await outbox.replayPublished({ limit: 1 });
@@ -237,14 +238,15 @@ describe("PostgreSQL event outbox adapter", () => {
     const statement = query.mock.calls[0]?.[0];
     expect(statement?.text).toContain('("published_at", "id") > ($1::timestamptz, $2::text)');
     expect(statement?.text).toContain('ORDER BY "published_at" ASC, "id" ASC');
+    expect(statement?.text).toContain('"published_at" AT TIME ZONE \'UTC\'');
     expect(statement?.values).toEqual([null, null, 2]);
 
     const nextPage = await outbox.replayPublished({ limit: 1, after: page.value.nextCursor! });
     expect(nextPage.ok).toBe(true);
     const nextStatement = query.mock.calls[1]?.[0];
-    expect(nextStatement?.values).toEqual([firstPublishedAt, "event-1", 2]);
+    expect(nextStatement?.values).toEqual(["2026-12-12T12:00:00.123456Z", "event-1", 2]);
 
-    setRows([{ ...claimedRow, published_at: firstPublishedAt }]);
+    setRows([{ ...claimedRow, published_at: firstPublishedAt, published_at_cursor: "2026-12-12T12:00:00.123456Z" }]);
     const finalPage = await outbox.replayPublished({ limit: 1, after: page.value.nextCursor! });
     expect(finalPage).toMatchObject({
       ok: true,
@@ -254,7 +256,7 @@ describe("PostgreSQL event outbox adapter", () => {
 
   it("rejects malformed published rows rather than emitting an incomplete event", async () => {
     const { outbox, setRows } = setup();
-    setRows([{ ...claimedRow, published_at: "not-a-timestamp" }]);
+    setRows([{ ...claimedRow, published_at: "not-a-timestamp", published_at_cursor: "not-a-timestamp" }]);
     await expect(outbox.replayPublished({ limit: 10 })).resolves.toMatchObject({
       ok: false,
       error: { code: "OUTBOX_ROW_INVALID" }
