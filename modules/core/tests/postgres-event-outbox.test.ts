@@ -131,15 +131,15 @@ describe("PostgreSQL event outbox adapter", () => {
 
   it("fences publication acknowledgements by status, token, and lease expiry", async () => {
     const { outbox, query, setRows } = setup();
-    const publishedAt = new Date("2026-12-12T12:00:10.000Z");
     setRows([{ id: event.id }]);
 
-    await expect(outbox.markPublished(event.id, claimedRow.lease_token, publishedAt))
+    await expect(outbox.markPublished(event.id, claimedRow.lease_token))
       .resolves.toEqual(success(undefined));
     const statement = query.mock.calls[0]?.[0];
+    expect(statement?.text).toContain('"published_at" = clock_timestamp()');
     expect(statement?.text).toContain('"lease_token" = $2');
     expect(statement?.text).toContain('"lease_expires_at" > now()');
-    expect(statement?.values).toEqual([event.id, claimedRow.lease_token, publishedAt]);
+    expect(statement?.values).toEqual([event.id, claimedRow.lease_token]);
   });
 
   it("returns a lease-lost result when a stale worker updates no row", async () => {
@@ -148,8 +148,7 @@ describe("PostgreSQL event outbox adapter", () => {
 
     await expect(outbox.markPublished(
       event.id,
-      claimedRow.lease_token,
-      new Date("2026-12-12T12:00:10.000Z")
+      claimedRow.lease_token
     )).resolves.toMatchObject({
       ok: false,
       error: { code: "OUTBOX_LEASE_LOST" }
@@ -163,15 +162,16 @@ describe("PostgreSQL event outbox adapter", () => {
     await expect(outbox.reschedule(
       event.id,
       claimedRow.lease_token,
-      new Date("2026-12-12T12:01:00.000Z"),
+      60_000,
       "TEMPORARY_FAILURE"
     )).resolves.toEqual(success(undefined));
     expect(query.mock.calls[0]?.[0]?.text).toContain('"lease_expires_at" > now()');
     expect(query.mock.calls[0]?.[0]?.text).toContain('"lease_token" = NULL');
+    expect(query.mock.calls[0]?.[0]?.text).toContain("clock_timestamp() + ($3::double precision * interval '1 millisecond')");
     expect(query.mock.calls[0]?.[0]?.values).toEqual([
       event.id,
       claimedRow.lease_token,
-      new Date("2026-12-12T12:01:00.000Z"),
+      60_000,
       "TEMPORARY_FAILURE"
     ]);
 
