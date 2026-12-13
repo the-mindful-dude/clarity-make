@@ -326,7 +326,7 @@ export function createPostgresEventOutboxAdapter(
           WHERE "id" = $1
             AND "status" = 'processing'
             AND "lease_token" = $2
-            AND "lease_expires_at" > now()
+            AND "lease_expires_at" > clock_timestamp()
           RETURNING "id"`,
         values: [eventId, leaseToken]
       });
@@ -353,7 +353,7 @@ export function createPostgresEventOutboxAdapter(
           WHERE "id" = $1
             AND "status" = 'processing'
             AND "lease_token" = $2
-            AND "lease_expires_at" > now()
+            AND "lease_expires_at" > clock_timestamp()
           RETURNING "id"`,
         values: [eventId, leaseToken, availableAt, failureCode]
       });
@@ -379,7 +379,7 @@ export function createPostgresEventOutboxAdapter(
           WHERE "id" = $1
             AND "status" = 'processing'
             AND "lease_token" = $2
-            AND "lease_expires_at" > now()
+            AND "lease_expires_at" > clock_timestamp()
           RETURNING "id"`,
         values: [eventId, leaseToken, failureCode]
       });
