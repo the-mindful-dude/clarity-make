@@ -44,16 +44,12 @@ export interface EventOutboxPort {
 
   replayPublished(input: ReplayPublishedEvents): Promise<Result<PublishedOutboxEventPage>>;
 
-  markPublished(
-    eventId: string,
-    leaseToken: string,
-    publishedAt: Date
-  ): Promise<Result<void>>;
+  markPublished(eventId: string, leaseToken: string): Promise<Result<void>>;
 
   reschedule(
     eventId: string,
     leaseToken: string,
-    availableAt: Date,
+    delayMs: number,
     failureCode: string
   ): Promise<Result<void>>;
 
