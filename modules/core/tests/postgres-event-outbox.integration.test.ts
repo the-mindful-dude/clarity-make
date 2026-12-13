@@ -3,6 +3,10 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createDatabaseClient } from "@neuron/db/server";
 import { createPostgresPersistenceAdapter } from "../src/adapters/postgres-persistence.js";
 import { createPostgresEventOutboxAdapter, createPostgresEventOutboxTransactionAdapter } from "../src/adapters/postgres-event-outbox.js";
+import {
+  createPostgresEventConsumerCheckpointAdapter,
+  createPostgresEventConsumerCheckpointTransactionAdapter
+} from "../src/adapters/postgres-event-consumer-checkpoint.js";
 import type { DomainEvent } from "../src/contracts/events.js";
 import type { EventOutboxPort } from "../src/ports/event-outbox.js";
 import type { PersistencePort } from "../src/ports/persistence.js";
@@ -35,12 +39,20 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
       text: 'DELETE FROM "event_outbox" WHERE "id" LIKE $1',
       values: [prefix + "%"]
     });
+    await persistence.query({
+      text: 'DELETE FROM "event_consumer_checkpoints" WHERE "consumer_id" LIKE $1',
+      values: [prefix + "%"]
+    });
   });
 
   afterAll(async () => {
     if (persistence) {
       await persistence.query({
         text: 'DELETE FROM "event_outbox" WHERE "id" LIKE $1',
+        values: [prefix + "%"]
+      });
+      await persistence.query({
+        text: 'DELETE FROM "event_consumer_checkpoints" WHERE "consumer_id" LIKE $1',
         values: [prefix + "%"]
       });
     }
@@ -263,6 +275,59 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
       ok: true,
       value: [{ indexname: "event_outbox_published_cursor_idx" }]
     });
+  });
+
+
+  it("persists consumer progress with compare-and-set and transaction rollback", async () => {
+    const consumerId = prefix + "-projection";
+    const checkpoints = createPostgresEventConsumerCheckpointAdapter(persistence!);
+    await expect(checkpoints.load(consumerId)).resolves.toMatchObject({
+      ok: true,
+      value: { consumerId, cursor: null, revision: 0, updatedAt: null }
+    });
+
+    const rolledBack = await persistence!.transaction(async session => {
+      const transactionCheckpoints = createPostgresEventConsumerCheckpointTransactionAdapter(session);
+      const advanced = await transactionCheckpoints.advance({
+        consumerId,
+        expectedRevision: 0,
+        cursor: "cursor-rolled-back"
+      });
+      if (!advanced.ok) throw new Error("Transactional checkpoint advance failed");
+      throw new Error("Force rollback after checkpoint advance");
+    });
+    expect(rolledBack.ok).toBe(false);
+    await expect(checkpoints.load(consumerId)).resolves.toMatchObject({
+      ok: true,
+      value: { cursor: null, revision: 0 }
+    });
+
+    const committed = await persistence!.transaction(async session => {
+      const transactionCheckpoints = createPostgresEventConsumerCheckpointTransactionAdapter(session);
+      const advanced = await transactionCheckpoints.advance({
+        consumerId,
+        expectedRevision: 0,
+        cursor: "cursor-1"
+      });
+      if (!advanced.ok) throw new Error("Transactional checkpoint advance failed");
+      return advanced.value;
+    });
+    expect(committed).toMatchObject({
+      ok: true,
+      value: { consumerId, cursor: "cursor-1", revision: 1 }
+    });
+
+    const [workerA, workerB] = await Promise.all([
+      checkpoints.advance({ consumerId, expectedRevision: 1, cursor: "cursor-2a" }),
+      checkpoints.advance({ consumerId, expectedRevision: 1, cursor: "cursor-2b" })
+    ]);
+    expect([workerA.ok, workerB.ok].filter(Boolean)).toHaveLength(1);
+    expect([workerA, workerB].filter(result => !result.ok)).toHaveLength(1);
+    const current = await checkpoints.load(consumerId);
+    expect(current.ok).toBe(true);
+    if (!current.ok) throw new Error("Checkpoint reload failed");
+    expect(current.value.revision).toBe(2);
+    expect(["cursor-2a", "cursor-2b"]).toContain(current.value.cursor);
   });
 
   it("replays published events across pages without gaps or duplicates", async () => {
