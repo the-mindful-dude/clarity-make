@@ -64,6 +64,13 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     const events = Array.from({ length: 12 }, (_, index) => makeEvent(String(index)));
     for (const event of events) await expect(store.enqueue(event)).resolves.toMatchObject({ ok: true });
     await expect(store.enqueue(events[0]!)).resolves.toMatchObject({ ok: true });
+    await expect(store.enqueue({
+      ...events[0]!,
+      payload: { suffix: "different-content-for-same-id" }
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "OUTBOX_EVENT_ID_CONFLICT", retryable: false }
+    });
 
     const [workerA, workerB] = await Promise.all([
       store.claim({ limit: 6, leaseDurationMs: 24 * 60 * 60_000 }),
