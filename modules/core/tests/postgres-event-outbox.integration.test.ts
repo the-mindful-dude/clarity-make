@@ -115,8 +115,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
 
     await expect(store.markPublished(
       event.id,
-      first.value[0]!.leaseToken,
-      new Date()
+      first.value[0]!.leaseToken
     )).resolves.toMatchObject({
       ok: false,
       error: { code: "OUTBOX_LEASE_LOST" }
@@ -124,8 +123,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
 
     await expect(store.markPublished(
       event.id,
-      second.value[0]!.leaseToken,
-      new Date()
+      second.value[0]!.leaseToken
     )).resolves.toMatchObject({ ok: true });
   });
 
@@ -138,25 +136,34 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     expect(first.ok).toBe(true);
     if (!first.ok) throw new Error("Initial claim failed");
 
-    const availableAt = new Date(now.getTime() + 60_000);
     await expect(store.reschedule(
       event.id,
       first.value[0]!.leaseToken,
-      availableAt,
+      60_000,
       "TEMPORARY_FAILURE"
     )).resolves.toMatchObject({ ok: true });
+
+    const scheduled = await persistence!.query<{ available_at: Date | string }>({
+      text: 'SELECT "available_at" FROM "event_outbox" WHERE "id" = $1',
+      values: [event.id]
+    });
+    expect(scheduled.ok).toBe(true);
+    if (!scheduled.ok || !scheduled.value[0]) throw new Error("Retry schedule was not persisted");
+    const scheduledAt = scheduled.value[0].available_at instanceof Date
+      ? scheduled.value[0].available_at
+      : new Date(scheduled.value[0].available_at);
 
     const tooEarly = await store.claim({
       limit: 1,
       leaseDurationMs: 24 * 60 * 60_000,
-      now: new Date(now.getTime() + 30_000)
+      now: new Date(scheduledAt.getTime() - 1)
     });
     expect(tooEarly).toMatchObject({ ok: true, value: [] });
 
     const retry = await store.claim({
       limit: 1,
       leaseDurationMs: 24 * 60 * 60_000,
-      now: new Date(now.getTime() + 61_000)
+      now: new Date(scheduledAt.getTime() + 1)
     });
     expect(retry.ok).toBe(true);
     if (!retry.ok) throw new Error("Retry claim failed");
