@@ -204,21 +204,11 @@ export function createPostgresEventOutboxAdapter(
     async claim(input) {
       if (
         !Number.isSafeInteger(input.limit) || input.limit < 1 ||
-        !Number.isFinite(input.leaseDurationMs) || input.leaseDurationMs <= 0 ||
-        !validDate(input.now)
+        !Number.isFinite(input.leaseDurationMs) || input.leaseDurationMs <= 0
       ) {
         return failure({
           code: "INVALID_OUTBOX_CLAIM",
           message: "The outbox claim limit, lease duration, and timestamp must be valid.",
-          retryable: false
-        });
-      }
-
-      const leaseExpiresAt = new Date(input.now.getTime() + input.leaseDurationMs);
-      if (!validDate(leaseExpiresAt)) {
-        return failure({
-          code: "INVALID_OUTBOX_CLAIM",
-          message: "The outbox lease expiry is outside the supported date range.",
           retryable: false
         });
       }
@@ -228,13 +218,13 @@ export function createPostgresEventOutboxAdapter(
           SELECT "id"
           FROM "event_outbox"
           WHERE
-            ("status" = 'pending' AND "available_at" <= $1)
-            OR ("status" = 'processing' AND "lease_expires_at" <= now())
+            ("status" = 'pending' AND "available_at" <= clock_timestamp())
+            OR ("status" = 'processing' AND "lease_expires_at" <= clock_timestamp())
           ORDER BY
             CASE WHEN "status" = 'pending' THEN "available_at" ELSE "lease_expires_at" END,
             "created_at",
             "id"
-          LIMIT $2
+          LIMIT $1
           FOR UPDATE SKIP LOCKED
         ),
         "claimed" AS (
@@ -243,7 +233,7 @@ export function createPostgresEventOutboxAdapter(
             "status" = 'processing',
             "attempts" = "outbox"."attempts" + 1,
             "lease_token" = gen_random_uuid(),
-            "lease_expires_at" = now() + ($3::double precision * interval '1 millisecond'),
+            "lease_expires_at" = clock_timestamp() + ($2::double precision * interval '1 millisecond'),
             "failure_code" = NULL
           FROM "candidates"
           WHERE "outbox"."id" = "candidates"."id"
@@ -258,7 +248,7 @@ export function createPostgresEventOutboxAdapter(
             "outbox"."attempts"
         )
         SELECT * FROM "claimed"`,
-        values: [input.now, input.limit, input.leaseDurationMs]
+        values: [input.limit, input.leaseDurationMs]
       });
       if (!result.ok) return failure(result.error);
 
