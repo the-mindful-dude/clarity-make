@@ -4,7 +4,7 @@ Domain-neutral contracts and runtime primitives shared by Clarity product module
 
 ## Public entry points
 
-- `@repo/core/client`: browser-safe result, actor/request context, event, port-token, API transport, authentication, persistence, typed event-transport, and durable outbox contracts.
+- `@repo/core/client`: browser-safe result, actor/request context, event, port-token, API transport, authentication, persistence, typed event-transport, durable outbox, and consumer-checkpoint contracts.
 - `@repo/core/server`: common contracts plus port registry, event bus factory, module registry, module runtime, and server-only technical adapters.
 - `@repo/core`: browser-safe common contracts only.
 
