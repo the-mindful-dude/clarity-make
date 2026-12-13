@@ -30,7 +30,7 @@ deduplicate by event ID and make side effects idempotent.
 `replayPublished` is a bounded administrative/read-side scan of currently
 retained published outbox rows. Its cursor is a keyset position, not a durable
 consumer checkpoint: consumers that need resumable delivery must persist their
-own checkpoint atomically with their projection/side effect. Advance only after all events in the page have been applied; use the transaction-bound checkpoint adapter in the same `PersistencePort.transaction` callback as projection writes. A stale expected revision returns a retryable conflict, requiring the consumer to reload and reconcile rather than overwrite another worker's progress. The checkpoint stores the opaque replay cursor, not event payloads. Retention or
+own checkpoint atomically with their projection/side effect. Advance only after all events in the page have been applied; use the transaction-bound checkpoint adapter in the same `PersistencePort.transaction` callback as projection writes. The transaction owner must abort the transaction when `advance` returns a failed Result; swallowing a conflict would commit projection changes without checkpoint progress. A stale expected revision returns a retryable conflict, requiring the consumer to reload and reconcile rather than overwrite another worker's progress. The checkpoint stores the opaque replay cursor, not event payloads. Retention or
 deletion of outbox rows can invalidate a previously issued replay position's
 history; no independent event-log retention guarantee is implied.
 
