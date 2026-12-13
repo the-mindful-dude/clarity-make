@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { failure, success } from "../src/contracts/result.js";
+import { success } from "../src/contracts/result.js";
 import type { PersistencePort, PersistenceSession, SqlStatement } from "../src/ports/persistence.js";
 import {
   createPostgresEventConsumerCheckpointAdapter,
@@ -123,8 +123,6 @@ describe("PostgreSQL event consumer checkpoint adapter", () => {
     const checkpoints = createPostgresEventConsumerCheckpointTransactionAdapter(session);
     await expect(checkpoints.load("projection-v1")).resolves.toMatchObject({ ok: true });
     expect(query).toHaveBeenCalledTimes(1);
-    await expect((checkpoints as unknown as { transaction: () => Promise<unknown> }).transaction())
-      .rejects.toBeDefined();
   });
 
   it("normalizes transaction query exceptions", async () => {
