@@ -76,7 +76,7 @@ describe("PostgreSQL event consumer checkpoint adapter", () => {
       value: { cursor: "opaque-cursor-2", revision: 2 }
     });
     const statement = query.mock.calls[0]?.[0];
-    expect(statement?.text).toContain('SELECT $1, $3, 1, now()');
+    expect(statement?.text).toContain('SELECT $1, $3, 1, clock_timestamp()');
     expect(statement?.text).toContain('WHERE $2 = 0');
     expect(statement?.text).toContain('ON CONFLICT ("consumer_id") DO UPDATE');
     expect(statement?.text).toContain('"revision" = "event_consumer_checkpoints"."revision" + 1');
@@ -95,7 +95,8 @@ describe("PostgreSQL event consumer checkpoint adapter", () => {
       ok: false,
       error: { code: "EVENT_CONSUMER_CHECKPOINT_CONFLICT", retryable: true }
     });
-    expect(query.mock.calls[0]?.[0]?.text).toContain("WHERE $2 = 0");
+    expect(query.mock.calls[0]?.[0]?.text).toContain("WHERE $2 = 0 OR EXISTS");
+    expect(query.mock.calls[0]?.[0]?.text).toContain('FROM "event_consumer_checkpoints" AS "existing"');
   });
 
   it("rejects invalid identifiers, revisions, and cursors without querying", async () => {
