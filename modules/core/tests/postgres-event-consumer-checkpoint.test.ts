@@ -52,6 +52,11 @@ describe("PostgreSQL event consumer checkpoint adapter", () => {
       revision: 1,
       updatedAt: "2026-12-13T00:00:00.000Z"
     }));
+    setRows([{ ...checkpointRow, cursor: null, revision: 0 }]);
+    await expect(checkpoints.load("projection-v1")).resolves.toMatchObject({
+      ok: true,
+      value: { cursor: null, revision: 0 }
+    });
     setRows([{ ...checkpointRow, revision: -1 }]);
     await expect(checkpoints.load("projection-v1")).resolves.toMatchObject({
       ok: false,
