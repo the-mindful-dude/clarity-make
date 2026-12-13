@@ -79,8 +79,8 @@ describe("PostgreSQL event consumer checkpoint adapter", () => {
     expect(statement?.values).toEqual(["projection-v1", 1, "opaque-cursor-2"]);
   });
 
-  it("returns a retryable conflict when a concurrent worker wins the compare-and-set", async () => {
-    const { checkpoints, setRows } = setup();
+  it("does not create a missing checkpoint when the expected revision is nonzero", async () => {
+    const { checkpoints, setRows, query } = setup();
     setRows([]);
     await expect(checkpoints.advance({
       consumerId: "projection-v1",
@@ -90,6 +90,7 @@ describe("PostgreSQL event consumer checkpoint adapter", () => {
       ok: false,
       error: { code: "EVENT_CONSUMER_CHECKPOINT_CONFLICT", retryable: true }
     });
+    expect(query.mock.calls[0]?.[0]?.text).toContain("WHERE $2 = 0");
   });
 
   it("rejects invalid identifiers, revisions, and cursors without querying", async () => {
@@ -117,7 +118,7 @@ describe("PostgreSQL event consumer checkpoint adapter", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("reuses the caller transaction session and does not open nested transactions", async () => {
+  it("reuses the caller transaction session", async () => {
     const query = vi.fn(async <T extends Record<string, unknown>>(_statement: SqlStatement) =>
       [checkpointRow as T]
     );
