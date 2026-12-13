@@ -43,7 +43,7 @@ const claimedRow = {
 describe("PostgreSQL event outbox adapter", () => {
   it("enqueues a versioned event using parameterized JSONB and event-id idempotency", async () => {
     const { outbox, query, setRows } = setup();
-    setRows([{ id: event.id }]);
+    setRows([{ accepted: true, history_recorded: true }]);
 
     await expect(outbox.enqueue(event)).resolves.toEqual(success(undefined));
     expect(query).toHaveBeenCalledWith(expect.objectContaining({
@@ -58,8 +58,11 @@ describe("PostgreSQL event outbox adapter", () => {
       ]
     }));
     expect(query.mock.calls[0]?.[0]?.text).toContain("$6::jsonb");
+    expect(query.mock.calls[0]?.[0]?.text).toContain('UPDATE "event_log_retention_state"');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('INSERT INTO "event_log"');
     expect(query.mock.calls[0]?.[0]?.text).toContain('"event_outbox"."payload" = EXCLUDED."payload"');
     expect(query.mock.calls[0]?.[0]?.text).toContain('"event_outbox"."event_type" = EXCLUDED."event_type"');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('INNER JOIN "accepted"');
   });
 
   it("rejects event ID reuse when the persisted event has different contents", async () => {
@@ -220,7 +223,7 @@ describe("PostgreSQL event outbox adapter", () => {
 
   it("binds enqueue to the caller's transaction session", async () => {
     const query = vi.fn(async <T extends Record<string, unknown>>(_statement: SqlStatement) => [
-      { id: event.id } as T
+      { accepted: true, history_recorded: true } as T
     ]);
     const session: PersistenceSession = { query };
     const outbox = createPostgresEventOutboxTransactionAdapter(session);
