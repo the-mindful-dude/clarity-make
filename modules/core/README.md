@@ -4,13 +4,13 @@ Domain-neutral contracts and runtime primitives shared by Clarity product module
 
 ## Public entry points
 
-- `@repo/core/client`: browser-safe result, actor/request context, event, port-token, API transport, authentication, persistence, typed event-transport, durable outbox, and consumer-checkpoint contracts.
+- `@repo/core/client`: browser-safe result, actor/request context, event, port-token, API transport, authentication, persistence, typed event-transport, durable outbox, event-history, and consumer-checkpoint contracts.
 - `@repo/core/server`: common contracts plus port registry, event bus factory, module registry, module runtime, and server-only technical adapters.
 - `@repo/core`: browser-safe common contracts only.
 
 ## Responsibilities
 
-Defines stable Result/error types, trusted actor/request context, typed versioned events, port tokens/registry, generic module registration, and domain-neutral transport, authentication, persistence, event-transport, and durable outbox contracts. Its server entry point adapts the technical API client, Supabase authentication/realtime, and PostgreSQL persistence packages. Provider-specific SDK details stay inside server adapters. The server-side outbox dispatcher coordinates leased records with event transport using at-least-once semantics. The PostgreSQL outbox adapter persists versioned events, uses atomic `FOR UPDATE SKIP LOCKED` claims, evaluates due/expired work using PostgreSQL's clock, sets lease expiry/publication/retry timestamps from the database clock, and fences publication/retry/dead-letter updates by the current lease token and unexpired lease. A transaction-bound adapter lets application services enqueue events through the same persistence transaction as domain writes. Callers must abort the surrounding transaction when enqueue returns a failed Result. Published events can be replayed in pages of up to 500 records using a validated opaque keyset cursor over `(published_at, id)`; the database maintains a matching B-tree index. Each page exposes a separate checkpoint cursor for the last returned event, including the final page. PostgreSQL consumer checkpoints use revision compare-and-set so competing workers cannot silently overwrite one another. A transaction-bound checkpoint adapter lets projection writes and progress advancement commit or roll back together. This is a replay view over retained outbox rows, not a separately retained event store or a guarantee of exactly-once consumer processing. Database constraints enforce valid outbox state transitions. Core must remain free of product-domain policy.
+Defines stable Result/error types, trusted actor/request context, typed versioned events, port tokens/registry, generic module registration, and domain-neutral transport, authentication, persistence, event-transport, and durable outbox contracts. Its server entry point adapts the technical API client, Supabase authentication/realtime, and PostgreSQL persistence packages. Provider-specific SDK details stay inside server adapters. The server-side outbox dispatcher coordinates leased records with event transport using at-least-once semantics. The PostgreSQL outbox adapter persists versioned events, uses atomic `FOR UPDATE SKIP LOCKED` claims, evaluates due/expired work using PostgreSQL's clock, sets lease expiry/publication/retry timestamps from the database clock, and fences publication/retry/dead-letter updates by the current lease token and unexpired lease. A transaction-bound adapter lets application services enqueue events through the same persistence transaction as domain writes. Callers must abort the surrounding transaction when enqueue returns a failed Result. Published events can be replayed in pages of up to 500 records using a validated opaque keyset cursor over `(published_at, id)`; the database maintains a matching B-tree index. Each page exposes a separate checkpoint cursor for the last returned event, including the final page. PostgreSQL consumer checkpoints use revision compare-and-set so competing workers cannot silently overwrite one another. A transaction-bound checkpoint adapter lets projection writes and progress advancement commit or roll back together. The immutable PostgreSQL event log is written atomically with outbox enqueue and is retained independently from delivery state. Its replay cursor uses a database-assigned, monotonically increasing recorded-at position; a singleton clock row serializes appends so later transactions cannot commit ahead of an earlier replay position. This creates a global append serialization point and should be revisited before high-volume multi-tenant scaling. Retention removes bounded batches and advances the retained-from watermark only after the entire requested prefix has been pruned. A cursor older than that watermark returns `EVENT_HISTORY_CURSOR_EXPIRED`; consumers must rebuild from a fresh snapshot rather than silently skip missing history. Database constraints enforce valid outbox state transitions. Core must remain free of product-domain policy.
 
 ## Durable outbox usage
 
@@ -40,3 +40,30 @@ history; no independent event-log retention guarantee is implied.
 ## Tests
 
 Contract tests live in `modules/core/tests/` and run in the repository Vitest modules project. PostgreSQL integration tests run when `DATABASE_URL` is available; CI provisions PostgreSQL, applies migrations, and runs them. Provider adapters use injectable interfaces so their contract tests do not require live credentials.
+
+## Immutable event history and retention
+
+The standard and transaction-bound PostgreSQL outbox enqueue paths append the
+same event envelope to `event_log` in the same SQL statement. Migration
+`0008_event_history_retention` backfills existing outbox rows before enabling
+this dual-write path. Deleting or compacting delivery rows does not delete
+immutable event history.
+
+Use `createPostgresEventHistoryAdapter(persistence)` for replay and retention.
+Replay is bounded to 500 records and uses an opaque keyset cursor over the
+database-assigned `recorded_at` position. Appends advance a singleton database
+clock under a row lock; this serializes event append transactions so a later
+committed append cannot obtain a position ahead of an earlier in-flight append.
+This is a deliberate correctness/performance trade-off and a global contention
+point; revisit it before high-throughput or multi-tenant scaling.
+
+Retention uses `pruneBefore({ before, limit })` in bounded batches of at most
+10,000 rows. Each pass locks the retention state, deletes only records strictly
+older than the cutoff, and advances `retained_from` only after no older rows
+remain. The cutoff must not be later than the database clock. A replay cursor
+older than the published boundary fails with
+`EVENT_HISTORY_CURSOR_EXPIRED`; a consumer must rebuild its projection from a
+fresh snapshot and then resume from a cursor inside the retained window. Choose
+retention windows longer than the maximum supported consumer outage/recovery
+period. Event history is not an exactly-once processing guarantee: consumers
+must still deduplicate by event ID and make projection effects idempotent.
