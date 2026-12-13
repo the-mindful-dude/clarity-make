@@ -106,6 +106,12 @@ const INVALID_EVENT: ApplicationError = {
   retryable: false
 };
 
+const EVENT_ID_CONFLICT: ApplicationError = {
+  code: "OUTBOX_EVENT_ID_CONFLICT",
+  message: "An event with this ID already exists with different contents.",
+  retryable: false
+};
+
 function validDate(value: Date): boolean {
   return value instanceof Date && Number.isFinite(value.getTime());
 }
@@ -187,7 +193,14 @@ export function createPostgresEventOutboxAdapter(
         text: `INSERT INTO "event_outbox"
           ("id", "event_type", "event_version", "occurred_at", "correlation_id", "payload")
           VALUES ($1, $2, $3, $4, $5, $6::jsonb)
-          ON CONFLICT ("id") DO NOTHING
+          ON CONFLICT ("id") DO UPDATE
+          SET "id" = "event_outbox"."id"
+          WHERE
+            "event_outbox"."event_type" = EXCLUDED."event_type"
+            AND "event_outbox"."event_version" = EXCLUDED."event_version"
+            AND "event_outbox"."occurred_at" = EXCLUDED."occurred_at"
+            AND "event_outbox"."correlation_id" = EXCLUDED."correlation_id"
+            AND "event_outbox"."payload" = EXCLUDED."payload"
           RETURNING "id"`,
         values: [
           event.id,
@@ -198,7 +211,8 @@ export function createPostgresEventOutboxAdapter(
           serialized.value
         ]
       });
-      return result.ok ? success(undefined) : failure(result.error);
+      if (!result.ok) return failure(result.error);
+      return result.value.length === 1 ? success(undefined) : failure(EVENT_ID_CONFLICT);
     },
 
     async claim(input) {
