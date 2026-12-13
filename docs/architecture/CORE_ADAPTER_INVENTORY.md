@@ -90,3 +90,20 @@ This adapter provides broadcast transport only. It does not claim durable delive
 - Implemented: `scripts/check-db-migrations.mjs` validates sequential journal indices, matching SQL migration files, PostgreSQL snapshot files, unique snapshot IDs, and the complete `prevId` chain; it is wired into CI through `pnpm check-db-migrations`.
 - Not yet implemented: a dedicated retained event-log/retention policy, domain-owned Drizzle repository adapters, and cross-provider realtime adapters. Replay currently reads retained published outbox rows and does not provide a separately managed event-store retention guarantee. A live migration run and database integration validation are part of CI; deployment databases still require their own migration rollout before dispatcher activation.
 - No application routes or UI components are switched to the new adapters yet; that migration belongs to subsequent facade work.
+
+## Durable events and history
+
+The core outbox adapter writes each event envelope to both `event_outbox`
+(delivery lifecycle) and `event_log` (immutable replay history) in the same SQL
+statement. The `0008_event_history_retention` migration backfills earlier
+outbox rows before enabling the new write path. Replay uses the immutable log,
+so delivery status and later deletion of outbox rows do not determine whether
+an event remains in the history window.
+
+`EventHistoryPort` exposes bounded replay and bounded retention pruning.
+PostgreSQL tracks a retained-from watermark and rejects cursors older than that
+boundary instead of silently skipping deleted history. The append clock is
+serialized by a singleton row lock to establish a commit-ordered keyset; this
+is intentionally correctness-first and introduces a global write contention
+point that must be load-tested before high-volume deployment. Consumers still
+need idempotent projections and transaction-bound checkpoint compare-and-set.
