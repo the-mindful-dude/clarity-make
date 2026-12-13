@@ -340,6 +340,36 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     expect(["cursor-2a", "cursor-2b"]).toContain(current.value.cursor);
   });
 
+
+  it("enforces consumer checkpoint identity, cursor, and revision invariants", async () => {
+    const consumerId = prefix + "-checkpoint-invariants";
+    const checkpoints = createPostgresEventConsumerCheckpointAdapter(persistence!);
+    const created = await checkpoints.advance({
+      consumerId,
+      expectedRevision: 0,
+      cursor: "cursor-1"
+    });
+    expect(created.ok).toBe(true);
+
+    const invalidRevision = await persistence!.query({
+      text: 'UPDATE "event_consumer_checkpoints" SET "revision" = -1 WHERE "consumer_id" = $1',
+      values: [consumerId]
+    });
+    expect(invalidRevision.ok).toBe(false);
+
+    const invalidCursor = await persistence!.query({
+      text: 'UPDATE "event_consumer_checkpoints" SET "cursor" = NULL WHERE "consumer_id" = $1',
+      values: [consumerId]
+    });
+    expect(invalidCursor.ok).toBe(false);
+
+    const invalidIdentity = await persistence!.query({
+      text: 'INSERT INTO "event_consumer_checkpoints" ("consumer_id", "cursor", "revision") VALUES ($1, NULL, 0)',
+      values: ["   "]
+    });
+    expect(invalidIdentity.ok).toBe(false);
+  });
+
   it("replays published events across pages without gaps or duplicates", async () => {
     const store = outbox!;
     const events = [makeEvent("replay-a"), makeEvent("replay-b"), makeEvent("replay-c")];
