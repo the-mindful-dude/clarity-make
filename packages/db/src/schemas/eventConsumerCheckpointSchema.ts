@@ -14,7 +14,7 @@ export const eventConsumerCheckpoints = pgTable("event_consumer_checkpoints", {
 }, (table) => ({
   consumerIdCheck: check(
     "event_consumer_checkpoints_consumer_id_check",
-    sql.raw('length("consumer_id") > 0 AND length("consumer_id") <= 200')
+    sql.raw('length(btrim("consumer_id")) > 0 AND length("consumer_id") <= 200')
   ),
   cursorCheck: check(
     "event_consumer_checkpoints_cursor_check",
@@ -22,6 +22,6 @@ export const eventConsumerCheckpoints = pgTable("event_consumer_checkpoints", {
   ),
   revisionCheck: check(
     "event_consumer_checkpoints_revision_check",
-    sql.raw('"revision" >= 0')
+    sql.raw('"revision" >= 0 AND (("revision" = 0 AND "cursor" IS NULL) OR ("revision" > 0 AND "cursor" IS NOT NULL))')
   )
 }));
