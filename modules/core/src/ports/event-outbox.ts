@@ -18,7 +18,10 @@ export interface ReplayPublishedEvents {
 
 export interface PublishedOutboxEventPage {
   readonly events: readonly DomainEvent[];
+  /** Cursor for fetching another page; null when this page exhausted the current scan. */
   readonly nextCursor: string | null;
+  /** Last processed position, suitable for durable consumer checkpointing even on the final page. */
+  readonly checkpointCursor: string | null;
   readonly hasMore: boolean;
 }
 
