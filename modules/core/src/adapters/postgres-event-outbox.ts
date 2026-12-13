@@ -28,6 +28,7 @@ interface PublishedOutboxRow extends Record<string, unknown> {
   correlation_id: string;
   payload: unknown;
   published_at: Date | string;
+  published_at_cursor: string;
 }
 
 interface EventReplayPosition {
@@ -53,7 +54,7 @@ function decodeReplayCursor(cursor: string): Result<EventReplayPosition> {
     ) {
       throw new Error("Invalid cursor");
     }
-    return success({ version: 1, publishedAt: new Date(parsed.publishedAt).toISOString(), eventId: parsed.eventId });
+    return success({ version: 1, publishedAt: parsed.publishedAt, eventId: parsed.eventId });
   } catch {
     return failure({
       code: "INVALID_EVENT_REPLAY_CURSOR",
@@ -228,7 +229,7 @@ export function createPostgresEventOutboxAdapter(
           FROM "event_outbox"
           WHERE
             ("status" = 'pending' AND "available_at" <= $1)
-            OR ("status" = 'processing' AND "lease_expires_at" <= $1)
+            OR ("status" = 'processing' AND "lease_expires_at" <= now())
           ORDER BY
             CASE WHEN "status" = 'pending' THEN "available_at" ELSE "lease_expires_at" END,
             "created_at",
@@ -286,7 +287,8 @@ export function createPostgresEventOutboxAdapter(
       const result = await persistence.query<PublishedOutboxRow>({
         text: `SELECT
             "id", "event_type", "event_version", "occurred_at",
-            "correlation_id", "payload", "published_at"
+            "correlation_id", "payload", "published_at",
+            to_char("published_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "published_at_cursor"
           FROM "event_outbox"
           WHERE "status" = 'published'
             AND (
@@ -295,7 +297,7 @@ export function createPostgresEventOutboxAdapter(
             )
           ORDER BY "published_at" ASC, "id" ASC
           LIMIT $3`,
-        values: [cursor ? new Date(cursor.publishedAt) : null, cursor?.eventId ?? null, input.limit + 1]
+        values: [cursor?.publishedAt ?? null, cursor?.eventId ?? null, input.limit + 1]
       });
       if (!result.ok) return failure(result.error);
 
@@ -309,7 +311,7 @@ export function createPostgresEventOutboxAdapter(
         events.push(mapped.value.event);
         lastPosition = {
           version: 1,
-          publishedAt: mapped.value.publishedAt.toISOString(),
+          publishedAt: row.published_at_cursor,
           eventId: mapped.value.event.id
         };
       }
