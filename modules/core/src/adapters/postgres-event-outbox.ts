@@ -293,7 +293,8 @@ export function createPostgresEventOutboxAdapter(
           WHERE "status" = 'published'
             AND (
               $1::timestamptz IS NULL
-              OR ("published_at", "id") > ($1::timestamptz, $2::text)
+              OR "published_at" > $1::timestamptz
+              OR ("published_at" = $1::timestamptz AND "id" > $2::text)
             )
           ORDER BY "published_at" ASC, "id" ASC
           LIMIT $3`,
@@ -319,7 +320,8 @@ export function createPostgresEventOutboxAdapter(
       return success({
         events,
         hasMore,
-        nextCursor: hasMore && lastPosition ? encodeReplayCursor(lastPosition) : null
+        nextCursor: hasMore && lastPosition ? encodeReplayCursor(lastPosition) : null,
+        checkpointCursor: lastPosition ? encodeReplayCursor(lastPosition) : null
       });
     },
 
