@@ -189,30 +189,88 @@ export function createPostgresEventOutboxAdapter(
       const serialized = serializeEvent(event);
       if (!serialized.ok) return serialized;
 
-      const result = await persistence.query({
-        text: `INSERT INTO "event_outbox"
-          ("id", "event_type", "event_version", "occurred_at", "correlation_id", "payload")
-          VALUES ($1, $2, $3, $4, $5, $6::jsonb)
-          ON CONFLICT ("id") DO UPDATE
-          SET "id" = "event_outbox"."id"
-          WHERE
-            "event_outbox"."event_type" = EXCLUDED."event_type"
-            AND "event_outbox"."event_version" = EXCLUDED."event_version"
-            AND "event_outbox"."occurred_at" = EXCLUDED."occurred_at"
-            AND "event_outbox"."correlation_id" = EXCLUDED."correlation_id"
-            AND "event_outbox"."payload" = EXCLUDED."payload"
-          RETURNING "id"`,
+      const result = await persistence.query<{ accepted: boolean; history_recorded: boolean }>({
+        text: `WITH "event_clock" AS MATERIALIZED (
+            UPDATE "event_log_retention_state"
+            SET
+              "last_recorded_at" = GREATEST(
+                clock_timestamp(),
+                "last_recorded_at" + interval '1 microsecond',
+                "retained_from" + interval '1 microsecond'
+              ),
+              "updated_at" = clock_timestamp()
+            WHERE "id" = 1
+            RETURNING "last_recorded_at"
+          ),
+          "input" AS MATERIALIZED (
+            SELECT
+              $1::text AS "id", $2::text AS "event_type", $3::integer AS "event_version",
+              $4::timestamptz AS "occurred_at", $5::text AS "correlation_id",
+              $6::jsonb AS "payload", "event_clock"."last_recorded_at" AS "recorded_at"
+            FROM "event_clock"
+            WHERE NOT EXISTS (
+              SELECT 1 FROM "event_log" AS "history"
+              WHERE "history"."event_id" = $1
+                AND (
+                  "history"."event_type" IS DISTINCT FROM $2
+                  OR "history"."event_version" IS DISTINCT FROM $3
+                  OR "history"."occurred_at" IS DISTINCT FROM $4::timestamptz
+                  OR "history"."correlation_id" IS DISTINCT FROM $5
+                  OR "history"."payload" IS DISTINCT FROM $6::jsonb
+                )
+            )
+          ),
+          "accepted" AS (
+            INSERT INTO "event_outbox"
+              ("id", "event_type", "event_version", "occurred_at", "correlation_id", "payload")
+            SELECT "id", "event_type", "event_version", "occurred_at", "correlation_id", "payload"
+            FROM "input"
+            ON CONFLICT ("id") DO UPDATE
+            SET "id" = "event_outbox"."id"
+            WHERE
+              "event_outbox"."event_type" = EXCLUDED."event_type"
+              AND "event_outbox"."event_version" = EXCLUDED."event_version"
+              AND "event_outbox"."occurred_at" = EXCLUDED."occurred_at"
+              AND "event_outbox"."correlation_id" = EXCLUDED."correlation_id"
+              AND "event_outbox"."payload" = EXCLUDED."payload"
+            RETURNING "id"
+          ),
+          "archived" AS (
+            INSERT INTO "event_log"
+              ("event_id", "event_type", "event_version", "occurred_at", "correlation_id", "payload", "recorded_at")
+            SELECT
+              "input"."id", "input"."event_type", "input"."event_version",
+              "input"."occurred_at", "input"."correlation_id", "input"."payload", "input"."recorded_at"
+            FROM "input"
+            INNER JOIN "accepted" ON "accepted"."id" = "input"."id"
+            ON CONFLICT ("event_id") DO NOTHING
+            RETURNING "event_id"
+          ),
+          "history_matches" AS (
+            SELECT "event_id" FROM "event_log"
+            WHERE "event_id" = $1
+              AND "event_type" = $2
+              AND "event_version" = $3
+              AND "occurred_at" = $4::timestamptz
+              AND "correlation_id" = $5
+              AND "payload" = $6::jsonb
+          )
+          SELECT
+            EXISTS (SELECT 1 FROM "accepted") AS "accepted",
+            (
+              EXISTS (SELECT 1 FROM "archived")
+              OR EXISTS (SELECT 1 FROM "history_matches")
+            ) AS "history_recorded"`,
         values: [
-          event.id,
-          event.type,
-          event.version,
-          new Date(event.occurredAt),
-          event.correlationId,
-          serialized.value
+          event.id, event.type, event.version, new Date(event.occurredAt),
+          event.correlationId, serialized.value
         ]
       });
       if (!result.ok) return failure(result.error);
-      return result.value.length === 1 ? success(undefined) : failure(EVENT_ID_CONFLICT);
+      const row = result.value[0];
+      return row?.accepted === true && row.history_recorded === true
+        ? success(undefined)
+        : failure(EVENT_ID_CONFLICT);
     },
 
     async claim(input) {
