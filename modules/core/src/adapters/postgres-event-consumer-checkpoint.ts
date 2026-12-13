@@ -100,13 +100,13 @@ export function createPostgresEventConsumerCheckpointAdapter(
       const result = await persistence.query<CheckpointRow>({
         text: `INSERT INTO "event_consumer_checkpoints"
             ("consumer_id", "cursor", "revision", "updated_at")
-          SELECT $1, $3, 1, now()
+          SELECT $1, $3, 1, clock_timestamp()
           WHERE $2 = 0
           ON CONFLICT ("consumer_id") DO UPDATE
           SET
             "cursor" = EXCLUDED."cursor",
             "revision" = "event_consumer_checkpoints"."revision" + 1,
-            "updated_at" = now()
+            "updated_at" = clock_timestamp()
           WHERE "event_consumer_checkpoints"."revision" = $2
           RETURNING "consumer_id", "cursor", "revision", "updated_at"`,
         values: [input.consumerId, input.expectedRevision, input.cursor]
