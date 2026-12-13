@@ -71,6 +71,8 @@ describe("PostgreSQL event consumer checkpoint adapter", () => {
       value: { cursor: "opaque-cursor-2", revision: 2 }
     });
     const statement = query.mock.calls[0]?.[0];
+    expect(statement?.text).toContain('SELECT $1, $3, 1, now()');
+    expect(statement?.text).toContain('WHERE $2 = 0');
     expect(statement?.text).toContain('ON CONFLICT ("consumer_id") DO UPDATE');
     expect(statement?.text).toContain('"revision" = "event_consumer_checkpoints"."revision" + 1');
     expect(statement?.text).toContain('WHERE "event_consumer_checkpoints"."revision" = $2');
