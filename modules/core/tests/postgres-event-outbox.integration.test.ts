@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createDatabaseClient } from "@neuron/db/server";
 import { createPostgresPersistenceAdapter } from "../src/adapters/postgres-persistence.js";
 import { createPostgresEventOutboxAdapter, createPostgresEventOutboxTransactionAdapter } from "../src/adapters/postgres-event-outbox.js";
@@ -26,6 +26,16 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
       payload: { suffix }
     };
   }
+
+  // Claims are intentionally global to the outbox table. Keep each test isolated
+  // so a claim can never consume another test's pending fixture event.
+  beforeEach(async () => {
+    if (!persistence) return;
+    await persistence.query({
+      text: 'DELETE FROM "event_outbox" WHERE "id" LIKE $1',
+      values: [prefix + "%"]
+    });
+  });
 
   afterAll(async () => {
     if (persistence) {
