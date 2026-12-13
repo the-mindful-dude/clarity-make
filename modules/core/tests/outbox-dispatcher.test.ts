@@ -50,7 +50,7 @@ function setup(overrides: {
 
 describe("core event outbox dispatcher", () => {
   it("publishes and acknowledges with the current lease token", async () => {
-    const { dispatcher, outbox, transport, record, now } = setup();
+    const { dispatcher, outbox, transport, record } = setup();
 
     await expect(dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 30_000 }))
       .resolves.toEqual(success({
@@ -61,7 +61,7 @@ describe("core event outbox dispatcher", () => {
   });
 
   it("reschedules retryable delivery failures with exponential backoff", async () => {
-    const { dispatcher, outbox, record, now } = setup({
+    const { dispatcher, outbox, record } = setup({
       publish: vi.fn(async () => failure({
         code: "EVENT_TRANSPORT_UNAVAILABLE",
         message: "Unavailable",
