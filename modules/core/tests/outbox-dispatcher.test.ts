@@ -57,7 +57,7 @@ describe("core event outbox dispatcher", () => {
         claimed: 1, published: 1, rescheduled: 0, deadLettered: 0, failed: 0
       }));
     expect(transport.publish).toHaveBeenCalledWith("projects:project-1", event);
-    expect(outbox.markPublished).toHaveBeenCalledWith(event.id, record.leaseToken, now);
+    expect(outbox.markPublished).toHaveBeenCalledWith(event.id, record.leaseToken);
   });
 
   it("reschedules retryable delivery failures with exponential backoff", async () => {
@@ -76,7 +76,7 @@ describe("core event outbox dispatcher", () => {
     expect(outbox.reschedule).toHaveBeenCalledWith(
       event.id,
       record.leaseToken,
-      new Date(now.getTime() + 2_000),
+      2_000,
       "EVENT_TRANSPORT_UNAVAILABLE"
     );
   });
@@ -110,7 +110,7 @@ describe("core event outbox dispatcher", () => {
     expect(outbox.reschedule).toHaveBeenCalledWith(
       event.id,
       "lease-1",
-      expect.any(Date),
+      2_000,
       "EVENT_TRANSPORT_UNAVAILABLE"
     );
   });
