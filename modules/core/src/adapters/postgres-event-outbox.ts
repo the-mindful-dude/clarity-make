@@ -190,7 +190,7 @@ export function createPostgresEventOutboxAdapter(
       if (!serialized.ok) return serialized;
 
       const result = await persistence.query<{ accepted: boolean; history_recorded: boolean }>({
-        text: `WITH "event_clock" AS MATERIALIZED (
+        text: \`WITH "event_clock" AS MATERIALIZED (
             UPDATE "event_log_retention_state"
             SET
               "last_recorded_at" = GREATEST(
@@ -198,15 +198,18 @@ export function createPostgresEventOutboxAdapter(
                 "last_recorded_at" + interval '1 microsecond',
                 "retained_from" + interval '1 microsecond'
               ),
+              "last_recorded_sequence" = "last_recorded_sequence" + 1,
               "updated_at" = clock_timestamp()
             WHERE "id" = 1
-            RETURNING "last_recorded_at"
+            RETURNING "last_recorded_at", "last_recorded_sequence"
           ),
           "input" AS MATERIALIZED (
             SELECT
               $1::text AS "id", $2::text AS "event_type", $3::integer AS "event_version",
               $4::timestamptz AS "occurred_at", $5::text AS "correlation_id",
-              $6::jsonb AS "payload", "event_clock"."last_recorded_at" AS "recorded_at"
+              $6::jsonb AS "payload",
+              "event_clock"."last_recorded_at" AS "recorded_at",
+              "event_clock"."last_recorded_sequence" AS "recorded_sequence"
             FROM "event_clock"
             WHERE NOT EXISTS (
               SELECT 1 FROM "event_log" AS "history"
@@ -237,10 +240,11 @@ export function createPostgresEventOutboxAdapter(
           ),
           "archived" AS (
             INSERT INTO "event_log"
-              ("event_id", "event_type", "event_version", "occurred_at", "correlation_id", "payload", "recorded_at")
+              ("event_id", "event_type", "event_version", "occurred_at", "correlation_id", "payload", "recorded_at", "recorded_sequence")
             SELECT
               "input"."id", "input"."event_type", "input"."event_version",
-              "input"."occurred_at", "input"."correlation_id", "input"."payload", "input"."recorded_at"
+              "input"."occurred_at", "input"."correlation_id", "input"."payload",
+              "input"."recorded_at", "input"."recorded_sequence"
             FROM "input"
             INNER JOIN "accepted" ON "accepted"."id" = "input"."id"
             ON CONFLICT ("event_id") DO NOTHING
@@ -260,10 +264,10 @@ export function createPostgresEventOutboxAdapter(
             (
               EXISTS (SELECT 1 FROM "archived")
               OR EXISTS (SELECT 1 FROM "history_matches")
-            ) AS "history_recorded"`,
+            ) AS "history_recorded"\`,
         values: [
-          event.id, event.type, event.version, new Date(event.occurredAt),
-          event.correlationId, serialized.value
+          event.id, event.type, event.version,
+          new Date(event.occurredAt), event.correlationId, serialized.value
         ]
       });
       if (!result.ok) return failure(result.error);
