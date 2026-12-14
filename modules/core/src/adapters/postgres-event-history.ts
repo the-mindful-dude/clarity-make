@@ -6,7 +6,7 @@ import type {
 } from "../ports/event-history.js";
 import type { PersistencePort } from "../ports/persistence.js";
 
-interface EventHistoryCursor { readonly version: 1; readonly recordedAt: string; readonly eventId: string; }
+interface EventHistoryCursor { readonly version: 2; readonly sequence: string; readonly eventId: string; }
 interface EventHistoryRow extends Record<string, unknown> {
   event_id: string | null;
   event_type: string | null;
@@ -15,6 +15,7 @@ interface EventHistoryRow extends Record<string, unknown> {
   correlation_id: string | null;
   payload: unknown;
   recorded_at_cursor: string | null;
+  recorded_sequence_cursor: string | null;
   retained_from: Date | string;
   cursor_expired: boolean;
 }
@@ -36,13 +37,13 @@ function decodeCursor(value: string): Result<EventHistoryCursor> {
     const parsed: unknown = JSON.parse(decodeURIComponent(value));
     if (
       typeof parsed !== "object" || parsed === null ||
-      !("version" in parsed) || parsed.version !== 1 ||
-      !("recordedAt" in parsed) || typeof parsed.recordedAt !== "string" ||
-      !Number.isFinite(Date.parse(parsed.recordedAt)) ||
+      !("version" in parsed) || parsed.version !== 2 ||
+      !("sequence" in parsed) || typeof parsed.sequence !== "string" ||
+      !/^[1-9]\\d*$/.test(parsed.sequence) ||
       !("eventId" in parsed) || typeof parsed.eventId !== "string" ||
       parsed.eventId.length === 0
     ) throw new Error("Invalid cursor");
-    return success({ version: 1, recordedAt: parsed.recordedAt, eventId: parsed.eventId });
+    return success({ version: 2, sequence: parsed.sequence, eventId: parsed.eventId });
   } catch {
     return failure({
       code: "INVALID_EVENT_HISTORY_CURSOR",
@@ -73,6 +74,7 @@ function mapHistoryRecord(row: EventHistoryRow): Result<EventHistoryRecord> {
       id: row.event_id, type: row.event_type, version: Number(row.event_version),
       occurredAt: occurredAt.toISOString(), correlationId: row.correlation_id, payload: row.payload
     },
+    sequence: row.recorded_sequence_cursor,
     recordedAt: row.recorded_at_cursor
   });
 }
@@ -95,35 +97,34 @@ export function createPostgresEventHistoryAdapter(persistence: PersistencePort):
       if (decoded && !decoded.ok) return decoded;
       const cursor = decoded?.ok ? decoded.value : null;
       const result = await persistence.query<EventHistoryRow>({
-        text: `SELECT
+        text: \`SELECT
             "retention"."retained_from" AS "retained_from",
-            ($1::timestamptz IS NOT NULL AND $1::timestamptz < "retention"."retained_from") AS "cursor_expired",
+            ($1::bigint IS NOT NULL AND $1::bigint < "retention"."retained_from_sequence" - 1) AS "cursor_expired",
             "page"."event_id", "page"."event_type", "page"."event_version",
             "page"."occurred_at", "page"."correlation_id", "page"."payload",
-            to_char("page"."recorded_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "recorded_at_cursor"
+            to_char("page"."recorded_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "recorded_at_cursor",
+            "page"."recorded_sequence"::text AS "recorded_sequence_cursor"
           FROM "event_log_retention_state" AS "retention"
           LEFT JOIN LATERAL (
-            SELECT "event_id", "event_type", "event_version", "occurred_at",
-              "correlation_id", "payload", "recorded_at"
+            SELECT
+              "event_id", "event_type", "event_version", "occurred_at",
+              "correlation_id", "payload", "recorded_at", "recorded_sequence"
             FROM "event_log"
             WHERE
               (
-                $1::timestamptz IS NULL
-                AND "recorded_at" >= "retention"."retained_from"
+                $1::bigint IS NULL
+                AND "recorded_sequence" >= "retention"."retained_from_sequence"
               )
               OR (
-                $1::timestamptz IS NOT NULL
-                AND (
-                  "recorded_at" > $1::timestamptz
-                  OR ("recorded_at" = $1::timestamptz AND "event_id" > $2::text)
-                )
+                $1::bigint IS NOT NULL
+                AND "recorded_sequence" > $1::bigint
               )
-            ORDER BY "recorded_at" ASC, "event_id" ASC
-            LIMIT $3
+            ORDER BY "recorded_sequence" ASC
+            LIMIT $2
           ) AS "page" ON TRUE
           WHERE "retention"."id" = 1
-          ORDER BY "page"."recorded_at" ASC NULLS LAST, "page"."event_id" ASC NULLS LAST`,
-        values: [cursor?.recordedAt ?? null, cursor?.eventId ?? null, input.limit + 1]
+          ORDER BY "page"."recorded_sequence" ASC NULLS LAST\`,
+        values: [cursor?.sequence ?? null, input.limit + 1]
       });
       if (!result.ok) return failure(result.error);
       const first = result.value[0];
@@ -149,7 +150,7 @@ export function createPostgresEventHistoryAdapter(persistence: PersistencePort):
         const mapped = mapHistoryRecord(row);
         if (!mapped.ok) return mapped;
         records.push(mapped.value);
-        lastCursor = { version: 1, recordedAt: row.recorded_at_cursor!, eventId: mapped.value.event.id };
+        lastCursor = { version: 2, sequence: mapped.value.sequence, eventId: mapped.value.event.id };
       }
       const encoded = lastCursor ? encodeCursor(lastCursor) : null;
       return success({
@@ -180,7 +181,7 @@ export function createPostgresEventHistoryAdapter(persistence: PersistencePort):
               SELECT "event_id" FROM "event_log"
               WHERE "recorded_at" < $1::timestamptz
                 AND $1::timestamptz <= clock_timestamp()
-              ORDER BY "recorded_at" ASC, "event_id" ASC
+              ORDER BY "recorded_sequence" ASC
               LIMIT $2
               FOR UPDATE SKIP LOCKED
             ),
@@ -207,6 +208,14 @@ export function createPostgresEventHistoryAdapter(persistence: PersistencePort):
                   WHEN NOT "remaining"."has_older" AND $1::timestamptz <= clock_timestamp()
                   THEN GREATEST("state"."retained_from", $1::timestamptz)
                   ELSE "state"."retained_from"
+                END,
+                "retained_from_sequence" = CASE
+                  WHEN NOT "remaining"."has_older" AND $1::timestamptz <= clock_timestamp()
+                  THEN COALESCE(
+                    (SELECT min("recorded_sequence") FROM "event_log"),
+                    "state"."last_recorded_sequence" + 1
+                  )
+                  ELSE "state"."retained_from_sequence"
                 END,
                 "updated_at" = clock_timestamp()
               FROM "remaining"
