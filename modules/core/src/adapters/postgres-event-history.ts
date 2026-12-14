@@ -39,7 +39,7 @@ function decodeCursor(value: string): Result<EventHistoryCursor> {
       typeof parsed !== "object" || parsed === null ||
       !("version" in parsed) || parsed.version !== 2 ||
       !("sequence" in parsed) || typeof parsed.sequence !== "string" ||
-      !/^[1-9]\\d*$/.test(parsed.sequence) ||
+      !/^[1-9]\d*$/.test(parsed.sequence) ||
       !("eventId" in parsed) || typeof parsed.eventId !== "string" ||
       parsed.eventId.length === 0
     ) throw new Error("Invalid cursor");
@@ -63,7 +63,9 @@ function mapHistoryRecord(row: EventHistoryRow): Result<EventHistoryRecord> {
     typeof row.correlation_id !== "string" || row.correlation_id.length === 0 ||
     !validDate(occurredAt) || row.payload === undefined ||
     typeof row.recorded_at_cursor !== "string" ||
-    !Number.isFinite(Date.parse(row.recorded_at_cursor))
+    !Number.isFinite(Date.parse(row.recorded_at_cursor)) ||
+    typeof row.recorded_sequence_cursor !== "string" ||
+    !/^[1-9]\d*$/.test(row.recorded_sequence_cursor)
   ) return failure({
     code: "EVENT_HISTORY_ROW_INVALID",
     message: "A persisted event-history record could not be decoded.",
