@@ -48,8 +48,7 @@ export function canChangeOrganizationMemberRole(
   if (currentRole === "owner" || nextRole === "owner" || currentRole === nextRole) {
     return false;
   }
-  if (context.role === "owner") return true;
-  return context.role === "admin" && currentRole === "member" && nextRole === "member";
+  return context.role === "owner";
 }
 
 export function canRemoveOrganizationMember(
