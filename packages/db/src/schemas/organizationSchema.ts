@@ -51,7 +51,7 @@ export const organizationInvitations = pgTable("organization_invitations", {
   tokenHash: varchar("token_hash", { length: 64 }).notNull(),
   status: text("status").notNull().default("pending"),
   invitedBy: uuid("invited_by").notNull(),
-  acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "set null" }),
+  acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "restrict" }),
   acceptedAt: timestamp("accepted_at", { withTimezone: true }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
