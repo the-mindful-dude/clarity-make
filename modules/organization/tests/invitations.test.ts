@@ -1,0 +1,187 @@
+import { describe, expect, it, vi } from "vitest";
+import { failure, success } from "@repo/core/client";
+import type {
+  OrganizationAuthorizationPort,
+  OrganizationInvitationAcceptance,
+  OrganizationInvitationCreateInput,
+  OrganizationInvitationRepositoryPort
+} from "../src/contracts.js";
+import {
+  createInvitationToken,
+  createOrganizationInvitationService,
+  invitationTokenDigest
+} from "../src/invitations.js";
+
+const context = {
+  organizationId: "organization-1",
+  actorId: "owner-1",
+  role: "owner" as const
+};
+const issuedAt = new Date("2026-12-14T10:00:00.000Z");
+
+function setup(role: "owner" | "admin" | "member" | null = "owner") {
+  let createInput: OrganizationInvitationCreateInput | undefined;
+  const acceptance: OrganizationInvitationAcceptance = {
+    kind: "accepted",
+    organizationId: "organization-1",
+    role: "member"
+  };
+  const repository: OrganizationInvitationRepositoryPort = {
+    createOrReplacePending: vi.fn(async (input) => {
+      createInput = input;
+      return success({ id: "invitation-1" });
+    }),
+    acceptPending: vi.fn(async () => success(acceptance)),
+    revokePending: vi.fn(async () => success(true))
+  };
+  const authorization: OrganizationAuthorizationPort = {
+    authorize: vi.fn(({ context: actor }) => actor.role === "owner" || actor.role === "admin"),
+    canInviteRole: vi.fn(({ context: actor, role: target }) =>
+      actor.role === "owner" || (actor.role === "admin" && target === "member")
+    ),
+    canChangeMemberRole: vi.fn(() => false),
+    canRemoveMember: vi.fn(() => false),
+    canTransferOwnership: vi.fn(() => false)
+  };
+  const service = createOrganizationInvitationService({
+    authorization,
+    repository,
+    now: () => issuedAt,
+    generateToken: () => ({ token: "A".repeat(43), tokenHash: "b".repeat(64) })
+  });
+  return { service, repository, authorization, getCreateInput: () => createInput, role };
+}
+
+describe("Organization invitation service", () => {
+  it("normalizes email, persists only the token digest and applies a seven-day expiry", async () => {
+    const { service, repository, getCreateInput } = setup();
+    const result = await service.create({
+      context,
+      email: "  Person@Example.COM ",
+      role: "member"
+    });
+    expect(result).toEqual(success({
+      invitationId: "invitation-1",
+      normalizedEmail: "person@example.com",
+      role: "member",
+      expiresAt: "2026-12-21T10:00:00.000Z",
+      token: "A".repeat(43)
+    }));
+    expect(getCreateInput()).toMatchObject({
+      organizationId: "organization-1",
+      normalizedEmail: "person@example.com",
+      role: "member",
+      tokenHash: "b".repeat(64),
+      invitedBy: "owner-1",
+      createdAt: issuedAt,
+      expiresAt: new Date("2026-12-21T10:00:00.000Z")
+    });
+    expect(repository.createOrReplacePending).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not allow an Organization Admin to invite another Admin", async () => {
+    const { service, repository } = setup("admin");
+    await expect(service.create({
+      context: { ...context, role: "admin" },
+      email: "admin@example.com",
+      role: "admin"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "ORGANIZATION_INVITATION_FORBIDDEN" }
+    });
+    expect(repository.createOrReplacePending).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid or unnormalized email input before persistence", async () => {
+    const { service, repository } = setup();
+    await expect(service.create({
+      context,
+      email: "not-an-email",
+      role: "member"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INVITATION_EMAIL" }
+    });
+    expect(repository.createOrReplacePending).not.toHaveBeenCalled();
+  });
+
+  it("requires a verified email before accepting a bearer token", async () => {
+    const { service, repository } = setup();
+    await expect(service.accept({
+      token: "A".repeat(43),
+      userId: "invitee-1",
+      verifiedEmail: "person@example.com",
+      emailVerified: false
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "ORGANIZATION_INVITATION_INVALID" }
+    });
+    expect(repository.acceptPending).not.toHaveBeenCalled();
+  });
+
+  it("hashes the bearer token before repository acceptance", async () => {
+    const { service, repository } = setup();
+    await expect(service.accept({
+      token: "A".repeat(43),
+      userId: "invitee-1",
+      verifiedEmail: "PERSON@example.com",
+      emailVerified: true
+    })).resolves.toEqual(success({
+      organizationId: "organization-1",
+      role: "member"
+    }));
+    expect(repository.acceptPending).toHaveBeenCalledWith({
+      tokenHash: invitationTokenDigest("A".repeat(43)),
+      normalizedEmail: "person@example.com",
+      userId: "invitee-1"
+    });
+    expect(repository.acceptPending).toHaveBeenCalledWith(expect.objectContaining({
+      tokenHash: expect.not.stringMatching(/^A{43}$/)
+    }));
+  });
+
+  it("maps expired and existing-membership acceptance outcomes to distinct failures", async () => {
+    const expired = setup();
+    vi.mocked(expired.repository.acceptPending).mockResolvedValue(success({ kind: "expired" }));
+    await expect(expired.service.accept({
+      token: "A".repeat(43),
+      userId: "invitee-1",
+      verifiedEmail: "person@example.com",
+      emailVerified: true
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "ORGANIZATION_INVITATION_EXPIRED" }
+    });
+
+    const existing = setup();
+    vi.mocked(existing.repository.acceptPending).mockResolvedValue(success({ kind: "already-member" }));
+    await expect(existing.service.accept({
+      token: "A".repeat(43),
+      userId: "invitee-1",
+      verifiedEmail: "person@example.com",
+      emailVerified: true
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "ORGANIZATION_MEMBERSHIP_ALREADY_EXISTS" }
+    });
+  });
+
+  it("only allows Organization administrators to revoke pending invitations", async () => {
+    const { service, repository } = setup("member");
+    await expect(service.revoke({
+      context: { ...context, role: "member" },
+      invitationId: "invitation-1"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "ORGANIZATION_INVITATION_REVOKE_FORBIDDEN" }
+    });
+    expect(repository.revokePending).not.toHaveBeenCalled();
+  });
+
+  it("generates a 256-bit URL-safe token and a lowercase SHA-256 digest", async () => {
+    const generated = createInvitationToken();
+    expect(generated.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(generated.tokenHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(generated.tokenHash).toBe(invitationTokenDigest(generated.token));
+  });
+});
