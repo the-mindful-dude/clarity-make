@@ -18,7 +18,7 @@ Organization Owner/Admin status does not grant Project-content access. Project a
 
 Migration `0009_organization_workspace_memberships` adds Organization membership and invitation storage. Workspace membership references an Organization membership for the same Organization. Invitation rows store SHA-256 token digests, never bearer tokens.
 
-Invitation role authorization and lifecycle rules are documented in [the access contract](../../docs/architecture/ORGANIZATION_WORKSPACE_ACCESS.md). The initial module exposes the policy and registration contract; invitation delivery/acceptance orchestration remains a follow-up implementation task.
+Invitation role authorization and lifecycle rules are documented in [the access contract](../../docs/architecture/ORGANIZATION_WORKSPACE_ACCESS.md). The server surface provides invitation issuance, revocation, and acceptance through an injected repository port. Invitation creation enforces the Owner/Admin role matrix, normalizes email, generates a 256-bit URL-safe bearer token, and returns that token once for a trusted delivery channel. The PostgreSQL repository stores only the SHA-256 digest, replaces an earlier pending invitation for the same normalized email, and accepts under a row lock. Acceptance requires a verified matching email, creates membership in the same transaction, and cannot create duplicate memberships under concurrent accepts. A seven-day lifetime is enforced by the service.
 
 ## Testing
 
