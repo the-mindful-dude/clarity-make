@@ -24,7 +24,7 @@ CREATE TABLE "event_log_retention_state" (
 INSERT INTO "event_log_retention_state" ("id") VALUES (1);
 
 -- Backfill immutable history before enabling the dual-write enqueue path.
--- Legacy ties remain stable via the event ID component of the replay key.
+-- Assign a stable sequence ordered by legacy creation time and event ID.
 INSERT INTO "event_log" (
   "event_id", "event_type", "event_version", "occurred_at",
   "correlation_id", "payload", "recorded_at", "recorded_sequence"
