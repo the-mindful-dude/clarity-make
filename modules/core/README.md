@@ -50,10 +50,13 @@ this dual-write path. Deleting or compacting delivery rows does not delete
 immutable event history.
 
 Use `createPostgresEventHistoryAdapter(persistence)` for replay and retention.
-Replay is bounded to 500 records and uses an opaque keyset cursor over the
-database-assigned `recorded_at` position. Appends advance a singleton database
-clock under a row lock; this serializes event append transactions so a later
+Replay is bounded to 500 records and uses an opaque keyset cursor over a
+transaction-serialized database `recorded_sequence`. Each append increments
+the sequence while holding the singleton retention-state row lock, so a later
 committed append cannot obtain a position ahead of an earlier in-flight append.
+The event's `recorded_at` timestamp remains metadata and drives retention, not
+cursor comparison. Sequence positions are exact and are not affected by
+PostgreSQL timestamp precision or client timezone conversion.
 This is a deliberate correctness/performance trade-off and a global contention
 point; revisit it before high-throughput or multi-tenant scaling.
 
