@@ -6,11 +6,11 @@ PURPOSE: Reusable brand configuration for Neuron Engine
 import { Zap } from "lucide-react";
 
 export const APP_BRAND_DEFAULTS = {
-    name: "Neuron Engine",
+    name: "Clarity Make",
 
     logo: Zap,
 
-    descriptor: "Workflow Orchestration Runtime",
+    descriptor: "Workflow Automation Platform",
 } as const;
 
 export type AppBrandSize = (typeof APP_BRAND_SIZES)[number];

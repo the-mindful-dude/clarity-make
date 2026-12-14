@@ -10,6 +10,7 @@ import {
   selectNode,
   setActivePanel,
   setDeployDialogOpen,
+  setWorkflowSettingsDialogOpen,
   setSelectedHandle,
   togglePanel,
   uiReducer,
@@ -24,6 +25,7 @@ export interface UIStore extends UIState {
   selectNode: (nodeId: string | null) => void;
   setSelectedHandle: (handle: string | null) => void;
   setDeployDialogOpen: (open: boolean) => void;
+  setWorkflowSettingsDialogOpen: (open: boolean) => void;
   resetUI: () => void;
   dispatch: (action: ActionEnvelope) => void;
 }
@@ -40,6 +42,7 @@ export const uiStore = create<UIStore>()((set) => ({
   selectNode: (nodeId) => set((s) => selectNode(s, nodeId)),
   setSelectedHandle: (handle) => set((s) => setSelectedHandle(s, handle)),
   setDeployDialogOpen: (open) => set((s) => setDeployDialogOpen(s, open)),
+  setWorkflowSettingsDialogOpen: (open) => set((s) => setWorkflowSettingsDialogOpen(s, open)),
   resetUI: () => set(() => resetUI()),
   dispatch: (action) => set((s) => uiReducer(s, action)),
 }));

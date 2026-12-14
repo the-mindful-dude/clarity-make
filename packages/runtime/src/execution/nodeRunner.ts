@@ -1,23 +1,20 @@
-import { nodeExecutors } from "@neuron/nodes/server";
-import {BaseNodeConfig, logger, NodeExecutor, NodeType} from "@neuron/shared";
-import { createExecutionResult, normalizeExecutionPolicy,  delay, runWithTimeout  } from "../utils";
-import { ExecutionSignal } from "@neuron/shared";
+import {logger} from "@neuron/shared";
+import type {BaseNodeConfig, NodeCompensationContext, NodeExecutorRegistry, NodeType} from "@neuron/shared";
+import { createExecutionResult, normalizeExecutionPolicy, delay, runWithTimeout, ExecutionTimeoutError } from "../utils";
+import type { ExecutionSignal } from "@neuron/shared";
 import type { RuntimeGraphNode } from "../types";
 
 export class NodeRunner {
-    private readonly registry: Record<NodeType, NodeExecutor>;
-
-    constructor() {
-        this.registry = nodeExecutors;
-    }
+    constructor(private readonly registry: NodeExecutorRegistry) {}
 
     public async run(
         node: RuntimeGraphNode,
-        resolvedConfig: Record<string, any>
+        resolvedConfig: Record<string, any>,
+        signal?: AbortSignal,
+        compensationContext?: NodeCompensationContext
     ) {
         const startTime = performance.now();
         const policy = normalizeExecutionPolicy(node.config as BaseNodeConfig);
-
         const executor = this.registry[node.type as NodeType];
 
         if (!executor) {
@@ -35,17 +32,20 @@ export class NodeRunner {
         let attempts = 0;
 
         for (let i = 0; i < policy.retryAttempts; i++) {
+            if (signal?.aborted) throw signal.reason ?? new Error("Execution cancelled");
             attempts++;
 
             try {
                 const execution = await runWithTimeout(
-                    () =>
-                        executor({
-                            nodeType: node.type as NodeType,
-                            config: resolvedConfig as BaseNodeConfig,
-                            input: resolvedConfig
-                        }),
-                    policy.timeoutMs
+                    executionSignal => executor({
+                        nodeType: node.type as NodeType,
+                        config: resolvedConfig as BaseNodeConfig,
+                        input: resolvedConfig,
+                        signal: executionSignal,
+                        compensationContext
+                    }),
+                    policy.timeoutMs,
+                    signal
                 );
 
                 return {
@@ -53,13 +53,12 @@ export class NodeRunner {
                     signal: "success" as ExecutionSignal,
                     attempts
                 };
-
             } catch (err: any) {
+                if (signal?.aborted) throw signal.reason ?? err;
                 lastError = err;
-
                 logger.debug("Execution error", err);
-                // Timeout detection
-                if (err.message === "Execution timeout") {
+
+                if (err instanceof ExecutionTimeoutError) {
                     return {
                         result: createExecutionResult("timeout", null, startTime, {
                             message: err.message,
@@ -70,14 +69,11 @@ export class NodeRunner {
                     };
                 }
 
-                // Retry logic
                 if (attempts < policy.retryAttempts) {
-                    const delayMs =
-                        policy.retryStrategy === "exponential"
-                            ? policy.retryDelayMs * Math.pow(2, attempts - 1)
-                            : policy.retryDelayMs;
-
-                    await delay(delayMs);
+                    const delayMs = policy.retryStrategy === "exponential"
+                        ? policy.retryDelayMs * Math.pow(2, attempts - 1)
+                        : policy.retryDelayMs;
+                    await delay(delayMs, signal);
                 }
             }
         }

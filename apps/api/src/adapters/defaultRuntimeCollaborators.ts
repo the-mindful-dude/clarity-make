@@ -4,8 +4,8 @@ import {DbWorkflowVariableSource} from "./DbWorkflowVariableSource.js";
 import {WorkflowRealtimeEventSink} from "./WorkflowRealtimeEventSink.js";
 
 /**
- * Concrete collaborators injected by the engine wrapper into the application
- * use-case, keeping the engine free of persistence imports.
+ * Concrete persistence and realtime collaborators bound at the API composition
+ * root, keeping the runtime package free of infrastructure dependencies.
  */
 export function createDefaultRuntimeCollaborators(
     userId: string,

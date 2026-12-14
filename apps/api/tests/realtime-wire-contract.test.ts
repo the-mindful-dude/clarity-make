@@ -20,7 +20,7 @@ vi.mock("@neuron/auth", () => ({
 // Re-export the real broadcaster from source so its literal channel/event
 // strings are exercised; only the persistence barrel is replaced.
 vi.mock("@neuron/db", async () => {
-    const {workflowBroadcast} = await import("../../../packages/db/src/realtime/workflowBroadcast");
+    const {workflowBroadcast} = await import("@neuron/db/realtime");
     return {workflowBroadcast};
 });
 
@@ -148,7 +148,8 @@ describe("realtime wire contract (literal)", () => {
             {type: "node.started", nodeId: ""},
             {type: "node.started", nodeId: 7},
             {type: "node.succeeded", output: {ok: true}},
-            {type: "node.failed", nodeId: null, error: "boom"}
+            {type: "node.failed", nodeId: null, error: "boom"},
+            {type: "node.started", nodeId: "x".repeat(257)}
         ];
 
         for (const event of malformed) {

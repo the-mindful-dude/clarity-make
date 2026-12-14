@@ -22,7 +22,7 @@ vi.mock("@neuron/auth", () => ({
 }));
 
 vi.mock("@neuron/db", async () => {
-    const {workflowBroadcast} = await import("../../../packages/db/src/realtime/workflowBroadcast");
+    const {workflowBroadcast} = await import("@neuron/db/realtime");
     return {
         getGlobalVariables: async (_workflowId: string) => store.rows,
         VaultService: class {

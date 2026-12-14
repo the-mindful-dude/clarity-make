@@ -136,20 +136,28 @@ export function applyNodeExecutionError(
 }
 
 /**
- * Clears node status, errors and outputs only. Active edges and the
- * executions/logs records are intentionally preserved.
+ * Clear all per-node runtime state, leaving active edge state and execution
+ * history untouched. Used by the explicit node-status reset command.
  */
 export function resetNodeStatus(state: RuntimeState): RuntimeState {
-  return { ...state, nodeStatus: {}, nodeErrors: {}, nodeOutputs: null };
+  return {
+    ...state,
+    nodeStatus: {},
+    nodeErrors: {},
+    nodeOutputs: null,
+  };
 }
 
 /**
- * Clears node status and active edges only. Outputs, errors, executions and
- * logs are intentionally preserved. This is a different field set from
- * `resetNodeStatus`.
+ * Clear only transient canvas highlights after execution. Error details,
+ * outputs, executions and logs remain available for inspection.
  */
 export function resetFlowVisuals(state: RuntimeState): RuntimeState {
-  return { ...state, nodeStatus: {}, activeEdges: {} };
+  return {
+    ...state,
+    nodeStatus: {},
+    activeEdges: {},
+  };
 }
 
 /** Runtime reset is full and returns an independent initial state object. */

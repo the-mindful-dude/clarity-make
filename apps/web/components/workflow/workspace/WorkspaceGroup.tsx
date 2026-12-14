@@ -2,8 +2,8 @@
 
 import { cn } from '@/lib/utils';
 import { Folder } from 'lucide-react';
-import {useDroppable} from "@dnd-kit/core";
-import {WorkspaceActionsDropdown} from "@/components/workflow/workspace/WorkspaceActionDropdown";
+import { useDroppable } from '@dnd-kit/core';
+import { WorkspaceActionsDropdown } from '@/components/workflow/workspace/WorkspaceActionDropdown';
 
 interface WorkspaceGroupProps {
     id: string;
@@ -13,52 +13,32 @@ interface WorkspaceGroupProps {
 }
 
 export const WorkspaceGroup = ({ id, title, count, children }: WorkspaceGroupProps) => {
-    const { isOver, setNodeRef } = useDroppable({
-        id: id,
-    });
+    const { isOver, setNodeRef } = useDroppable({ id });
 
     return (
-        <div className="group flex flex-col gap-3">
-            {/* The Container Case */}
+        <section className="group flex min-w-0 flex-col gap-3" aria-label={`Workspace ${title}`}>
             <div
                 ref={setNodeRef}
                 className={cn(
-                    "relative aspect-[4/3] w-full transition-all duration-300",
-                    "rounded-2xl bg-muted/50 border border-white/[0.05]",
-                    "hover:bg-muted/65 hover:border-white/15 hover:shadow-2xl hover:shadow-black/20",
-                    isOver && "bg-muted/80 border-white/40 scale-[1.02]"
-                )}>
-                {/* Visual Glassmorphism highlight */}
-                <div className="absolute inset-0 bg-gradient-to-br from-white/[0.02] to-transparent pointer-events-none" />
-
+                    'relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border bg-card/60 transition-colors',
+                    'hover:border-border/80 hover:bg-card',
+                    isOver && 'border-primary/50 bg-accent/50'
+                )}
+            >
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-foreground/[0.025] to-transparent" />
+                <div className="absolute top-3 right-3 z-10 rounded-full border border-border bg-background/80 px-2.5 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
+                    {count} {count === 1 ? 'project' : 'projects'}
+                </div>
                 {children}
-
-                {/* Subtle Count Badge Top Right */}
-                <div className="absolute top-4 right-4 rounded-full bg-neutral-950/50 px-2 py-1 text-[9px] font-bold text-neutral-400 backdrop-blur-md border border-white/5">
-                    {count} ITEMS
-                </div>
-
-                <div className="absolute top-4 left-2 rounded-full px-2 py-1 font-bold">
-
-                </div>
             </div>
 
-            {/* Label at the Bottom (Outside the BG) */}
-            <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2">
-                    <Folder className="h-3.5 w-3.5 text-neutral-600 group-hover:text-white transition-colors" />
-                    <span className="text-sm font-semibold text-neutral-300 group-hover:text-white transition-colors">
-                        {title}
-                    </span>
+            <div className="flex min-h-11 min-w-0 items-center justify-between gap-3 px-1">
+                <div className="flex min-w-0 items-center gap-2">
+                    <Folder className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true" />
+                    <h2 className="truncate text-sm font-semibold text-foreground">{title}</h2>
                 </div>
-
-                <WorkspaceActionsDropdown
-                    workspaceId={id}
-                    workspaceName={title}
-                    onEdit={() => console.log("Open Edit Modal")}
-                />
-                {/*<div className="h-1 w-1 rounded-full bg-neutral-800 group-hover:bg-white transition-colors" />*/}
+                <WorkspaceActionsDropdown workspaceId={id} workspaceName={title} />
             </div>
-        </div>
+        </section>
     );
 };

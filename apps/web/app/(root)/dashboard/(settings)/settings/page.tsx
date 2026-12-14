@@ -1,24 +1,21 @@
-// apps/frontend/app/(root)/dashboard/schedules/page.tsx
 'use client';
 
-import { MaintenanceState } from '@/components/maintenance/Maintenance';
+import { Settings2 } from 'lucide-react';
+import { TooltipPreferencesSettings } from '@/components/settings/TooltipPreferencesSettings';
 
 export default function SettingsPage() {
-    // Keeping the logic dormant for now
-    const isUnderConstruction = true;
-
-    if (isUnderConstruction) {
-        return (
-            <MaintenanceState
-                title="Temporal Engine"
-                description="The scheduling orchestration layer is currently undergoing internal calibration. Check back soon for automated deployment capabilities."
-            />
-        );
-    }
-
-    return (
-        <div>
-            {/* Your full schedule code from before goes here */}
+  return (
+    <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-0">
+      <header className="flex items-center gap-3">
+        <div className="flex size-10 items-center justify-center rounded-xl border border-border bg-card">
+          <Settings2 className="size-5 text-muted-foreground" />
         </div>
-    );
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Configure how Clarity Make behaves across your workspace.</p>
+        </div>
+      </header>
+      <TooltipPreferencesSettings />
+    </main>
+  );
 }

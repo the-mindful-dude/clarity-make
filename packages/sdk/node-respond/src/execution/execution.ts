@@ -1,4 +1,5 @@
-import {NodeExecutor, NodeExecutorContext, transformToObject} from "@neuron/shared";
+import {logger, transformToObject} from "@neuron/shared";
+import type {NodeExecutor, NodeExecutorContext} from "@neuron/shared";
 import {RespondNodeConfig} from "../index.js";
 
 export const respondNodeExecutor: NodeExecutor = async ({
@@ -11,7 +12,11 @@ export const respondNodeExecutor: NodeExecutor = async ({
 
     const formattedHeaders = transformToObject(headers, { isHeader: true });
 
-    console.log("Respond Node Config received:", config);
+    logger.debug("RespondNode", "Respond node config received", {
+        nodeType,
+        statusCode,
+        headerCount: Object.keys(headers ?? {}).length,
+    });
 
     return {
         success: true,

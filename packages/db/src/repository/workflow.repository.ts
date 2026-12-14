@@ -1,4 +1,5 @@
 import {db} from "../client.js";
+import { randomUUID } from "node:crypto";
 import {
     NewWorkflow,
     NewWorkflowVersion,
@@ -7,124 +8,156 @@ import {
     WorkflowEdge,
     WorkflowVersion
 } from "../types";
-import {and, desc, eq, sql} from "drizzle-orm";
-import {workflowEdges, workflowNodes, workflows, workflowVersions} from "../schemas";
+import {and, desc, eq} from "drizzle-orm";
+import {globalVariables, workflowEdges, workflowNodes, workflows, workflowVersions, workflowTemplates, workspaces} from "../schemas";
 import {convertEdgeToDBSchema, convertNodeToDBSchema} from "@neuron/shared";
+import {getGlobalVariables} from "./global.variables.repository.js";
 
-export async function createWorkflow(
-    data: NewWorkflow
-): Promise<Workflow> {
-    try {
-        console.log(data)
-        const [workflow] = await db
-            .insert(workflows)
-            .values(data as any)
-            .returning()
+export async function createWorkflow(data: NewWorkflow): Promise<Workflow> {
+    return db.transaction(async (tx) => {
+        if (data.workspaceId) {
+            const workspace = await tx.query.workspaces.findFirst({
+                where: and(
+                    eq(workspaces.id, data.workspaceId),
+                    eq(workspaces.userId, data.userId),
+                ),
+            });
 
+            if (!workspace) {
+                throw new Error("Workspace not found or unauthorized");
+            }
+        }
+
+        const [workflow] = await tx.insert(workflows).values(data as any).returning();
         return workflow as Workflow;
-    }catch (e) {
-        console.log(e)
-        throw e;
-    }
+    });
 }
 
-export async function getWorkflowById(
-    workflowId: string,
-    userId: string
-): Promise<Workflow | null> {
+export async function getWorkflowById(workflowId: string, userId: string): Promise<Workflow | null> {
     const workflow = await db.query.workflows.findFirst({
-        where: and(
-            eq(workflows.id, workflowId),
-            eq(workflows.userId, userId)
-        ),
-    })
-
-    return workflow ?? null
+        where: and(eq(workflows.id, workflowId), eq(workflows.userId, userId)),
+    });
+    return workflow ?? null;
 }
 
-export async function getWorkflowsByUser(
-    userId: string
-): Promise<Workflow[]> {
+export async function getWorkflowsByUser(userId: string): Promise<Workflow[]> {
     return db.query.workflows.findMany({
         where: eq(workflows.userId, userId),
         orderBy: desc(workflows.createdAt),
-    }) ?? []
+    }) ?? [];
 }
 
-export async function createWorkflowVersion(
-    data: NewWorkflowVersion
-): Promise<WorkflowVersion> {
-    console.log(`Workflow Data Received: ${data}`)
-    const [version] = await db
-        .insert(workflowVersions)
-        .values(data as any)
-        .returning()
+/** Duplicate a workflow and its graph into a new, independently editable project. */
+export async function duplicateWorkflow(input: { workflowId: string; userId: string; name?: string }) {
+    return db.transaction(async (tx) => {
+        const source = await tx.query.workflows.findFirst({
+            where: and(eq(workflows.id, input.workflowId), eq(workflows.userId, input.userId)),
+        });
+        if (!source) throw new Error("Workflow not found or unauthorized");
 
+        if (source.workspaceId) {
+            const workspace = await tx.query.workspaces.findFirst({
+                where: and(eq(workspaces.id, source.workspaceId), eq(workspaces.userId, input.userId)),
+            });
+            if (!workspace) throw new Error("Workflow workspace not found or unauthorized");
+        }
+
+        const [created] = await tx.insert(workflows).values({
+            userId: input.userId,
+            ...(source.workspaceId ? { workspaceId: source.workspaceId } : {}),
+            name: input.name?.trim() || `${source.name} (copy)`,
+            description: source.description,
+            status: "draft",
+            isActive: false,
+            runs: 0,
+        }).returning();
+        if (!created) throw new Error("Unable to duplicate workflow");
+
+        const [nodes, edges, variables] = await Promise.all([
+            tx.select().from(workflowNodes).where(eq(workflowNodes.workflowId, source.id)),
+            tx.select().from(workflowEdges).where(eq(workflowEdges.workflowId, source.id)),
+            tx.select().from(globalVariables).where(eq(globalVariables.workflowId, source.id)),
+        ]);
+        const nodeIdMap = new Map(nodes.map((node) => [node.id, randomUUID()]));
+        const remapReferences = (value: unknown): unknown => {
+            if (typeof value === "string") return nodeIdMap.get(value) ?? value;
+            if (Array.isArray(value)) return value.map(remapReferences);
+            if (value && typeof value === "object") {
+                return Object.fromEntries(Object.entries(value).map(([key, nested]) => [key, remapReferences(nested)]));
+            }
+            return value;
+        };
+        if (nodes.length) {
+            await tx.insert(workflowNodes).values(nodes.map((node) => ({
+                id: nodeIdMap.get(node.id) ?? randomUUID(),
+                workflowId: created.id,
+                type: node.type,
+                positionX: node.positionX,
+                positionY: node.positionY,
+                config: remapReferences(node.config) as typeof node.config,
+            })));
+        }
+        if (edges.length) {
+            await tx.insert(workflowEdges).values(edges.map((edge) => ({
+                id: randomUUID(),
+                workflowId: created.id,
+                source: nodeIdMap.get(edge.source) ?? edge.source,
+                target: nodeIdMap.get(edge.target) ?? edge.target,
+                sourceHandle: edge.sourceHandle,
+                targetHandle: edge.targetHandle,
+                config: remapReferences(edge.config) as typeof edge.config,
+            })));
+        }
+        if (variables.length) {
+            await tx.insert(globalVariables).values(variables.map((variable) => ({
+                workflowId: created.id,
+                key: variable.key,
+                value: variable.value,
+                type: variable.type,
+            })));
+        }
+        return created as Workflow;
+    });
+}
+
+export async function createWorkflowVersion(data: NewWorkflowVersion): Promise<WorkflowVersion> {
+    const [version] = await db.insert(workflowVersions).values(data as any).returning();
     return version as WorkflowVersion;
 }
 
-export async function getLatestWorkflowVersion(
-    workflowId: string
-): Promise<WorkflowVersion | null> {
+export async function getLatestWorkflowVersion(workflowId: string): Promise<WorkflowVersion | null> {
     const version = await db.query.workflowVersions.findFirst({
         where: eq(workflowVersions.workflowId, workflowId),
         orderBy: desc(workflowVersions.versionNumber),
-    })
-
-    return version ?? null
+    });
+    return version ?? null;
 }
 
 export async function getWorkflowGraph({
-                                           workflowId,
-                                           userId,
-                                       }: {
+    workflowId,
+    userId,
+}: {
     workflowId: string;
     userId: string;
-}): Promise< {
-    nodes: WorkflowNode[],
-    edges: WorkflowEdge[],
-}> {
-    // 1️⃣ Ensure workflow belongs to user
+}): Promise<{ nodes: WorkflowNode[]; edges: WorkflowEdge[] }> {
     const workflow = await db.query.workflows.findFirst({
-        where: and(
-            eq(workflows.id, workflowId),
-            eq(workflows.userId, userId)
-        ),
+        where: and(eq(workflows.id, workflowId), eq(workflows.userId, userId)),
     });
+    if (!workflow) throw new Error("Workflow not found or unauthorized");
 
-    if (!workflow) {
-        throw new Error("Workflow not found or unauthorized");
-    }
-
-    //  Nodes
-    const dbWorkflowNodes = await db
-        .select()
-        .from(workflowNodes)
+    const dbWorkflowNodes = await db.select().from(workflowNodes)
         .where(eq(workflowNodes.workflowId, workflowId));
-
-    //  Edges
-    const dbWorkflowEdges = await db
-        .select()
-        .from(workflowEdges)
+    const dbWorkflowEdges = await db.select().from(workflowEdges)
         .where(eq(workflowEdges.workflowId, workflowId));
 
-    return {
-        nodes: dbWorkflowNodes,
-        edges: dbWorkflowEdges,
-    };
+    return { nodes: dbWorkflowNodes, edges: dbWorkflowEdges };
 }
 
-
-export async function deleteWorkflow(workflowId: string, userId: string){
-    return db.delete(workflows)
-        .where(
-            and(
-                eq(workflows.id, workflowId),
-                eq(workflows.userId, userId)
-            )
-        )
+export async function deleteWorkflow(workflowId: string, userId: string) {
+    return db.delete(workflows).where(
+        and(eq(workflows.id, workflowId), eq(workflows.userId, userId))
+    );
 }
-
 
 interface SaveWorkflowGraphInput {
     workflowId: string;
@@ -134,78 +167,35 @@ interface SaveWorkflowGraphInput {
 }
 
 export async function saveWorkflowGraph({
-                                            workflowId,
-                                            userId,
-                                            nodesData,
-                                            edgesData,
-                                        }: SaveWorkflowGraphInput) {
-    return await db.transaction(async (tx) => {
-        // 1️⃣ Verify ownership
+    workflowId,
+    userId,
+    nodesData,
+    edgesData,
+}: SaveWorkflowGraphInput) {
+    return db.transaction(async (tx) => {
         const workflow = await tx.query.workflows.findFirst({
-            where: and(
-                eq(workflows.id, workflowId),
-                eq(workflows.userId, userId)
-            ),
+            where: and(eq(workflows.id, workflowId), eq(workflows.userId, userId)),
         });
+        if (!workflow) throw new Error("Workflow not found or unauthorized");
 
-        if (!workflow) {
-            throw new Error("Workflow not found or unauthorized");
-        }
-
-        // 2️⃣ Delete existing graph
         await tx.delete(workflowNodes).where(eq(workflowNodes.workflowId, workflowId));
         await tx.delete(workflowEdges).where(eq(workflowEdges.workflowId, workflowId));
 
-        // 3️⃣ Insert nodes
         if (nodesData.length > 0) {
-            await tx.insert(workflowNodes).values(
-                nodesData.map((node) => {
-                   const formatedNode = convertNodeToDBSchema(node);
-
-                   return ({
-                       ...formatedNode,
-                       workflowId,
-                   })
-                })
-            );
-
-            await tx.insert(workflowNodes)
-                .values(
-                    nodesData.map((node) => {
-                        const formatedNode = convertNodeToDBSchema(node);
-
-                        return ({
-                            ...formatedNode,
-                            workflowId,
-                        })
-                    })
-                )
-                .onConflictDoUpdate({
-                    target: workflowNodes.id,
-                    set: {
-                        config: sql`excluded.config`,
-                    }
-                });
+            await tx.insert(workflowNodes).values(nodesData.map((node) => ({
+                ...convertNodeToDBSchema(node),
+                workflowId,
+            })));
         }
 
-        // 4️⃣ Insert edges
         if (edgesData.length > 0) {
-            await tx.insert(workflowEdges).values(
-                edgesData.map((edge) => {
-                    const formatedEdge = convertEdgeToDBSchema(edge);
-
-                    return ({
-                        ...formatedEdge,
-                        workflowId,
-                    })
-                })
-            );
+            await tx.insert(workflowEdges).values(edgesData.map((edge) => ({
+                ...convertEdgeToDBSchema(edge),
+                workflowId,
+            })));
         }
 
-        return {
-            nodes: nodesData,
-            edges: edgesData,
-        };
+        return { nodes: nodesData, edges: edgesData };
     });
 }
 
@@ -222,37 +212,297 @@ interface AddNodeInput {
     };
 }
 
-export async function addNodeToWorkflow({
-                                            workflowId,
-                                            userId,
-                                            node,
-                                        }: AddNodeInput) {
-    return await db.transaction(async (tx) => {
-        // 1️⃣ Verify ownership
+export async function addNodeToWorkflow({workflowId, userId, node}: AddNodeInput) {
+    return db.transaction(async (tx) => {
         const workflow = await tx.query.workflows.findFirst({
-            where: and(
-                eq(workflows.id, workflowId),
-                eq(workflows.userId, userId)
-            ),
+            where: and(eq(workflows.id, workflowId), eq(workflows.userId, userId)),
         });
+        if (!workflow) throw new Error("Workflow not found or unauthorized");
 
-        if (!workflow) {
-            throw new Error("Workflow not found or unauthorized");
-        }
-
-        // 2️⃣ Insert node
-        const [insertedNode] = await tx
-            .insert(workflowNodes)
-            .values({
-                id: node.id,
-                workflowId,
-                type: node.type,
-                positionX: node.position.x,
-                positionY: node.position.y,
-                config: node.config,
-            })
-            .returning();
+        const [insertedNode] = await tx.insert(workflowNodes).values({
+            id: node.id,
+            workflowId,
+            type: node.type,
+            positionX: node.position.x,
+            positionY: node.position.y,
+            config: node.config,
+        }).returning();
 
         return insertedNode;
+    });
+}
+
+
+export interface UpdateWorkflowMetadataInput {
+    workflowId: string;
+    userId: string;
+    updates: {
+        name?: string;
+        description?: string | null;
+        status?: "draft" | "active" | "archived";
+        isActive?: boolean;
+    };
+}
+
+/** Update only explicitly supported workflow metadata owned by the caller. */
+export async function updateWorkflowMetadata({
+    workflowId,
+    userId,
+    updates,
+}: UpdateWorkflowMetadataInput): Promise<Workflow | null> {
+    const [updated] = await db.update(workflows)
+        .set({ ...updates, updatedAt: new Date() })
+        .where(and(eq(workflows.id, workflowId), eq(workflows.userId, userId)))
+        .returning();
+    return updated ?? null;
+}
+
+
+import type { WorkflowTemplateSnapshot } from "../schemas/workflowTemplateSchema.js";
+
+
+export async function getWorkflowTemplateSnapshot(input: {
+    workflowId: string;
+    userId: string;
+}): Promise<WorkflowTemplateSnapshot> {
+    const [graph, variables] = await Promise.all([
+        getWorkflowGraph(input),
+        getGlobalVariables(input.workflowId),
+    ]);
+
+    const nodes = Object.fromEntries(graph.nodes.map((node) => [
+        node.id,
+        {
+            id: node.id,
+            type: node.type,
+            position: {
+                x: node.positionX ?? 0,
+                y: node.positionY ?? 0,
+            },
+            config: node.config,
+        },
+    ]));
+    const edges = Object.fromEntries(graph.edges.map((edge) => [
+        edge.id,
+        {
+            id: edge.id,
+            source: edge.source,
+            target: edge.target,
+            sourceHandle: edge.sourceHandle ?? undefined,
+            targetHandle: edge.targetHandle ?? undefined,
+            config: edge.config,
+        },
+    ]));
+    const globalVariablesByKey = Object.fromEntries((variables ?? []).map((variable) => [
+        variable.key,
+        {
+            id: variable.id,
+            key: variable.key,
+            value: variable.value ?? "",
+            type: variable.type,
+        },
+    ]));
+
+    return {
+        graph: { nodes, edges },
+        globalVariables: globalVariablesByKey,
+    };
+}
+
+export interface CreateWorkflowTemplateInput {
+    userId: string;
+    workflowId: string;
+    name: string;
+    description?: string;
+    snapshot: WorkflowTemplateSnapshot;
+    isWorkspaceScoped?: boolean;
+    workspaceIds?: string[];
+}
+
+async function validateTemplateWorkspaces(userId: string, isWorkspaceScoped: boolean, workspaceIds: string[]) {
+    if (!isWorkspaceScoped) return [];
+    const uniqueIds = [...new Set(workspaceIds)];
+    if (uniqueIds.length === 0) throw new Error("Select at least one workspace for a scoped template");
+    const owned = await db.query.workspaces.findMany({
+        columns: { id: true },
+        where: eq(workspaces.userId, userId),
+    });
+    const ownedIds = new Set(owned.map((workspace) => workspace.id));
+    if (uniqueIds.some((id) => !ownedIds.has(id))) {
+        throw new Error("One or more workspaces are not available to this user");
+    }
+    return uniqueIds;
+}
+
+export async function createWorkflowTemplate(input: CreateWorkflowTemplateInput) {
+    const workflow = await getWorkflowById(input.workflowId, input.userId);
+    if (!workflow) throw new Error("Workflow not found or unauthorized");
+    const isWorkspaceScoped = Boolean(input.isWorkspaceScoped);
+    const workspaceIds = await validateTemplateWorkspaces(input.userId, isWorkspaceScoped, input.workspaceIds ?? []);
+    const existing = await db.query.workflowTemplates.findFirst({
+        where: and(eq(workflowTemplates.workflowId, input.workflowId), eq(workflowTemplates.userId, input.userId)),
+    });
+    const values = {
+        userId: input.userId,
+        workflowId: input.workflowId,
+        name: input.name.trim(),
+        description: input.description?.trim() || null,
+        isWorkspaceScoped,
+        workspaceIds,
+        snapshot: input.snapshot,
+        updatedAt: new Date(),
+    };
+    if (existing) {
+        const [updated] = await db.update(workflowTemplates)
+            .set(values)
+            .where(and(eq(workflowTemplates.id, existing.id), eq(workflowTemplates.userId, input.userId)))
+            .returning();
+        return updated;
+    }
+    const [template] = await db.insert(workflowTemplates).values(values).returning();
+    return template;
+}
+
+export async function updateWorkflowTemplate(input: {
+    userId: string;
+    templateId: string;
+    name?: string;
+    description?: string | null;
+    isWorkspaceScoped?: boolean;
+    workspaceIds?: string[];
+    snapshot?: WorkflowTemplateSnapshot;
+}) {
+    const existing = await db.query.workflowTemplates.findFirst({
+        where: and(eq(workflowTemplates.id, input.templateId), eq(workflowTemplates.userId, input.userId)),
+    });
+    if (!existing) return null;
+    const scoped = input.isWorkspaceScoped ?? existing.isWorkspaceScoped;
+    const ids = input.workspaceIds ?? existing.workspaceIds ?? [];
+    const validatedIds = await validateTemplateWorkspaces(input.userId, scoped, ids);
+    const [updated] = await db.update(workflowTemplates).set({
+        ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+        ...(input.description !== undefined ? { description: input.description?.trim() || null } : {}),
+        isWorkspaceScoped: scoped,
+        workspaceIds: validatedIds,
+        ...(input.snapshot ? { snapshot: input.snapshot } : {}),
+        updatedAt: new Date(),
+    }).where(and(eq(workflowTemplates.id, input.templateId), eq(workflowTemplates.userId, input.userId))).returning();
+    return updated ?? null;
+}
+
+export async function deleteWorkflowTemplate(templateId: string, userId: string) {
+    const [deleted] = await db.delete(workflowTemplates).where(
+        and(eq(workflowTemplates.id, templateId), eq(workflowTemplates.userId, userId)),
+    ).returning({ id: workflowTemplates.id });
+    return Boolean(deleted);
+}
+
+export async function getWorkflowTemplates(userId: string) {
+    return db.query.workflowTemplates.findMany({
+        columns: {
+            id: true,
+            workflowId: true,
+            name: true,
+            description: true,
+            isWorkspaceScoped: true,
+            workspaceIds: true,
+            createdAt: true,
+            updatedAt: true,
+        },
+        where: eq(workflowTemplates.userId, userId),
+        orderBy: desc(workflowTemplates.updatedAt),
+    });
+}
+
+export async function createWorkflowFromTemplate(input: {
+    userId: string;
+    templateId: string;
+    name: string;
+    description?: string;
+    workspaceId?: string | null;
+}) {
+    return db.transaction(async (tx) => {
+        const template = await tx.query.workflowTemplates.findFirst({
+            where: and(
+                eq(workflowTemplates.id, input.templateId),
+                eq(workflowTemplates.userId, input.userId),
+            ),
+        });
+        if (!template) throw new Error("Workflow template not found");
+        if (template.isWorkspaceScoped &&
+            (!input.workspaceId || !(template.workspaceIds ?? []).includes(input.workspaceId))) {
+            throw new Error("Workflow template is not available in the selected workspace");
+        }
+        if (input.workspaceId) {
+            const workspace = await tx.query.workspaces.findFirst({
+                where: and(eq(workspaces.id, input.workspaceId), eq(workspaces.userId, input.userId)),
+            });
+            if (!workspace) throw new Error("Workspace not found or unauthorized");
+        }
+
+        const [workflow] = await tx.insert(workflows).values({
+            userId: input.userId,
+            ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}),
+            name: input.name.trim(),
+            description: input.description?.trim() || template.description || null,
+            status: "draft",
+            isActive: false,
+        }).returning();
+        if (!workflow) throw new Error("Unable to create workflow from template");
+
+        const nodes = Object.values(template.snapshot.graph.nodes ?? {}) as any[];
+        const edges = Object.values(template.snapshot.graph.edges ?? {}) as any[];
+        // Node and edge IDs are globally unique primary keys. A template is a
+        // snapshot, so every instantiation receives fresh IDs and remapped links.
+        const nodeIdMap = new Map<string, string>(
+            nodes.filter((node) => typeof node.id === "string")
+                .map((node) => [node.id, randomUUID()]),
+        );
+        const remapReferences = (value: unknown): unknown => {
+            if (typeof value === "string") return nodeIdMap.get(value) ?? value;
+            if (Array.isArray(value)) return value.map(remapReferences);
+            if (value && typeof value === "object") {
+                return Object.fromEntries(Object.entries(value).map(([key, nested]) => [
+                    key,
+                    remapReferences(nested),
+                ]));
+            }
+            return value;
+        };
+        if (nodes.length) {
+            await tx.insert(workflowNodes).values(nodes.map((node) => ({
+                ...convertNodeToDBSchema({
+                    ...node,
+                    id: nodeIdMap.get(node.id) ?? randomUUID(),
+                    config: remapReferences(node.config),
+                }),
+                workflowId: workflow.id,
+            })));
+        }
+        if (edges.length) {
+            await tx.insert(workflowEdges).values(edges.map((edge) => ({
+                ...convertEdgeToDBSchema({
+                    ...edge,
+                    id: randomUUID(),
+                    source: nodeIdMap.get(edge.source) ?? edge.source,
+                    target: nodeIdMap.get(edge.target) ?? edge.target,
+                }),
+                workflowId: workflow.id,
+            })));
+        }
+        const variables = Object.values(template.snapshot.globalVariables ?? {}) as Array<{
+            key?: string; value?: string; type?: string;
+        }>;
+        if (variables.length) {
+            await tx.insert(globalVariables).values(variables
+                .filter((variable) => typeof variable.key === "string" && variable.key.length > 0)
+                .map((variable) => ({
+                    workflowId: workflow.id,
+                    key: variable.key as string,
+                    value: typeof variable.value === "string" ? variable.value : "",
+                    type: typeof variable.type === "string" ? variable.type : "string",
+                })));
+        }
+        return workflow as Workflow;
     });
 }

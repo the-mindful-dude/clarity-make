@@ -20,6 +20,7 @@ export function createInitialUIState(): UIState {
     selectedNodeId: null,
     selectedHandle: null,
     isDeployWorkflowDialogOpen: false,
+    isWorkflowSettingsDialogOpen: false,
   };
 }
 
@@ -36,7 +37,19 @@ function applyEditorUIAction(
   state: UIState,
   action: EditorUIAction
 ): UIState {
-  return { ...state, ...editorUIReducer(toEditorUIState(state), action) };
+  const previous = toEditorUIState(state);
+  const next = editorUIReducer(previous, action);
+
+  if (
+    next.activeLeftPanel === previous.activeLeftPanel &&
+    next.activeRightPanel === previous.activeRightPanel &&
+    next.leftPanelHistory === previous.leftPanelHistory &&
+    next.rightPanelHistory === previous.rightPanelHistory
+  ) {
+    return state;
+  }
+
+  return { ...state, ...next };
 }
 
 export function openPanel(state: UIState, panelId: PanelId): UIState {
@@ -83,6 +96,13 @@ export function setDeployDialogOpen(
   isDeployWorkflowDialogOpen: boolean
 ): UIState {
   return { ...state, isDeployWorkflowDialogOpen };
+}
+
+export function setWorkflowSettingsDialogOpen(
+  state: UIState,
+  isWorkflowSettingsDialogOpen: boolean
+): UIState {
+  return { ...state, isWorkflowSettingsDialogOpen };
 }
 
 /** UI reset is full but is the only place that clears panel history. */

@@ -34,7 +34,7 @@ export function IdentityView() {
     }, [])
 
     return (
-        <div className="w-full min-h-screen flex flex-col lg:flex-row items-center justify-center px-6 md:px-12 py-12 pt-28 lg:pt-32 gap-12 lg:gap-20 overflow-hidden">
+        <div className="flex min-h-[100svh] w-full flex-col items-center justify-center gap-10 px-5 py-24 pt-28 sm:px-8 md:gap-12 md:px-12 lg:flex-row lg:gap-20 lg:pt-32">
 
             {/* Left Region - Headline System */}
             <div className="w-full lg:w-1/2 lg:pl-10! flex pb-0 md:pb-10 lg:pb-20 flex-col justify-center items-center lg:items-start z-10">

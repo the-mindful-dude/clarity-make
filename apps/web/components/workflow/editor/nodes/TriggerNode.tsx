@@ -6,9 +6,11 @@ import { Card, CardContent } from '@/components/ui/card';
 import { ContextMenuItem } from '@/components/ui/context-menu';
 import { NodeHandle } from './NodeHandle';
 
-import { cn, getNodeStatusStyles, nodePropsToReactflowNode } from '@/lib/utils';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
-import { WorkflowEditorActionType } from '@/constants';
+import { cn, getNodeColor, getNodeStatusStyles } from '@/lib/utils';
+import { useStore } from 'zustand';
+import { graphStore } from '@/stores/workflow/graphStore';
+import { runtimeStore } from '@/stores/workflow/runtimeStore';
+import { uiStore } from '@/stores/workflow/uiStore';
 import { ContextMenuWrapper } from '@/components/workflow/editor/ContextMenuWrapper';
 import { NodeStatusIndicator } from '@/components/workflow/editor/nodes/NodeStatusIndicator';
 import { DynamicNodeToolbar } from '@/components/workflow/editor/nodes/toolbar/DynamicNodeToolbar';
@@ -17,27 +19,21 @@ import {ExecutionHandlesRenderer} from "@/components/workflow/editor/nodes/Execu
 export default function TriggerNode(node: NodeProps) {
   const { id, selected, data } = node;
 
-  const {
-    editorState,
-    workflowEditorDispatch,
-    setSheetOpen,
-    setSelectedNode,
-  } = useWorkflowEditor();
-
-  const status = editorState.runtime?.nodeStatus?.[id] ?? 'idle';
+  const status = useStore(runtimeStore, (state) => state.nodeStatus[id] ?? 'idle');
+  const deleteNode = useStore(graphStore, (state) => state.deleteNode);
+  const selectNode = useStore(uiStore, (state) => state.selectNode);
+  const setActivePanel = useStore(uiStore, (state) => state.setActivePanel);
   const statusClass = getNodeStatusStyles(status);
+  const color = getNodeColor('Trigger.Webhook');
 
   const handleMenuClick = (action: string) => {
     switch (action) {
       case 'delete':
-        workflowEditorDispatch({
-          type: WorkflowEditorActionType.DELETE_NODE,
-          id,
-        });
+        deleteNode(id);
         break;
       case 'edit':
-        setSelectedNode(nodePropsToReactflowNode(node));
-        setSheetOpen(true);
+        selectNode(id);
+        setActivePanel('node-config', 'right');
         break;
     }
   };
@@ -48,10 +44,11 @@ export default function TriggerNode(node: NodeProps) {
         <Card
           onContextMenu={(e) => e.stopPropagation()}
           className={cn(
-            'group relative flex h-32 w-32 flex-col items-center justify-center rounded-full border-1 border-neutral-800 p-4 transition-all',
-            'bg-gradient-to-b from-neutral-200/10 via-neutral-500/5 to-transparent backdrop-blur-xl',
+            'group relative flex h-32 w-32 flex-col items-center justify-center rounded-full border-2 p-4 shadow-sm backdrop-blur-xl transition-all',
+            color.border,
+            color.bg,
             statusClass,
-            selected && 'ring-primary! ring-2!'
+            selected && 'border-foreground/60! ring-2 ring-foreground/15 shadow-lg'
           )}
         >
           {/* Toolbar */}
@@ -61,14 +58,14 @@ export default function TriggerNode(node: NodeProps) {
             config={data}
             isVisible={selected}
             onSettingsClick={() => {
-              setSelectedNode(nodePropsToReactflowNode(node));
-              setSheetOpen(true);
+              selectNode(id);
+              setActivePanel('node-config', 'right');
             }}
           />
 
           {/* Source Handle Only */}
           <NodeHandle
-            className="-right-[35px]! border-2 border-neutral-950 bg-neutral-400"
+            className="-right-[35px]! border-2 border-card bg-muted-foreground"
             node={node}
             type="source"
             position={Position.Right}
@@ -79,19 +76,19 @@ export default function TriggerNode(node: NodeProps) {
           <Card
             className={cn(
               'flex h-full w-full flex-col items-center justify-center rounded-full border-0 p-0 transition',
-              'bg-neutral-900/70 group-hover:bg-neutral-800'
+              'border border-border/70 bg-transparent group-hover:bg-foreground/[0.04]'
             )}
           >
             <CardContent className="flex flex-col items-center justify-center gap-1 p-0">
               {/* Icon Layer */}
               <Zap
                 size={24}
-                className="fill-amber-500/10 text-amber-500 drop-shadow-[0_0_8px_rgba(245,158,11,0.3)]"
+                className={cn("drop-shadow-sm", color.text)}
               />
 
               {/* Status Layer */}
               <div className="flex flex-col items-center gap-1.5">
-                <span className="text-[8px] font-bold tracking-[0.2em] text-neutral-500 uppercase">
+                <span className="text-[9px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">
                   {status}
                 </span>
                 <NodeStatusIndicator status={status} />
@@ -120,7 +117,7 @@ export default function TriggerNode(node: NodeProps) {
       </ContextMenuItem>
 
       <ContextMenuItem
-        className="cursor-pointer text-red-500"
+        className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive"
         onClick={() => handleMenuClick('delete')}
       >
         Delete Node

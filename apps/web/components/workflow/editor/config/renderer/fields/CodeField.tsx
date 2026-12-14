@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useEffect, useMemo, memo } from 'react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { EditorView, basicSetup } from 'codemirror';
 import { EditorState } from '@codemirror/state';
 import { javascript,  } from '@codemirror/lang-javascript';

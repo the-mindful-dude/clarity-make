@@ -1,6 +1,6 @@
 import {logger, NODE_KIND} from "@neuron/shared";
 import {Runtime} from "@neuron/runtime";
-import type {IVaultResolver, WorkflowEventSink, WorkflowVariableSource} from "@neuron/shared";
+import type {IVaultResolver, NodeExecutorRegistry, WorkflowEventSink, WorkflowVariableSource} from "@neuron/shared";
 import {sanitizeWebhookData} from "../schemas/webhook-data.js";
 
 /** Domain-level result of one orchestrated workflow execution. */
@@ -23,6 +23,7 @@ export interface ExecuteWorkflowCommand {
     };
     userId: string;
     request?: any;
+    signal?: AbortSignal;
 }
 
 export interface RuntimeCollaborators {
@@ -33,6 +34,7 @@ export interface RuntimeCollaborators {
 
 export interface ExecuteWorkflowUseCaseDeps {
     collaborators: RuntimeCollaborators;
+    executors: NodeExecutorRegistry;
 }
 
 /**
@@ -58,7 +60,9 @@ export class ExecuteWorkflowUseCase {
             workflowId: command.workflowId,
             graph: command.graph,
             userId: command.userId,
-            ...this.deps.collaborators
+            ...this.deps.collaborators,
+            executors: this.deps.executors,
+            signal: command.signal
         });
 
         const result = await runtime.execute();

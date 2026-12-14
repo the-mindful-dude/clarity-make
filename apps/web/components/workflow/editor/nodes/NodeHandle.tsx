@@ -2,8 +2,9 @@
 
 import React from 'react';
 import { Handle, Position, NodeProps } from 'reactflow';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
-import { cn, nodePropsToReactflowNode } from '@/lib/utils';
+import { useStore } from 'zustand';
+import { uiStore } from '@/stores/workflow/uiStore';
+import { cn } from '@/lib/utils';
 
 interface NodeHandleProps {
   node: NodeProps;
@@ -20,8 +21,9 @@ export function NodeHandle({
   id = 'addNodeHandle',
   type = 'source',
 }: NodeHandleProps) {
-  const { setSelectedNode, setSelectedHandle, editorUIDispatch } =
-    useWorkflowEditor();
+  const selectNode = useStore(uiStore, (state) => state.selectNode);
+  const setSelectedHandle = useStore(uiStore, (state) => state.setSelectedHandle);
+  const setActivePanel = useStore(uiStore, (state) => state.setActivePanel);
 
   return (
     <>
@@ -38,8 +40,8 @@ export function NodeHandle({
         )}
         onClick={(e) => {
           e.stopPropagation();
-            editorUIDispatch({ type: 'OPEN_PANEL', panelId: 'node-library' })
-          setSelectedNode(nodePropsToReactflowNode(node));
+            setActivePanel('node-library', 'right');
+          selectNode(node.id);
           setSelectedHandle(id);
         }}
       >

@@ -1,26 +1,28 @@
 "use client";
 
-import {useWorkflowEditor} from "@/hooks/workflow/useWorkflowEditor";
-import {getPanelPosition, PanelId} from "@/constants/panel-registry";
+import {useCallback} from "react";
+import {useStore} from "zustand";
+import {getPanelPosition} from "@/constants/panel-registry";
+import type {PanelId} from "@/constants/editor-panel";
+import {uiStore} from "@/stores/workflow/uiStore";
 
 export function useEditorPanels() {
-    const { editorUIState, editorUIDispatch } = useWorkflowEditor();
+    const activeLeftPanel = useStore(uiStore, (state) => state.activeLeftPanel);
+    const activeRightPanel = useStore(uiStore, (state) => state.activeRightPanel);
+    const open = useStore(uiStore, (state) => state.openPanel);
+    const close = useStore(uiStore, (state) => state.closePanel);
+    const toggle = useStore(uiStore, (state) => state.togglePanel);
 
-    // Helper to check if a specific ID is open
-    const isPanelOpen = (panelId: PanelId) => {
-        const position = getPanelPosition(panelId);
-        return position === 'left'
-            ? editorUIState.activeLeftPanel === panelId
-            : editorUIState.activeRightPanel === panelId;
-    };
+    const isPanelOpen = useCallback((panelId: PanelId) => {
+        return getPanelPosition(panelId) === 'left'
+            ? activeLeftPanel === panelId
+            : activeRightPanel === panelId;
+    }, [activeLeftPanel, activeRightPanel]);
 
     return {
         isPanelOpen,
-        openPanel: (panelId: PanelId) =>
-            editorUIDispatch({ type: 'OPEN_PANEL', panelId }),
-        closePanel: (panelId: PanelId) =>
-            editorUIDispatch({ type: 'CLOSE_PANEL', panelId }),
-        togglePanel: (panelId: PanelId) =>
-            editorUIDispatch({ type: 'TOGGLE_PANEL', panelId }),
+        openPanel: open,
+        closePanel: close,
+        togglePanel: toggle,
     };
 }

@@ -1,14 +1,16 @@
 'use client';
 
-import React from 'react';
-import { MoreVertical, Trash2, FolderInput } from 'lucide-react';
+import { MoreVertical, Trash2, FolderInput, Settings2, FolderOpen, FolderMinus } from 'lucide-react';
+import { useState } from 'react';
+import { WorkflowSettingsDialog } from '@/components/workflow/WorkflowSettingsDialog';
+import { useWorkflows } from '@/hooks/workflow/useWorkflows';
+import { WorkflowActionType } from '@/constants';
 import { Button } from '@/components/ui/button';
+import { SurfaceMenu } from '@/components/SurfaceMenu';
+import { EditorTooltip } from '@/components/workflow/ToolTipButton';
 import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
 import {
-    DropdownMenu,
-    DropdownMenuContent,
     DropdownMenuItem,
-    DropdownMenuTrigger,
     DropdownMenuSeparator,
     DropdownMenuSub,
     DropdownMenuSubContent,
@@ -30,62 +32,98 @@ export const WorkflowActionsDropdown = ({
                                             triggerClassName
                                         }: WorkflowActionsDropdownProps) => {
     const { workspaces, assignWorkflow } = useWorkspaces();
+    const { workflowsDispatcher } = useWorkflows();
+    const [settingsOpen, setSettingsOpen] = useState(false);
 
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+        <>
+        <SurfaceMenu
+            label="Project actions"
+            description={`Manage settings, workspace placement, or deletion for ${workflow.name || 'this project'}.`}
+            contentClassName="w-60"
+            trigger={
                 <Button
+                    aria-label={`Actions for ${workflow.name || "project"}`}
                     variant="ghost"
                     size="icon"
-                    onClick={(e) => e.stopPropagation()}
+                    onClick={(event) => event.stopPropagation()}
                     className={triggerClassName}
                 >
-                    <MoreVertical className="h-3.5 w-3.5 font-bold" />
+                    <MoreVertical className="size-4 font-bold" />
                 </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56 border-white/5 bg-neutral-900 text-neutral-200">
-                {/* --- Move to Workspace Submenu --- */}
-                <DropdownMenuSub>
-                    <DropdownMenuSubTrigger className="flex gap-2 text-[12px] focus:bg-neutral-800">
-                        <FolderInput className="h-3.5 w-3.5 text-neutral-400" />
-                        <span>Move to Workspace</span>
+            }
+        >
+            <EditorTooltip label="Project settings" description="Edit project details, lifecycle status, and template availability.">
+                <DropdownMenuItem
+                    className="flex min-h-9 gap-2 text-xs focus:bg-accent focus:text-accent-foreground"
+                    onSelect={() => setSettingsOpen(true)}
+                >
+                    <Settings2 className="size-4 text-muted-foreground" />
+                    <span>Project settings</span>
+                </DropdownMenuItem>
+            </EditorTooltip>
+            <DropdownMenuSeparator />
+            <DropdownMenuSub>
+                <EditorTooltip label="Move to workspace" description="Choose which workspace contains this project." side="right">
+                    <DropdownMenuSubTrigger className="flex min-h-9 gap-2 text-xs focus:bg-accent focus:text-accent-foreground">
+                        <FolderInput className="size-4 text-muted-foreground" />
+                        <span>Move to workspace</span>
                     </DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent className="border-white/5 bg-neutral-900 min-w-[180px]">
+                </EditorTooltip>
+                <DropdownMenuSubContent className="min-w-[180px] border-border bg-popover text-popover-foreground">
+                    <EditorTooltip label="Unassigned" description="Remove this project from its current workspace." side="right">
                         <DropdownMenuItem
-                            className="text-[12px] focus:bg-neutral-800"
-                            onClick={() => assignWorkflow(workflow.id, null, workflow)}
+                            className="min-h-9 text-xs focus:bg-accent focus:text-accent-foreground"
+                            onSelect={() => assignWorkflow(workflow.id, null, workflow)}
                         >
-                            General (No Workspace)
+                            <FolderMinus className="mr-2 size-4 text-muted-foreground" />
+                            Unassigned
                         </DropdownMenuItem>
-                        <DropdownMenuSeparator className="bg-white/5" />
-                        {Object.values(workspaces).map((ws) => (
+                    </EditorTooltip>
+                    <DropdownMenuSeparator />
+                    {Object.values(workspaces).map((ws) => (
+                        <EditorTooltip key={ws.id} label={ws.name} description={`Move this project into the ${ws.name} workspace.`} side="right">
                             <DropdownMenuItem
-                                key={ws.id}
-                                className="text-[12px] focus:bg-neutral-800"
-                                onClick={() => assignWorkflow(workflow.id, ws.id, workflow)}
+                                className="min-h-9 text-xs focus:bg-accent focus:text-accent-foreground"
+                                onSelect={() => assignWorkflow(workflow.id, ws.id, workflow)}
                             >
+                                <FolderOpen className="mr-2 size-4 text-muted-foreground" />
                                 {ws.name}
                             </DropdownMenuItem>
-                        ))}
-                    </DropdownMenuSubContent>
-                </DropdownMenuSub>
-
-                <DropdownMenuSeparator className="bg-white/5" />
-
-                {/* --- Delete Action --- */}
-                <DropdownMenuItem
-                    disabled={isDeleting}
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        e.preventDefault();
-                        onDelete();
-                    }}
-                    className="flex gap-2 text-[12px] text-red-400 focus:bg-red-400/10 focus:text-red-400"
-                >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    <span>Delete Workflow</span>
-                </DropdownMenuItem>
-            </DropdownMenuContent>
-        </DropdownMenu>
+                        </EditorTooltip>
+                    ))}
+                </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSeparator />
+            <EditorTooltip label="Delete project" description="Permanently delete this project and its execution history.">
+                <span className="inline-flex w-full" tabIndex={isDeleting ? 0 : undefined}>
+                    <DropdownMenuItem
+                        disabled={isDeleting}
+                        onSelect={(event) => {
+                            event.preventDefault();
+                            onDelete();
+                        }}
+                        className="flex min-h-9 w-full gap-2 text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
+                    >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>{isDeleting ? 'Deleting…' : 'Delete project'}</span>
+                    </DropdownMenuItem>
+                </span>
+            </EditorTooltip>
+        </SurfaceMenu>
+        {settingsOpen ? (
+            <WorkflowSettingsDialog
+                key={workflow.id}
+                workflow={workflow}
+                open={settingsOpen}
+                onOpenChange={setSettingsOpen}
+                onSaved={(updated) => workflowsDispatcher({
+                    type: WorkflowActionType.UPDATE_WORKFLOW,
+                    id: updated.id,
+                    payload: updated,
+                })}
+            />
+        ) : null}
+        </>
     );
 };

@@ -11,10 +11,11 @@ import type {
   WorkflowDefinition,
   WorkflowEdge,
   WorkflowNode,
-  WorkflowV1,
   ExecutionV1,
   ExecutionLogV1,
 } from '@neuron/shared';
+
+export type DeployedWorkflow = DeployedWorkflowV1;
 
 export type ExecutionLogStatus = 'pending' | 'running' | 'success' | 'error';
 

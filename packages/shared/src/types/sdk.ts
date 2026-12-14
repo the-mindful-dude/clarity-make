@@ -1,10 +1,18 @@
-import {BaseNode, BaseNodeConfig, NodeCategory, NodeType, WorkflowNode} from "./nodes.js";
-import {NodeConfigSchema} from "../config-schema";
+import type {BaseNode, BaseNodeConfig, NodeCategory, NodeType, WorkflowNode} from "./nodes.js";
+import type {NodeConfigSchema} from "../config-schema";
+
+export interface NodeCompensationContext {
+    originalNodeId: string;
+    originalOutput: any;
+    failure: {message: string; name?: string} | null;
+}
 
 export interface NodeExecutorContext {
     nodeType: NodeType;
     config: BaseNodeConfig;
     input: any;
+    signal?: AbortSignal;
+    compensationContext?: NodeCompensationContext;
 }
 
 export type NodeExecutor = (
@@ -32,3 +40,5 @@ export interface NodeDefinition<TConfig = any> {
 
     schema: NodeConfigSchema;
 }
+/** Runtime executor implementations supplied by the application composition root. */
+export type NodeExecutorRegistry = Partial<Record<NodeType, NodeExecutor>>;

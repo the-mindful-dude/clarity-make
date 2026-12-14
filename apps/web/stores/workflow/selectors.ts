@@ -71,6 +71,9 @@ export const selectSessionFlags = (state: SessionState) => ({
   isDeploying: state.isDeploying,
   isLogsLoading: state.isLogsLoading,
   lastError: state.lastError,
+  isOnline: state.isOnline,
+  isOfflineMode: state.isOfflineMode,
+  localPersistenceAvailable: state.localPersistenceAvailable,
 });
 
 /** Plain selected-node view: identity plus domain fields, no framework type. */
@@ -120,9 +123,11 @@ export interface ReactFlowNodeView {
 export interface ReactFlowEdgeView extends WorkflowEdge {
   type: 'default';
   animated: boolean;
+  runtimeStatus: NodeStatus;
   style: {
     stroke: string;
     strokeWidth: number;
+    strokeDasharray?: string;
     transition: string;
     opacity: number;
   };
@@ -130,36 +135,129 @@ export interface ReactFlowEdgeView extends WorkflowEdge {
 
 /**
  * Derives the canvas view from the graph plus the two slice-owned inputs.
- * The stroke values are the pre-existing editor values and are intentionally
- * unchanged in this migration phase.
+ * Runtime states use neutral primary for in-progress edges and semantic
+ * success/error colors for completed or failed paths.
  */
-export function deriveReactFlowView(
-  graph: WorkflowDefinition,
-  selectedNodeId: string | null,
-  activeEdges: Record<string, boolean>
-): { nodes: ReactFlowNodeView[]; edges: ReactFlowEdgeView[] } {
-  const nodes = Object.values(graph.nodes).map((node) => ({
+const nodeViewCache = new WeakMap<WorkflowNode, Map<boolean, ReactFlowNodeView>>();
+const edgeViewCache = new WeakMap<WorkflowEdge, Map<NodeStatus, ReactFlowEdgeView>>();
+
+const EDGE_RUNTIME_STYLES: Record<
+  NodeStatus,
+  {
+    stroke: string;
+    strokeWidth: number;
+    strokeDasharray?: string;
+    animated: boolean;
+    opacity: number;
+  }
+> = {
+  idle: { stroke: '#989898', strokeWidth: 2, opacity: 0.78, animated: false },
+  running: {
+    stroke: 'var(--primary)',
+    strokeWidth: 3.5,
+    strokeDasharray: '8 5',
+    opacity: 1,
+    animated: true,
+  },
+  success: { stroke: '#10b981', strokeWidth: 2.8, opacity: 1, animated: false },
+  error: { stroke: '#ef4444', strokeWidth: 3.5, opacity: 1, animated: false },
+};
+
+function getEdgeRuntimeStatus(
+  edge: WorkflowEdge,
+  activeEdges: Record<string, boolean>,
+  nodeStatus: Record<string, NodeStatus>
+): NodeStatus {
+  const sourceStatus = nodeStatus[edge.source] ?? 'idle';
+  const targetStatus = nodeStatus[edge.target] ?? 'idle';
+
+  // Errors take precedence over active state so failed paths are explicit.
+  if (sourceStatus === 'error' || targetStatus === 'error') return 'error';
+  if (
+    activeEdges[edge.id] ||
+    sourceStatus === 'running' ||
+    targetStatus === 'running'
+  ) {
+    return 'running';
+  }
+  if (sourceStatus === 'success' && targetStatus === 'success') return 'success';
+  return 'idle';
+}
+
+function getReactFlowNodeView(
+  node: WorkflowNode,
+  selected: boolean,
+): ReactFlowNodeView {
+  let variants = nodeViewCache.get(node);
+  if (!variants) {
+    variants = new Map<boolean, ReactFlowNodeView>();
+    nodeViewCache.set(node, variants);
+  }
+  const cached = variants.get(selected);
+  if (cached) return cached;
+
+  const view: ReactFlowNodeView = {
     id: node.id,
     position: { x: node.position.x, y: node.position.y },
     type: node.type,
     data: toNodeViewData(node),
-    selected: selectedNodeId === node.id,
-  }));
+    selected,
+  };
+  variants.set(selected, view);
+  return view;
+}
 
-  const edges = Object.values(graph.edges).map((edge) => {
-    const isActive = !!activeEdges[edge.id];
-    return {
-      ...edge,
-      type: 'default' as const,
-      animated: isActive,
-      style: {
-        stroke: isActive ? '#ffffff' : '#c8c8c8',
-        strokeWidth: isActive ? 5 : 4,
-        transition: 'stroke 0.4s ease, stroke-width 0.4s ease',
-        opacity: 1,
-      },
-    };
-  });
+function getReactFlowEdgeView(
+  edge: WorkflowEdge,
+  runtimeStatus: NodeStatus,
+): ReactFlowEdgeView {
+  let variants = edgeViewCache.get(edge);
+  if (!variants) {
+    variants = new Map<NodeStatus, ReactFlowEdgeView>();
+    edgeViewCache.set(edge, variants);
+  }
+  const cached = variants.get(runtimeStatus);
+  if (cached) return cached;
+
+  const runtimeStyle = EDGE_RUNTIME_STYLES[runtimeStatus];
+  const view: ReactFlowEdgeView = {
+    ...edge,
+    type: 'default',
+    runtimeStatus,
+    animated: runtimeStyle.animated,
+    style: {
+      stroke: runtimeStyle.stroke,
+      strokeWidth: runtimeStyle.strokeWidth,
+      ...(runtimeStyle.strokeDasharray
+        ? { strokeDasharray: runtimeStyle.strokeDasharray }
+        : {}),
+      transition: 'stroke 0.25s ease, stroke-width 0.25s ease, opacity 0.25s ease',
+      opacity: runtimeStyle.opacity,
+    },
+  };
+  variants.set(runtimeStatus, view);
+  return view;
+}
+
+/**
+ * Derives the canvas view while retaining per-node and per-edge object identity.
+ * Graph transitions are immutable, so unchanged domain objects can safely reuse
+ * their React Flow projections. Selection or runtime changes then replace only
+ * the affected node/edge projections instead of invalidating the whole canvas.
+ */
+export function deriveReactFlowView(
+  graph: WorkflowDefinition,
+  selectedNodeId: string | null,
+  activeEdges: Record<string, boolean>,
+  nodeStatus: Record<string, NodeStatus> = {}
+): { nodes: ReactFlowNodeView[]; edges: ReactFlowEdgeView[] } {
+  const nodes = Object.values(graph.nodes).map((node) =>
+    getReactFlowNodeView(node, selectedNodeId === node.id)
+  );
+
+  const edges = Object.values(graph.edges).map((edge) =>
+    getReactFlowEdgeView(edge, getEdgeRuntimeStatus(edge, activeEdges, nodeStatus))
+  );
 
   return { nodes, edges };
 }

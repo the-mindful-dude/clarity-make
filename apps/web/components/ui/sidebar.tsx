@@ -93,6 +93,22 @@ function SidebarProvider({
     return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open);
   }, [isMobile, setOpen, setOpenMobile]);
 
+  // Restore the last user-selected state when navigating between route groups.
+  React.useEffect(() => {
+    const savedState = document.cookie
+      .split('; ')
+      .find((cookie) => cookie.startsWith(`${SIDEBAR_COOKIE_NAME}=`))
+      ?.split('=')[1];
+
+    if (savedState !== 'true' && savedState !== 'false') return;
+
+    const restoreTimer = window.setTimeout(() => {
+      _setOpen(savedState === 'true');
+    }, 0);
+
+    return () => window.clearTimeout(restoreTimer);
+  }, []);
+
   // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -169,9 +185,9 @@ function Sidebar({
     return (
       <div
         data-slot="sidebar"
-        id={'hide-scrollbar'}
+        data-scrollbar="hidden"
         className={cn(
-          'bg-sidebar/50 text-sidebar-foreground flex h-full w-(--sidebar-width) flex-col',
+          'bg-sidebar text-sidebar-foreground flex h-full w-(--sidebar-width) flex-col',
           className
         )}
         {...props}
@@ -184,7 +200,7 @@ function Sidebar({
   if (isMobile) {
     return (
       <Sheet
-        id={'hide-scrollbar'}
+        data-scrollbar="hidden"
         open={openMobile}
         onOpenChange={setOpenMobile}
         {...props}
@@ -193,7 +209,7 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="bg-sidebar/50 text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden"
+          className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden"
           style={
             {
               '--sidebar-width': SIDEBAR_WIDTH_MOBILE,
@@ -250,7 +266,7 @@ function Sidebar({
         <div
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
-          className="bg-sidebar/50 group-data-[variant=floating]:border-sidebar-border m-1.5! flex h-full w-full flex-col rounded-md! group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:shadow-sm"
+          className="bg-sidebar group-data-[variant=floating]:border-sidebar-border m-1.5! flex h-full w-full flex-col rounded-md! group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:shadow-sm"
         >
           {children}
         </div>
@@ -379,7 +395,7 @@ function SidebarContent({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="sidebar-content"
       data-sidebar="content"
-      id={'hide-scrollbar'}
+      data-scrollbar="hidden"
       className={cn(
         'flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-hidden',
         className
@@ -451,7 +467,7 @@ function SidebarGroupContent({
   return (
     <div
       data-slot="sidebar-group-content"
-      id={'hide-scrollbar'}
+      data-scrollbar="hidden"
       data-sidebar="group-content"
       className={cn('w-full text-sm', className)}
       {...props}

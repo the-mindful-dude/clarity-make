@@ -25,13 +25,13 @@ export const executionLogSchema = z.object({
     output: z.unknown().optional(),
     error: z.string().optional(),
 
-    startedAt: z.string().iso(),
+    startedAt: z.iso.datetime(),
     finishedAt: z.string().optional(),
     durationMs: z.number().int().optional(),
 
     order: z.number().int().default(0),
 
-    createdAt: z.string().iso(),
+    createdAt: z.iso.datetime().optional(),
 });
 
 /**

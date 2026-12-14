@@ -70,24 +70,33 @@ export async function logNodeExecutionEnd({
                                               logId,
                                               output,
                                               error,
-                                              duration
+                                              duration,
+                                              userId,
                                           }: {
     logId: string;
     output?: any;
     error?: string;
     duration: number;
-}, workflowId?: string, nodeId?: string) {
+    userId: string;
+}, workflowId: string, nodeId?: string) {
 
     try {
         const payload = {
             status: error ? "error" : "success",
             output: output ?? null,
             error: error ?? null,
-            durationMs: Math.round(duration) ?? null,
+            durationMs: Math.round(duration),
             finishedAt: new Date()
         } as any;
 
-        const { dispatch } = workflowRuntimeBroadcast(workflowId as string);
+        // Persist with the same owner/workflow context before publishing any
+        // realtime event, so an unauthorized update cannot emit a forged event.
+        const updated = await updateExecutionLog(logId, payload, userId, workflowId);
+        if (!updated) {
+            throw new Error("Execution log not found or unauthorized");
+        }
+
+        const { dispatch } = workflowRuntimeBroadcast(workflowId);
 
         await dispatch(RuntimeActionType.ADD_LOG, {
             id: logId,
@@ -95,13 +104,13 @@ export async function logNodeExecutionEnd({
         });
 
         await dispatch(RuntimeActionType.SET_NODE_STATUS, {
-            nodeId: nodeId,
+            nodeId,
             status: error ? "error" : "success"
         });
 
-        return await updateExecutionLog(logId, payload);
+        return updated;
 
-    }catch (e) {
+    } catch (e) {
         logger.error("ExecutionLogger", "Failed to record node execution end", e, {
             logId,
             workflowId,

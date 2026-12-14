@@ -81,6 +81,7 @@ export interface UIState extends EditorUIState {
   selectedNodeId: string | null;
   selectedHandle: string | null;
   isDeployWorkflowDialogOpen: boolean;
+  isWorkflowSettingsDialogOpen: boolean;
 }
 
 export interface SessionState {
@@ -95,6 +96,9 @@ export interface SessionState {
   isDeploying: boolean;
   isLogsLoading: boolean;
   lastError: string | null;
+  isOnline: boolean;
+  isOfflineMode: boolean;
+  localPersistenceAvailable: boolean;
 }
 
 /**

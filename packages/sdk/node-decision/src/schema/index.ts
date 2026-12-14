@@ -32,6 +32,13 @@ export const DECISION_NODE_SCHEMA: NodeConfigSchema = {
                     type: "array",
                     path: "rules",
                     itemLabel: "Rule",
+                    defaultItem: {
+                        id: "",
+                        label: "",
+                        operator: "==",
+                        value: "",
+                        transforms: []
+                    },
                     fields: [
                         {
                             id: "label",

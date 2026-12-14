@@ -29,7 +29,8 @@
     "isolated-vm": "5.0.4",
     "jsonwebtoken": "^9.0.3",
     "nanoid": "^5.1.6",
-    "zod": "^4.3.6"
+    "zod": "^4.3.6",
+    "@neuron/nodes": "workspace:*"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
@@ -37,6 +38,8 @@
     "@types/node": "^25.2.3",
     "drizzle-kit": "^0.31.9",
     "tsx": "^4.21.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "@neuron/node-http-request": "workspace:*",
+    "undici": "^6.29.1"
   }
 }

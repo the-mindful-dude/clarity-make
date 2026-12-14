@@ -1,0 +1,155 @@
+import { describe, expect, it, vi } from "vitest";
+import { failure, success } from "../src/contracts/result.js";
+import type { DomainEvent } from "../src/contracts/events.js";
+import type { EventOutboxPort, LeasedOutboxEvent } from "../src/ports/event-outbox.js";
+import type { EventTransportPort } from "../src/ports/event-transport.js";
+import { createEventOutboxDispatcher } from "../src/events/outbox-dispatcher.js";
+
+const event: DomainEvent<"project.updated.v1", { projectId: string }> = {
+  id: "event-1",
+  type: "project.updated.v1",
+  version: 1,
+  occurredAt: "2026-12-12T00:00:00.000Z",
+  correlationId: "request-1",
+  payload: { projectId: "project-1" }
+};
+
+function setup(overrides: {
+  publish?: EventTransportPort["publish"];
+  claim?: EventOutboxPort["claim"];
+  markPublished?: EventOutboxPort["markPublished"];
+  reschedule?: EventOutboxPort["reschedule"];
+  markFailed?: EventOutboxPort["markFailed"];
+} = {}) {
+  const record: LeasedOutboxEvent = {
+    event,
+    leaseToken: "lease-1",
+    attempts: 2
+  };
+  const outbox: EventOutboxPort = {
+    enqueue: vi.fn(async () => success(undefined)),
+    claim: overrides.claim ?? vi.fn(async () => success([record])),
+    replayPublished: vi.fn(async () => success({ events: [], nextCursor: null, checkpointCursor: null, hasMore: false })),
+    markPublished: overrides.markPublished ?? vi.fn(async () => success(undefined)),
+    reschedule: overrides.reschedule ?? vi.fn(async () => success(undefined)),
+    markFailed: overrides.markFailed ?? vi.fn(async () => success(undefined))
+  };
+  const transport: EventTransportPort = {
+    publish: overrides.publish ?? vi.fn(async () => success(undefined)),
+    subscribe: vi.fn(async () => success(() => undefined))
+  };
+  const dispatcher = createEventOutboxDispatcher({
+    outbox,
+    transport,
+    channelForEvent: () => "projects:project-1",
+  });
+  return { dispatcher, outbox, transport, record };
+}
+
+describe("core event outbox dispatcher", () => {
+  it("publishes and acknowledges with the current lease token", async () => {
+    const { dispatcher, outbox, transport, record } = setup();
+
+    await expect(dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 30_000 }))
+      .resolves.toEqual(success({
+        claimed: 1, published: 1, rescheduled: 0, deadLettered: 0, failed: 0
+      }));
+    expect(transport.publish).toHaveBeenCalledWith("projects:project-1", event);
+    expect(outbox.markPublished).toHaveBeenCalledWith(event.id, record.leaseToken);
+  });
+
+  it("reschedules retryable delivery failures with exponential backoff", async () => {
+    const { dispatcher, outbox, record } = setup({
+      publish: vi.fn(async () => failure({
+        code: "EVENT_TRANSPORT_UNAVAILABLE",
+        message: "Unavailable",
+        retryable: true
+      }))
+    });
+
+    await expect(dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 30_000 }))
+      .resolves.toEqual(success({
+        claimed: 1, published: 0, rescheduled: 1, deadLettered: 0, failed: 0
+      }));
+    expect(outbox.reschedule).toHaveBeenCalledWith(
+      event.id,
+      record.leaseToken,
+      2_000,
+      "EVENT_TRANSPORT_UNAVAILABLE"
+    );
+  });
+
+  it("dead-letters non-retryable delivery failures", async () => {
+    const { dispatcher, outbox, record } = setup({
+      publish: vi.fn(async () => failure({
+        code: "EVENT_REJECTED",
+        message: "Rejected",
+        retryable: false
+      }))
+    });
+
+    await expect(dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 30_000 }))
+      .resolves.toEqual(success({
+        claimed: 1, published: 0, rescheduled: 0, deadLettered: 1, failed: 0
+      }));
+    expect(outbox.markFailed).toHaveBeenCalledWith(
+      event.id,
+      record.leaseToken,
+      "EVENT_REJECTED"
+    );
+  });
+
+  it("converts thrown transport errors into retryable failures", async () => {
+    const { dispatcher, outbox } = setup({
+      publish: vi.fn(async () => { throw new Error("network failure"); })
+    });
+
+    await dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 30_000 });
+    expect(outbox.reschedule).toHaveBeenCalledWith(
+      event.id,
+      "lease-1",
+      2_000,
+      "EVENT_TRANSPORT_UNAVAILABLE"
+    );
+  });
+
+  it("returns a safe error when claiming fails", async () => {
+    const { dispatcher } = setup({
+      claim: vi.fn(async () => failure({
+        code: "DB_UNAVAILABLE",
+        message: "Unavailable",
+        retryable: true
+      }))
+    });
+
+    await expect(dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 30_000 }))
+      .resolves.toEqual(failure({
+        code: "DB_UNAVAILABLE",
+        message: "Unavailable",
+        retryable: true
+      }));
+  });
+
+  it("rejects invalid claim bounds before accessing the outbox", async () => {
+    const { dispatcher, outbox } = setup();
+
+    await expect(dispatcher.dispatchBatch({ limit: 0, leaseDurationMs: 30_000 }))
+      .resolves.toMatchObject({ ok: false, error: { code: "INVALID_OUTBOX_CLAIM" } });
+    expect(outbox.claim).not.toHaveBeenCalled();
+  });
+
+  it("counts stale lease acknowledgement conflicts as failures", async () => {
+    const { dispatcher } = setup({
+      markPublished: vi.fn(async () => failure({
+        code: "OUTBOX_LEASE_LOST",
+        message: "Lease lost",
+        retryable: false
+      }))
+    });
+
+    await expect(dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 30_000 }))
+      .resolves.toEqual(success({
+        claimed: 1, published: 0, rescheduled: 0, deadLettered: 0, failed: 1
+      }));
+  });
+});

@@ -83,6 +83,15 @@ describe("process handlers (SC-07.2)", () => {
         expect(block).not.toMatch(/console\s*\./);
     });
 
+    it("terminates after an unhandled rejection instead of continuing with uncertain state", () => {
+        const block = unhandledRejectionBlock();
+
+        expect(block).toMatch(/process\.stderr\.write\(\s*["']{2}\s*,\s*(?:\(\)\s*=>|function)/);
+        expect(block).toMatch(/process\.exit\(1\)/);
+        expect(block.indexOf("logger.error(")).toBeLessThan(block.indexOf("process.stderr.write("));
+        expect(block.indexOf("process.stderr.write(")).toBeLessThan(block.indexOf("process.exit(1)"));
+    });
+
     it("never logs a raw rejection promise or reason", () => {
         const block = unhandledRejectionBlock();
 

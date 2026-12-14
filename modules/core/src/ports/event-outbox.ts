@@ -1,0 +1,62 @@
+import type { DomainEvent } from "../contracts/events.js";
+import type { Result } from "../contracts/result.js";
+import { createPortToken } from "./token.js";
+
+export interface LeasedOutboxEvent {
+  readonly event: DomainEvent;
+  /** Opaque token that prevents an expired worker from acknowledging a newer lease. */
+  readonly leaseToken: string;
+  /** Number of delivery attempts, including the current claim. */
+  readonly attempts: number;
+}
+
+export interface ReplayPublishedEvents {
+  /** Opaque keyset cursor returned by the previous page, when present. */
+  readonly after?: string | null;
+  readonly limit: number;
+}
+
+export interface PublishedOutboxEventPage {
+  readonly events: readonly DomainEvent[];
+  /** Cursor for fetching another page; null when this page exhausted the current scan. */
+  readonly nextCursor: string | null;
+  /** Last processed position, suitable for durable consumer checkpointing even on the final page. */
+  readonly checkpointCursor: string | null;
+  readonly hasMore: boolean;
+}
+
+export interface ClaimOutboxEvents {
+  readonly limit: number;
+  readonly leaseDurationMs: number;
+}
+
+/**
+ * Durable storage contract for transactional event delivery.
+ *
+ * Implementations must claim records atomically, make enqueue idempotent by
+ * event ID, and require the current lease token for every terminal/retry update.
+ */
+export interface EventOutboxPort {
+  enqueue(event: DomainEvent): Promise<Result<void>>;
+
+  claim(input: ClaimOutboxEvents): Promise<Result<readonly LeasedOutboxEvent[]>>;
+
+  replayPublished(input: ReplayPublishedEvents): Promise<Result<PublishedOutboxEventPage>>;
+
+  markPublished(eventId: string, leaseToken: string): Promise<Result<void>>;
+
+  reschedule(
+    eventId: string,
+    leaseToken: string,
+    delayMs: number,
+    failureCode: string
+  ): Promise<Result<void>>;
+
+  markFailed(
+    eventId: string,
+    leaseToken: string,
+    failureCode: string
+  ): Promise<Result<void>>;
+}
+
+export const eventOutboxPort = createPortToken<EventOutboxPort>("core.event-outbox");

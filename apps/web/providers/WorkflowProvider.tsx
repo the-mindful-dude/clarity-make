@@ -15,6 +15,7 @@ import type { WorkflowAction } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { toWorkflowTableSchema } from '@/lib/utils';
 import { workflows as workflowClient } from "@neuron/client";
+import { toast } from 'sonner';
 
 export const CreateWorkflowTabs = {
     general: 'General',
@@ -31,8 +32,8 @@ type WorkflowContextType = {
     isWorkflowLoading: boolean;
     workflowErrors: string | null;
     refetch: () => Promise<void>;
-    createWorkflow: () => Promise<void>;
-    deleteWorkflow: (id: string) => Promise<void>;
+    createWorkflow: (workspaceId?: string | null) => Promise<WorkflowType | null>;
+    deleteWorkflow: (id: string) => Promise<boolean>;
     AddNewWorkflow: (newWorkflow: WorkflowType) => Promise<void>;
 };
 
@@ -42,6 +43,7 @@ interface INewWorkflow {
         description: string;
         category: string;
         template: string;
+        workspaceId: string | null;
     };
 }
 
@@ -62,7 +64,8 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
             name: '',
             description: '',
             category: '',
-            template: 'gpt-4o',
+            template: 'blank',
+            workspaceId: null,
         },
     });
 
@@ -101,13 +104,21 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
 
         try {
             setIsWorkflowLoading(true);
-            const [data, error] = await workflowClient.list(accessToken);
+            const [response, error] = await workflowClient.list(accessToken);
 
             if (error) throw error;
 
+            const data = Array.isArray(response)
+                ? response
+                : (response as unknown as { data?: WorkflowType[] } | null)?.data;
+
+            if (!Array.isArray(data)) {
+                throw new Error('The workflow service returned an invalid response.');
+            }
+
             workflowsDispatcher({
                 type: WorkflowActionType.SET_WORKFLOWS,
-                payload: data as unknown as WorkflowType[],
+                payload: data as WorkflowType[],
             });
         } catch (err) {
             setWorkflowErrors(err instanceof Error ? err.message : String(err));
@@ -116,56 +127,92 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
         }
     }, [accessToken, setIsWorkflowLoading, workflowsDispatcher, setWorkflowErrors]);
 
-    /** Initializes a new workflow draft in the database */
-    const createWorkflow = async () => {
-        if (!session?.access_token || !user) return;
+    /** Creates a workflow and immediately reconciles the local collection. */
+    const createWorkflow = useCallback(async (workspaceId?: string | null): Promise<WorkflowType | null> => {
+        const name = newWorkflow.general.name.trim();
+        if (!session?.access_token || !user || !name) return null;
 
         try {
             const data: NewWorkflowType = {
-                name: newWorkflow.general.name,
-                description: newWorkflow.general.description,
+                name,
+                description: newWorkflow.general.description.trim(),
                 userId: user.id,
-                status: 'active',
+                status: 'draft',
                 isActive: false,
                 runs: 0,
             };
 
             const convertedData = toWorkflowTableSchema(data);
-            const [res, error] = await workflowClient.create(convertedData, session.access_token);
+            const payload = {
+                ...convertedData,
+                ...(newWorkflow.general.template && newWorkflow.general.template !== 'blank'
+                    ? { templateId: newWorkflow.general.template }
+                    : {}),
+                ...((workspaceId !== undefined ? workspaceId : newWorkflow.general.workspaceId)
+                    ? { workspaceId: workspaceId !== undefined ? workspaceId : newWorkflow.general.workspaceId }
+                    : {}),
+            };
+            const [res, error] = await workflowClient.create(payload, session.access_token);
 
             if (error) throw error;
 
-            console.log('Workflow created:', res);
+            const createdWorkflow = res as WorkflowType | null;
+            if (createdWorkflow?.id) {
+                workflowsDispatcher({
+                    type: WorkflowActionType.ADD_WORKFLOW,
+                    payload: createdWorkflow,
+                });
+            } else {
+                await fetchWorkflows();
+            }
+
+            toast.success('Project created.');
+            setWorkflowErrors(null);
+            setNewWorkflow({
+                general: {
+                    name: '',
+                    description: '',
+                    category: '',
+                    template: 'blank',
+                    workspaceId: null,
+                },
+            });
+            return createdWorkflow?.id ? createdWorkflow : null;
         } catch (err) {
-            console.error(err instanceof Error ? err.message : String(err));
+            const message = err instanceof Error ? err.message : String(err);
+            setWorkflowErrors(message);
+            toast.error(message || 'Unable to create project.');
+            return null;
         }
-    };
+    }, [newWorkflow, session, user, workflowsDispatcher, fetchWorkflows, setWorkflowErrors, setNewWorkflow]);
 
     /** Updates the local state with a newly created workflow */
-    const AddNewWorkflow = async (newWorkflow: WorkflowType) => {
+    const AddNewWorkflow = useCallback(async (newWorkflow: WorkflowType) => {
         workflowsDispatcher({
             type: WorkflowActionType.ADD_WORKFLOW,
             payload: newWorkflow,
         });
-    };
+    }, [workflowsDispatcher]);
 
     /** Removes a workflow from both the database and local state */
-    const deleteWorkflow = async (id: string) => {
-        if (!session?.access_token) return;
+    const deleteWorkflow = useCallback(async (id: string): Promise<boolean> => {
+        if (!session?.access_token) return false;
 
         try {
             const [, error] = await workflowClient.delete(id, session.access_token);
-
             if (error) throw error;
 
             workflowsDispatcher({
                 type: WorkflowActionType.DELETE_WORKFLOW,
                 id,
             });
+            toast.success('Project deleted.');
+            return true;
         } catch (err) {
-            console.error(err instanceof Error ? err.message : String(err));
+            toast.error(err instanceof Error ? err.message : 'Unable to delete project.');
+            return false;
         }
-    };
+    }, [session, workflowsDispatcher]);
 
     return (
         <WorkflowContext.Provider

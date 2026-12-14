@@ -71,6 +71,7 @@ export interface RetryOptions<T> {
   delaysMs?: readonly number[];
   sleep?: (ms: number) => Promise<void>;
   onAttemptError?: (error: unknown, attempt: number) => void;
+  shouldRetry?: (error: unknown) => boolean;
 }
 
 export interface RetryResult<T> {
@@ -90,21 +91,26 @@ export async function runWithRetry<T>(
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
   let lastError: unknown;
+  let attempts = 0;
   for (let attempt = 0; attempt <= maxAttempts; attempt += 1) {
+    attempts = attempt + 1;
     try {	
       const value = await operation(attempt);
       return { ok: true, attempts: attempt + 1, value };
     } catch (error) {
       lastError = error;
       options.onAttemptError?.(error, attempt);
-      if (attempt === maxAttempts) break;
+      if (
+        attempt === maxAttempts ||
+        (options.shouldRetry && !options.shouldRetry(error))
+      ) break;
       const delay = delays[attempt] ?? null;
       if (delay === null) break;
       await sleep(delay);
     }
   }
 
-  return { ok: false, attempts: maxAttempts + 1, error: lastError };
+  return { ok: false, attempts, error: lastError };
 }
 
 /** All four editor debounce/sync boundaries are created from one policy. */

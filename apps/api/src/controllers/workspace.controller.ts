@@ -114,6 +114,9 @@ export async function assignWorkflowToWorkspaceController(req: AuthRequest, res:
             result
         });
     } catch (error: any) {
+        if (error instanceof Error && error.message === "Workspace not found or unauthorized") {
+            return res.status(404).json({ error: "Workspace not found" });
+        }
         logger.error("WorkspaceController", "Assign Workflow Error", error);
         return res.status(500).json({ error: "Internal server error" });
     }

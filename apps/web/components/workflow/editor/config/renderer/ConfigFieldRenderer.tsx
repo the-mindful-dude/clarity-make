@@ -19,14 +19,16 @@ interface ConfigFieldRendererProps {
     field: ConfigField;
     values: Record<string, unknown>;
     onChange: (path: string, value: unknown) => void;
+    visibilityValues?: Record<string, unknown>;
 }
 
 export function ConfigFieldRenderer({
                                         field,
                                         values,
-                                        onChange
+                                        onChange,
+                                        visibilityValues,
                                     }: ConfigFieldRendererProps) {
-    const isHidden = isFieldHidden(field.hidden, values);
+    const isHidden = isFieldHidden(field.hidden, visibilityValues ?? values);
 
     if (isHidden) return null;
 

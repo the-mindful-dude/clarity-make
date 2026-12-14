@@ -94,6 +94,9 @@ export async function createExecutionController(req: AuthRequest, res: Response)
 
         return res.status(201).json(execution);
     } catch (err) {
+        if (err instanceof Error && err.name === "ExecutionOwnershipError") {
+            return res.status(404).json({ message: err.message });
+        }
         return handleError(res, err, "Failed to create execution");
     }
 }

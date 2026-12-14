@@ -25,3 +25,8 @@ export const workflowsRelations = relations(workflows, ({ one }) => ({
         references: [workspaces.id],
     }),
 }));
+export * from "./workflowTemplateSchema.js";
+export * from "./eventOutboxSchema.js";
+
+export * from "./eventConsumerCheckpointSchema.js";
+export * from "./eventHistorySchema.js";

@@ -2,14 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Agent } from "undici";
 import {
     assertPublicHttpUrl,
-    isPublicAddress,
-    resolvePublicHttpTarget,
-} from "../../../packages/sdk/node-http-request/src/egress";
-import {
     createPinnedDispatcher,
     createPinnedLookup,
-} from "../../../packages/sdk/node-http-request/src/pinned-dispatcher";
-import { httpNodeExecutor } from "../../../packages/sdk/node-http-request/src/executor";
+    httpNodeExecutor,
+    isPublicAddress,
+    resolvePublicHttpTarget,
+} from "@neuron/node-http-request/server";
 
 const dnsMock = vi.hoisted(() => ({
     addresses: ["93.184.216.34"],

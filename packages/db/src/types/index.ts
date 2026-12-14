@@ -8,11 +8,15 @@ import {
     workflowEdges,
     workflowNodes,
     workflows,
+    workflowTemplates,
     workflowVersions, workspaces
 } from "../schemas/index.js";
 
 export type Workflow = InferSelectModel<typeof workflows>;
 export type NewWorkflow = InferInsertModel<typeof workflows>;
+
+export type WorkflowTemplate = InferSelectModel<typeof workflowTemplates>;
+export type NewWorkflowTemplate = InferInsertModel<typeof workflowTemplates>;
 
 export type WorkflowVersion = InferSelectModel<typeof workflowVersions>;
 export type NewWorkflowVersion = InferInsertModel<typeof workflowVersions>;

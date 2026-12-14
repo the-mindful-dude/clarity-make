@@ -26,7 +26,9 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useVault } from '@/hooks/useVault';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+import { useStore } from 'zustand';
+import { graphStore } from '@/stores/workflow/graphStore';
+import { uiStore } from '@/stores/workflow/uiStore';
 
 const nodeIcons: Record<string, React.ReactNode> = {
   trigger: <Zap className="h-3 w-3 text-amber-500" />,
@@ -47,16 +49,13 @@ export function UpstreamNodePicker({
   className?: string;
 }) {
   const { secrets, isLoading: isSecretLoading } = useVault();
-  const {
-    editorState: { globalVariables },
-    setIsGlobalVariableSheetOpen,
-  } = useWorkflowEditor();
+  const globalVariables = useStore(graphStore, (state) => state.globalVariables);
+  const openPanel = useStore(uiStore, (state) => state.openPanel);
 
   return (
     <Command
-      id={'hide-scrollbar'}
       style={{
-          zIndex: 1000
+          zIndex: 2147483000
       }}
       className={cn(
         'animate-in z-150! fade-in zoom-in-95 w-72 overflow-hidden rounded-md border border-neutral-700/70 bg-neutral-900! p-0.5 shadow-3xl transition-all duration-100',
@@ -70,7 +69,7 @@ export function UpstreamNodePicker({
         </span>
         <div className="flex gap-1">
           <button
-            onClick={() => setIsGlobalVariableSheetOpen(true)}
+            onClick={() => openPanel('variables')}
             className="rounded-md p-1 text-neutral-500 transition-colors hover:bg-neutral-800 hover:text-white"
             title="New Variable"
           >
@@ -85,7 +84,6 @@ export function UpstreamNodePicker({
       />
 
       <CommandList
-        id={'hide-scrollbar'}
         className="no-scrollbar mask-fade-bottom max-h-64 py-1"
       >
         <CommandEmpty className="py-6 text-center font-mono text-[10px] text-neutral-600 italic">
@@ -101,7 +99,6 @@ export function UpstreamNodePicker({
             {/* 1. PRIORITY: UPSTREAM NODES */}
             {nodes.length > 0 && (
               <CommandGroup
-                id={'hide-scrollbar'}
                 heading={
                   <div className="mb-1 flex items-center gap-1.5 text-[9px] font-bold tracking-wider text-neutral-600 uppercase">
                     <Cpu className="h-3 w-3" /> Upstream Nodes
@@ -136,8 +133,7 @@ export function UpstreamNodePicker({
             {/* 2. PRIORITY: GLOBAL REGISTRY */}
             {globalVariables && Object.keys(globalVariables).length > 0 && (
               <CommandGroup
-                id={'hide-scrollbar'}
-                heading={
+                  heading={
                   <div className="mt-2 mb-1 flex items-center gap-1.5 text-[9px] font-bold tracking-wider text-neutral-600 uppercase">
                     <Variable className="h-3 w-3" /> Global Variables
                   </div>
@@ -164,7 +160,7 @@ export function UpstreamNodePicker({
             {/* 3. PRIORITY: SECRETS VAULT */}
             {secrets.length > 0 && (
               <CommandGroup
-                id={'hide-scrollbar'}
+  
                 heading={
                   <div className="mt-2 mb-1 flex items-center gap-1.5 text-[9px] font-bold tracking-wider text-neutral-600 uppercase">
                     <ShieldCheck className="h-3 w-3" /> Security Vault

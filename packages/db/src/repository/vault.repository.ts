@@ -1,41 +1,25 @@
 import {db} from "../client.js";
-import {vaultSecrets, workspaces} from "../schemas";
-import {and, desc, eq} from 'drizzle-orm';
+import {vaultSecrets} from "../schemas";
+import {and, desc, eq} from "drizzle-orm";
 
 export async function getAllVaultSecrets(userId: string) {
-
-    return db
-        .query.vaultSecrets.findMany({
-            where: eq(vaultSecrets.userId, userId),
-            orderBy: [desc(workspaces.createdAt)]
-        })
-
+    return db.query.vaultSecrets.findMany({
+        where: eq(vaultSecrets.userId, userId),
+        orderBy: [desc(vaultSecrets.createdAt)],
+    });
 }
 
 export const findSecretById = async (id: string, userId: string) => {
-    const [result] = await db
-        .select()
-        .from(vaultSecrets)
-        .where(
-            and(
-                eq(vaultSecrets.id, id),
-                eq(vaultSecrets.userId, userId),
-            )
-        );
+    const [result] = await db.select().from(vaultSecrets).where(
+        and(eq(vaultSecrets.id, id), eq(vaultSecrets.userId, userId))
+    );
     return result || null;
 };
 
 export const findSecretByName = async (name: string, userId: string) => {
-    const [result] = await db
-        .select()
-        .from(vaultSecrets)
-        .where(
-            and(
-                eq(vaultSecrets.name, name),
-                eq(vaultSecrets.userId, userId),
-            )
-        );
-
+    const [result] = await db.select().from(vaultSecrets).where(
+        and(eq(vaultSecrets.name, name), eq(vaultSecrets.userId, userId))
+    );
     return result || null;
 };
 
@@ -53,13 +37,7 @@ export const insertVaultSecret = async (data: {
 };
 
 export const deleteVaultSecretById = async (id: string, userId: string) => {
-    return db
-        .delete(vaultSecrets)
-        .where(
-            and(
-                eq(vaultSecrets.id, id),
-                eq(vaultSecrets.userId, userId),
-            )
-        )
-        .returning({ id: vaultSecrets.id });
+    return db.delete(vaultSecrets).where(
+        and(eq(vaultSecrets.id, id), eq(vaultSecrets.userId, userId))
+    ).returning({ id: vaultSecrets.id });
 };

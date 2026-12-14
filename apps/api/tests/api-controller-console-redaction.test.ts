@@ -125,6 +125,44 @@ describe("API controller logging redaction (SC-07.1)", () => {
             expect(workspace).toContain(literal);
         }
     });
+
+    it("derives workflow ownership from the authenticated session", () => {
+        const source = read("../src/controllers/workflow.controllers.ts");
+        expect(source).toContain("userId: user.id");
+        expect(source).toContain("const body = req.body");
+        expect(source).not.toMatch(/createWorkflow\(req\.body\)/);
+        expect(source).toContain('typeof body.name !== "string"');
+        expect(source).toContain('typeof body.description !== "string"');
+        expect(source).toContain('typeof body.workspaceId !== "string"');
+        expect(source).not.toContain("...body");
+    });
+
+    it("inserts each replacement workflow graph only once", () => {
+        const source = read("../../../packages/db/src/repository/workflow.repository.ts");
+        const replacement = source.split("export async function saveWorkflowGraph")[1]?.split("import type {GraphNodeV1}")[0] ?? "";
+        expect(replacement.match(/tx\.insert\(workflowNodes\)/g)).toHaveLength(1);
+        expect(replacement.match(/tx\.insert\(workflowEdges\)/g)).toHaveLength(1);
+    });
+
+    it("enforces workspace ownership for workflow assignment and creation", () => {
+        const workflowRepository = read("../../../packages/db/src/repository/workflow.repository.ts");
+        const workspaceRepository = read("../../../packages/db/src/repository/workspace.repository.ts");
+
+        expect(workflowRepository).toContain("eq(workspaces.userId, data.userId)");
+        expect(workspaceRepository).toContain("eq(workspaces.userId, params.userId)");
+        expect(workspaceRepository).toContain("where: eq(workflows.userId, userId)");
+        expect(workspaceRepository).not.toContain("...params.data");
+        expect(workspaceRepository).toContain('typeof params.data?.name === "string"');
+        const workflowController = read("../src/controllers/workflow.controllers.ts");
+        expect(workflowController).not.toContain("res.status(error.statusCode)");
+        expect(workflowController).toContain('error.message === "Workflow not found or unauthorized"');
+    });
+
+    it("orders vault secrets by the vault table creation timestamp", () => {
+        const source = read("../../../packages/db/src/repository/vault.repository.ts");
+        expect(source).toContain("desc(vaultSecrets.createdAt)");
+        expect(source).not.toContain("workspaces.createdAt");
+    });
 });
 
 const mocks = vi.hoisted(() => ({
@@ -133,6 +171,7 @@ const mocks = vi.hoisted(() => ({
     debug: vi.fn(),
     error: vi.fn(),
     createWorkspace: vi.fn(),
+    createWorkflow: vi.fn(),
     getWorkspacesByUser: vi.fn(),
     getWorkflowsByUser: vi.fn(),
     moveWorkflowToWorkspace: vi.fn(),
@@ -150,6 +189,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@neuron/shared", () => ({
+    NODE_EXECUTION_START: "NODE_EXECUTION_START",
+    NODE_EXECUTION_SUCCESS: "NODE_EXECUTION_SUCCESS",
+    NODE_EXECUTION_ERROR: "NODE_EXECUTION_ERROR",
     logger: {
         info: mocks.info,
         warn: mocks.warn,
@@ -158,8 +200,14 @@ vi.mock("@neuron/shared", () => ({
     },
 }));
 
+vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: vi.fn() }));
+vi.mock("../src/application/index.js", () => ({
+    InternalExecutionService: class {},
+}));
+
 vi.mock("@neuron/db", () => ({
     createWorkspace: mocks.createWorkspace,
+    createWorkflow: mocks.createWorkflow,
     getWorkspacesByUser: mocks.getWorkspacesByUser,
     getWorkflowsByUser: mocks.getWorkflowsByUser,
     moveWorkflowToWorkspace: mocks.moveWorkflowToWorkspace,
@@ -177,6 +225,7 @@ vi.mock("@neuron/db", () => ({
 }));
 
 import { createWorkspaceController } from "../src/controllers/workspace.controller";
+import { createWorkflowController } from "../src/controllers/workflow.controllers";
 
 function makeResponse() {
     return {
@@ -192,6 +241,43 @@ function makeResponse() {
         },
     };
 }
+
+describe("workflow creation ownership", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it("ignores a caller-supplied userId and uses the authenticated identity", async () => {
+        const workflow = { id: "workflow-1", userId: "authenticated-user" };
+        mocks.createWorkflow.mockResolvedValueOnce(workflow);
+        const response = makeResponse();
+
+        await createWorkflowController({
+            user: { id: "authenticated-user" },
+            body: { name: "  Example  ", userId: "attacker-controlled-user" },
+        } as any, response as any);
+
+        expect(mocks.createWorkflow).toHaveBeenCalledWith({
+            name: "Example",
+            userId: "authenticated-user",
+        });
+        expect(response.statusCode).toBe(201);
+        expect(response.body).toEqual(workflow);
+    });
+
+    it("rejects missing or blank workflow names before persistence", async () => {
+        const response = makeResponse();
+
+        await createWorkflowController({
+            user: { id: "authenticated-user" },
+            body: { name: "   " },
+        } as any, response as any);
+
+        expect(mocks.createWorkflow).not.toHaveBeenCalled();
+        expect(response.statusCode).toBe(400);
+        expect(response.body).toEqual({ error: "Name is required" });
+    });
+});
 
 describe("workspace controller runtime logging", () => {
     beforeEach(() => {

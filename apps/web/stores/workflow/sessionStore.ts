@@ -9,6 +9,8 @@ import {
   setBootstrapStatus,
   setDeploying,
   setError,
+  setLocalPersistenceAvailable,
+  setNetworkState,
   setLoading,
   setLogsLoading,
   setRetryCount,
@@ -32,6 +34,8 @@ export interface SessionStore extends SessionState {
   setDeploying: (deploying: boolean) => void;
   setLogsLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
+  setNetworkState: (isOnline: boolean, isOfflineMode: boolean) => void;
+  setLocalPersistenceAvailable: (available: boolean) => void;
   resetSession: () => void;
 }
 
@@ -51,5 +55,9 @@ export const sessionStore = create<SessionStore>()((set) => ({
   setDeploying: (deploying) => set((s) => setDeploying(s, deploying)),
   setLogsLoading: (loading) => set((s) => setLogsLoading(s, loading)),
   setError: (error) => set((s) => setError(s, error)),
+  setNetworkState: (isOnline, isOfflineMode) =>
+    set((s) => setNetworkState(s, isOnline, isOfflineMode)),
+  setLocalPersistenceAvailable: (available) =>
+    set((s) => setLocalPersistenceAvailable(s, available)),
   resetSession: () => set(() => resetSession()),
 }));

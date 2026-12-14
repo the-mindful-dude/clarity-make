@@ -9,7 +9,7 @@ import React, {
     useRef,
 } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { ExecutionV1, ExecutionLogV1 } from "@neuron/shared/client";
+import type { ExecutionV1 as Execution, ExecutionLogV1 as ExecutionLog } from "@neuron/shared/client";
 import { executions as executionsClient } from "@neuron/client";
 
 interface DashboardContextType {

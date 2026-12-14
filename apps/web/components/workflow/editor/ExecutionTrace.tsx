@@ -20,7 +20,8 @@ import {
 } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button';
 import { JsonRenderer } from '@/components/JsonRenederer';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
+import { useStore } from 'zustand';
+import { runtimeStore } from '@/stores/workflow/runtimeStore';
 import { cn } from '@/lib/utils';
 
 interface ExecutionTraceProps {
@@ -32,11 +33,8 @@ export default function ExecutionTrace({
   className,
   nodeNames = {},
 }: ExecutionTraceProps) {
-  const {
-    editorState: {
-      runtime: { nodeOutputs, nodeErrors },
-    },
-  } = useWorkflowEditor();
+  const nodeOutputs = useStore(runtimeStore, (state) => state.nodeOutputs);
+  const nodeErrors = useStore(runtimeStore, (state) => state.nodeErrors);
   const [openStates, setOpenStates] = useState<Record<string, boolean>>({});
 
   if (!nodeOutputs && !nodeErrors) return;
@@ -50,18 +48,18 @@ export default function ExecutionTrace({
         <div className={cn("flex h-full flex-col bg-transparent", className)}>
             <Tabs defaultValue="outputs" className="flex h-full flex-col">
                 {/* Header with Sub-Navigation */}
-                <div className="flex flex-col gap-4 border-b border-white/[0.05] p-4">
+                <div className="flex flex-col gap-4 border-b border-border p-4">
                     <div className="flex items-center justify-between">
-                        <TabsList className="h-8 border border-white/[0.05] bg-neutral-900/50 p-1">
+                        <TabsList className="h-8 border border-border bg-card/70 p-1">
                             <TabsTrigger
                                 value="outputs"
-                                className="px-3 text-[10px] font-bold uppercase data-[state=active]:bg-white/[0.05] data-[state=active]:text-blue-400"
+                                className="px-3 text-[10px] font-bold uppercase data-[state=active]:bg-accent/70 data-[state=active]:text-signal"
                             >
                                 <Database className="mr-2 h-3 w-3" /> Outputs
                             </TabsTrigger>
                             <TabsTrigger
                                 value="errors"
-                                className="px-3 text-[10px] font-bold uppercase data-[state=active]:bg-white/[0.05] data-[state=active]:text-red-400"
+                                className="px-3 text-[10px] font-bold uppercase data-[state=active]:bg-accent/70 data-[state=active]:text-destructive"
                             >
                                 <AlertCircle className="mr-2 h-3 w-3" /> Errors
                             </TabsTrigger>
@@ -71,7 +69,7 @@ export default function ExecutionTrace({
                             variant="ghost"
                             size="sm"
                             onClick={() => toggleAll([...Object.keys(nodeOutputs || {}), ...Object.keys(nodeErrors || {})], false)}
-                            className="h-7 px-2 text-[9px] font-bold text-neutral-500 uppercase hover:text-white"
+                            className="h-7 px-2 text-[9px] font-bold text-muted-foreground uppercase hover:text-foreground"
                         >
                             <Minimize2 className="mr-2 h-3 w-3" />
                             Collapse
@@ -127,7 +125,7 @@ const TraceList = ({
   const ids = Object.keys(dataMap);
   if (ids.length === 0)
     return (
-      <div className="m-4 flex h-64 flex-col items-center justify-center rounded-lg border border-dashed border-neutral-800 text-neutral-600">
+      <div className="m-4 flex h-64 flex-col items-center justify-center rounded-lg border border-dashed border-border text-muted-foreground">
         <p className="text-[10px] font-bold tracking-widest uppercase">
           {emptyMessage}
         </p>
@@ -149,22 +147,22 @@ const TraceList = ({
               setOpenStates((prev) => ({ ...prev, [id]: val }))
             }
             className={cn(
-              'group overflow-hidden rounded-lg border bg-neutral-900/40 transition-all duration-200',
+              'group overflow-hidden rounded-lg border bg-card/60 transition-all duration-200',
               isError
                 ? 'border-red-900/30 hover:border-red-800/50'
-                : 'border-neutral-800 hover:border-neutral-700'
+                : 'border-border hover:border-border/80'
             )}
           >
-            <CollapsibleTrigger className="flex w-full items-center justify-between p-3 text-left transition-colors hover:bg-neutral-800/50">
+            <CollapsibleTrigger className="flex w-full items-center justify-between p-3 text-left transition-colors hover:bg-muted/70">
               <div className="flex items-center gap-3">
                 <div
                   className={cn(
-                    'rounded-md border bg-neutral-950 p-1.5 transition-colors',
+                    'rounded-md border bg-background p-1.5 transition-colors',
                     isOpen
                       ? isError
                         ? 'border-red-900/50 text-red-400'
-                        : 'border-neutral-700 text-blue-400'
-                      : 'border-neutral-800 text-neutral-500'
+                        : 'border-border/80 text-signal'
+                      : 'border-border text-muted-foreground'
                   )}
                 >
                   {isError ? (
@@ -178,10 +176,10 @@ const TraceList = ({
                   )}
                 </div>
                 <div>
-                  <p className="font-mono text-[11px] text-neutral-300">
+                  <p className="font-mono text-[11px] text-foreground/80">
                     {nodeNames[id] || id.split('-')[0]}
                   </p>
-                  <p className="text-[9px] font-bold tracking-tight text-neutral-600 uppercase">
+                  <p className="text-[9px] font-bold tracking-tight text-muted-foreground uppercase">
                     {isError
                       ? 'Execution Failed'
                       : typeof data === 'object'
@@ -191,14 +189,14 @@ const TraceList = ({
                 </div>
               </div>
               {isOpen ? (
-                <ChevronDown className="h-3.5 w-3.5 text-neutral-600" />
+                <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
               ) : (
-                <ChevronRight className="h-3.5 w-3.5 text-neutral-600" />
+                <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
               )}
             </CollapsibleTrigger>
 
-            <CollapsibleContent className="border-t border-neutral-800/50">
-              <div className="bg-black/20 p-2">
+            <CollapsibleContent className="border-t border-border/50">
+              <div className="bg-background/70 p-2">
                 <JsonRenderer
                   data={data as Record<string, unknown>}
                   title={isError ? 'Error Details' : 'Raw Output'}

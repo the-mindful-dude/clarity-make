@@ -1,17 +1,17 @@
 'use client';
 
-import React, { createContext, useCallback, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { useAuth } from "@/hooks/useAuth";
-import type { Vault } from "@neuron/shared/client";
-import { secrets as secretsClient } from "@neuron/client";
+import { useAuth } from '@/hooks/useAuth';
+import type { Vault } from '@neuron/shared/client';
+import { secrets as secretsClient } from '@neuron/client';
 
 interface VaultContextType {
     secrets: Vault[];
     isLoading: boolean;
-    refreshSecrets: () => Promise<void>;
-    addSecret: (name: string, value: string) => Promise<void>;
-    removeSecret: (id: string) => Promise<void>;
+    refreshSecrets: () => Promise<boolean>;
+    addSecret: (name: string, value: string) => Promise<boolean>;
+    removeSecret: (id: string) => Promise<boolean>;
 }
 
 export const VaultContext = createContext<VaultContextType | undefined>(undefined);
@@ -20,63 +20,112 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     const { user, session } = useAuth();
     const [secrets, setSecrets] = useState<Vault[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const requestVersion = useRef(0);
 
     const token = session?.access_token;
 
-    const refreshSecrets = useCallback(async () => {
-        if (!user || !token) return;
+    const refreshSecrets = useCallback(async (): Promise<boolean> => {
+        const currentRequest = ++requestVersion.current;
+        // Yield once so callers can trigger refresh from an effect without
+        // synchronously cascading state updates in the effect body.
+        await Promise.resolve();
 
-        setIsLoading(true);
-
-        const [data, error] = await secretsClient.list(token);
-
-        if (error) {
-            console.error('Vault Error:', error);
-            toast.error('Could not load secrets from vault');
-        } else if (data) {
-            setSecrets(data as Vault[]);
+        if (!user || !token) {
+            setSecrets([]);
+            setIsLoading(false);
+            return false;
         }
 
-        setIsLoading(false);
+        setIsLoading(true);
+        try {
+            const [data, error] = await secretsClient.list(token);
+            if (currentRequest !== requestVersion.current) return false;
+
+            if (error) {
+                console.error('[Vault] Failed to load secret metadata', error);
+                toast.error('Could not load secrets from the vault');
+                return false;
+            }
+
+            if (!Array.isArray(data)) {
+                toast.error('The vault returned an invalid response');
+                return false;
+            }
+
+            setSecrets(data as Vault[]);
+            return true;
+        } catch (error) {
+            if (currentRequest === requestVersion.current) {
+                console.error('[Vault] Failed to load secret metadata', error);
+                toast.error('Could not load secrets from the vault');
+            }
+            return false;
+        } finally {
+            if (currentRequest === requestVersion.current) {
+                setIsLoading(false);
+            }
+        }
     }, [user, token]);
 
     useEffect(() => {
-        if (user && token) {
-            const initialize = async () => {
-                await refreshSecrets();
-            };
+        const refreshTimer = window.setTimeout(() => {
+            void refreshSecrets();
+        }, 0);
 
-            initialize();
-        }
-    }, [user, token, refreshSecrets]);
+        return () => {
+            window.clearTimeout(refreshTimer);
+            requestVersion.current += 1;
+        };
+    }, [refreshSecrets]);
 
-    const addSecret = async (name: string, value: string) => {
-        if (!token) return;
+    const addSecret = useCallback(async (name: string, value: string): Promise<boolean> => {
+        const normalizedName = name.trim();
+        const secretValue = value.trim();
 
-        const [, error] = await secretsClient.create(name, value, token);
-
-        if (error) {
-            toast.error('Failed to encrypt and store secret');
-            return;
-        }
-
-        toast.success('Secret stored securely');
-        await refreshSecrets();
-    };
-
-    const removeSecret = async (id: string) => {
-        if (!token) return;
-
-        const [, error] = await secretsClient.delete(id, token);
-
-        if (error) {
-            toast.error('Could not delete secret');
-            return;
+        if (!token || !normalizedName || !secretValue) {
+            toast.error('A secret name and value are required');
+            return false;
         }
 
-        setSecrets((prev) => prev.filter((s) => s.id !== id));
-        toast.success('Secret removed from vault');
-    };
+        try {
+            const [, error] = await secretsClient.create(normalizedName, secretValue, token);
+            if (error) {
+                console.error('[Vault] Failed to store secret', error);
+                toast.error('Failed to encrypt and store the secret');
+                return false;
+            }
+
+            toast.success('Secret stored securely');
+            // Creation is complete even if the follow-up list refresh fails.
+            await refreshSecrets();
+            return true;
+        } catch (error) {
+            console.error('[Vault] Failed to store secret', error);
+            toast.error('Failed to store the secret');
+            return false;
+        }
+    }, [refreshSecrets, token]);
+
+    const removeSecret = useCallback(async (id: string): Promise<boolean> => {
+        if (!token || !id) return false;
+
+        try {
+            const [, error] = await secretsClient.delete(id, token);
+            if (error) {
+                console.error('[Vault] Failed to delete secret', error);
+                toast.error('Could not delete the secret');
+                return false;
+            }
+
+            setSecrets((current) => current.filter((secret) => secret.id !== id));
+            toast.success('Secret removed from the vault');
+            return true;
+        } catch (error) {
+            console.error('[Vault] Failed to delete secret', error);
+            toast.error('Could not delete the secret');
+            return false;
+        }
+    }, [token]);
 
     return (
         <VaultContext.Provider

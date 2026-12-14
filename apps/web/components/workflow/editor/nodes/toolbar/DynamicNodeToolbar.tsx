@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { NodeToolbar, Position } from 'reactflow';
-import { Trash2, Copy, Play, Settings, MoreHorizontal } from 'lucide-react';
+import { Copy, Settings, MoreHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Tooltip,
@@ -11,10 +11,12 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { useWorkflowEditor } from '@/hooks/workflow/useWorkflowEditor';
-import { WorkflowEditorActionType } from '@/constants';
+import { useStore } from 'zustand';
+import { runtimeStore } from '@/stores/workflow/runtimeStore';
+import { graphStore } from '@/stores/workflow/graphStore';
+import { uiStore } from '@/stores/workflow/uiStore';
 import { NodePreview, type OutputPreviewConfig } from '@/components/workflow/editor/nodes/NodePreview';
-import type { NodeExecutionStatus } from '@neuron/shared';
+import type { NodeExecutionStatus, WorkflowNode } from '@neuron/shared';
 
 interface JaguarNodeToolbarProps {
   nodeId: string;
@@ -31,29 +33,31 @@ export function DynamicNodeToolbar({
   isVisible,
   onSettingsClick,
 }: JaguarNodeToolbarProps) {
-  const { workflowEditorDispatch, editorState } = useWorkflowEditor();
-
-    const status =
-        editorState.runtime?.nodeStatus?.[nodeId] ??
-        editorState.runtime?.nodeErrors?.[nodeId] ??
-        'idle';
-
-  const output =
-    editorState.runtime.nodeOutputs?.[nodeId] ||
-    editorState.runtime.nodeErrors?.[nodeId];
-
-  const handleDelete = () => {
-    workflowEditorDispatch({
-      type: WorkflowEditorActionType.DELETE_NODE,
-      id: nodeId,
-    });
-  };
-
+  const status = useStore(runtimeStore, (state) =>
+    state.nodeStatus[nodeId] ?? state.nodeErrors?.[nodeId] ?? 'idle'
+  );
+  const output = useStore(runtimeStore, (state) =>
+    state.nodeOutputs?.[nodeId] || state.nodeErrors?.[nodeId]
+  );
+  const sourceNode = useStore(graphStore, (state) => state.graph.nodes[nodeId]);
+  const addNode = useStore(graphStore, (state) => state.addNode);
+  const selectNode = useStore(uiStore, (state) => state.selectNode);
+  const setActivePanel = useStore(uiStore, (state) => state.setActivePanel);
   const handleDuplicate = () => {
-    // workflowEditorDispatch({
-    //     type: WorkflowEditorActionType.DUPLICATE_NODE,
-    //     id: nodeId
-    // });
+    if (!sourceNode) return;
+    const duplicateId = crypto.randomUUID();
+    const duplicate = {
+      ...sourceNode,
+      id: duplicateId,
+      position: {
+        x: sourceNode.position.x + 40,
+        y: sourceNode.position.y + 40,
+      },
+      config: structuredClone(sourceNode.config),
+    } as WorkflowNode;
+    addNode(duplicate);
+    selectNode(duplicateId);
+    setActivePanel('node-config', 'right');
   };
 
   return (

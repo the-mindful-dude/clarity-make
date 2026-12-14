@@ -6,8 +6,11 @@ import { FieldWrapper } from '../FieldWrapper';
 import { TemplateTextarea } from '@/components/workflow/editor/TemplateTextarea';
 import { cn, getAvailableUpstreamNodes } from "@/lib/utils";
 import { getValueAtPath } from "@/lib/config/path";
-import { useWorkflowEditor } from "@/hooks/workflow/useWorkflowEditor";
-import { KeyValueFieldSchema } from "@neuron/shared";
+import { useStore } from "zustand";
+import { graphStore } from "@/stores/workflow/graphStore";
+import { uiStore } from "@/stores/workflow/uiStore";
+import { selectSelectedNodeView } from "@/stores/workflow/selectors";
+import type { KeyValueFieldSchema } from "@neuron/shared";
 
 interface KeyValueFieldProps {
     field: KeyValueFieldSchema;
@@ -16,7 +19,13 @@ interface KeyValueFieldProps {
 }
 
 export function KeyValueField({ field, values, onChange }: KeyValueFieldProps) {
-    const { editorState: { graph: { nodes, edges } }, selectedNode } = useWorkflowEditor();
+    const graph = useStore(graphStore, (state) => state.graph);
+    const selectedNodeId = useStore(uiStore, (state) => state.selectedNodeId);
+    const selectedNode = useMemo(
+        () => selectSelectedNodeView(graph, selectedNodeId),
+        [graph, selectedNodeId]
+    );
+    const { nodes, edges } = graph;
     const valueType = field.valueType || 'text';
 
     const rawValue = useMemo(() => {

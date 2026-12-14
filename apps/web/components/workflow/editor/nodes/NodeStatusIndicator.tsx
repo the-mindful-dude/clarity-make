@@ -14,7 +14,7 @@ export function NodeStatusIndicator({
 }: NodeStatusIndicatorProps) {
   switch (status) {
     case 'running':
-      return <Loader2 className="animate-spin text-white" size={size} />;
+      return <Loader2 className="animate-spin text-primary" size={size} />;
 
     case 'success':
       return <CheckCircle2 className="text-emerald-500" size={size} />;

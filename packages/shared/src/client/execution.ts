@@ -18,7 +18,7 @@ export const executionSchema = z.object({
     workflowVersionId: z.string().optional(),
 
     status: z.enum(["pending", "running", "success", "failed"]),
-    startedAt: z.string().iso(),
+    startedAt: z.iso.datetime(),
     finishedAt: z.string().optional(),
 
     result: z.unknown().optional(),

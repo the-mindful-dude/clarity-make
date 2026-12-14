@@ -480,7 +480,7 @@ const JsonViewer: React.FC<JsonViewerProps> = ({
 
   return (
     <div
-      id={'hide-scrollbar'}
+      data-scrollbar="hidden"
       className={cn(
         'text-foreground bg-secondary/10 dark:bg-muted/50 border-border relative flex w-full flex-col rounded-md border font-mono text-[13px] leading-6',
         className
@@ -686,7 +686,7 @@ const JsonObject: React.FC<{
 
   const trigger = (
     <div
-      id={'hide-scrollbar'}
+      data-scrollbar="hidden"
       className={cn(
         'group -ml-1 inline-flex h-6 w-full cursor-pointer items-center rounded-sm px-1 text-left leading-6 select-none',
         isOpen && 'hover:bg-muted-foreground/20'
@@ -742,7 +742,7 @@ const JsonObject: React.FC<{
       <div>
         {trigger}
         <CollapsibleContent
-          id={'hide-scrollbar'}
+          data-scrollbar="hidden"
           className="transition-all duration-200"
         >
           <div
@@ -908,7 +908,7 @@ const JsonArray: React.FC<{
       <div>
         {trigger}
         <CollapsibleContent
-          id={'hide-scrollbar'}
+          data-scrollbar="hidden"
           className="transition-all duration-200"
         >
           <div
@@ -930,7 +930,7 @@ const JsonArray: React.FC<{
               return (
                 <div
                   key={index}
-                  id={'hide-scrollbar'}
+                  data-scrollbar="hidden"
                   className={cn(
                     'group rounded-md',
                     !isChildCollapsible &&
