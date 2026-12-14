@@ -31,6 +31,7 @@ CREATE TABLE "organizations" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "name" varchar(255) NOT NULL,
   "created_by" uuid NOT NULL,
+  "is_personal" boolean DEFAULT false NOT NULL,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL,
   "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT "organizations_name_check" CHECK (length(btrim("name")) > 0),
@@ -41,6 +42,9 @@ CREATE TABLE "organizations" (
 --> statement-breakpoint
 CREATE INDEX "organizations_created_by_idx"
   ON "organizations" USING btree ("created_by");
+--> statement-breakpoint
+CREATE UNIQUE INDEX "organizations_personal_owner_unique"
+  ON "organizations" USING btree ("created_by") WHERE "is_personal" = true;
 --> statement-breakpoint
 CREATE TABLE "organization_memberships" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -80,8 +84,8 @@ FROM (
   SELECT "user_id" FROM "workflows"
 ) AS "legacy_users";
 --> statement-breakpoint
-INSERT INTO "organizations" ("id", "name", "created_by")
-SELECT "organization_id", 'Personal organization', "user_id"
+INSERT INTO "organizations" ("id", "name", "created_by", "is_personal")
+SELECT "organization_id", 'Personal organization', "user_id", true
 FROM "_fnd022_legacy_organization_map";
 --> statement-breakpoint
 INSERT INTO "organization_memberships" ("organization_id", "user_id", "role")
@@ -89,6 +93,8 @@ SELECT "organization_id", "user_id", 'owner'
 FROM "_fnd022_legacy_organization_map";
 --> statement-breakpoint
 ALTER TABLE "workspaces" ADD COLUMN "organization_id" uuid;
+--> statement-breakpoint
+ALTER TABLE "workspaces" ADD COLUMN "is_personal" boolean DEFAULT false NOT NULL;
 --> statement-breakpoint
 UPDATE "workspaces" AS "workspace"
 SET "organization_id" = "legacy"."organization_id"
@@ -110,11 +116,12 @@ WHERE EXISTS (
 );
 --> statement-breakpoint
 INSERT INTO "workspaces" (
-  "id", "organization_id", "name", "description", "user_id", "created_at", "updated_at"
+  "id", "organization_id", "is_personal", "name", "description", "user_id", "created_at", "updated_at"
 )
 SELECT
   "personal"."workspace_id",
   "personal"."organization_id",
+  true,
   'Personal',
   'Personal workspace created during the Organization and Workspace access migration.',
   "personal"."user_id",
@@ -152,6 +159,9 @@ ALTER TABLE "workspaces"
 --> statement-breakpoint
 CREATE UNIQUE INDEX "workspaces_id_organization_id_unique"
   ON "workspaces" USING btree ("id", "organization_id");
+--> statement-breakpoint
+CREATE UNIQUE INDEX "workspaces_one_personal_per_organization_unique"
+  ON "workspaces" USING btree ("organization_id") WHERE "is_personal" = true;
 --> statement-breakpoint
 CREATE INDEX "workspaces_organization_id_idx"
   ON "workspaces" USING btree ("organization_id");
