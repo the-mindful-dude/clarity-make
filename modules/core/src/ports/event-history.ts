@@ -4,6 +4,7 @@ import type { Result } from "../contracts/result.js";
 
 export interface EventHistoryRecord {
   readonly event: DomainEvent;
+  readonly sequence: string;
   readonly recordedAt: string;
 }
 export interface ReplayEventHistory {
