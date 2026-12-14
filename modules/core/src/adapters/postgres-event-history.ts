@@ -101,7 +101,7 @@ export function createPostgresEventHistoryAdapter(persistence: PersistencePort):
       const result = await persistence.query<EventHistoryRow>({
         text: `SELECT
             "retention"."retained_from" AS "retained_from",
-            ($1::bigint IS NOT NULL AND $1::bigint < "retention"."retained_from_sequence" - 1) AS "cursor_expired",
+            ($1::bigint IS NOT NULL AND $1::bigint < "retention"."retained_from_sequence") AS "cursor_expired",
             "page"."event_id", "page"."event_type", "page"."event_version",
             "page"."occurred_at", "page"."correlation_id", "page"."payload",
             to_char("page"."recorded_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "recorded_at_cursor",
@@ -194,14 +194,30 @@ export function createPostgresEventHistoryAdapter(persistence: PersistencePort):
               RETURNING "history"."event_id"
             ),
             "remaining" AS (
-              SELECT EXISTS (
-                SELECT 1 FROM "event_log" AS "history"
-                WHERE "history"."recorded_at" < $1::timestamptz
-                  AND NOT EXISTS (
-                    SELECT 1 FROM "deleted"
-                    WHERE "deleted"."event_id" = "history"."event_id"
+              SELECT
+                EXISTS (
+                  SELECT 1 FROM "event_log" AS "history"
+                  WHERE "history"."recorded_at" < $1::timestamptz
+                    AND NOT EXISTS (
+                      SELECT 1 FROM "deleted"
+                      WHERE "deleted"."event_id" = "history"."event_id"
+                    )
+                ) AS "has_older",
+                COALESCE(
+                  (
+                    SELECT min("history"."recorded_sequence")
+                    FROM "event_log" AS "history"
+                    WHERE NOT EXISTS (
+                      SELECT 1 FROM "deleted"
+                      WHERE "deleted"."event_id" = "history"."event_id"
+                    )
+                  ),
+                  (
+                    SELECT "state"."last_recorded_sequence" + 1
+                    FROM "event_log_retention_state" AS "state"
+                    WHERE "state"."id" = 1
                   )
-              ) AS "has_older"
+                ) AS "first_retained_sequence"
             ),
             "advanced" AS (
               UPDATE "event_log_retention_state" AS "state"
@@ -213,10 +229,7 @@ export function createPostgresEventHistoryAdapter(persistence: PersistencePort):
                 END,
                 "retained_from_sequence" = CASE
                   WHEN NOT "remaining"."has_older" AND $1::timestamptz <= clock_timestamp()
-                  THEN COALESCE(
-                    (SELECT min("recorded_sequence") FROM "event_log"),
-                    "state"."last_recorded_sequence" + 1
-                  )
+                  THEN "remaining"."first_retained_sequence"
                   ELSE "state"."retained_from_sequence"
                 END,
                 "updated_at" = clock_timestamp()
