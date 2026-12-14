@@ -105,6 +105,14 @@ export async function getOrCreatePersonalWorkspace(userId: string) {
         description: "Your personal Workspace.",
         isPersonal: true
       }).onConflictDoNothing().returning();
+      if (inserted) {
+        await tx.insert(workspaceMemberships).values({
+          workspaceId: inserted.id,
+          organizationId: organization.id,
+          userId,
+          role: "admin"
+        }).onConflictDoNothing();
+      }
       workspace = inserted ?? await tx.query.workspaces.findFirst({
         where: and(
           eq(workspaces.organizationId, organization.id),
@@ -114,7 +122,7 @@ export async function getOrCreatePersonalWorkspace(userId: string) {
     }
     if (!workspace) throw new Error("Unable to resolve the user's Personal Workspace");
 
-    let membership = await tx.query.workspaceMemberships.findFirst({
+    const membership = await tx.query.workspaceMemberships.findFirst({
       where: and(
         eq(workspaceMemberships.workspaceId, workspace.id),
         eq(workspaceMemberships.organizationId, organization.id),
