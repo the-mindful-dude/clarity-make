@@ -66,6 +66,7 @@ export const organizationInvitations = pgTable("organization_invitations", {
     .on(table.organizationId, table.normalizedEmail)
     .where(sql`${table.status} = 'pending'`),
   tokenHashUnique: uniqueIndex("organization_invitations_token_hash_unique").on(table.tokenHash),
+  expiryIdx: index("organization_invitations_expires_at_idx").on(table.expiresAt),
   emailCheck: check(
     "organization_invitations_normalized_email_check",
     sql`${table.normalizedEmail} = lower(btrim(${table.normalizedEmail})) AND position(' ' in ${table.normalizedEmail}) = 0`
