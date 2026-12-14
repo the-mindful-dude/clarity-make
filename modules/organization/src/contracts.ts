@@ -1,4 +1,5 @@
 import { createPortToken } from "@repo/core/client";
+import type { Result } from "@repo/core/client";
 
 export const ORGANIZATION_ROLES = ["owner", "admin", "member"] as const;
 export type OrganizationRole = (typeof ORGANIZATION_ROLES)[number];
@@ -46,3 +47,65 @@ export interface OrganizationAuthorizationPort {
 
 export const organizationAuthorizationPort =
   createPortToken<OrganizationAuthorizationPort>("organization.authorization");
+
+
+export interface OrganizationInvitationCreateInput {
+  readonly organizationId: string;
+  readonly normalizedEmail: string;
+  readonly role: OrganizationInvitationRole;
+  readonly tokenHash: string;
+  readonly invitedBy: string;
+  readonly createdAt: Date;
+  readonly expiresAt: Date;
+}
+
+export type OrganizationInvitationAcceptance =
+  | { readonly kind: "accepted"; readonly organizationId: string; readonly role: OrganizationInvitationRole }
+  | { readonly kind: "expired" }
+  | { readonly kind: "invalid" }
+  | { readonly kind: "already-member" };
+
+export interface OrganizationInvitationRepositoryPort {
+  createOrReplacePending(input: OrganizationInvitationCreateInput): Promise<Result<{ readonly id: string }>>;
+  acceptPending(input: {
+    readonly tokenHash: string;
+    readonly normalizedEmail: string;
+    readonly userId: string;
+  }): Promise<Result<OrganizationInvitationAcceptance>>;
+  revokePending(input: {
+    readonly organizationId: string;
+    readonly invitationId: string;
+  }): Promise<Result<boolean>>;
+}
+
+export interface OrganizationInvitationReceipt {
+  readonly invitationId: string;
+  readonly normalizedEmail: string;
+  readonly role: OrganizationInvitationRole;
+  readonly expiresAt: string;
+  /** Return this bearer token once through a trusted delivery channel; never persist or log it. */
+  readonly token: string;
+}
+
+export interface OrganizationInvitationPort {
+  create(input: {
+    readonly context: OrganizationAuthorizationContext;
+    readonly email: string;
+    readonly role: OrganizationInvitationRole;
+  }): Promise<Result<OrganizationInvitationReceipt>>;
+  accept(input: {
+    readonly token: string;
+    readonly userId: string;
+    readonly verifiedEmail: string;
+    readonly emailVerified: boolean;
+  }): Promise<Result<{ readonly organizationId: string; readonly role: OrganizationInvitationRole }>>;
+  revoke(input: {
+    readonly context: OrganizationAuthorizationContext;
+    readonly invitationId: string;
+  }): Promise<Result<void>>;
+}
+
+export const organizationInvitationRepositoryPort =
+  createPortToken<OrganizationInvitationRepositoryPort>("organization.invitation-repository");
+export const organizationInvitationPort =
+  createPortToken<OrganizationInvitationPort>("organization.invitations");
