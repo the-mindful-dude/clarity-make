@@ -190,7 +190,7 @@ export function createPostgresEventOutboxAdapter(
       if (!serialized.ok) return serialized;
 
       const result = await persistence.query<{ accepted: boolean; history_recorded: boolean }>({
-        text: \`WITH "event_clock" AS MATERIALIZED (
+        text: `WITH "event_clock" AS MATERIALIZED (
             UPDATE "event_log_retention_state"
             SET
               "last_recorded_at" = GREATEST(
@@ -264,7 +264,7 @@ export function createPostgresEventOutboxAdapter(
             (
               EXISTS (SELECT 1 FROM "archived")
               OR EXISTS (SELECT 1 FROM "history_matches")
-            ) AS "history_recorded"\`,
+            ) AS "history_recorded"`,
         values: [
           event.id, event.type, event.version,
           new Date(event.occurredAt), event.correlationId, serialized.value
