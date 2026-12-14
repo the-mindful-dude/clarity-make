@@ -303,19 +303,18 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     if (!firstPage.ok || !firstPage.value.nextCursor) throw new Error("Expected a paginated event-history result");
     expect(firstPage.value.records.map(record => record.event.id)).toEqual(events.slice(0,2).map(event => event.id));
     const cursorState = JSON.parse(decodeURIComponent(firstPage.value.nextCursor)) as {
-      version: number; recordedAt: string; eventId: string;
+      version: number; sequence: string; eventId: string;
     };
     expect(cursorState).toMatchObject({
-      version: 1,
+      version: 2,
       eventId: events[1]!.id,
-      recordedAt: firstPage.value.records[1]!.recordedAt
+      sequence: firstPage.value.records[1]!.sequence
     });
     const cursorPredicate = await persistence!.query<{ event_id: string }>({
       text: `SELECT "event_id" FROM "event_log"
-        WHERE "recorded_at" > $1::timestamptz
-          OR ("recorded_at" = $1::timestamptz AND "event_id" > $2::text)
-        ORDER BY "recorded_at" ASC, "event_id" ASC`,
-      values: [cursorState.recordedAt, cursorState.eventId]
+        WHERE "recorded_sequence" > $1::bigint
+        ORDER BY "recorded_sequence" ASC`,
+      values: [cursorState.sequence]
     });
     expect(cursorPredicate).toMatchObject({
       ok: true,
