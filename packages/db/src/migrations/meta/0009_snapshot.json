@@ -602,6 +602,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "is_personal": {
+          "name": "is_personal",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -655,6 +662,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "workspaces_one_personal_per_organization_unique": {
+          "name": "workspaces_one_personal_per_organization_unique",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {},
+          "where": "\"is_personal\" = true"
         }
       },
       "foreignKeys": {
@@ -1653,6 +1676,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "is_personal": {
+          "name": "is_personal",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -1670,6 +1700,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "organizations_personal_owner_unique": {
+          "name": "organizations_personal_owner_unique",
+          "columns": [
+            {
+              "expression": "created_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {},
+          "where": "\"is_personal\" = true"
         }
       },
       "foreignKeys": {
