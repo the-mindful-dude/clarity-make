@@ -1,6 +1,6 @@
 {
-  "id": "00000000-0000-4000-8000-000000000008",
-  "prevId": "00000000-0000-4000-8000-000000000007",
+  "id": "00000000-0000-4000-8000-000000000009",
+  "prevId": "00000000-0000-4000-8000-000000000008",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2083,6 +2083,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "organization_invitations_expires_at_idx": {
+          "name": "organization_invitations_expires_at_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -2280,6 +2295,21 @@
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "workspace_invitations_expires_at_idx": {
+          "name": "workspace_invitations_expires_at_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
