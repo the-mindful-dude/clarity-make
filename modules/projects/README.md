@@ -15,3 +15,13 @@ The `ProjectAccessPort` returns accessible project summaries for a trusted `Acto
 ## Tests
 
 Composition and event hand-off are covered by application integration tests under `modules/application/tests/`.
+
+## Workspace access boundary
+
+Project summaries include their `workspaceId`. The application composition root
+resolves allowed Workspace IDs from the authenticated actor's persisted
+Workspace memberships and supplies that scope to `ProjectAccessPort`. Project
+repositories must constrain their query to those Workspace IDs. The
+application facade also filters returned summaries against the same trusted
+Workspace ID set as a defense-in-depth boundary. Organization Owner/Admin
+status without Workspace membership is not sufficient to list Project content.
