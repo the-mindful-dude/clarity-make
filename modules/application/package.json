@@ -13,6 +13,8 @@
   "dependencies": {
     "@repo/authentication": "workspace:*",
     "@repo/core": "workspace:*",
-    "@repo/projects": "workspace:*"
+    "@repo/projects": "workspace:*",
+    "@repo/organization": "workspace:*",
+    "@repo/workspace": "workspace:*"
   }
 }
