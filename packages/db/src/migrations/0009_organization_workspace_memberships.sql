@@ -245,6 +245,9 @@ CREATE UNIQUE INDEX "organization_invitations_pending_email_unique"
 CREATE UNIQUE INDEX "organization_invitations_token_hash_unique"
   ON "organization_invitations" USING btree ("token_hash");
 --> statement-breakpoint
+CREATE INDEX "organization_invitations_expires_at_idx"
+  ON "organization_invitations" USING btree ("expires_at");
+--> statement-breakpoint
 CREATE TABLE "workspace_invitations" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "workspace_id" uuid NOT NULL,
@@ -288,4 +291,7 @@ CREATE UNIQUE INDEX "workspace_invitations_pending_email_unique"
 --> statement-breakpoint
 CREATE UNIQUE INDEX "workspace_invitations_token_hash_unique"
   ON "workspace_invitations" USING btree ("token_hash");
+--> statement-breakpoint
+CREATE INDEX "workspace_invitations_expires_at_idx"
+  ON "workspace_invitations" USING btree ("expires_at");
 --> statement-breakpoint
