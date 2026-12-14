@@ -3,6 +3,7 @@ import { success } from "@repo/core/client";
 import type { ActorContext } from "@repo/core/client";
 import type { AuthenticationPort } from "@repo/authentication/client";
 import type { ProjectAccessPort, ProjectSummary } from "@repo/projects/client";
+import type { WorkspaceAccessPort } from "@repo/workspace/client";
 import { createApiApplication } from "../src/api.js";
 
 describe("application module composition", () => {
@@ -12,7 +13,8 @@ describe("application module composition", () => {
       workspaceId: "workspace-1", correlationId: "request-1"
     };
     const projects: readonly ProjectSummary[] = [
-      { id: "project-1", name: "First project" }
+      { id: "project-1", name: "First project", workspaceId: "workspace-1" },
+      { id: "project-2", name: "Private project", workspaceId: "workspace-2" }
     ];
     const observedActors: ActorContext[] = [];
     const authentication: AuthenticationPort = {
@@ -22,8 +24,13 @@ describe("application module composition", () => {
       listAccessibleProjects: vi.fn(async () => success(projects))
     };
 
+    const workspaceAccess: WorkspaceAccessPort = {
+      listAccessibleWorkspaceIds: vi.fn(async () => success(["workspace-1"])),
+      getWorkspaceAuthorizationContext: vi.fn(async () => success(null)),
+      getProjectAuthorizationContext: vi.fn(async () => success(null))
+    };
     const application = await createApiApplication({
-      authentication, projectAccess,
+      authentication, projectAccess, workspaceAccess,
       onActorContextEstablished: event => observedActors.push(event.payload.actor)
     });
     const result = await application.authenticateAndListProjects({
@@ -31,9 +38,9 @@ describe("application module composition", () => {
       context: { correlationId: "request-1" }
     });
 
-    expect(result).toEqual(success(projects));
+    expect(result).toEqual(success([projects[0]]));
     expect(authentication.authenticate).toHaveBeenCalledTimes(1);
-    expect(projectAccess.listAccessibleProjects).toHaveBeenCalledWith(actor);
+    expect(projectAccess.listAccessibleProjects).toHaveBeenCalledWith(actor, ["workspace-1"]);
     expect(observedActors).toEqual([actor]);
   });
 
@@ -47,7 +54,12 @@ describe("application module composition", () => {
     const projectAccess: ProjectAccessPort = {
       listAccessibleProjects: vi.fn(async () => success([]))
     };
-    const application = await createApiApplication({ authentication, projectAccess });
+    const workspaceAccess: WorkspaceAccessPort = {
+      listAccessibleWorkspaceIds: vi.fn(async () => success(["workspace-1"])),
+      getWorkspaceAuthorizationContext: vi.fn(async () => success(null)),
+      getProjectAuthorizationContext: vi.fn(async () => success(null))
+    };
+    const application = await createApiApplication({ authentication, projectAccess, workspaceAccess });
     const result = await application.authenticateAndListProjects({
       credentials: {}, context: { correlationId: "request-2" }
     });
@@ -57,5 +69,6 @@ describe("application module composition", () => {
       error: { code: "AUTH_INVALID", message: "Invalid credentials", retryable: false }
     });
     expect(projectAccess.listAccessibleProjects).not.toHaveBeenCalled();
+    expect(workspaceAccess.listAccessibleWorkspaceIds).not.toHaveBeenCalled();
   });
 });
