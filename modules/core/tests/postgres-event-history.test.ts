@@ -11,6 +11,7 @@ const baseRow = {
   correlation_id: "request-1",
   payload: { projectId: "project-1" },
   recorded_at_cursor: "2026-12-12T00:00:00.123456Z",
+  recorded_sequence_cursor: "1",
   retained_from: new Date("1970-01-01T00:00:00.000Z"),
   cursor_expired: false
 };
@@ -64,19 +65,17 @@ describe("PostgreSQL event history adapter", () => {
     expect(page.value.nextCursor).toBeNull();
     expect(query.mock.calls[0]?.[0]?.text).toContain('FROM "event_log_retention_state"');
     expect(query.mock.calls[0]?.[0]?.text).toContain('FROM "event_log"');
-    expect(query.mock.calls[0]?.[0]?.text).toContain('ORDER BY "recorded_at" ASC, "event_id" ASC');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('ORDER BY "recorded_sequence" ASC');
     expect(query.mock.calls[0]?.[0]?.text).toContain("AT TIME ZONE 'UTC'");
   });
   it("uses the persisted cursor to resume after the previous keyset position", async () => {
     const { history, query, setRows } = setup();
     const first = await history.replay({ limit: 1 });
     if (!first.ok || !first.value.checkpointCursor) throw new Error("Expected a replay cursor");
-    setRows([{ ...baseRow, event_id: "event-2" }]);
+    setRows([{ ...baseRow, event_id: "event-2", recorded_sequence_cursor: "2" }]);
     const next = await history.replay({ after: first.value.checkpointCursor, limit: 1 });
     expect(next).toMatchObject({ ok: true, value: { records: [{ event: { id: "event-2" } }] } });
-    expect(query.mock.calls[1]?.[0]?.values).toEqual([
-      "2026-12-12T00:00:00.123456Z", "event-1", 2
-    ]);
+    expect(query.mock.calls[1]?.[0]?.values).toEqual(["1", 2]);
   });
   it("rejects cursors below the retention watermark", async () => {
     const { history, setRows } = setup();
