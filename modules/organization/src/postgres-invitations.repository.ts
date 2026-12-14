@@ -1,0 +1,131 @@
+import { failure, success } from "@repo/core/client";
+import type { PersistencePort } from "@repo/core/client";
+import type {
+  OrganizationInvitationAcceptance,
+  OrganizationInvitationRepositoryPort,
+  OrganizationInvitationCreateInput
+} from "./contracts.js";
+
+interface InvitationIdRow extends Record<string, unknown> {
+  id: string;
+}
+interface LockedInvitationRow extends Record<string, unknown> {
+  id: string;
+  organization_id: string;
+  normalized_email: string;
+  role: "admin" | "member";
+  status: string;
+  is_unexpired: boolean;
+}
+
+export function createPostgresOrganizationInvitationRepository(
+  persistence: PersistencePort
+): OrganizationInvitationRepositoryPort {
+  return {
+    async createOrReplacePending(input: OrganizationInvitationCreateInput) {
+      const transaction = await persistence.transaction(async (session) => {
+        await session.query({
+          text: `UPDATE "organization_invitations"
+            SET "status" = 'revoked', "revoked_at" = clock_timestamp()
+            WHERE "organization_id" = $1
+              AND "normalized_email" = $2
+              AND "status" = 'pending'`,
+          values: [input.organizationId, input.normalizedEmail]
+        });
+        const inserted = await session.query<InvitationIdRow>({
+          text: `INSERT INTO "organization_invitations" (
+              "organization_id", "normalized_email", "role", "token_hash",
+              "status", "invited_by", "expires_at", "created_at"
+            ) VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7)
+            RETURNING "id"`,
+          values: [
+            input.organizationId,
+            input.normalizedEmail,
+            input.role,
+            input.tokenHash,
+            input.invitedBy,
+            input.expiresAt,
+            input.createdAt
+          ]
+        });
+        const row = inserted[0];
+        if (!row || typeof row.id !== "string") throw new Error("Organization invitation insert returned no identity");
+        return { id: row.id };
+      });
+      return transaction.ok ? success(transaction.value) : failure(transaction.error);
+    },
+
+    async acceptPending(input) {
+      const transaction = await persistence.transaction(async (session): Promise<OrganizationInvitationAcceptance> => {
+        const locked = await session.query<LockedInvitationRow>({
+          text: `SELECT
+              "id", "organization_id", "normalized_email", "role", "status",
+              ("expires_at" > clock_timestamp()) AS "is_unexpired"
+            FROM "organization_invitations"
+            WHERE "token_hash" = $1
+            FOR UPDATE`,
+          values: [input.tokenHash]
+        });
+        const invitation = locked[0];
+        if (!invitation || invitation.status !== "pending" || invitation.normalized_email !== input.normalizedEmail) {
+          return { kind: "invalid" };
+        }
+        if (!invitation.is_unexpired) {
+          await session.query({
+            text: `UPDATE "organization_invitations"
+              SET "status" = 'expired'
+              WHERE "id" = $1 AND "status" = 'pending'`,
+            values: [invitation.id]
+          });
+          return { kind: "expired" };
+        }
+
+        const insertedMembership = await session.query<{ user_id: string }>({
+          text: `INSERT INTO "organization_memberships" ("organization_id", "user_id", "role")
+            VALUES ($1, $2, $3)
+            ON CONFLICT ("organization_id", "user_id") DO NOTHING
+            RETURNING "user_id"`,
+          values: [invitation.organization_id, input.userId, invitation.role]
+        });
+        if (insertedMembership.length === 0) {
+          await session.query({
+            text: `UPDATE "organization_invitations"
+              SET "status" = 'revoked', "revoked_at" = clock_timestamp()
+              WHERE "id" = $1 AND "status" = 'pending'`,
+            values: [invitation.id]
+          });
+          return { kind: "already-member" };
+        }
+
+        const accepted = await session.query<{ id: string }>({
+          text: `UPDATE "organization_invitations"
+            SET "status" = 'accepted', "accepted_by" = $2, "accepted_at" = clock_timestamp()
+            WHERE "id" = $1 AND "status" = 'pending'
+            RETURNING "id"`,
+          values: [invitation.id, input.userId]
+        });
+        if (accepted.length !== 1) throw new Error("Organization invitation could not be marked accepted");
+        return {
+          kind: "accepted",
+          organizationId: invitation.organization_id,
+          role: invitation.role
+        };
+      });
+      return transaction.ok ? success(transaction.value) : failure(transaction.error);
+    },
+
+    async revokePending(input) {
+      const result = await persistence.query<InvitationIdRow>({
+        text: `UPDATE "organization_invitations"
+          SET "status" = 'revoked', "revoked_at" = clock_timestamp()
+          WHERE "id" = $1
+            AND "organization_id" = $2
+            AND "status" = 'pending'
+          RETURNING "id"`,
+        values: [input.invitationId, input.organizationId]
+      });
+      if (!result.ok) return failure(result.error);
+      return success(result.value.length === 1);
+    }
+  };
+}
