@@ -1430,26 +1430,26 @@
           "primaryKey": false,
           "notNull": true,
           "default": "clock_timestamp()"
+        },
+        "recorded_sequence": {
+          "name": "recorded_sequence",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {
-        "event_log_replay_cursor_idx": {
-          "name": "event_log_replay_cursor_idx",
+        "event_log_replay_sequence_idx": {
+          "name": "event_log_replay_sequence_idx",
           "columns": [
             {
-              "expression": "recorded_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "event_id",
+              "expression": "recorded_sequence",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1497,6 +1497,20 @@
           "primaryKey": false,
           "notNull": true,
           "default": "clock_timestamp()"
+        },
+        "last_recorded_sequence": {
+          "name": "last_recorded_sequence",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "0"
+        },
+        "retained_from_sequence": {
+          "name": "retained_from_sequence",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "1"
         }
       },
       "indexes": {},
