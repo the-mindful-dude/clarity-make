@@ -19,8 +19,8 @@ export const workspaces = pgTable("workspaces", {
   name: varchar("name", { length: 255 }).notNull(),
   description: text("description"),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "restrict" }),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow()
 }, (table) => ({
   idOrganizationUnique: uniqueIndex("workspaces_id_organization_id_unique")
     .on(table.id, table.organizationId),
