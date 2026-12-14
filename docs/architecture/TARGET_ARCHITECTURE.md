@@ -266,11 +266,9 @@ The role vocabulary is fixed for the initial model:
 
 Project access is inherited from the containing workspace. The initial model has no project-specific role, ACL, or membership override. A change to a user's workspace role therefore changes that user's access to every project in that workspace.
 
-Authorization must be explicit and server-enforced. The exact action matrix (including whether organization Owner/Admin privileges bypass workspace membership for project content) must be settled before authorization implementation; until it is defined, fail closed rather than infer project access from organization membership. High-impact operations such as secret access, provider management, publishing, GitHub administration, and production deployment require explicit permissions.
+Authorization is explicit and server-enforced. The initial role-to-action matrix, owner-only operations, invitation lifecycle, and separation between Organization administration and Project-content access are defined in [ORGANIZATION_WORKSPACE_ACCESS.md](ORGANIZATION_WORKSPACE_ACCESS.md). Organization membership alone never grants Project content access; a user must hold a Workspace role. Organization Owner/Admin may administer Workspace settings and membership without implicitly receiving Project content permissions.
 
 Derive organization and actor identity from authenticated, authorized context. Never trust client-supplied owner IDs. Enforce tenant consistency through repository predicates, transactions, foreign keys, and where appropriate composite constraints. Organization/workspace connections and secrets are scoped and audited. Never share a credential merely because two projects reference the same provider name.
-
-Record the detailed role-to-action matrix and invitation behavior as part of FND-022.
 
 ## 8. GitHub and deployment boundaries
 
