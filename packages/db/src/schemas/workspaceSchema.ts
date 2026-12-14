@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  boolean,
   foreignKey,
   index,
   pgTable,
@@ -16,6 +17,7 @@ import { users } from "./authSchema.js";
 export const workspaces = pgTable("workspaces", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "restrict" }),
+  isPersonal: boolean("is_personal").notNull().default(false),
   name: varchar("name", { length: 255 }).notNull(),
   description: text("description"),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "restrict" }),
@@ -24,6 +26,9 @@ export const workspaces = pgTable("workspaces", {
 }, (table) => ({
   idOrganizationUnique: uniqueIndex("workspaces_id_organization_id_unique")
     .on(table.id, table.organizationId),
+  personalOrganizationUnique: uniqueIndex("workspaces_one_personal_per_organization_unique")
+    .on(table.organizationId)
+    .where(sql`${table.isPersonal} = true`),
   organizationIdx: index("workspaces_organization_id_idx").on(table.organizationId),
   ownerIdx: index("workspaces_user_id_idx").on(table.userId),
   nameCheck: check("workspaces_name_check", sql`length(btrim(${table.name})) > 0`)
