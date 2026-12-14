@@ -430,6 +430,19 @@ export async function createWorkflowFromTemplate(input: {
     description?: string;
     workspaceId?: string | null;
 }) {
+    const requestedTemplate = await db.query.workflowTemplates.findFirst({
+        where: and(
+            eq(workflowTemplates.id, input.templateId),
+            eq(workflowTemplates.userId, input.userId),
+        ),
+    });
+    if (!requestedTemplate) throw new Error("Workflow template not found");
+    if (requestedTemplate.isWorkspaceScoped &&
+        (!input.workspaceId || !(requestedTemplate.workspaceIds ?? []).includes(input.workspaceId))) {
+        throw new Error("Workflow template is not available in the selected workspace");
+    }
+    const workspaceId = input.workspaceId ?? (await getOrCreatePersonalWorkspace(input.userId)).id;
+
     return db.transaction(async (tx) => {
         const template = await tx.query.workflowTemplates.findFirst({
             where: and(
@@ -442,7 +455,6 @@ export async function createWorkflowFromTemplate(input: {
             (!input.workspaceId || !(template.workspaceIds ?? []).includes(input.workspaceId))) {
             throw new Error("Workflow template is not available in the selected workspace");
         }
-        const workspaceId = input.workspaceId ?? (await getOrCreatePersonalWorkspace(input.userId)).id;
         const membership = await tx.query.workspaceMemberships.findFirst({
             where: and(
                 eq(workspaceMemberships.workspaceId, workspaceId),
