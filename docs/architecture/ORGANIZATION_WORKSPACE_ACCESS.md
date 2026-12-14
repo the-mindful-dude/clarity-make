@@ -19,14 +19,15 @@ This document defines the initial server-side authorization contract for FND-022
 | Manage Organization-level connections and policy metadata | Allow | Allow | Deny |
 | Invite an Organization Member | Allow | Allow | Deny |
 | Invite or assign an Organization Admin | Allow | Deny | Deny |
-| Change an Admin to Member or remove an Admin | Allow | Deny | Deny |
-| Change/remove a Member | Allow | Allow | Deny |
+| Change an Organization role (except Owner transfer) | Allow | Deny | Deny |
+| Remove an Admin | Allow | Deny | Deny |
+| Remove a Member | Allow | Allow | Deny |
 | Create or archive a Workspace | Allow | Allow | Deny |
 | Administer Workspace settings and membership | Allow | Allow | Deny |
 | Transfer Organization ownership | Allow | Deny | Deny |
 | Delete the Organization | Allow | Deny | Deny |
 
-Organization Admin cannot grant themselves Owner or grant another user Admin. Only the current Owner may assign an Admin role, transfer ownership, or delete the Organization. Ownership transfer is atomic: the target becomes Owner and the previous Owner becomes Admin. The Organization must never have more than one Owner. The Owner cannot be removed or demoted through ordinary membership operations.
+Organization Admin cannot grant themselves Owner or grant another user Admin. Only the current Owner may change an existing Organization role, transfer ownership, or delete the Organization. Organization Admin may remove Member memberships but cannot change role assignments. Ownership transfer is atomic: the target becomes Owner and the previous Owner becomes Admin. The Organization must never have more than one Owner. The Owner cannot be removed or demoted through ordinary membership operations.
 
 Organization Owner/Admin administration of Workspace settings and memberships does not imply Workspace content access. To read or modify a Project, the actor must also hold a Workspace role.
 
