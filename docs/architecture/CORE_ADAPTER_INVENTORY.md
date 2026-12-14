@@ -101,9 +101,12 @@ so delivery status and later deletion of outbox rows do not determine whether
 an event remains in the history window.
 
 `EventHistoryPort` exposes bounded replay and bounded retention pruning.
-PostgreSQL tracks a retained-from watermark and rejects cursors older than that
-boundary instead of silently skipping deleted history. The append clock is
-serialized by a singleton row lock to establish a commit-ordered keyset; this
-is intentionally correctness-first and introduces a global write contention
-point that must be load-tested before high-volume deployment. Consumers still
+PostgreSQL tracks both a retained-from timestamp and sequence boundary, and
+rejects cursors older than that boundary instead of silently skipping deleted
+history. Replay compares a transaction-serialized `recorded_sequence` bigint,
+not timestamps; `recorded_at` remains event metadata and the retention cutoff.
+The append sequence is incremented under a singleton row lock to establish a
+commit-ordered keyset. This is intentionally correctness-first and introduces
+a global write contention point that must be load-tested before high-volume
+deployment. Consumers still
 need idempotent projections and transaction-bound checkpoint compare-and-set.
