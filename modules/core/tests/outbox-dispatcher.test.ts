@@ -29,6 +29,7 @@ function setup(overrides: {
   const outbox: EventOutboxPort = {
     enqueue: vi.fn(async () => success(undefined)),
     claim: overrides.claim ?? vi.fn(async () => success([record])),
+    replayPublished: vi.fn(async () => success({ events: [], nextCursor: null, checkpointCursor: null, hasMore: false })),
     markPublished: overrides.markPublished ?? vi.fn(async () => success(undefined)),
     reschedule: overrides.reschedule ?? vi.fn(async () => success(undefined)),
     markFailed: overrides.markFailed ?? vi.fn(async () => success(undefined))
@@ -37,30 +38,28 @@ function setup(overrides: {
     publish: overrides.publish ?? vi.fn(async () => success(undefined)),
     subscribe: vi.fn(async () => success(() => undefined))
   };
-  const now = new Date("2026-12-12T12:00:00.000Z");
   const dispatcher = createEventOutboxDispatcher({
     outbox,
     transport,
     channelForEvent: () => "projects:project-1",
-    now: () => now
   });
-  return { dispatcher, outbox, transport, record, now };
+  return { dispatcher, outbox, transport, record };
 }
 
 describe("core event outbox dispatcher", () => {
   it("publishes and acknowledges with the current lease token", async () => {
-    const { dispatcher, outbox, transport, record, now } = setup();
+    const { dispatcher, outbox, transport, record } = setup();
 
     await expect(dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 30_000 }))
       .resolves.toEqual(success({
         claimed: 1, published: 1, rescheduled: 0, deadLettered: 0, failed: 0
       }));
     expect(transport.publish).toHaveBeenCalledWith("projects:project-1", event);
-    expect(outbox.markPublished).toHaveBeenCalledWith(event.id, record.leaseToken, now);
+    expect(outbox.markPublished).toHaveBeenCalledWith(event.id, record.leaseToken);
   });
 
   it("reschedules retryable delivery failures with exponential backoff", async () => {
-    const { dispatcher, outbox, record, now } = setup({
+    const { dispatcher, outbox, record } = setup({
       publish: vi.fn(async () => failure({
         code: "EVENT_TRANSPORT_UNAVAILABLE",
         message: "Unavailable",
@@ -75,7 +74,7 @@ describe("core event outbox dispatcher", () => {
     expect(outbox.reschedule).toHaveBeenCalledWith(
       event.id,
       record.leaseToken,
-      new Date(now.getTime() + 2_000),
+      2_000,
       "EVENT_TRANSPORT_UNAVAILABLE"
     );
   });
@@ -109,7 +108,7 @@ describe("core event outbox dispatcher", () => {
     expect(outbox.reschedule).toHaveBeenCalledWith(
       event.id,
       "lease-1",
-      expect.any(Date),
+      2_000,
       "EVENT_TRANSPORT_UNAVAILABLE"
     );
   });

@@ -72,7 +72,7 @@ This is a low-level technical persistence port only. It intentionally does not a
 - Async handler failures can be observed through an injected error reporter.
 - Uses the scoped server-side Supabase client factory; it does not import the legacy global `@neuron/auth` client.
 
-This adapter provides broadcast transport only. It does not claim durable delivery, replay, ordering, or exactly-once semantics. A separate core outbox port and dispatcher now define leased, retryable at-least-once delivery orchestration; a PostgreSQL event-outbox schema and migration are now checked in; the persistence-backed storage adapter and a real database migration run are still required before durable delivery is available.
+This adapter provides broadcast transport only. It does not claim durable delivery, replay, ordering, or exactly-once semantics. A separate core outbox port and dispatcher now define leased, retryable at-least-once delivery orchestration; a PostgreSQL event-outbox schema and migrations are checked in, and the persistence-backed adapter now implements durable enqueue, atomic claims, expired-lease recovery, and lease-fenced state transitions. CI applies the migrations to PostgreSQL and runs integration tests before this delivery path is considered validated.
 
 ## Current implementation boundary
 
@@ -82,6 +82,31 @@ This adapter provides broadcast transport only. It does not claim durable delive
 - Implemented: a Supabase broadcast adapter for typed versioned core events, including publish, subscription lifecycle, payload validation, safe failure mapping, and contract tests.
 - Implemented: provider-neutral event outbox contract and server-side dispatcher with lease ownership, acknowledgement, retry scheduling, terminal failure handling, and contract tests. The dispatcher is storage-agnostic and documents at-least-once delivery; it does not itself persist events.
 - Implemented: PostgreSQL `event_outbox` Drizzle schema and `0004_event_outbox` migration with dispatch/lease indexes. The previously journaled `0003_workflow_template_workspace_scope` snapshot was missing; its snapshot has been restored so the Drizzle metadata chain is continuous.
+- Implemented: `0005_event_outbox_invariants` adds database checks for allowed status values, non-negative attempts, consistent lease ownership, publication state, and terminal failure codes; the Drizzle schema and snapshot include the same constraints.
+- Implemented: `modules/core/src/adapters/postgres-event-outbox.ts` persists events through `PersistencePort`. Enqueue is idempotent by event ID; claims use one `UPDATE ... RETURNING` statement with `FOR UPDATE SKIP LOCKED`, generate fresh UUID lease tokens, and recover expired processing records. Due-work eligibility, lease expiry, publication timestamps, and retry scheduling use PostgreSQL's clock to avoid worker clock skew. Publish/retry/dead-letter updates require the current token and an unexpired lease checked against the database clock. A transaction-bound factory reuses the caller's `PersistenceSession` so event enqueue can share the domain write transaction; callers must propagate a failed enqueue result to abort the transaction. Published records can be replayed in bounded pages using a validated opaque keyset cursor over `(published_at, id)`; each page exposes a last-event checkpoint cursor even when no further page exists. The PostgreSQL replay predicate uses explicit timestamp and ID comparisons, preserving deterministic keyset ordering. A separate `event_consumer_checkpoints` table stores per-consumer opaque cursors with revision compare-and-set; its transaction-bound adapter allows projection writes and checkpoint advancement to share one transaction. A stale revision returns a retryable conflict. This is not a dedicated immutable event store: replay depends on published outbox rows remaining retained, and consumers still need idempotency.
+- Implemented: adapter unit tests cover SQL parameterization, JSONB serialization, atomic claim shape, input validation, lease fencing, replay cursor validation/keyset ordering, and safe persistence errors. PostgreSQL integration tests cover duplicate enqueue, concurrent worker partitioning, expired-lease recovery, stale-worker rejection, retry scheduling, terminal failure, transaction commit/rollback, adapter reconstruction, and the replay index. Each integration test clears its own uniquely prefixed fixtures before execution because outbox claims are intentionally global; this prevents one test from consuming another test's pending event.
+- Implemented: PostgreSQL `event_consumer_checkpoints` schema and `0007_event_consumer_checkpoints` migration. The core checkpoint port supports load and revision-guarded advance; the PostgreSQL adapter uses an atomic insert/upsert compare-and-set and provides a transaction-bound variant for projection/checkpoint atomicity. Unit and PostgreSQL integration tests cover missing/persisted checkpoints, invalid inputs, stale revisions, competing workers, and transaction rollback/commit.
+- Implemented: CI provisions PostgreSQL 16, prepares the legacy `auth` schema required by the baseline migrations, applies all Drizzle migrations, and then runs the integration suite.
 - Implemented: `scripts/check-db-migrations.mjs` validates sequential journal indices, matching SQL migration files, PostgreSQL snapshot files, unique snapshot IDs, and the complete `prevId` chain; it is wired into CI through `pnpm check-db-migrations`.
-- Not yet implemented: persistence-backed PostgreSQL outbox operations (idempotent enqueue, atomic `SKIP LOCKED` claim, lease-token guarded updates), a real database migration run, replay cursor APIs, domain-owned Drizzle repository adapters, and cross-provider realtime adapters.
+- Not yet implemented: a dedicated retained event-log/retention policy, domain-owned Drizzle repository adapters, and cross-provider realtime adapters. Replay currently reads retained published outbox rows and does not provide a separately managed event-store retention guarantee. A live migration run and database integration validation are part of CI; deployment databases still require their own migration rollout before dispatcher activation.
 - No application routes or UI components are switched to the new adapters yet; that migration belongs to subsequent facade work.
+
+## Durable events and history
+
+The core outbox adapter writes each event envelope to both `event_outbox`
+(delivery lifecycle) and `event_log` (immutable replay history) in the same SQL
+statement. The `0008_event_history_retention` migration backfills earlier
+outbox rows before enabling the new write path. Replay uses the immutable log,
+so delivery status and later deletion of outbox rows do not determine whether
+an event remains in the history window.
+
+`EventHistoryPort` exposes bounded replay and bounded retention pruning.
+PostgreSQL tracks both a retained-from timestamp and sequence boundary, and
+rejects cursors older than that boundary instead of silently skipping deleted
+history. Replay compares a transaction-serialized `recorded_sequence` bigint,
+not timestamps; `recorded_at` remains event metadata and the retention cutoff.
+The append sequence is incremented under a singleton row lock to establish a
+commit-ordered keyset. This is intentionally correctness-first and introduces
+a global write contention point that must be load-tested before high-volume
+deployment. Consumers still
+need idempotent projections and transaction-bound checkpoint compare-and-set.

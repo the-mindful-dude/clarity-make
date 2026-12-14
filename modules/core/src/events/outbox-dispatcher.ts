@@ -8,7 +8,6 @@ export interface EventOutboxDispatcherOptions {
   readonly outbox: EventOutboxPort;
   readonly transport: EventTransportPort;
   readonly channelForEvent: (event: DomainEvent) => string;
-  readonly now?: () => Date;
   readonly retryDelayMs?: (attempts: number) => number;
 }
 
@@ -44,7 +43,6 @@ function transportFailure(): ApplicationError {
 async function dispatchOne(
   record: LeasedOutboxEvent,
   options: EventOutboxDispatcherOptions,
-  now: () => Date,
   retryDelayMs: (attempts: number) => number
 ): Promise<Pick<DispatchBatchSummary, "published" | "rescheduled" | "deadLettered" | "failed">> {
   let result: Result<void>;
@@ -58,8 +56,7 @@ async function dispatchOne(
     try {
       const acknowledgement = await options.outbox.markPublished(
         record.event.id,
-        record.leaseToken,
-        now()
+        record.leaseToken
       );
       return acknowledgement.ok
         ? { published: 1, rescheduled: 0, deadLettered: 0, failed: 0 }
@@ -92,7 +89,7 @@ async function dispatchOne(
     const scheduled = await options.outbox.reschedule(
       record.event.id,
       record.leaseToken,
-      new Date(now().getTime() + delay),
+      delay,
       result.error.code
     );
     return scheduled.ok
@@ -109,7 +106,6 @@ async function dispatchOne(
  * produce a duplicate on lease expiry; consumers must therefore be idempotent.
  */
 export function createEventOutboxDispatcher(options: EventOutboxDispatcherOptions) {
-  const now = options.now ?? (() => new Date());
   const retryDelayMs = options.retryDelayMs ?? defaultRetryDelay;
 
   return {
@@ -127,8 +123,7 @@ export function createEventOutboxDispatcher(options: EventOutboxDispatcherOption
       try {
         claimed = await options.outbox.claim({
           limit: input.limit,
-          leaseDurationMs: input.leaseDurationMs,
-          now: now()
+          leaseDurationMs: input.leaseDurationMs
         });
       } catch {
         return failure({
@@ -141,7 +136,7 @@ export function createEventOutboxDispatcher(options: EventOutboxDispatcherOption
       if (!claimed.ok) return failure(claimed.error);
 
       const outcomes = await Promise.all(
-        claimed.value.map(record => dispatchOne(record, options, now, retryDelayMs))
+        claimed.value.map(record => dispatchOne(record, options, retryDelayMs))
       );
       return success(outcomes.reduce<DispatchBatchSummary>((summary, outcome) => ({
         claimed: summary.claimed,

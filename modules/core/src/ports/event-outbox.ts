@@ -10,10 +10,24 @@ export interface LeasedOutboxEvent {
   readonly attempts: number;
 }
 
+export interface ReplayPublishedEvents {
+  /** Opaque keyset cursor returned by the previous page, when present. */
+  readonly after?: string | null;
+  readonly limit: number;
+}
+
+export interface PublishedOutboxEventPage {
+  readonly events: readonly DomainEvent[];
+  /** Cursor for fetching another page; null when this page exhausted the current scan. */
+  readonly nextCursor: string | null;
+  /** Last processed position, suitable for durable consumer checkpointing even on the final page. */
+  readonly checkpointCursor: string | null;
+  readonly hasMore: boolean;
+}
+
 export interface ClaimOutboxEvents {
   readonly limit: number;
   readonly leaseDurationMs: number;
-  readonly now: Date;
 }
 
 /**
@@ -27,16 +41,14 @@ export interface EventOutboxPort {
 
   claim(input: ClaimOutboxEvents): Promise<Result<readonly LeasedOutboxEvent[]>>;
 
-  markPublished(
-    eventId: string,
-    leaseToken: string,
-    publishedAt: Date
-  ): Promise<Result<void>>;
+  replayPublished(input: ReplayPublishedEvents): Promise<Result<PublishedOutboxEventPage>>;
+
+  markPublished(eventId: string, leaseToken: string): Promise<Result<void>>;
 
   reschedule(
     eventId: string,
     leaseToken: string,
-    availableAt: Date,
+    delayMs: number,
     failureCode: string
   ): Promise<Result<void>>;
 
