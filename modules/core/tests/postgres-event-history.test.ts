@@ -46,7 +46,7 @@ function setup() {
   };
 }
 describe("PostgreSQL event history adapter", () => {
-  it("replays immutable history with a microsecond-preserving keyset cursor", async () => {
+  it("replays immutable history with a versioned monotonic sequence cursor", async () => {
     const { history, query } = setup();
     const page = await history.replay({ limit: 1 });
     expect(page).toMatchObject({
@@ -61,7 +61,10 @@ describe("PostgreSQL event history adapter", () => {
       }
     });
     if (!page.ok) throw new Error("Event history replay failed");
+    expect(page.value.records[0]?.sequence).toBe("1");
     expect(page.value.checkpointCursor).toBeTruthy();
+    const cursor = JSON.parse(decodeURIComponent(page.value.checkpointCursor!)) as { version: number; sequence: string; eventId: string };
+    expect(cursor).toEqual({ version: 2, sequence: "1", eventId: "event-1" });
     expect(page.value.nextCursor).toBeNull();
     expect(query.mock.calls[0]?.[0]?.text).toContain('FROM "event_log_retention_state"');
     expect(query.mock.calls[0]?.[0]?.text).toContain('FROM "event_log"');
