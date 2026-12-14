@@ -97,6 +97,8 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 ### FND-022 — Extract organization and workspace domains
 
+- Status: **In progress**. The Organization and Workspace modules, role/action policies, persisted membership access adapter, application-scoped Project listing, access contract, and migration/backfill are implemented. Invitation delivery/acceptance orchestration, membership management use cases, and full multi-tenant integration tests remain outstanding.
+
 - Create `modules/organization` and `modules/workspace` with isolated domain rules, membership/access contracts, query definitions, and state where needed.
 - Implement the initial role vocabulary: Organization Owner/Admin/Member and Workspace Admin/Editor/Viewer.
 - Define the role-to-action matrix, owner-only operations, invitation behavior, and how organization administration interacts with workspace membership before enforcing permissions.
