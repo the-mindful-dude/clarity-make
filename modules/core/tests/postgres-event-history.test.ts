@@ -25,7 +25,7 @@ function setup() {
     const session: PersistenceSession = {
       query: async <R extends Record<string, unknown>>(statement: SqlStatement) => {
         transactionStatements.push(statement);
-        if (statement.text.includes('FROM "event_log_retention_state"')) return [{ id: 1 } as R];
+        if (statement.text.includes('SELECT "id" FROM "event_log_retention_state" WHERE "id" = 1 FOR UPDATE')) return [{ id: 1 } as R];
         return [{
           pruned_count: 2,
           retained_from: new Date("2026-12-01T00:00:00.000Z"),
