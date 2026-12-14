@@ -99,7 +99,7 @@ export function createPostgresEventHistoryAdapter(persistence: PersistencePort):
       if (decoded && !decoded.ok) return decoded;
       const cursor = decoded?.ok ? decoded.value : null;
       const result = await persistence.query<EventHistoryRow>({
-        text: \`SELECT
+        text: `SELECT
             "retention"."retained_from" AS "retained_from",
             ($1::bigint IS NOT NULL AND $1::bigint < "retention"."retained_from_sequence" - 1) AS "cursor_expired",
             "page"."event_id", "page"."event_type", "page"."event_version",
@@ -125,7 +125,7 @@ export function createPostgresEventHistoryAdapter(persistence: PersistencePort):
             LIMIT $2
           ) AS "page" ON TRUE
           WHERE "retention"."id" = 1
-          ORDER BY "page"."recorded_sequence" ASC NULLS LAST\`,
+          ORDER BY "page"."recorded_sequence" ASC NULLS LAST`,
         values: [cursor?.sequence ?? null, input.limit + 1]
       });
       if (!result.ok) return failure(result.error);
