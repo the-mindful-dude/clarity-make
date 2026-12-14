@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  boolean,
   foreignKey,
   index,
   pgTable,
@@ -16,10 +17,14 @@ export const organizations = pgTable("organizations", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: varchar("name", { length: 255 }).notNull(),
   createdBy: uuid("created_by").notNull().references(() => users.id, { onDelete: "restrict" }),
+  isPersonal: boolean("is_personal").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
 }, (table) => ({
   createdByIdx: index("organizations_created_by_idx").on(table.createdBy),
+  personalOwnerUnique: uniqueIndex("organizations_personal_owner_unique")
+    .on(table.createdBy)
+    .where(sql`${table.isPersonal} = true`),
   nameCheck: check("organizations_name_check", sql`length(btrim(${table.name})) > 0`)
 }));
 
