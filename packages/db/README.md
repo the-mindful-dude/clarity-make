@@ -32,6 +32,8 @@ atomically. Event history survives outbox deletion and failed delivery attempts.
 
 The retention watermark advances only after all rows before the requested
 cutoff have been removed. Pruning is bounded and must be repeated until the
-result reports `complete: true`. Replay cursors older than the watermark are
-explicitly expired; consumers must rebuild from a fresh snapshot instead of
-silently continuing with a gap.
+result reports `complete: true`. Event replay uses a transaction-serialized
+`recorded_sequence` bigint with a unique index; `recorded_at` is retained as
+event metadata and the retention cutoff. Replay cursors older than the
+watermark are explicitly expired; consumers must rebuild from a fresh snapshot
+instead of silently continuing with a gap.
