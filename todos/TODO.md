@@ -97,7 +97,7 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 ### FND-022 — Extract organization and workspace domains
 
-- Status: **In progress**. The Organization and Workspace modules, role/action policies, persisted membership access adapter, application-scoped Project listing, access contract, and migration/backfill are implemented. Invitation delivery/acceptance orchestration, membership management use cases, and full multi-tenant integration tests remain outstanding.
+- Status: **In progress**. The Organization and Workspace modules, role/action policies, persisted membership access adapter, application-scoped Project listing, access contract, and migration/backfill are implemented. Both domains now have invitation issuance, revocation, verified-email acceptance, seven-day expiry, SHA-256 token-digest persistence, serialized pending-invitation replacement, PostgreSQL repositories, and service/repository tests. Workspace acceptance creates the required Organization Member membership and Workspace membership atomically. Trusted email delivery, membership/role-management use cases, ownership transfer persistence, and full multi-tenant PostgreSQL integration tests remain outstanding.
 
 - Create `modules/organization` and `modules/workspace` with isolated domain rules, membership/access contracts, query definitions, and state where needed.
 - Implement the initial role vocabulary: Organization Owner/Admin/Member and Workspace Admin/Editor/Viewer.
