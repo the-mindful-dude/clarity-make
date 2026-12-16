@@ -158,9 +158,14 @@ export function createOrganizationInvitationService(
         action: "manage-members"
       })) return failure(INVITATION_REVOKE_FORBIDDEN);
       if (!input.invitationId.trim()) return failure(INVITATION_NOT_PENDING);
+      const allowedRoles = (["admin", "member"] as const).filter(role =>
+        dependencies.authorization.canInviteRole({ context: input.context, role })
+      );
+      if (allowedRoles.length === 0) return failure(INVITATION_REVOKE_FORBIDDEN);
       const revoked = await dependencies.repository.revokePending({
         organizationId: input.context.organizationId,
-        invitationId: input.invitationId
+        invitationId: input.invitationId,
+        allowedRoles
       });
       if (!revoked.ok) return failure(revoked.error);
       return revoked.value ? success(undefined) : failure(INVITATION_NOT_PENDING);
