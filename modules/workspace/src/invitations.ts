@@ -14,7 +14,7 @@ const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1_000;
 function normalizeEmail(email: string): string | null {
   const normalized = email.trim().toLowerCase();
   return normalized.length > 0 && normalized.length <= 320 &&
-    !/\s/.test(normalized) && normalized.includes("@")
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)
     ? normalized
     : null;
 }
