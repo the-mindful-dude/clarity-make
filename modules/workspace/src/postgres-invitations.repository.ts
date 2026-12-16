@@ -143,8 +143,9 @@ export function createPostgresWorkspaceInvitationRepository(
           WHERE "id" = $1
             AND "workspace_id" = $2
             AND "status" = 'pending'
+            AND "role" = ANY($3::text[])
           RETURNING "id"`,
-        values: [input.invitationId, input.workspaceId]
+        values: [input.invitationId, input.workspaceId, input.allowedRoles]
       });
       if (!result.ok) return failure(result.error);
       return success(result.value.length === 1);
