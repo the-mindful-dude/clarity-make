@@ -21,7 +21,7 @@ export function normalizeInvitationEmail(email: string): string | null {
     normalized.length === 0 ||
     normalized.length > 320 ||
     /\s/.test(normalized) ||
-    !normalized.includes("@")
+    !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalized)
   ) return null;
   return normalized;
 }
