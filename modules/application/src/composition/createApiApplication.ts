@@ -12,7 +12,7 @@ import {
 } from "@repo/organization/server";
 import type { OrganizationRole } from "@repo/organization/client";
 import {
-  organizationAccessPort,
+  organizationAccessPort as organizationAccessToken,
   organizationMembershipPort
 } from "@repo/organization/client";
 import { createWorkspaceModule } from "@repo/workspace/server";
@@ -84,13 +84,13 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   const authentication = runtime.ports.resolve(authenticationPort);
   const projects = runtime.ports.resolve(projectAccessPort);
   const workspaceAccess = runtime.ports.resolve(workspaceAccessPort);
-  const organizationAccessPort = runtime.ports.resolve(organizationAccessPort);
+  const organizationAccess = runtime.ports.resolve(organizationAccessToken);
   const organizationMembershipService = runtime.ports.resolve(organizationMembershipPort);
 
   async function resolveOrganizationActor(input: OrganizationMembershipOperation) {
     const authenticated = await authentication.authenticate(input.authentication);
     if (!authenticated.ok) return authenticated;
-    const access = await organizationAccessPort.getAuthorizationContext({
+    const access = await organizationAccess.getAuthorizationContext({
       organizationId: input.organizationId,
       actorId: authenticated.value.actorId
     });
