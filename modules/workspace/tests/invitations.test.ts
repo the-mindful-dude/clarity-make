@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { success } from "@repo/core/client";
+import type { Result } from "@repo/core/client";
 import type {
   WorkspaceAuthorizationPort,
   WorkspaceInvitationAcceptance,
@@ -22,7 +23,7 @@ function setup() {
       createInput = input;
       return success({ id: "workspace-invitation-1" });
     }),
-    acceptPending: vi.fn(async (): Promise<ReturnType<WorkspaceInvitationRepositoryPort["acceptPending"]> extends Promise<infer T> ? T : never> =>
+    acceptPending: vi.fn(async (): Promise<Result<WorkspaceInvitationAcceptance>> =>
       success({
         kind: "accepted",
         workspaceId: "workspace-1",
