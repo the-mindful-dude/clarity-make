@@ -53,14 +53,19 @@ describe("PostgreSQL Organization invitation repository", () => {
       success({ id: "invitation-2" })
     );
     expect(transaction).toHaveBeenCalledTimes(1);
-    expect(transactionQuery).toHaveBeenCalledTimes(2);
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("SET \"status\" = 'revoked'");
+    expect(transactionQuery).toHaveBeenCalledTimes(3);
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("pg_advisory_xact_lock");
     expect(transactionQuery.mock.calls[0]?.[0]?.values).toEqual([
       "organization-1",
       "person@example.com"
     ]);
-    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain("INSERT INTO \"organization_invitations\"");
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain("SET \"status\" = 'revoked'");
     expect(transactionQuery.mock.calls[1]?.[0]?.values).toEqual([
+      "organization-1",
+      "person@example.com"
+    ]);
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain("INSERT INTO \"organization_invitations\"");
+    expect(transactionQuery.mock.calls[2]?.[0]?.values).toEqual([
       "organization-1",
       "person@example.com",
       "member",
