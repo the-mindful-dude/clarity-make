@@ -183,4 +183,18 @@ describe("Workspace invitation service", () => {
     });
     expect(repository.revokePending).not.toHaveBeenCalled();
   });
+
+  it("limits a Workspace Admin to revoking Editor and Viewer invitations", async () => {
+    const { service, repository } = setup();
+    await expect(service.revoke({
+      workspaceId: "workspace-1",
+      context,
+      invitationId: "workspace-invitation-1"
+    })).resolves.toEqual(success(undefined));
+    expect(repository.revokePending).toHaveBeenCalledWith({
+      workspaceId: "workspace-1",
+      invitationId: "workspace-invitation-1",
+      allowedRoles: ["editor", "viewer"]
+    });
+  });
 });
