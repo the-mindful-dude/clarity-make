@@ -14,14 +14,12 @@ The only composition root for product domain modules and the stable app-facing f
 
 Registers public domain module descriptors through `@repo/core`, binds injected authentication, persistence, project-access and workspace-access ports, bridges the generic actor-context-established event, and exposes the web/API application facades without provider implementation details. Application composition owns wiring, not domain policy. Domain modules do not import one another.
 
-## Dependencies
+## API membership and invitation operations
 
-Depends on `@repo/core`, `@repo/authentication`, and `@repo/projects` through public package exports.
+The server-only API facade authenticates each Organization command and resolves the actor's current Organization role from persisted membership. It exposes role changes, member removal, ownership transfer, invitation issuance, invitation revocation, and invitation acceptance. Actor identity and authorization role are never accepted from request payloads. Invitation acceptance derives the user ID, email, and verified-email state exclusively from the authenticated provider result; an unverified or missing provider email is rejected. Invitation issuance returns the bearer token once to the trusted application caller; delivery remains an application-owned integration and tokens must not be logged or persisted.
 
-## API membership operations
-
-The server-only API facade authenticates each Organization membership command, resolves the actor's current Organization role from persisted membership, and then invokes the Organization membership service. It exposes role changes, member removal, and ownership transfer. Actor identity and authorization role are never accepted from request payloads. Expected-role predicates remain a concurrency guard, not authorization evidence. Invitation delivery/acceptance and Workspace membership commands are not yet exposed by this facade.
+Expected-role predicates remain concurrency guards, not authorization evidence. Workspace membership commands and full multi-tenant PostgreSQL integration tests remain outstanding.
 
 ## Tests
 
-Integration tests prove that two independent domain modules register through core and exchange context through a versioned core event without a sibling-module import.
+Integration tests prove that independent domain modules register through core and exchange context through a versioned core event without a sibling-module import. API composition tests cover persisted Organization role resolution and fail-closed authorization; provider adapter tests cover verified and unverified email mapping.

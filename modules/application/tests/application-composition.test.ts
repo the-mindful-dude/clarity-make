@@ -10,15 +10,16 @@ function createPersistence(queryRows: (statement: SqlStatement) => readonly Reco
   const query = vi.fn(async <T extends Record<string, unknown>>(statement: SqlStatement) =>
     success(queryRows(statement) as readonly T[])
   );
-  const session: PersistenceSession = {
-    query: vi.fn(async <T extends Record<string, unknown>>(_statement: SqlStatement) => [] as readonly T[])
-  };
+  const sessionQuery = vi.fn(async <T extends Record<string, unknown>>(statement: SqlStatement) =>
+    queryRows(statement) as readonly T[]
+  );
+  const session: PersistenceSession = { query: sessionQuery };
   const persistence: PersistencePort = {
     query,
     transaction: vi.fn(async <T>(work: (session: PersistenceSession) => Promise<T>) =>
       success(await work(session)))
   };
-  return { persistence, query };
+  return { persistence, query, sessionQuery };
 }
 
 function createWorkspaceAccess(): WorkspaceAccessPort {
@@ -138,4 +139,114 @@ describe("application module composition", () => {
     });
     expect(query).toHaveBeenCalledTimes(1);
   });
+
+  it("issues Organization invitations only after resolving the authenticated persisted role", async () => {
+    const actor: ActorContext = { actorId: "owner-1", correlationId: "request-5" };
+    const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
+    const { persistence, query, sessionQuery } = createPersistence(statement => {
+      if (statement.text.includes('SELECT "role"')) return [{ role: "owner" }];
+      if (statement.text.includes('INSERT INTO "organization_invitations"')) return [{ id: "invitation-1" }];
+      return [];
+    });
+    const application = await createApiApplication({
+      authentication, projectAccess, workspaceAccess: createWorkspaceAccess(), persistence
+    });
+
+    const result = await application.createOrganizationInvitation({
+      authentication: { credentials: { accessToken: "verified" }, context: { correlationId: "request-5" } },
+      organizationId: "organization-1",
+      email: "New.Member@example.com",
+      role: "member"
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        invitationId: "invitation-1",
+        normalizedEmail: "new.member@example.com",
+        role: "member"
+      }
+    });
+    expect(authentication.authenticate).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith(expect.objectContaining({
+      values: ["organization-1", "owner-1"]
+    }));
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('INSERT INTO "organization_invitations"'),
+      values: expect.arrayContaining(["organization-1", "new.member@example.com", "member"])
+    }));
+  });
+
+  it("accepts Organization invitations using only provider-verified identity claims", async () => {
+    const actor: ActorContext = {
+      actorId: "verified-user",
+      correlationId: "request-6",
+      email: "member@example.com",
+      emailVerified: true
+    };
+    const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
+    const { persistence, sessionQuery } = createPersistence(statement => {
+      if (statement.text.includes('FROM "organization_invitations"') && statement.text.includes("FOR UPDATE")) {
+        return [{
+          id: "invitation-2",
+          organization_id: "organization-1",
+          normalized_email: "member@example.com",
+          role: "member",
+          status: "pending",
+          is_unexpired: true
+        }];
+      }
+      if (statement.text.includes('INSERT INTO "organization_memberships"')) {
+        return [{ user_id: "verified-user" }];
+      }
+      if (statement.text.includes('UPDATE "organization_invitations"') && statement.text.includes("accepted_by")) {
+        return [{ id: "invitation-2" }];
+      }
+      return [];
+    });
+    const application = await createApiApplication({
+      authentication, projectAccess, workspaceAccess: createWorkspaceAccess(), persistence
+    });
+
+    await expect(application.acceptOrganizationInvitation({
+      authentication: { credentials: { accessToken: "verified" }, context: { correlationId: "request-6" } },
+      token: "a".repeat(43)
+    })).resolves.toEqual(success({ organizationId: "organization-1", role: "member" }));
+
+    expect(authentication.authenticate).toHaveBeenCalledTimes(1);
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('WHERE "token_hash" = $1')
+    }));
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('INSERT INTO "organization_memberships"'),
+      values: ["organization-1", "verified-user", "member"]
+    }));
+  });
+
+  it("rejects invitation acceptance when the provider has not verified the email", async () => {
+    const actor: ActorContext = {
+      actorId: "unverified-user",
+      correlationId: "request-7",
+      email: "member@example.com",
+      emailVerified: false
+    };
+    const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
+    const { persistence, sessionQuery } = createPersistence();
+    const application = await createApiApplication({
+      authentication, projectAccess, workspaceAccess: createWorkspaceAccess(), persistence
+    });
+
+    await expect(application.acceptOrganizationInvitation({
+      authentication: { credentials: { accessToken: "verified" }, context: { correlationId: "request-7" } },
+      token: "a".repeat(43)
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "AUTH_VERIFIED_EMAIL_REQUIRED" }
+    });
+    expect(sessionQuery).not.toHaveBeenCalled();
+  });
+
 });

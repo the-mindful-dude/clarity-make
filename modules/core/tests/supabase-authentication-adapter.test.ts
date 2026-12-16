@@ -8,18 +8,44 @@ const input = {
 };
 
 describe("core Supabase authentication adapter", () => {
-  it("maps a verified Supabase subject to a provider-neutral actor context", async () => {
+  it("maps a verified Supabase subject and confirmed email to actor context", async () => {
     const verify = vi.fn(async () => ({
-      user: { id: "user-123" },
+      user: {
+        id: "user-123",
+        email: "member@example.com",
+        email_confirmed_at: "2026-12-16T20:00:00.000Z"
+      },
       error: null
     }));
     const adapter = createSupabaseAuthenticationAdapter({ verify });
 
     await expect(adapter.authenticate(input)).resolves.toEqual({
       ok: true,
-      value: { actorId: "user-123", correlationId: "request-123" }
+      value: {
+        actorId: "user-123",
+        correlationId: "request-123",
+        email: "member@example.com",
+        emailVerified: true
+      }
     });
     expect(verify).toHaveBeenCalledWith("supabase-access-token");
+  });
+
+  it("does not mark an unconfirmed provider email as verified", async () => {
+    const verify = vi.fn(async () => ({
+      user: { id: "user-123", email: "member@example.com", email_confirmed_at: null },
+      error: null
+    }));
+    const adapter = createSupabaseAuthenticationAdapter({ verify });
+
+    await expect(adapter.authenticate(input)).resolves.toMatchObject({
+      ok: true,
+      value: {
+        actorId: "user-123",
+        email: "member@example.com",
+        emailVerified: false
+      }
+    });
   });
 
   it("rejects missing or empty access tokens without calling the provider", async () => {

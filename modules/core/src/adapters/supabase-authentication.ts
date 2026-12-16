@@ -7,6 +7,8 @@ import type {
 
 export interface SupabaseVerifiedUser {
   readonly id: string;
+  readonly email?: string | null;
+  readonly email_confirmed_at?: string | null;
 }
 
 export interface SupabaseTokenVerification {
@@ -30,8 +32,8 @@ function createDefaultSupabaseTokenVerifier(): SupabaseTokenVerifier {
 
 /**
  * Verifies a bearer access token with Supabase and maps the verified subject
- * into the provider-neutral actor context. Client construction is deferred
- * until this adapter is created.
+ * and provider-confirmed email claims into the provider-neutral actor context.
+ * Client construction is deferred until this adapter is created.
  */
 export function createSupabaseAuthenticationAdapter(
   verifier: SupabaseTokenVerifier = createDefaultSupabaseTokenVerifier()
@@ -57,9 +59,16 @@ export function createSupabaseAuthenticationAdapter(
           });
         }
 
+        const email = typeof verification.user.email === "string"
+          ? verification.user.email
+          : undefined;
+        const emailVerified = Boolean(email && verification.user.email_confirmed_at);
+
         return success({
           actorId: verification.user.id,
-          correlationId: input.context.correlationId
+          correlationId: input.context.correlationId,
+          ...(email ? { email } : {}),
+          emailVerified
         });
       } catch {
         return failure({

@@ -8,11 +8,17 @@ import { createProjectsModule } from "@repo/projects/server";
 import {
   createOrganizationModule,
   createPostgresOrganizationAccessAdapter,
+  createPostgresOrganizationInvitationRepository,
   createPostgresOrganizationMembershipRepository
 } from "@repo/organization/server";
-import type { OrganizationRole } from "@repo/organization/client";
+import type {
+  OrganizationInvitationReceipt,
+  OrganizationInvitationRole,
+  OrganizationRole
+} from "@repo/organization/client";
 import {
   organizationAccessPort as organizationAccessToken,
+  organizationInvitationPort,
   organizationMembershipPort
 } from "@repo/organization/client";
 import { createWorkspaceModule } from "@repo/workspace/server";
@@ -38,6 +44,21 @@ export interface TransferOrganizationOwnershipOperation {
   readonly organizationId: string;
   readonly nextOwnerId: string;
 }
+export interface CreateOrganizationInvitationOperation {
+  readonly authentication: AuthenticationInput;
+  readonly organizationId: string;
+  readonly email: string;
+  readonly role: OrganizationInvitationRole;
+}
+export interface RevokeOrganizationInvitationOperation {
+  readonly authentication: AuthenticationInput;
+  readonly organizationId: string;
+  readonly invitationId: string;
+}
+export interface AcceptOrganizationInvitationOperation {
+  readonly authentication: AuthenticationInput;
+  readonly token: string;
+}
 
 export interface CreateApiApplicationOptions {
   readonly authentication: AuthenticationPort;
@@ -52,11 +73,22 @@ export interface ApiApplication {
   changeOrganizationMemberRole(input: ChangeOrganizationMemberRoleOperation): Promise<Result<void>>;
   removeOrganizationMember(input: RemoveOrganizationMemberOperation): Promise<Result<void>>;
   transferOrganizationOwnership(input: TransferOrganizationOwnershipOperation): Promise<Result<void>>;
+  createOrganizationInvitation(input: CreateOrganizationInvitationOperation): Promise<Result<OrganizationInvitationReceipt>>;
+  revokeOrganizationInvitation(input: RevokeOrganizationInvitationOperation): Promise<Result<void>>;
+  acceptOrganizationInvitation(input: AcceptOrganizationInvitationOperation): Promise<Result<{
+    readonly organizationId: string;
+    readonly role: OrganizationInvitationRole;
+  }>>;
 }
 
 const ORGANIZATION_ACCESS_DENIED = {
   code: "ORGANIZATION_ACCESS_DENIED",
   message: "The authenticated actor is not a member of this Organization.",
+  retryable: false
+} as const;
+const VERIFIED_EMAIL_REQUIRED = {
+  code: "AUTH_VERIFIED_EMAIL_REQUIRED",
+  message: "A provider-verified email address is required to accept this invitation.",
   retryable: false
 } as const;
 
@@ -70,11 +102,16 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   };
   const organizationAccessAdapter = createPostgresOrganizationAccessAdapter(options.persistence);
   const organizationMemberships = createPostgresOrganizationMembershipRepository(options.persistence);
+  const organizationInvitations = createPostgresOrganizationInvitationRepository(options.persistence);
 
   await runtime.modules.registerAll(
     [
       createAuthenticationModule(options.authentication),
-      createOrganizationModule({ access: organizationAccessAdapter, memberships: organizationMemberships }),
+      createOrganizationModule({
+        access: organizationAccessAdapter,
+        memberships: organizationMemberships,
+        invitations: organizationInvitations
+      }),
       createWorkspaceModule({ access: options.workspaceAccess }),
       createProjectsModule(projectsOptions)
     ],
@@ -86,8 +123,12 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   const workspaceAccess = runtime.ports.resolve(workspaceAccessPort);
   const organizationAccess = runtime.ports.resolve(organizationAccessToken);
   const organizationMembershipService = runtime.ports.resolve(organizationMembershipPort);
+  const organizationInvitationService = runtime.ports.resolve(organizationInvitationPort);
 
-  async function resolveOrganizationActor(input: OrganizationMembershipOperation) {
+  async function resolveOrganizationActor(input: {
+    readonly authentication: AuthenticationInput;
+    readonly organizationId: string;
+  }) {
     const authenticated = await authentication.authenticate(input.authentication);
     if (!authenticated.ok) return authenticated;
     const access = await organizationAccess.getAuthorizationContext({
@@ -149,15 +190,45 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
     },
 
     async transferOrganizationOwnership(input) {
-      const resolved = await resolveOrganizationActor({
-        authentication: input.authentication,
-        organizationId: input.organizationId,
-        userId: input.nextOwnerId
-      });
+      const resolved = await resolveOrganizationActor(input);
       if (!resolved.ok) return resolved;
       return organizationMembershipService.transferOwnership({
         context: resolved.value,
         nextOwnerId: input.nextOwnerId
+      });
+    },
+
+    async createOrganizationInvitation(input) {
+      const resolved = await resolveOrganizationActor(input);
+      if (!resolved.ok) return resolved;
+      return organizationInvitationService.create({
+        context: resolved.value,
+        email: input.email,
+        role: input.role
+      });
+    },
+
+    async revokeOrganizationInvitation(input) {
+      const resolved = await resolveOrganizationActor(input);
+      if (!resolved.ok) return resolved;
+      return organizationInvitationService.revoke({
+        context: resolved.value,
+        invitationId: input.invitationId
+      });
+    },
+
+    async acceptOrganizationInvitation(input) {
+      const authenticated = await authentication.authenticate(input.authentication);
+      if (!authenticated.ok) return authenticated;
+      const actor = authenticated.value;
+      if (actor.emailVerified !== true || typeof actor.email !== "string" || actor.email.trim().length === 0) {
+        return failure(VERIFIED_EMAIL_REQUIRED);
+      }
+      return organizationInvitationService.accept({
+        token: input.token,
+        userId: actor.actorId,
+        verifiedEmail: actor.email,
+        emailVerified: true
       });
     }
   };
