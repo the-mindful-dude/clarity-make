@@ -424,4 +424,65 @@ describe("application module composition", () => {
     expect(sessionQuery).not.toHaveBeenCalled();
   });
 
+
+  it("removes a Workspace member with a persisted Organization administrator context", async () => {
+    const authentication: AuthenticationPort = {
+      authenticate: vi.fn(async () => success({ actorId: "organization-admin", correlationId: "request-13" }))
+    };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
+    const workspaceAccess = createWorkspaceAccess();
+    vi.mocked(workspaceAccess.getWorkspaceAuthorizationContext).mockResolvedValue(success({
+      organizationMember: true,
+      organizationAdministrator: true,
+      role: null
+    }));
+    const { persistence, query } = createPersistence(statement => {
+      if (statement.text.includes('DELETE FROM "workspace_memberships"')) return [{ user_id: "member-1", role: "viewer" }];
+      return [];
+    });
+    const application = await createApiApplication({ authentication, projectAccess, workspaceAccess, persistence });
+
+    await expect(application.removeWorkspaceMember({
+      authentication: { credentials: { accessToken: "verified" }, context: { correlationId: "request-13" } },
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      userId: "member-1",
+      targetRole: "viewer"
+    })).resolves.toEqual(success(undefined));
+
+    expect(query).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('DELETE FROM "workspace_memberships"'),
+      values: ["workspace-1", "organization-1", "member-1", "viewer", ["admin", "editor", "viewer"]]
+    }));
+  });
+
+  it("revokes Workspace invitations only after persisted membership authorization", async () => {
+    const authentication: AuthenticationPort = {
+      authenticate: vi.fn(async () => success({ actorId: "organization-admin", correlationId: "request-14" }))
+    };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
+    const workspaceAccess = createWorkspaceAccess();
+    vi.mocked(workspaceAccess.getWorkspaceAuthorizationContext).mockResolvedValue(success({
+      organizationMember: true,
+      organizationAdministrator: true,
+      role: null
+    }));
+    const { persistence, query } = createPersistence(statement => {
+      if (statement.text.includes('UPDATE "workspace_invitations"')) return [{ id: "invitation-1" }];
+      return [];
+    });
+    const application = await createApiApplication({ authentication, projectAccess, workspaceAccess, persistence });
+
+    await expect(application.revokeWorkspaceInvitation({
+      authentication: { credentials: { accessToken: "verified" }, context: { correlationId: "request-14" } },
+      workspaceId: "workspace-1",
+      invitationId: "invitation-1"
+    })).resolves.toEqual(success(undefined));
+
+    expect(query).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('UPDATE "workspace_invitations"'),
+      values: ["invitation-1", "workspace-1", ["admin", "editor", "viewer"]]
+    }));
+  });
+
 });
