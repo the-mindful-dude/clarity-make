@@ -109,3 +109,46 @@ export const organizationInvitationRepositoryPort =
   createPortToken<OrganizationInvitationRepositoryPort>("organization.invitation-repository");
 export const organizationInvitationPort =
   createPortToken<OrganizationInvitationPort>("organization.invitations");
+
+
+export interface OrganizationMembershipRepositoryPort {
+  changeRole(input: {
+    readonly organizationId: string;
+    readonly userId: string;
+    readonly expectedRole: OrganizationRole;
+    readonly nextRole: OrganizationRole;
+  }): Promise<Result<boolean>>;
+  remove(input: {
+    readonly organizationId: string;
+    readonly userId: string;
+    readonly expectedRole: OrganizationRole;
+  }): Promise<Result<boolean>>;
+  transferOwnership(input: {
+    readonly organizationId: string;
+    readonly currentOwnerId: string;
+    readonly nextOwnerId: string;
+  }): Promise<Result<boolean>>;
+}
+
+export interface OrganizationMembershipPort {
+  changeRole(input: {
+    readonly context: OrganizationAuthorizationContext;
+    readonly userId: string;
+    readonly currentRole: OrganizationRole;
+    readonly nextRole: OrganizationRole;
+  }): Promise<Result<void>>;
+  remove(input: {
+    readonly context: OrganizationAuthorizationContext;
+    readonly userId: string;
+    readonly targetRole: OrganizationRole;
+  }): Promise<Result<void>>;
+  transferOwnership(input: {
+    readonly context: OrganizationAuthorizationContext;
+    readonly nextOwnerId: string;
+  }): Promise<Result<void>>;
+}
+
+export const organizationMembershipRepositoryPort =
+  createPortToken<OrganizationMembershipRepositoryPort>("organization.membership-repository");
+export const organizationMembershipPort =
+  createPortToken<OrganizationMembershipPort>("organization.memberships");
