@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { success } from "@repo/core/client";
-import type { PersistencePort, SqlStatement } from "@repo/core/client";
+import type { PersistencePort, PersistenceSession, SqlStatement } from "@repo/core/client";
 import { createPostgresWorkspaceMembershipRepository } from "../src/postgres-memberships.repository.js";
 
 function setup(rows: readonly Record<string, unknown>[] = []) {
@@ -9,7 +9,7 @@ function setup(rows: readonly Record<string, unknown>[] = []) {
   );
   const persistence: PersistencePort = {
     query,
-    transaction: vi.fn(async () => success(undefined))
+    transaction: vi.fn(async <T>(_work: (session: PersistenceSession) => Promise<T>) => success(undefined as T))
   };
   return { repository: createPostgresWorkspaceMembershipRepository(persistence), query };
 }
