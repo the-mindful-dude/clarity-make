@@ -45,9 +45,18 @@ export interface OrganizationAuthorizationPort {
   canTransferOwnership(context: OrganizationAuthorizationContext): boolean;
 }
 
+export interface OrganizationAccessPort {
+  /** Resolves the actor's current role from persisted membership, never request data. */
+  getAuthorizationContext(input: {
+    readonly organizationId: string;
+    readonly actorId: string;
+  }): Promise<Result<OrganizationAuthorizationContext | null>>;
+}
+
 export const organizationAuthorizationPort =
   createPortToken<OrganizationAuthorizationPort>("organization.authorization");
-
+export const organizationAccessPort =
+  createPortToken<OrganizationAccessPort>("organization.access");
 
 export interface OrganizationInvitationCreateInput {
   readonly organizationId: string;
@@ -110,7 +119,6 @@ export const organizationInvitationRepositoryPort =
   createPortToken<OrganizationInvitationRepositoryPort>("organization.invitation-repository");
 export const organizationInvitationPort =
   createPortToken<OrganizationInvitationPort>("organization.invitations");
-
 
 export interface OrganizationMembershipRepositoryPort {
   changeRole(input: {

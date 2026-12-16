@@ -88,6 +88,14 @@ Use the architecture document as the source of truth for dependency direction. I
 - Check each changed UI in both themes. A compile/test pass is not visual theme verification.
 - Architecture and foundation work must not change existing UI styling, theme tokens, component styling, spacing, or layout unless the task explicitly requests a visual change.
 
+## Branch and delivery policy
+
+- Use the existing primary branch for routine, bounded engineering work when the repository workflow and permissions allow it.
+- Do not create a branch for every task, checklist item, or phase. Create a separate branch only for a genuinely large, independently reviewable scope that benefits from isolation.
+- Branch names must be concise, professional, and describe the engineering scope. Do not include task IDs, phase labels, or temporary execution language in branch names.
+- Never create branches merely to satisfy a task/phase naming convention. Do not recreate deleted branches unless explicitly requested.
+- Commit and push completed work to the intended remote branch; do not leave completed work only in a local or sandbox workspace.
+
 ## Engineering standards
 
 - Inspect ownership and dependency relationships before editing. Work incrementally and avoid broad blind replacements.

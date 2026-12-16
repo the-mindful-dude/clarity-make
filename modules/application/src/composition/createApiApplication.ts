@@ -1,27 +1,64 @@
-import { ACTOR_CONTEXT_ESTABLISHED_EVENT } from "@repo/core/client";
-import type { ActorContextEstablishedEvent, Result } from "@repo/core/client";
+import { ACTOR_CONTEXT_ESTABLISHED_EVENT, failure } from "@repo/core/client";
+import type { ActorContextEstablishedEvent, PersistencePort, Result } from "@repo/core/client";
 import { createModuleRuntime } from "@repo/core/server";
 import { createAuthenticationModule } from "@repo/authentication/server";
 import type { AuthenticationInput, AuthenticationPort } from "@repo/authentication/client";
 import { authenticationPort } from "@repo/authentication/client";
 import { createProjectsModule } from "@repo/projects/server";
-import { createOrganizationModule } from "@repo/organization/server";
+import {
+  createOrganizationModule,
+  createPostgresOrganizationAccessAdapter,
+  createPostgresOrganizationMembershipRepository
+} from "@repo/organization/server";
+import type { OrganizationRole } from "@repo/organization/client";
+import {
+  organizationAccessPort,
+  organizationMembershipPort
+} from "@repo/organization/client";
 import { createWorkspaceModule } from "@repo/workspace/server";
 import type { ProjectAccessPort, ProjectSummary } from "@repo/projects/client";
 import { projectAccessPort } from "@repo/projects/client";
 import type { WorkspaceAccessPort } from "@repo/workspace/client";
 import { workspaceAccessPort } from "@repo/workspace/client";
 
+export interface OrganizationMembershipOperation {
+  readonly authentication: AuthenticationInput;
+  readonly organizationId: string;
+  readonly userId: string;
+}
+export interface ChangeOrganizationMemberRoleOperation extends OrganizationMembershipOperation {
+  readonly currentRole: OrganizationRole;
+  readonly nextRole: OrganizationRole;
+}
+export interface RemoveOrganizationMemberOperation extends OrganizationMembershipOperation {
+  readonly targetRole: OrganizationRole;
+}
+export interface TransferOrganizationOwnershipOperation {
+  readonly authentication: AuthenticationInput;
+  readonly organizationId: string;
+  readonly nextOwnerId: string;
+}
+
 export interface CreateApiApplicationOptions {
   readonly authentication: AuthenticationPort;
   readonly projectAccess: ProjectAccessPort;
   readonly workspaceAccess: WorkspaceAccessPort;
+  readonly persistence: PersistencePort;
   readonly onActorContextEstablished?: (event: ActorContextEstablishedEvent) => void | Promise<void>;
 }
 
 export interface ApiApplication {
   authenticateAndListProjects(input: AuthenticationInput): Promise<Result<readonly ProjectSummary[]>>;
+  changeOrganizationMemberRole(input: ChangeOrganizationMemberRoleOperation): Promise<Result<void>>;
+  removeOrganizationMember(input: RemoveOrganizationMemberOperation): Promise<Result<void>>;
+  transferOrganizationOwnership(input: TransferOrganizationOwnershipOperation): Promise<Result<void>>;
 }
+
+const ORGANIZATION_ACCESS_DENIED = {
+  code: "ORGANIZATION_ACCESS_DENIED",
+  message: "The authenticated actor is not a member of this Organization.",
+  retryable: false
+} as const;
 
 export async function createApiApplication(options: CreateApiApplicationOptions): Promise<ApiApplication> {
   const runtime = createModuleRuntime();
@@ -31,11 +68,13 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       ? { onActorContextEstablished: options.onActorContextEstablished }
       : {})
   };
+  const organizationAccess = createPostgresOrganizationAccessAdapter(options.persistence);
+  const organizationMemberships = createPostgresOrganizationMembershipRepository(options.persistence);
 
   await runtime.modules.registerAll(
     [
       createAuthenticationModule(options.authentication),
-      createOrganizationModule(),
+      createOrganizationModule({ access: organizationAccess, memberships: organizationMemberships }),
       createWorkspaceModule({ access: options.workspaceAccess }),
       createProjectsModule(projectsOptions)
     ],
@@ -45,6 +84,20 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   const authentication = runtime.ports.resolve(authenticationPort);
   const projects = runtime.ports.resolve(projectAccessPort);
   const workspaceAccess = runtime.ports.resolve(workspaceAccessPort);
+  const organizationAccessPort = runtime.ports.resolve(organizationAccessPort);
+  const organizationMembershipService = runtime.ports.resolve(organizationMembershipPort);
+
+  async function resolveOrganizationActor(input: OrganizationMembershipOperation) {
+    const authenticated = await authentication.authenticate(input.authentication);
+    if (!authenticated.ok) return authenticated;
+    const access = await organizationAccessPort.getAuthorizationContext({
+      organizationId: input.organizationId,
+      actorId: authenticated.value.actorId
+    });
+    if (!access.ok) return access;
+    if (!access.value) return failure(ORGANIZATION_ACCESS_DENIED);
+    return { ok: true as const, value: access.value };
+  }
 
   return {
     async authenticateAndListProjects(input) {
@@ -72,6 +125,40 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         ok: true,
         value: projectResult.value.filter(project => permittedWorkspaceIds.has(project.workspaceId))
       };
+    },
+
+    async changeOrganizationMemberRole(input) {
+      const resolved = await resolveOrganizationActor(input);
+      if (!resolved.ok) return resolved;
+      return organizationMembershipService.changeRole({
+        context: resolved.value,
+        userId: input.userId,
+        currentRole: input.currentRole,
+        nextRole: input.nextRole
+      });
+    },
+
+    async removeOrganizationMember(input) {
+      const resolved = await resolveOrganizationActor(input);
+      if (!resolved.ok) return resolved;
+      return organizationMembershipService.remove({
+        context: resolved.value,
+        userId: input.userId,
+        targetRole: input.targetRole
+      });
+    },
+
+    async transferOrganizationOwnership(input) {
+      const resolved = await resolveOrganizationActor({
+        authentication: input.authentication,
+        organizationId: input.organizationId,
+        userId: input.nextOwnerId
+      });
+      if (!resolved.ok) return resolved;
+      return organizationMembershipService.transferOwnership({
+        context: resolved.value,
+        nextOwnerId: input.nextOwnerId
+      });
     }
   };
 }

@@ -1,17 +1,23 @@
 import type { ModuleDescriptor } from "@repo/core/server";
 import { organizationAuthorizationService } from "./authorization.js";
 import {
+  organizationAccessPort,
   organizationAuthorizationPort,
   organizationInvitationPort,
   organizationInvitationRepositoryPort,
   organizationMembershipPort,
   organizationMembershipRepositoryPort
 } from "./contracts.js";
-import type { OrganizationInvitationRepositoryPort, OrganizationMembershipRepositoryPort } from "./contracts.js";
+import type {
+  OrganizationAccessPort,
+  OrganizationInvitationRepositoryPort,
+  OrganizationMembershipRepositoryPort
+} from "./contracts.js";
 import { createOrganizationMembershipService } from "./memberships.js";
 import { createOrganizationInvitationService } from "./invitations.js";
 
 export interface OrganizationModuleOptions {
+  readonly access?: OrganizationAccessPort;
   readonly invitations?: OrganizationInvitationRepositoryPort;
   readonly memberships?: OrganizationMembershipRepositoryPort;
   readonly now?: () => Date;
@@ -23,6 +29,7 @@ export function createOrganizationModule(options: OrganizationModuleOptions = {}
     version: "1.0.0",
     register({ ports }): void {
       ports.provide(organizationAuthorizationPort, organizationAuthorizationService);
+      if (options.access) ports.provide(organizationAccessPort, options.access);
       if (options.memberships) {
         ports.provide(organizationMembershipRepositoryPort, options.memberships);
         ports.provide(organizationMembershipPort, createOrganizationMembershipService({
