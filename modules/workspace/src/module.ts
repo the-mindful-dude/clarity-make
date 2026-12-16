@@ -1,17 +1,21 @@
 import type { ModuleDescriptor } from "@repo/core/server";
-import type { WorkspaceAccessPort, WorkspaceInvitationRepositoryPort } from "./contracts.js";
+import type { WorkspaceAccessPort, WorkspaceInvitationRepositoryPort, WorkspaceMembershipRepositoryPort } from "./contracts.js";
 import {
   workspaceAccessPort,
   workspaceAuthorizationPort,
   workspaceInvitationPort,
-  workspaceInvitationRepositoryPort
+  workspaceInvitationRepositoryPort,
+  workspaceMembershipPort,
+  workspaceMembershipRepositoryPort
 } from "./contracts.js";
 import { workspaceAuthorizationService } from "./authorization.js";
 import { createWorkspaceInvitationService } from "./invitations.js";
+import { createWorkspaceMembershipService } from "./memberships.js";
 
 export interface WorkspaceModuleOptions {
   readonly access: WorkspaceAccessPort;
   readonly invitations?: WorkspaceInvitationRepositoryPort;
+  readonly memberships?: WorkspaceMembershipRepositoryPort;
   readonly now?: () => Date;
 }
 
@@ -22,6 +26,13 @@ export function createWorkspaceModule(options: WorkspaceModuleOptions): ModuleDe
     register({ ports }): void {
       ports.provide(workspaceAuthorizationPort, workspaceAuthorizationService);
       ports.provide(workspaceAccessPort, options.access);
+      if (options.memberships) {
+        ports.provide(workspaceMembershipRepositoryPort, options.memberships);
+        ports.provide(workspaceMembershipPort, createWorkspaceMembershipService({
+          authorization: workspaceAuthorizationService,
+          repository: options.memberships
+        }));
+      }
       if (options.invitations) {
         ports.provide(workspaceInvitationRepositoryPort, options.invitations);
         ports.provide(workspaceInvitationPort, createWorkspaceInvitationService({
