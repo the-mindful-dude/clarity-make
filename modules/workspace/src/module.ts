@@ -1,8 +1,12 @@
 import type { ModuleDescriptor } from "@repo/core/server";
 import type { WorkspaceAccessPort, WorkspaceInvitationRepositoryPort } from "./contracts.js";
-import { workspaceAccessPort, workspaceAuthorizationPort } from "./contracts.js";
+import {
+  workspaceAccessPort,
+  workspaceAuthorizationPort,
+  workspaceInvitationPort,
+  workspaceInvitationRepositoryPort
+} from "./contracts.js";
 import { workspaceAuthorizationService } from "./authorization.js";
-import { workspaceInvitationPort, workspaceInvitationRepositoryPort } from "./contracts.js";
 import { createWorkspaceInvitationService } from "./invitations.js";
 
 export interface WorkspaceModuleOptions {
