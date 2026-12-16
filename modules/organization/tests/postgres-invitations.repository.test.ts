@@ -183,10 +183,12 @@ describe("PostgreSQL Organization invitation repository", () => {
     });
     await expect(repository.revokePending({
       organizationId: "organization-1",
-      invitationId: "invitation-1"
+      invitationId: "invitation-1",
+      allowedRoles: ["member"]
     })).resolves.toEqual(success(true));
     expect(query.mock.calls[0]?.[0]?.text).toContain("\"organization_id\" = $2");
     expect(query.mock.calls[0]?.[0]?.text).toContain("\"status\" = 'pending'");
-    expect(query.mock.calls[0]?.[0]?.values).toEqual(["invitation-1", "organization-1"]);
+    expect(query.mock.calls[0]?.[0]?.text).toContain("\"role\" = ANY($3::text[])");
+    expect(query.mock.calls[0]?.[0]?.values).toEqual(["invitation-1", "organization-1", ["member"]]);
   });
 });
