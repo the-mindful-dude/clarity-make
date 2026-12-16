@@ -3,7 +3,7 @@ import { success } from "@repo/core/client";
 import type { ActorContext, PersistencePort, PersistenceSession, SqlStatement } from "@repo/core/client";
 import type { AuthenticationPort } from "@repo/authentication/client";
 import type { ProjectAccessPort, ProjectSummary } from "@repo/projects/client";
-import type { WorkspaceAccessPort } from "@repo/workspace/client";
+import type { WorkspaceAccessPort, WorkspaceAuthorizationContext } from "@repo/workspace/client";
 import { createApiApplication } from "../src/api.js";
 
 function createPersistence(queryRows: (statement: SqlStatement) => readonly Record<string, unknown>[] = () => []) {
@@ -242,6 +242,181 @@ describe("application module composition", () => {
     await expect(application.acceptOrganizationInvitation({
       authentication: { credentials: { accessToken: "verified" }, context: { correlationId: "request-7" } },
       token: "a".repeat(43)
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "AUTH_VERIFIED_EMAIL_REQUIRED" }
+    });
+    expect(sessionQuery).not.toHaveBeenCalled();
+  });
+
+
+  it("changes Workspace membership only after resolving the authenticated persisted Workspace role", async () => {
+    const actor: ActorContext = { actorId: "workspace-admin", correlationId: "request-8" };
+    const context: WorkspaceAuthorizationContext = {
+      organizationMember: true,
+      organizationAdministrator: false,
+      role: "admin"
+    };
+    const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
+    const workspaceAccess = createWorkspaceAccess();
+    vi.mocked(workspaceAccess.getWorkspaceAuthorizationContext).mockResolvedValue(success(context));
+    const { persistence, query } = createPersistence(statement => {
+      if (statement.text.includes('UPDATE "workspace_memberships"')) return [{ user_id: "member-1", role: "editor" }];
+      return [];
+    });
+    const application = await createApiApplication({ authentication, projectAccess, workspaceAccess, persistence });
+
+    await expect(application.changeWorkspaceMemberRole({
+      authentication: { credentials: { accessToken: "verified" }, context: { correlationId: "request-8" } },
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      userId: "member-1",
+      currentRole: "viewer",
+      nextRole: "editor"
+    })).resolves.toEqual(success(undefined));
+
+    expect(workspaceAccess.getWorkspaceAuthorizationContext).toHaveBeenCalledWith({
+      workspaceId: "workspace-1",
+      actorId: "workspace-admin"
+    });
+    expect(query).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('UPDATE "workspace_memberships"'),
+      values: ["workspace-1", "organization-1", "member-1", "viewer", "editor", ["editor", "viewer"]]
+    }));
+  });
+
+  it("denies Workspace operations when the authenticated actor has no persisted Workspace membership", async () => {
+    const authentication: AuthenticationPort = {
+      authenticate: vi.fn(async () => success({ actorId: "outsider", correlationId: "request-9" }))
+    };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
+    const workspaceAccess = createWorkspaceAccess();
+    vi.mocked(workspaceAccess.getWorkspaceAuthorizationContext).mockResolvedValue(success({
+      organizationMember: true,
+      organizationAdministrator: false,
+      role: null
+    }));
+    const { persistence, query } = createPersistence();
+    const application = await createApiApplication({ authentication, projectAccess, workspaceAccess, persistence });
+
+    await expect(application.removeWorkspaceMember({
+      authentication: { credentials: {}, context: { correlationId: "request-9" } },
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      userId: "member-1",
+      targetRole: "viewer"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_MEMBERSHIP_FORBIDDEN" }
+    });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("issues Workspace invitations from a persisted Organization administrator context", async () => {
+    const actor: ActorContext = { actorId: "organization-owner", correlationId: "request-10" };
+    const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
+    const workspaceAccess = createWorkspaceAccess();
+    vi.mocked(workspaceAccess.getWorkspaceAuthorizationContext).mockResolvedValue(success({
+      organizationMember: true,
+      organizationAdministrator: true,
+      role: null
+    }));
+    const { persistence, sessionQuery } = createPersistence(statement => {
+      if (statement.text.includes('INSERT INTO "workspace_invitations"')) return [{ id: "workspace-invitation-1" }];
+      return [];
+    });
+    const application = await createApiApplication({ authentication, projectAccess, workspaceAccess, persistence });
+
+    const result = await application.createWorkspaceInvitation({
+      authentication: { credentials: { accessToken: "verified" }, context: { correlationId: "request-10" } },
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      email: "Editor@example.com",
+      role: "editor"
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        invitationId: "workspace-invitation-1",
+        workspaceId: "workspace-1",
+        normalizedEmail: "editor@example.com",
+        role: "editor"
+      }
+    });
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining("pg_advisory_xact_lock")
+    }));
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('INSERT INTO "workspace_invitations"'),
+      values: expect.arrayContaining(["workspace-1", "organization-1", "editor@example.com", "editor"])
+    }));
+  });
+
+  it("accepts Workspace invitations only with provider-verified email identity", async () => {
+    const actor: ActorContext = {
+      actorId: "verified-user",
+      correlationId: "request-11",
+      email: "editor@example.com",
+      emailVerified: true
+    };
+    const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
+    const workspaceAccess = createWorkspaceAccess();
+    const { persistence, sessionQuery } = createPersistence(statement => {
+      if (statement.text.includes('FROM "workspace_invitations"') && statement.text.includes("FOR UPDATE")) {
+        return [{
+          id: "workspace-invitation-2",
+          workspace_id: "workspace-1",
+          organization_id: "organization-1",
+          normalized_email: "editor@example.com",
+          role: "editor",
+          status: "pending",
+          is_unexpired: true
+        }];
+      }
+      if (statement.text.includes('INSERT INTO "workspace_memberships"')) return [{ user_id: "verified-user" }];
+      if (statement.text.includes('UPDATE "workspace_invitations"') && statement.text.includes("accepted_by")) {
+        return [{ id: "workspace-invitation-2" }];
+      }
+      return [];
+    });
+    const application = await createApiApplication({ authentication, projectAccess, workspaceAccess, persistence });
+
+    await expect(application.acceptWorkspaceInvitation({
+      authentication: { credentials: { accessToken: "verified" }, context: { correlationId: "request-11" } },
+      token: "b".repeat(43)
+    })).resolves.toEqual(success({
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      role: "editor"
+    }));
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('INSERT INTO "organization_memberships"'),
+      values: ["organization-1", "verified-user", "member"]
+    }));
+  });
+
+  it("rejects Workspace invitation acceptance without a provider-verified email", async () => {
+    const authentication: AuthenticationPort = {
+      authenticate: vi.fn(async () => success({
+        actorId: "unverified-user",
+        correlationId: "request-12",
+        email: "editor@example.com",
+        emailVerified: false
+      }))
+    };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
+    const { persistence, sessionQuery } = createPersistence();
+    const application = await createApiApplication({
+      authentication, projectAccess, workspaceAccess: createWorkspaceAccess(), persistence
+    });
+
+    await expect(application.acceptWorkspaceInvitation({
+      authentication: { credentials: { accessToken: "unverified" }, context: { correlationId: "request-12" } },
+      token: "b".repeat(43)
     })).resolves.toMatchObject({
       ok: false,
       error: { code: "AUTH_VERIFIED_EMAIL_REQUIRED" }
