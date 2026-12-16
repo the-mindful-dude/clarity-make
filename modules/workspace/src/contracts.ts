@@ -91,6 +91,7 @@ export interface WorkspaceInvitationRepositoryPort {
   revokePending(input: {
     readonly workspaceId: string;
     readonly invitationId: string;
+    readonly allowedRoles: readonly WorkspaceRole[];
   }): Promise<Result<boolean>>;
 }
 
