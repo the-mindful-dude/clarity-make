@@ -24,8 +24,20 @@ import {
 import { createWorkspaceModule } from "@repo/workspace/server";
 import type { ProjectAccessPort, ProjectSummary } from "@repo/projects/client";
 import { projectAccessPort } from "@repo/projects/client";
-import type { WorkspaceAccessPort } from "@repo/workspace/client";
-import { workspaceAccessPort } from "@repo/workspace/client";
+import type {
+  WorkspaceAccessPort,
+  WorkspaceInvitationReceipt,
+  WorkspaceRole
+} from "@repo/workspace/client";
+import {
+  createPostgresWorkspaceInvitationRepository,
+  createPostgresWorkspaceMembershipRepository
+} from "@repo/workspace/server";
+import {
+  workspaceAccessPort,
+  workspaceInvitationPort,
+  workspaceMembershipPort
+} from "@repo/workspace/client";
 
 export interface OrganizationMembershipOperation {
   readonly authentication: AuthenticationInput;
@@ -60,6 +72,36 @@ export interface AcceptOrganizationInvitationOperation {
   readonly token: string;
 }
 
+export interface WorkspaceMembershipOperation {
+  readonly authentication: AuthenticationInput;
+  readonly workspaceId: string;
+  readonly organizationId: string;
+  readonly userId: string;
+}
+export interface ChangeWorkspaceMemberRoleOperation extends WorkspaceMembershipOperation {
+  readonly currentRole: WorkspaceRole;
+  readonly nextRole: WorkspaceRole;
+}
+export interface RemoveWorkspaceMemberOperation extends WorkspaceMembershipOperation {
+  readonly targetRole: WorkspaceRole;
+}
+export interface CreateWorkspaceInvitationOperation {
+  readonly authentication: AuthenticationInput;
+  readonly workspaceId: string;
+  readonly organizationId: string;
+  readonly email: string;
+  readonly role: WorkspaceRole;
+}
+export interface RevokeWorkspaceInvitationOperation {
+  readonly authentication: AuthenticationInput;
+  readonly workspaceId: string;
+  readonly invitationId: string;
+}
+export interface AcceptWorkspaceInvitationOperation {
+  readonly authentication: AuthenticationInput;
+  readonly token: string;
+}
+
 export interface CreateApiApplicationOptions {
   readonly authentication: AuthenticationPort;
   readonly projectAccess: ProjectAccessPort;
@@ -79,11 +121,25 @@ export interface ApiApplication {
     readonly organizationId: string;
     readonly role: OrganizationInvitationRole;
   }>>;
+  changeWorkspaceMemberRole(input: ChangeWorkspaceMemberRoleOperation): Promise<Result<void>>;
+  removeWorkspaceMember(input: RemoveWorkspaceMemberOperation): Promise<Result<void>>;
+  createWorkspaceInvitation(input: CreateWorkspaceInvitationOperation): Promise<Result<WorkspaceInvitationReceipt>>;
+  revokeWorkspaceInvitation(input: RevokeWorkspaceInvitationOperation): Promise<Result<void>>;
+  acceptWorkspaceInvitation(input: AcceptWorkspaceInvitationOperation): Promise<Result<{
+    readonly workspaceId: string;
+    readonly organizationId: string;
+    readonly role: WorkspaceRole;
+  }>>;
 }
 
 const ORGANIZATION_ACCESS_DENIED = {
   code: "ORGANIZATION_ACCESS_DENIED",
   message: "The authenticated actor is not a member of this Organization.",
+  retryable: false
+} as const;
+const WORKSPACE_ACCESS_DENIED = {
+  code: "WORKSPACE_ACCESS_DENIED",
+  message: "The authenticated actor has no persisted access to this Workspace.",
   retryable: false
 } as const;
 const VERIFIED_EMAIL_REQUIRED = {
@@ -103,6 +159,8 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   const organizationAccessAdapter = createPostgresOrganizationAccessAdapter(options.persistence);
   const organizationMemberships = createPostgresOrganizationMembershipRepository(options.persistence);
   const organizationInvitations = createPostgresOrganizationInvitationRepository(options.persistence);
+  const workspaceMemberships = createPostgresWorkspaceMembershipRepository(options.persistence);
+  const workspaceInvitations = createPostgresWorkspaceInvitationRepository(options.persistence);
 
   await runtime.modules.registerAll(
     [
@@ -112,7 +170,11 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         memberships: organizationMemberships,
         invitations: organizationInvitations
       }),
-      createWorkspaceModule({ access: options.workspaceAccess }),
+      createWorkspaceModule({
+        access: options.workspaceAccess,
+        memberships: workspaceMemberships,
+        invitations: workspaceInvitations
+      }),
       createProjectsModule(projectsOptions)
     ],
     { ports: runtime.ports, events: runtime.events }
@@ -124,6 +186,8 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   const organizationAccess = runtime.ports.resolve(organizationAccessToken);
   const organizationMembershipService = runtime.ports.resolve(organizationMembershipPort);
   const organizationInvitationService = runtime.ports.resolve(organizationInvitationPort);
+  const workspaceMembershipService = runtime.ports.resolve(workspaceMembershipPort);
+  const workspaceInvitationService = runtime.ports.resolve(workspaceInvitationPort);
 
   async function resolveOrganizationActor(input: {
     readonly authentication: AuthenticationInput;
@@ -138,6 +202,21 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
     if (!access.ok) return access;
     if (!access.value) return failure(ORGANIZATION_ACCESS_DENIED);
     return { ok: true as const, value: access.value };
+  }
+
+  async function resolveWorkspaceActor(input: {
+    readonly authentication: AuthenticationInput;
+    readonly workspaceId: string;
+  }) {
+    const authenticated = await authentication.authenticate(input.authentication);
+    if (!authenticated.ok) return authenticated;
+    const access = await workspaceAccess.getWorkspaceAuthorizationContext({
+      workspaceId: input.workspaceId,
+      actorId: authenticated.value.actorId
+    });
+    if (!access.ok) return access;
+    if (!access.value) return failure(WORKSPACE_ACCESS_DENIED);
+    return { ok: true as const, value: { actorId: authenticated.value.actorId, context: access.value } };
   }
 
   return {
@@ -225,6 +304,69 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         return failure(VERIFIED_EMAIL_REQUIRED);
       }
       return organizationInvitationService.accept({
+        token: input.token,
+        userId: actor.actorId,
+        verifiedEmail: actor.email,
+        emailVerified: true
+      });
+    },
+
+    async changeWorkspaceMemberRole(input) {
+      const resolved = await resolveWorkspaceActor(input);
+      if (!resolved.ok) return resolved;
+      return workspaceMembershipService.changeRole({
+        workspaceId: input.workspaceId,
+        organizationId: input.organizationId,
+        context: resolved.value.context,
+        userId: input.userId,
+        currentRole: input.currentRole,
+        nextRole: input.nextRole
+      });
+    },
+
+    async removeWorkspaceMember(input) {
+      const resolved = await resolveWorkspaceActor(input);
+      if (!resolved.ok) return resolved;
+      return workspaceMembershipService.remove({
+        workspaceId: input.workspaceId,
+        organizationId: input.organizationId,
+        context: resolved.value.context,
+        userId: input.userId,
+        targetRole: input.targetRole
+      });
+    },
+
+    async createWorkspaceInvitation(input) {
+      const resolved = await resolveWorkspaceActor(input);
+      if (!resolved.ok) return resolved;
+      return workspaceInvitationService.create({
+        workspaceId: input.workspaceId,
+        organizationId: input.organizationId,
+        context: resolved.value.context,
+        actorId: resolved.value.actorId,
+        email: input.email,
+        role: input.role
+      });
+    },
+
+    async revokeWorkspaceInvitation(input) {
+      const resolved = await resolveWorkspaceActor(input);
+      if (!resolved.ok) return resolved;
+      return workspaceInvitationService.revoke({
+        workspaceId: input.workspaceId,
+        context: resolved.value.context,
+        invitationId: input.invitationId
+      });
+    },
+
+    async acceptWorkspaceInvitation(input) {
+      const authenticated = await authentication.authenticate(input.authentication);
+      if (!authenticated.ok) return authenticated;
+      const actor = authenticated.value;
+      if (actor.emailVerified !== true || typeof actor.email !== "string" || actor.email.trim().length === 0) {
+        return failure(VERIFIED_EMAIL_REQUIRED);
+      }
+      return workspaceInvitationService.accept({
         token: input.token,
         userId: actor.actorId,
         verifiedEmail: actor.email,
