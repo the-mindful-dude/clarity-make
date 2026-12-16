@@ -143,9 +143,14 @@ export function createWorkspaceInvitationService(
           context: input.context,
           action: "manage-workspace-members"
         })) return failure(FORBIDDEN);
+      const allowedRoles = (["admin", "editor", "viewer"] as const).filter(role =>
+        dependencies.authorization.canInviteRole({ context: input.context, role })
+      );
+      if (allowedRoles.length === 0) return failure(FORBIDDEN);
       const revoked = await dependencies.repository.revokePending({
         workspaceId: input.workspaceId,
-        invitationId: input.invitationId
+        invitationId: input.invitationId,
+        allowedRoles
       });
       if (!revoked.ok) return failure(revoked.error);
       return revoked.value ? success(undefined) : failure(NOT_PENDING);
