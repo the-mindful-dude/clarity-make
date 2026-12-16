@@ -23,6 +23,7 @@ export function createPostgresWorkspaceMembershipRepository(
             AND "user_id" = $3
             AND "role" = $4
             AND "role" = ANY($6::text[])
+            AND $5 = ANY($6::text[])
           RETURNING "user_id", "role"`,
         values: [
           input.workspaceId,
