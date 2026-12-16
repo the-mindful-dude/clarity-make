@@ -3,7 +3,6 @@ import { failure, success } from "@repo/core/client";
 import type { ApplicationError, Result } from "@repo/core/client";
 import type {
   WorkspaceAuthorizationPort,
-  WorkspaceAuthorizationContext,
   WorkspaceInvitationPort,
   WorkspaceInvitationReceipt,
   WorkspaceInvitationRepositoryPort,
