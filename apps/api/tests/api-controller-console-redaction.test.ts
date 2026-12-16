@@ -144,15 +144,19 @@ describe("API controller logging redaction (SC-07.1)", () => {
         expect(replacement.match(/tx\.insert\(workflowEdges\)/g)).toHaveLength(1);
     });
 
-    it("enforces workspace ownership for workflow assignment and creation", () => {
+    it("enforces persisted Organization and Workspace membership for workflow assignment and creation", () => {
         const workflowRepository = read("../../../packages/db/src/repository/workflow.repository.ts");
         const workspaceRepository = read("../../../packages/db/src/repository/workspace.repository.ts");
 
-        expect(workflowRepository).toContain("eq(workspaces.userId, data.userId)");
-        expect(workspaceRepository).toContain("eq(workspaces.userId, params.userId)");
-        expect(workspaceRepository).toContain("where: eq(workflows.userId, userId)");
+        expect(workflowRepository).toContain("workspaceMemberships.workspaceId");
+        expect(workflowRepository).toContain("workspaceMemberships.userId");
+        expect(workflowRepository).toContain('membership.role !== "admin" && membership.role !== "editor"');
+        expect(workflowRepository).toContain("workspaceId,");
+        expect(workspaceRepository).toContain("organizationMemberships.role, [\"owner\", \"admin\"]");
+        expect(workspaceRepository).toContain("eq(workspaceMemberships.role, \"admin\")");
+        expect(workspaceRepository).toContain("where(eq(workspaceMemberships.userId, userId))");
         expect(workspaceRepository).not.toContain("...params.data");
-        expect(workspaceRepository).toContain('typeof params.data?.name === "string"');
+        expect(workspaceRepository).toContain('typeof data.name === "string"');
         const workflowController = read("../src/controllers/workflow.controllers.ts");
         expect(workflowController).not.toContain("res.status(error.statusCode)");
         expect(workflowController).toContain('error.message === "Workflow not found or unauthorized"');

@@ -1,0 +1,178 @@
+import { createHash, randomBytes } from "node:crypto";
+import { failure, success } from "@repo/core/client";
+import type { ApplicationError, Result } from "@repo/core/client";
+import type {
+  OrganizationAuthorizationPort,
+  OrganizationInvitationPort,
+  OrganizationInvitationReceipt,
+  OrganizationInvitationRepositoryPort
+} from "./contracts.js";
+
+const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1_000;
+
+export interface InvitationToken {
+  readonly token: string;
+  readonly tokenHash: string;
+}
+
+export function normalizeInvitationEmail(email: string): string | null {
+  const normalized = email.trim().toLowerCase();
+  if (
+    normalized.length === 0 ||
+    normalized.length > 320 ||
+    /\s/.test(normalized) ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)
+  ) return null;
+  return normalized;
+}
+
+/** 256-bit URL-safe bearer token. Only its SHA-256 digest is persisted. */
+export function createInvitationToken(): InvitationToken {
+  const token = randomBytes(32).toString("base64url");
+  const tokenHash = createHash("sha256").update(token, "utf8").digest("hex");
+  return { token, tokenHash };
+}
+
+function digestInvitationToken(token: string): string {
+  return createHash("sha256").update(token, "utf8").digest("hex");
+}
+
+const INVALID_EMAIL: ApplicationError = {
+  code: "INVALID_INVITATION_EMAIL",
+  message: "A valid email address is required for an invitation.",
+  retryable: false
+};
+const INVITATION_FORBIDDEN: ApplicationError = {
+  code: "ORGANIZATION_INVITATION_FORBIDDEN",
+  message: "The current Organization role cannot issue this invitation.",
+  retryable: false
+};
+const INVITATION_INVALID: ApplicationError = {
+  code: "ORGANIZATION_INVITATION_INVALID",
+  message: "The invitation is invalid, expired, revoked, or does not match the verified account email.",
+  retryable: false
+};
+const INVITATION_EXPIRED: ApplicationError = {
+  code: "ORGANIZATION_INVITATION_EXPIRED",
+  message: "The invitation has expired.",
+  retryable: false
+};
+const MEMBER_EXISTS: ApplicationError = {
+  code: "ORGANIZATION_MEMBERSHIP_ALREADY_EXISTS",
+  message: "The verified account is already a member of this Organization.",
+  retryable: false
+};
+const INVITATION_REVOKE_FORBIDDEN: ApplicationError = {
+  code: "ORGANIZATION_INVITATION_REVOKE_FORBIDDEN",
+  message: "The current Organization role cannot revoke invitations.",
+  retryable: false
+};
+const INVITATION_NOT_PENDING: ApplicationError = {
+  code: "ORGANIZATION_INVITATION_NOT_PENDING",
+  message: "The invitation is no longer pending.",
+  retryable: false
+};
+
+export interface OrganizationInvitationServiceDependencies {
+  readonly authorization: OrganizationAuthorizationPort;
+  readonly repository: OrganizationInvitationRepositoryPort;
+  readonly now?: () => Date;
+  readonly generateToken?: () => InvitationToken;
+}
+
+export function createOrganizationInvitationService(
+  dependencies: OrganizationInvitationServiceDependencies
+): OrganizationInvitationPort {
+  const now = dependencies.now ?? (() => new Date());
+  const generateToken = dependencies.generateToken ?? createInvitationToken;
+
+  return {
+    async create(input): Promise<Result<OrganizationInvitationReceipt>> {
+      const normalizedEmail = normalizeInvitationEmail(input.email);
+      if (!normalizedEmail) return failure(INVALID_EMAIL);
+      if (
+        !input.context.organizationId.trim() ||
+        !input.context.actorId.trim() ||
+        !dependencies.authorization.canInviteRole({
+          context: input.context,
+          role: input.role
+        })
+      ) return failure(INVITATION_FORBIDDEN);
+
+      const issuedAt = now();
+      const expiresAt = new Date(issuedAt.getTime() + INVITATION_TTL_MS);
+      const token = generateToken();
+      const persisted = await dependencies.repository.createOrReplacePending({
+        organizationId: input.context.organizationId,
+        normalizedEmail,
+        role: input.role,
+        tokenHash: token.tokenHash,
+        invitedBy: input.context.actorId,
+        createdAt: issuedAt,
+        expiresAt
+      });
+      if (!persisted.ok) return failure(persisted.error);
+
+      return success({
+        invitationId: persisted.value.id,
+        normalizedEmail,
+        role: input.role,
+        expiresAt: expiresAt.toISOString(),
+        token: token.token
+      });
+    },
+
+    async accept(input) {
+      if (!input.emailVerified || !input.userId.trim()) return failure(INVITATION_INVALID);
+      const normalizedEmail = normalizeInvitationEmail(input.verifiedEmail);
+      if (!normalizedEmail) return failure(INVITATION_INVALID);
+      if (
+        typeof input.token !== "string" ||
+        !/^[A-Za-z0-9_-]{43}$/.test(input.token)
+      ) return failure(INVITATION_INVALID);
+
+      const accepted = await dependencies.repository.acceptPending({
+        tokenHash: digestInvitationToken(input.token),
+        normalizedEmail,
+        userId: input.userId
+      });
+      if (!accepted.ok) return failure(accepted.error);
+      switch (accepted.value.kind) {
+        case "accepted":
+          return success({
+            organizationId: accepted.value.organizationId,
+            role: accepted.value.role
+          });
+        case "expired":
+          return failure(INVITATION_EXPIRED);
+        case "already-member":
+          return failure(MEMBER_EXISTS);
+        case "invalid":
+          return failure(INVITATION_INVALID);
+      }
+    },
+
+    async revoke(input) {
+      if (!dependencies.authorization.authorize({
+        context: input.context,
+        action: "manage-members"
+      })) return failure(INVITATION_REVOKE_FORBIDDEN);
+      if (!input.invitationId.trim()) return failure(INVITATION_NOT_PENDING);
+      const allowedRoles = (["admin", "member"] as const).filter(role =>
+        dependencies.authorization.canInviteRole({ context: input.context, role })
+      );
+      if (allowedRoles.length === 0) return failure(INVITATION_REVOKE_FORBIDDEN);
+      const revoked = await dependencies.repository.revokePending({
+        organizationId: input.context.organizationId,
+        invitationId: input.invitationId,
+        allowedRoles
+      });
+      if (!revoked.ok) return failure(revoked.error);
+      return revoked.value ? success(undefined) : failure(INVITATION_NOT_PENDING);
+    }
+  };
+}
+
+export function invitationTokenDigest(token: string): string {
+  return digestInvitationToken(token);
+}

@@ -9,27 +9,33 @@ import {
     WorkflowVersion
 } from "../types";
 import {and, desc, eq} from "drizzle-orm";
-import {globalVariables, workflowEdges, workflowNodes, workflows, workflowVersions, workflowTemplates, workspaces} from "../schemas";
+import {globalVariables, workflowEdges, workflowNodes, workflows, workflowVersions, workflowTemplates, workspaceMemberships, workspaces} from "../schemas";
+import {getOrCreatePersonalWorkspace} from "./workspace.repository.js";
 import {convertEdgeToDBSchema, convertNodeToDBSchema} from "@neuron/shared";
 import {getGlobalVariables} from "./global.variables.repository.js";
 
-export async function createWorkflow(data: NewWorkflow): Promise<Workflow> {
+export async function createWorkflow(
+    data: Omit<NewWorkflow, "workspaceId"> & { workspaceId?: string | null }
+): Promise<Workflow> {
+    const workspaceId = data.workspaceId ?? (await getOrCreatePersonalWorkspace(data.userId)).id;
     return db.transaction(async (tx) => {
-        if (data.workspaceId) {
-            const workspace = await tx.query.workspaces.findFirst({
-                where: and(
-                    eq(workspaces.id, data.workspaceId),
-                    eq(workspaces.userId, data.userId),
-                ),
-            });
-
-            if (!workspace) {
-                throw new Error("Workspace not found or unauthorized");
-            }
+        const membership = await tx.query.workspaceMemberships.findFirst({
+            where: and(
+                eq(workspaceMemberships.workspaceId, workspaceId),
+                eq(workspaceMemberships.userId, data.userId)
+            )
+        });
+        if (!membership || (membership.role !== "admin" && membership.role !== "editor")) {
+            throw new Error("Workspace not found or unauthorized");
         }
 
-        const [workflow] = await tx.insert(workflows).values(data as any).returning();
-        return workflow as Workflow;
+        const { workspaceId: _requestedWorkspaceId, ...workflowData } = data;
+        const [workflow] = await tx.insert(workflows).values({
+            ...workflowData,
+            workspaceId
+        }).returning();
+        if (!workflow) throw new Error("Unable to create workflow");
+        return workflow;
     });
 }
 
@@ -55,16 +61,19 @@ export async function duplicateWorkflow(input: { workflowId: string; userId: str
         });
         if (!source) throw new Error("Workflow not found or unauthorized");
 
-        if (source.workspaceId) {
-            const workspace = await tx.query.workspaces.findFirst({
-                where: and(eq(workspaces.id, source.workspaceId), eq(workspaces.userId, input.userId)),
-            });
-            if (!workspace) throw new Error("Workflow workspace not found or unauthorized");
+        const membership = await tx.query.workspaceMemberships.findFirst({
+            where: and(
+                eq(workspaceMemberships.workspaceId, source.workspaceId),
+                eq(workspaceMemberships.userId, input.userId)
+            )
+        });
+        if (!membership || (membership.role !== "admin" && membership.role !== "editor")) {
+            throw new Error("Workflow not found or unauthorized");
         }
 
         const [created] = await tx.insert(workflows).values({
             userId: input.userId,
-            ...(source.workspaceId ? { workspaceId: source.workspaceId } : {}),
+            workspaceId: source.workspaceId,
             name: input.name?.trim() || `${source.name} (copy)`,
             description: source.description,
             status: "draft",
@@ -421,6 +430,19 @@ export async function createWorkflowFromTemplate(input: {
     description?: string;
     workspaceId?: string | null;
 }) {
+    const requestedTemplate = await db.query.workflowTemplates.findFirst({
+        where: and(
+            eq(workflowTemplates.id, input.templateId),
+            eq(workflowTemplates.userId, input.userId),
+        ),
+    });
+    if (!requestedTemplate) throw new Error("Workflow template not found");
+    if (requestedTemplate.isWorkspaceScoped &&
+        (!input.workspaceId || !(requestedTemplate.workspaceIds ?? []).includes(input.workspaceId))) {
+        throw new Error("Workflow template is not available in the selected workspace");
+    }
+    const workspaceId = input.workspaceId ?? (await getOrCreatePersonalWorkspace(input.userId)).id;
+
     return db.transaction(async (tx) => {
         const template = await tx.query.workflowTemplates.findFirst({
             where: and(
@@ -433,16 +455,19 @@ export async function createWorkflowFromTemplate(input: {
             (!input.workspaceId || !(template.workspaceIds ?? []).includes(input.workspaceId))) {
             throw new Error("Workflow template is not available in the selected workspace");
         }
-        if (input.workspaceId) {
-            const workspace = await tx.query.workspaces.findFirst({
-                where: and(eq(workspaces.id, input.workspaceId), eq(workspaces.userId, input.userId)),
-            });
-            if (!workspace) throw new Error("Workspace not found or unauthorized");
+        const membership = await tx.query.workspaceMemberships.findFirst({
+            where: and(
+                eq(workspaceMemberships.workspaceId, workspaceId),
+                eq(workspaceMemberships.userId, input.userId)
+            )
+        });
+        if (!membership || (membership.role !== "admin" && membership.role !== "editor")) {
+            throw new Error("Workspace not found or unauthorized");
         }
 
         const [workflow] = await tx.insert(workflows).values({
             userId: input.userId,
-            ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}),
+            workspaceId,
             name: input.name.trim(),
             description: input.description?.trim() || template.description || null,
             status: "draft",

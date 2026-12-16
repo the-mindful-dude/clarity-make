@@ -28,7 +28,7 @@ export const workflows = pgTable("workflows", {
         .notNull()
         .references(() => users.id, { onDelete: 'cascade' }),
 
-    workspaceId: uuid('workspace_id').references(() => workspaces.id, { onDelete: 'set null' }),
+    workspaceId: uuid('workspace_id').notNull().references(() => workspaces.id, { onDelete: 'restrict' }),
 
     name: text("name")
         .notNull(),

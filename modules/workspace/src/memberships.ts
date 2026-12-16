@@ -1,0 +1,74 @@
+import { failure, success } from "@repo/core/client";
+import type { ApplicationError, Result } from "@repo/core/client";
+import type {
+  WorkspaceAuthorizationPort,
+  WorkspaceMembershipPort,
+  WorkspaceMembershipRepositoryPort,
+  WorkspaceRole
+} from "./contracts.js";
+
+const FORBIDDEN: ApplicationError = {
+  code: "WORKSPACE_MEMBERSHIP_FORBIDDEN",
+  message: "The current Organization or Workspace role cannot perform this membership operation.",
+  retryable: false
+};
+const NOT_FOUND_OR_CHANGED: ApplicationError = {
+  code: "WORKSPACE_MEMBERSHIP_NOT_FOUND_OR_CHANGED",
+  message: "The Workspace membership no longer matches the expected state.",
+  retryable: true
+};
+
+export interface WorkspaceMembershipServiceDependencies {
+  readonly authorization: WorkspaceAuthorizationPort;
+  readonly repository: WorkspaceMembershipRepositoryPort;
+}
+
+export function createWorkspaceMembershipService(
+  dependencies: WorkspaceMembershipServiceDependencies
+): WorkspaceMembershipPort {
+  return {
+    async changeRole(input): Promise<Result<void>> {
+      if (!input.workspaceId.trim() || !input.organizationId.trim() || !input.userId.trim()) {
+        return failure(FORBIDDEN);
+      }
+      const allowedRoles = (["admin", "editor", "viewer"] as const).filter(role =>
+        dependencies.authorization.canAssignRole({ context: input.context, role })
+      );
+      if (!allowedRoles.includes(input.currentRole) || !allowedRoles.includes(input.nextRole) ||
+        input.currentRole === input.nextRole) return failure(FORBIDDEN);
+      const changed = await dependencies.repository.changeRole({
+        workspaceId: input.workspaceId,
+        organizationId: input.organizationId,
+        userId: input.userId,
+        expectedRole: input.currentRole,
+        nextRole: input.nextRole,
+        allowedRoles
+      });
+      if (!changed.ok) return failure(changed.error);
+      return changed.value ? success(undefined) : failure(NOT_FOUND_OR_CHANGED);
+    },
+
+    async remove(input): Promise<Result<void>> {
+      if (!input.workspaceId.trim() || !input.organizationId.trim() || !input.userId.trim()) {
+        return failure(FORBIDDEN);
+      }
+      const allowedRoles = (["admin", "editor", "viewer"] as const).filter(role =>
+        dependencies.authorization.canAssignRole({ context: input.context, role })
+      );
+      if (!allowedRoles.includes(input.targetRole)) return failure(FORBIDDEN);
+      const removed = await dependencies.repository.remove({
+        workspaceId: input.workspaceId,
+        organizationId: input.organizationId,
+        userId: input.userId,
+        expectedRole: input.targetRole,
+        allowedRoles
+      });
+      if (!removed.ok) return failure(removed.error);
+      return removed.value ? success(undefined) : failure(NOT_FOUND_OR_CHANGED);
+    }
+  };
+}
+
+export function isWorkspaceRole(value: unknown): value is WorkspaceRole {
+  return value === "admin" || value === "editor" || value === "viewer";
+}

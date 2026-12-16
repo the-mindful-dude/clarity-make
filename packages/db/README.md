@@ -37,3 +37,24 @@ result reports `complete: true`. Event replay uses a transaction-serialized
 event metadata and the retention cutoff. Replay cursors older than the
 watermark are explicitly expired; consumers must rebuild from a fresh snapshot
 instead of silently continuing with a gap.
+
+## Organization and Workspace access
+
+Migration `0009_organization_workspace_memberships` establishes Organization
+ownership, Workspace membership, and invitation persistence. Existing users
+who own Workspaces or Workflows receive a Personal Organization and Owner
+membership. Existing Workspace owners receive Workspace Admin membership.
+Unassigned legacy Workflows receive a dedicated Personal Workspace before
+`workflows.workspace_id` becomes required.
+
+The migration aborts if a legacy Workflow owner differs from its Workspace
+owner, or if a legacy Workspace owner has no `auth.users` record. These cases
+require an explicit data review; the migration does not infer cross-user access.
+Workspace memberships have composite foreign keys to both the Workspace's
+Organization and the matching Organization membership.
+
+Invitation rows store SHA-256 token digests only. The database enforces normalized
+email, role/status vocabulary, pending invitation uniqueness per scope, token
+hash format, expiry ordering, and accepted-state consistency. Invitation
+creation, token delivery, verified-email acceptance, and role-change use cases
+are application responsibilities and are not performed by the migration.

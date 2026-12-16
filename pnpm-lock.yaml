@@ -47,6 +47,18 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  modules/organization:
+    dependencies:
+      '@repo/core':
+        specifier: workspace:*
+        version: link:../core
+
+  modules/workspace:
+    dependencies:
+      '@repo/core':
+        specifier: workspace:*
+        version: link:../core
+
   modules/projects:
     dependencies:
       '@repo/core':
@@ -64,6 +76,12 @@ importers:
       '@repo/projects':
         specifier: workspace:*
         version: link:../projects
+      '@repo/organization':
+        specifier: workspace:*
+        version: link:../organization
+      '@repo/workspace':
+        specifier: workspace:*
+        version: link:../workspace
 
   apps/api:
     dependencies:

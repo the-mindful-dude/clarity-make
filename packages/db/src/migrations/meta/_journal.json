@@ -64,6 +64,13 @@
       "when": 1797195072438,
       "tag": "0008_event_history_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797244918944,
+      "tag": "0009_organization_workspace_memberships",
+      "breakpoints": true
     }
   ]
 }

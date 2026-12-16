@@ -3,6 +3,7 @@ import {workspaces} from "./workspaceSchema.js";
 import {workflows} from "./workflowSchema.js";
 
 export * from "./workspaceSchema.js";
+export * from "./organizationSchema.js";
 export * from "./workflowSchema.js";
 export * from "./workflowVersionSchema.js";
 export * from "./executionSchema.js";
