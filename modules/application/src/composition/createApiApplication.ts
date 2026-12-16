@@ -68,13 +68,13 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       ? { onActorContextEstablished: options.onActorContextEstablished }
       : {})
   };
-  const organizationAccess = createPostgresOrganizationAccessAdapter(options.persistence);
+  const organizationAccessAdapter = createPostgresOrganizationAccessAdapter(options.persistence);
   const organizationMemberships = createPostgresOrganizationMembershipRepository(options.persistence);
 
   await runtime.modules.registerAll(
     [
       createAuthenticationModule(options.authentication),
-      createOrganizationModule({ access: organizationAccess, memberships: organizationMemberships }),
+      createOrganizationModule({ access: organizationAccessAdapter, memberships: organizationMemberships }),
       createWorkspaceModule({ access: options.workspaceAccess }),
       createProjectsModule(projectsOptions)
     ],
