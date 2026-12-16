@@ -28,6 +28,7 @@ describe("PostgreSQL Workspace membership repository", () => {
     expect(query.mock.calls[0]?.[0]?.text).toContain('"workspace_id" = $1');
     expect(query.mock.calls[0]?.[0]?.text).toContain('"organization_id" = $2');
     expect(query.mock.calls[0]?.[0]?.text).toContain('"role" = ANY($6::text[])');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('$5 = ANY($6::text[])');
     expect(query.mock.calls[0]?.[0]?.values).toEqual([
       "workspace-1",
       "organization-1",
