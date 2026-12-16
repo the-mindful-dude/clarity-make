@@ -28,7 +28,7 @@ Migration `0009_organization_workspace_memberships` backfills existing Workspace
 
 ## Invitations
 
-Workspace invitation role policy follows the shared [Organization/Workspace access contract](../../docs/architecture/ORGANIZATION_WORKSPACE_ACCESS.md). Workspace Admin can invite Editor/Viewer; Organization Owner/Admin may administer Workspace membership. The migration stores only token hashes and enforces one pending invitation per normalized email/scope. Invitation delivery and acceptance orchestration remain a follow-up implementation task.
+Workspace invitation role policy follows the shared [Organization/Workspace access contract](../../docs/architecture/ORGANIZATION_WORKSPACE_ACCESS.md). Workspace Admin can invite Editor/Viewer; Organization Owner/Admin may administer Workspace membership. The migration stores only token hashes and enforces one pending invitation per normalized email/scope. The API application facade exposes authenticated issuance, revocation, and acceptance. Acceptance derives the actor ID and verified email from the authentication provider and atomically creates the required Organization Member and Workspace membership. Invitation delivery remains an application-owned integration.
 
 ## Testing
 
