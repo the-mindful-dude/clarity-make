@@ -178,6 +178,19 @@ describe("Organization invitation service", () => {
     expect(repository.revokePending).not.toHaveBeenCalled();
   });
 
+  it("limits an Organization Admin to revoking Member invitations", async () => {
+    const { service, repository } = setup("admin");
+    await expect(service.revoke({
+      context: { ...context, role: "admin" },
+      invitationId: "invitation-1"
+    })).resolves.toEqual(success(undefined));
+    expect(repository.revokePending).toHaveBeenCalledWith({
+      organizationId: "organization-1",
+      invitationId: "invitation-1",
+      allowedRoles: ["member"]
+    });
+  });
+
   it("generates a 256-bit URL-safe token and a lowercase SHA-256 digest", async () => {
     const generated = createInvitationToken();
     expect(generated.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
