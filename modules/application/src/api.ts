@@ -8,5 +8,11 @@ export type {
   OrganizationMembershipOperation,
   RemoveOrganizationMemberOperation,
   RevokeOrganizationInvitationOperation,
-  TransferOrganizationOwnershipOperation
+  TransferOrganizationOwnershipOperation,
+  WorkspaceMembershipOperation,
+  ChangeWorkspaceMemberRoleOperation,
+  RemoveWorkspaceMemberOperation,
+  CreateWorkspaceInvitationOperation,
+  RevokeWorkspaceInvitationOperation,
+  AcceptWorkspaceInvitationOperation
 } from "./composition/createApiApplication.js";
