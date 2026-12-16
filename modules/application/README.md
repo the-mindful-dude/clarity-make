@@ -22,4 +22,4 @@ The same server-only facade exposes Workspace membership role changes/removal an
 
 ## Tests
 
-Integration tests prove that independent domain modules register through core and exchange context through a versioned core event without a sibling-module import. API composition tests cover persisted Organization role resolution and fail-closed authorization; provider adapter tests cover verified and unverified email mapping.
+Integration tests prove that independent domain modules register through core and exchange context through a versioned core event without a sibling-module import. API composition tests cover persisted Organization and Workspace role resolution, fail-closed authorization, membership changes, invitation lifecycle, and provider-verified acceptance; provider adapter tests cover verified and unverified email mapping.
