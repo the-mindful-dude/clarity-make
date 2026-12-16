@@ -1,0 +1,185 @@
+import { describe, expect, it, vi } from "vitest";
+import { success } from "@repo/core/client";
+import type {
+  WorkspaceAuthorizationPort,
+  WorkspaceInvitationAcceptance,
+  WorkspaceInvitationCreateInput,
+  WorkspaceInvitationRepositoryPort
+} from "../src/contracts.js";
+import { createWorkspaceInvitationService } from "../src/invitations.js";
+
+const context = {
+  organizationMember: true,
+  organizationAdministrator: false,
+  role: "admin" as const
+};
+const issuedAt = new Date("2026-12-16T10:00:00.000Z");
+
+function setup() {
+  let createInput: WorkspaceInvitationCreateInput | undefined;
+  const repository: WorkspaceInvitationRepositoryPort = {
+    createOrReplacePending: vi.fn(async (input) => {
+      createInput = input;
+      return success({ id: "workspace-invitation-1" });
+    }),
+    acceptPending: vi.fn(async (): Promise<ReturnType<WorkspaceInvitationRepositoryPort["acceptPending"]> extends Promise<infer T> ? T : never> =>
+      success({
+        kind: "accepted",
+        workspaceId: "workspace-1",
+        organizationId: "organization-1",
+        role: "editor"
+      } satisfies WorkspaceInvitationAcceptance)
+    ),
+    revokePending: vi.fn(async () => success(true))
+  };
+  const authorization: WorkspaceAuthorizationPort = {
+    authorize: vi.fn(({ context: actor, action }) =>
+      actor.organizationMember && (
+        action === "read-workspace-metadata" ||
+        actor.organizationAdministrator ||
+        actor.role === "admin"
+      )
+    ),
+    canInviteRole: vi.fn(({ context: actor, role }) =>
+      actor.organizationMember && (
+        actor.organizationAdministrator ||
+        (actor.role === "admin" && role !== "admin")
+      )
+    ),
+    canAssignRole: vi.fn(({ context: actor, role }) =>
+      actor.organizationMember && (
+        actor.organizationAdministrator ||
+        (actor.role === "admin" && role !== "admin")
+      )
+    )
+  };
+  const service = createWorkspaceInvitationService({
+    authorization,
+    repository,
+    now: () => issuedAt,
+    generateToken: () => ({ token: "T".repeat(43), tokenHash: "c".repeat(64) })
+  });
+  return { service, repository, authorization, getCreateInput: () => createInput };
+}
+
+describe("Workspace invitation service", () => {
+  it("normalizes email and returns a one-time bearer token while persisting only its digest", async () => {
+    const { service, repository, getCreateInput } = setup();
+    await expect(service.create({
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      context,
+      actorId: "workspace-admin-1",
+      email: "  Person@Example.COM ",
+      role: "editor"
+    })).resolves.toEqual(success({
+      invitationId: "workspace-invitation-1",
+      workspaceId: "workspace-1",
+      normalizedEmail: "person@example.com",
+      role: "editor",
+      expiresAt: "2026-12-23T10:00:00.000Z",
+      token: "T".repeat(43)
+    }));
+    expect(getCreateInput()).toMatchObject({
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      normalizedEmail: "person@example.com",
+      role: "editor",
+      tokenHash: "c".repeat(64),
+      invitedBy: "workspace-admin-1",
+      createdAt: issuedAt,
+      expiresAt: new Date("2026-12-23T10:00:00.000Z")
+    });
+    expect(repository.createOrReplacePending).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not let a Workspace Admin invite another Workspace Admin", async () => {
+    const { service, repository } = setup();
+    await expect(service.create({
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      context,
+      actorId: "workspace-admin-1",
+      email: "admin@example.com",
+      role: "admin"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_INVITATION_FORBIDDEN" }
+    });
+    expect(repository.createOrReplacePending).not.toHaveBeenCalled();
+  });
+
+  it("requires a verified matching email before accepting a token", async () => {
+    const { service, repository } = setup();
+    await expect(service.accept({
+      token: "T".repeat(43),
+      userId: "invitee-1",
+      verifiedEmail: "person@example.com",
+      emailVerified: false
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_INVITATION_INVALID" }
+    });
+    expect(repository.acceptPending).not.toHaveBeenCalled();
+  });
+
+  it("hashes the token and returns the Workspace and Organization identity after acceptance", async () => {
+    const { service, repository } = setup();
+    await expect(service.accept({
+      token: "T".repeat(43),
+      userId: "invitee-1",
+      verifiedEmail: "PERSON@example.com",
+      emailVerified: true
+    })).resolves.toEqual(success({
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      role: "editor"
+    }));
+    const call = vi.mocked(repository.acceptPending).mock.calls[0]?.[0];
+    expect(call).toMatchObject({
+      normalizedEmail: "person@example.com",
+      userId: "invitee-1"
+    });
+    expect(call?.tokenHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(call?.tokenHash).not.toBe("T".repeat(43));
+  });
+
+  it("maps expired and existing-member outcomes to distinct errors", async () => {
+    const expired = setup();
+    vi.mocked(expired.repository.acceptPending).mockResolvedValue(success({ kind: "expired" }));
+    await expect(expired.service.accept({
+      token: "T".repeat(43),
+      userId: "invitee-1",
+      verifiedEmail: "person@example.com",
+      emailVerified: true
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_INVITATION_EXPIRED" }
+    });
+
+    const existing = setup();
+    vi.mocked(existing.repository.acceptPending).mockResolvedValue(success({ kind: "already-member" }));
+    await expect(existing.service.accept({
+      token: "T".repeat(43),
+      userId: "invitee-1",
+      verifiedEmail: "person@example.com",
+      emailVerified: true
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_MEMBERSHIP_ALREADY_EXISTS" }
+    });
+  });
+
+  it("only permits Workspace administrators to revoke pending invitations", async () => {
+    const { service, repository } = setup();
+    await expect(service.revoke({
+      workspaceId: "workspace-1",
+      context: { organizationMember: true, organizationAdministrator: false, role: "viewer" },
+      invitationId: "workspace-invitation-1"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_INVITATION_FORBIDDEN" }
+    });
+    expect(repository.revokePending).not.toHaveBeenCalled();
+  });
+});
