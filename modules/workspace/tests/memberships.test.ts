@@ -1,0 +1,146 @@
+import { describe, expect, it, vi } from "vitest";
+import { success } from "@repo/core/client";
+import type { WorkspaceAuthorizationPort, WorkspaceMembershipRepositoryPort } from "../src/contracts.js";
+import { createWorkspaceMembershipService } from "../src/memberships.js";
+
+const workspaceAdmin = {
+  organizationMember: true,
+  organizationAdministrator: false,
+  role: "admin" as const
+};
+const organizationAdmin = {
+  organizationMember: true,
+  organizationAdministrator: true,
+  role: null
+};
+
+function setup() {
+  const repository: WorkspaceMembershipRepositoryPort = {
+    changeRole: vi.fn(async () => success(true)),
+    remove: vi.fn(async () => success(true))
+  };
+  const authorization: WorkspaceAuthorizationPort = {
+    authorize: vi.fn(() => true),
+    canInviteRole: vi.fn(({ context, role }) =>
+      context.organizationMember && (
+        context.organizationAdministrator ||
+        (context.role === "admin" && role !== "admin")
+      )
+    ),
+    canAssignRole: vi.fn(({ context, role }) =>
+      context.organizationMember && (
+        context.organizationAdministrator ||
+        (context.role === "admin" && role !== "admin")
+      )
+    )
+  };
+  return {
+    service: createWorkspaceMembershipService({ authorization, repository }),
+    repository,
+    authorization
+  };
+}
+
+describe("Workspace membership service", () => {
+  it("allows a Workspace Admin to change Editor and Viewer roles", async () => {
+    const { service, repository } = setup();
+    await expect(service.changeRole({
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      context: workspaceAdmin,
+      userId: "viewer-1",
+      currentRole: "viewer",
+      nextRole: "editor"
+    })).resolves.toEqual(success(undefined));
+    expect(repository.changeRole).toHaveBeenCalledWith({
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      userId: "viewer-1",
+      expectedRole: "viewer",
+      nextRole: "editor",
+      allowedRoles: ["editor", "viewer"]
+    });
+  });
+
+  it("does not allow a Workspace Admin to promote or change a Workspace Admin", async () => {
+    const { service, repository } = setup();
+    await expect(service.changeRole({
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      context: workspaceAdmin,
+      userId: "member-1",
+      currentRole: "editor",
+      nextRole: "admin"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_MEMBERSHIP_FORBIDDEN" }
+    });
+    await expect(service.changeRole({
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      context: workspaceAdmin,
+      userId: "other-admin",
+      currentRole: "admin",
+      nextRole: "editor"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_MEMBERSHIP_FORBIDDEN" }
+    });
+    expect(repository.changeRole).not.toHaveBeenCalled();
+  });
+
+  it("allows Organization administration to assign Workspace Admin", async () => {
+    const { service, repository } = setup();
+    await expect(service.changeRole({
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      context: organizationAdmin,
+      userId: "member-1",
+      currentRole: "viewer",
+      nextRole: "admin"
+    })).resolves.toEqual(success(undefined));
+    expect(repository.changeRole).toHaveBeenCalledWith(expect.objectContaining({
+      expectedRole: "viewer",
+      nextRole: "admin",
+      allowedRoles: ["admin", "editor", "viewer"]
+    }));
+  });
+
+  it("allows a Workspace Admin to remove an Editor but not another Admin", async () => {
+    const { service, repository } = setup();
+    await expect(service.remove({
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      context: workspaceAdmin,
+      userId: "editor-1",
+      targetRole: "editor"
+    })).resolves.toEqual(success(undefined));
+    await expect(service.remove({
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      context: workspaceAdmin,
+      userId: "admin-2",
+      targetRole: "admin"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_MEMBERSHIP_FORBIDDEN" }
+    });
+    expect(repository.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects stale membership role changes", async () => {
+    const { service, repository } = setup();
+    vi.mocked(repository.changeRole).mockResolvedValue(success(false));
+    await expect(service.changeRole({
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      context: workspaceAdmin,
+      userId: "viewer-1",
+      currentRole: "viewer",
+      nextRole: "editor"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_MEMBERSHIP_NOT_FOUND_OR_CHANGED", retryable: true }
+    });
+  });
+});
