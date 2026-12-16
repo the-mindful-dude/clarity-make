@@ -5,7 +5,7 @@ Owns Workspace membership, project-access inheritance, Workspace role policy, an
 ## Public surface
 
 - `@repo/workspace/client`: Workspace Admin/Editor/Viewer role contracts, authorization actions, access ports, and pure policy helpers.
-- `@repo/workspace/server`: module registration and the PostgreSQL membership-access adapter.
+- `@repo/workspace/server`: module registration and PostgreSQL access, membership, and invitation adapters.
 - `@repo/workspace`: the deliberate package entry point.
 
 ## Access rules
@@ -22,7 +22,7 @@ Projects inherit their role only from their containing Workspace. No Project-spe
 
 `createPostgresWorkspaceAccessAdapter` reads Workspace membership and Organization membership together. `listAccessibleWorkspaceIds` returns only explicit Workspace memberships; Organization administration alone is not included. `getProjectAuthorizationContext` resolves a Project through its Workspace and returns a fail-closed authorization context.
 
-The application composition root registers this access port and must pass the resulting allowed Workspace IDs into Projects queries. A Projects repository must filter by those IDs and return the Workspace ID on each summary; the application facade filters the results again. The module does not import the Projects or Organization modules.
+The application composition root registers the access, membership, and invitation ports and exposes Workspace operations through `@repo/application/api`. It resolves actor authorization from persisted Workspace/Organization membership before every mutation and must pass the resulting allowed Workspace IDs into Projects queries. A Projects repository must filter by those IDs and return the Workspace ID on each summary; the application facade filters the results again. The module does not import the Projects or Organization modules.
 
 Migration `0009_organization_workspace_memberships` backfills existing Workspace owners into Organization Owner and Workspace Admin memberships. Unassigned legacy workflows receive a per-user Personal Workspace before `workspace_id` becomes required.
 
