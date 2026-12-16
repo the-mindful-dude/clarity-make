@@ -62,3 +62,71 @@ export const workspaceAuthorizationPort =
   createPortToken<WorkspaceAuthorizationPort>("workspace.authorization");
 export const workspaceAccessPort =
   createPortToken<WorkspaceAccessPort>("workspace.access");
+
+
+export type WorkspaceInvitationAcceptance =
+  | { readonly kind: "accepted"; readonly workspaceId: string; readonly organizationId: string; readonly role: WorkspaceRole }
+  | { readonly kind: "expired" }
+  | { readonly kind: "invalid" }
+  | { readonly kind: "already-member" };
+
+export interface WorkspaceInvitationCreateInput {
+  readonly workspaceId: string;
+  readonly organizationId: string;
+  readonly normalizedEmail: string;
+  readonly role: WorkspaceRole;
+  readonly tokenHash: string;
+  readonly invitedBy: string;
+  readonly createdAt: Date;
+  readonly expiresAt: Date;
+}
+
+export interface WorkspaceInvitationRepositoryPort {
+  createOrReplacePending(input: WorkspaceInvitationCreateInput): Promise<Result<{ readonly id: string }>>;
+  acceptPending(input: {
+    readonly tokenHash: string;
+    readonly normalizedEmail: string;
+    readonly userId: string;
+  }): Promise<Result<WorkspaceInvitationAcceptance>>;
+  revokePending(input: {
+    readonly workspaceId: string;
+    readonly invitationId: string;
+  }): Promise<Result<boolean>>;
+}
+
+export interface WorkspaceInvitationReceipt {
+  readonly invitationId: string;
+  readonly workspaceId: string;
+  readonly normalizedEmail: string;
+  readonly role: WorkspaceRole;
+  readonly expiresAt: string;
+  /** Return this bearer token once through a trusted delivery channel; never persist or log it. */
+  readonly token: string;
+}
+
+export interface WorkspaceInvitationPort {
+  create(input: {
+    readonly workspaceId: string;
+    readonly organizationId: string;
+    readonly context: WorkspaceAuthorizationContext;
+    readonly actorId: string;
+    readonly email: string;
+    readonly role: WorkspaceRole;
+  }): Promise<Result<WorkspaceInvitationReceipt>>;
+  accept(input: {
+    readonly token: string;
+    readonly userId: string;
+    readonly verifiedEmail: string;
+    readonly emailVerified: boolean;
+  }): Promise<Result<{ readonly workspaceId: string; readonly organizationId: string; readonly role: WorkspaceRole }>>;
+  revoke(input: {
+    readonly workspaceId: string;
+    readonly context: WorkspaceAuthorizationContext;
+    readonly invitationId: string;
+  }): Promise<Result<void>>;
+}
+
+export const workspaceInvitationRepositoryPort =
+  createPortToken<WorkspaceInvitationRepositoryPort>("workspace.invitation-repository");
+export const workspaceInvitationPort =
+  createPortToken<WorkspaceInvitationPort>("workspace.invitations");
