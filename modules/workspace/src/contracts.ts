@@ -131,3 +131,45 @@ export const workspaceInvitationRepositoryPort =
   createPortToken<WorkspaceInvitationRepositoryPort>("workspace.invitation-repository");
 export const workspaceInvitationPort =
   createPortToken<WorkspaceInvitationPort>("workspace.invitations");
+
+
+export interface WorkspaceMembershipRepositoryPort {
+  changeRole(input: {
+    readonly workspaceId: string;
+    readonly organizationId: string;
+    readonly userId: string;
+    readonly expectedRole: WorkspaceRole;
+    readonly nextRole: WorkspaceRole;
+    readonly allowedRoles: readonly WorkspaceRole[];
+  }): Promise<Result<boolean>>;
+  remove(input: {
+    readonly workspaceId: string;
+    readonly organizationId: string;
+    readonly userId: string;
+    readonly expectedRole: WorkspaceRole;
+    readonly allowedRoles: readonly WorkspaceRole[];
+  }): Promise<Result<boolean>>;
+}
+
+export interface WorkspaceMembershipPort {
+  changeRole(input: {
+    readonly workspaceId: string;
+    readonly organizationId: string;
+    readonly context: WorkspaceAuthorizationContext;
+    readonly userId: string;
+    readonly currentRole: WorkspaceRole;
+    readonly nextRole: WorkspaceRole;
+  }): Promise<Result<void>>;
+  remove(input: {
+    readonly workspaceId: string;
+    readonly organizationId: string;
+    readonly context: WorkspaceAuthorizationContext;
+    readonly userId: string;
+    readonly targetRole: WorkspaceRole;
+  }): Promise<Result<void>>;
+}
+
+export const workspaceMembershipRepositoryPort =
+  createPortToken<WorkspaceMembershipRepositoryPort>("workspace.membership-repository");
+export const workspaceMembershipPort =
+  createPortToken<WorkspaceMembershipPort>("workspace.memberships");
