@@ -1,6 +1,7 @@
 import type { ModuleDescriptor } from "@repo/core/server";
-import { organizationAuthorizationPort, organizationAuthorizationService } from "./authorization.js";
+import { organizationAuthorizationService } from "./authorization.js";
 import {
+  organizationAuthorizationPort,
   organizationInvitationPort,
   organizationInvitationRepositoryPort
 } from "./contracts.js";
