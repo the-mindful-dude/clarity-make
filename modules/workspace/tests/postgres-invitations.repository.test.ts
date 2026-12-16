@@ -183,9 +183,12 @@ describe("PostgreSQL Workspace invitation repository", () => {
     });
     await expect(repository.revokePending({
       workspaceId: "workspace-1",
-      invitationId: "workspace-invitation-1"
+      invitationId: "workspace-invitation-1",
+      allowedRoles: ["editor", "viewer"]
     })).resolves.toEqual(success(true));
     expect(query.mock.calls[0]?.[0]?.text).toContain("\"workspace_id\" = $2");
     expect(query.mock.calls[0]?.[0]?.text).toContain("\"status\" = 'pending'");
+    expect(query.mock.calls[0]?.[0]?.text).toContain("\"role\" = ANY($3::text[])");
+    expect(query.mock.calls[0]?.[0]?.values).toEqual(["workspace-invitation-1", "workspace-1", ["editor", "viewer"]]);
   });
 });
