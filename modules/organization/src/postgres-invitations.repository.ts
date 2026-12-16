@@ -24,6 +24,12 @@ export function createPostgresOrganizationInvitationRepository(
   return {
     async createOrReplacePending(input: OrganizationInvitationCreateInput) {
       const transaction = await persistence.transaction(async (session) => {
+        // Serialize replacements for this Organization/email pair before
+        // relying on the partial unique index.
+        await session.query({
+          text: `SELECT pg_advisory_xact_lock(hashtextextended($1 || ':' || $2, 0))`,
+          values: [input.organizationId, input.normalizedEmail]
+        });
         await session.query({
           text: `UPDATE "organization_invitations"
             SET "status" = 'revoked', "revoked_at" = clock_timestamp()
