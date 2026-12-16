@@ -21,7 +21,11 @@ import {
   organizationInvitationPort,
   organizationMembershipPort
 } from "@repo/organization/client";
-import { createWorkspaceModule } from "@repo/workspace/server";
+import {
+  createWorkspaceModule,
+  createPostgresWorkspaceInvitationRepository,
+  createPostgresWorkspaceMembershipRepository
+} from "@repo/workspace/server";
 import type { ProjectAccessPort, ProjectSummary } from "@repo/projects/client";
 import { projectAccessPort } from "@repo/projects/client";
 import type {
@@ -29,10 +33,6 @@ import type {
   WorkspaceInvitationReceipt,
   WorkspaceRole
 } from "@repo/workspace/client";
-import {
-  createPostgresWorkspaceInvitationRepository,
-  createPostgresWorkspaceMembershipRepository
-} from "@repo/workspace/server";
 import {
   workspaceAccessPort,
   workspaceInvitationPort,
