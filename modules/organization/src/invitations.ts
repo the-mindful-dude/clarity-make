@@ -165,6 +165,7 @@ export function createOrganizationInvitationService(
       const revoked = await dependencies.repository.revokePending({
         organizationId: input.context.organizationId,
         invitationId: input.invitationId,
+        revokedBy: input.context.actorId,
         allowedRoles
       });
       if (!revoked.ok) return failure(revoked.error);
