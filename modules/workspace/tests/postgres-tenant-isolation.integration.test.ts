@@ -145,8 +145,8 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
     })).resolves.toMatchObject({ ok: true, value: true });
 
     const events = await query<{ event_type: string; payload: Record<string, unknown> }>(
-      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload"->>$1 = $2 AND "payload"->>$3 = $4 ORDER BY "recorded_sequence"',
-      ["workspaceId", workspaceA, "userId", userA]
+      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb ORDER BY "recorded_sequence"',
+      [JSON.stringify({ workspaceId: workspaceA, userId: userA })]
     );
     expect(events.map(event => event.event_type)).toEqual([
       "workspace.membership-role-changed.v1",
@@ -257,8 +257,8 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
     expect(invitation).toEqual([{ status: "accepted", accepted_by: inviteeC }]);
 
     const auditEvents = await query<{ event_type: string; payload: Record<string, unknown> }>(
-      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload"->>$1 = $2 AND "payload"->>$3 = $4',
-      ["workspaceId", workspaceA, "invitationId", created.value.id]
+      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb',
+      [JSON.stringify({ workspaceId: workspaceA, invitationId: created.value.id })]
     );
     expect(auditEvents.map(event => event.event_type)).toEqual(expect.arrayContaining([
       "workspace.invitation-state-changed.v1",
