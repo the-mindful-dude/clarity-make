@@ -36,10 +36,12 @@ export function createWorkspaceMembershipService(
       );
       if (!allowedRoles.includes(input.currentRole) || !allowedRoles.includes(input.nextRole) ||
         input.currentRole === input.nextRole) return failure(FORBIDDEN);
+      if (!input.actorId.trim()) return failure(FORBIDDEN);
       const changed = await dependencies.repository.changeRole({
         workspaceId: input.workspaceId,
         organizationId: input.organizationId,
         userId: input.userId,
+        actorId: input.actorId,
         expectedRole: input.currentRole,
         nextRole: input.nextRole,
         allowedRoles
@@ -56,10 +58,12 @@ export function createWorkspaceMembershipService(
         dependencies.authorization.canAssignRole({ context: input.context, role })
       );
       if (!allowedRoles.includes(input.targetRole)) return failure(FORBIDDEN);
+      if (!input.actorId.trim()) return failure(FORBIDDEN);
       const removed = await dependencies.repository.remove({
         workspaceId: input.workspaceId,
         organizationId: input.organizationId,
         userId: input.userId,
+        actorId: input.actorId,
         expectedRole: input.targetRole,
         allowedRoles
       });
