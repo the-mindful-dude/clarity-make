@@ -48,6 +48,14 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
     try {
       if (persistence) {
         await persistence.query({
+          text: 'DELETE FROM "event_outbox" WHERE "id" IN (SELECT "event_id" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[]))',
+          values: [[organizationA, organizationB], "organizationId"]
+        });
+        await persistence.query({
+          text: 'DELETE FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[])',
+          values: [[organizationA, organizationB], "organizationId"]
+        });
+        await persistence.query({
           text: 'DELETE FROM "organizations" WHERE "id" = ANY($1::uuid[])',
           values: [[organizationA, organizationB]]
         });
@@ -117,6 +125,41 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
         { user_id: memberA, role: "owner" }
       ])
     );
+  });
+
+  it("records Organization role changes and removals in immutable audit history", async () => {
+    const memberships = createPostgresOrganizationMembershipRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
+    await expect(memberships.changeRole({
+      organizationId: organizationA,
+      userId: ownerA,
+      actorId: memberA,
+      expectedRole: "admin",
+      nextRole: "member"
+    })).resolves.toMatchObject({ ok: true, value: true });
+    await expect(memberships.remove({
+      organizationId: organizationA,
+      userId: ownerA,
+      actorId: memberA,
+      expectedRole: "member"
+    })).resolves.toMatchObject({ ok: true, value: true });
+
+    const events = await query<{ event_type: string; payload: Record<string, unknown> }>(
+      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb ORDER BY "recorded_sequence"',
+      [JSON.stringify({ organizationId: organizationA, userId: ownerA })]
+    );
+    expect(events.map(event => event.event_type)).toEqual([
+      "organization.membership-role-changed.v1",
+      "organization.membership-removed.v1"
+    ]);
+    expect(events[0]?.payload).toMatchObject({
+      previousRole: "admin",
+      role: "member",
+      actorId: memberA
+    });
+    expect(events[1]?.payload).toMatchObject({
+      previousRole: "member",
+      actorId: memberA
+    });
   });
 
   it("does not change or remove memberships through a different Organization scope", async () => {
