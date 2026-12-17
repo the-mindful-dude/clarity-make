@@ -187,6 +187,7 @@ describe("Organization invitation service", () => {
     expect(repository.revokePending).toHaveBeenCalledWith({
       organizationId: "organization-1",
       invitationId: "invitation-1",
+      revokedBy: "owner-1",
       allowedRoles: ["member"]
     });
   });
