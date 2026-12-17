@@ -193,7 +193,7 @@ describe("PostgreSQL Organization invitation repository", () => {
     expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('SET "status" = \'expired\'');
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "organization.invitation-state-changed.v1",
-      payload: { status: "expired", reason: "expired" }
+      payload: { status: "expired", actorId: "invitee-1", reason: "expired" }
     }));
   });
 
