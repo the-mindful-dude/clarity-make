@@ -71,6 +71,15 @@ describe("PostgreSQL event history adapter", () => {
     expect(query.mock.calls[0]?.[0]?.text).toContain('ORDER BY "recorded_sequence" ASC');
     expect(query.mock.calls[0]?.[0]?.text).toContain("AT TIME ZONE 'UTC'");
   });
+  it("decodes legacy JSON-string object payloads in immutable history", async () => {
+    const { history, setRows } = setup();
+    setRows([{ ...baseRow, payload: JSON.stringify(baseRow.payload) }]);
+
+    await expect(history.replay({ limit: 1 })).resolves.toMatchObject({
+      ok: true,
+      value: { records: [{ event: { payload: { projectId: "project-1" } } }] }
+    });
+  });
   it("uses the persisted cursor to resume after the previous keyset position", async () => {
     const { history, query, setRows } = setup();
     const first = await history.replay({ limit: 1 });
