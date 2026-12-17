@@ -84,6 +84,7 @@ export interface OrganizationInvitationRepositoryPort {
   revokePending(input: {
     readonly organizationId: string;
     readonly invitationId: string;
+    readonly revokedBy: string;
     readonly allowedRoles: readonly OrganizationInvitationRole[];
   }): Promise<Result<boolean>>;
 }
