@@ -267,5 +267,9 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
     expect(auditEvents).toHaveLength(3);
     expect(auditEvents.filter(event => event.event_type === "workspace.invitation-state-changed.v1")).toHaveLength(2);
     expect(auditEvents.filter(event => event.event_type === "workspace.membership-created.v1")).toHaveLength(1);
+
+    const serializedAuditEvents = JSON.stringify(auditEvents);
+    expect(serializedAuditEvents).not.toContain(prefix + "-accept@example.com");
+    expect(serializedAuditEvents).not.toContain("c".repeat(64));
   });
 });
