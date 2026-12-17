@@ -120,6 +120,45 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
     expect(rows).toEqual([{ role: "editor" }]);
   });
 
+  it("writes role-change and membership-removal audit events in the same PostgreSQL transactions", async () => {
+    const memberships = createPostgresWorkspaceMembershipRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
+    await expect(memberships.changeRole({
+      workspaceId: workspaceA,
+      organizationId: organizationA,
+      userId: userA,
+      actorId: ownerA,
+      expectedRole: "editor",
+      nextRole: "viewer",
+      allowedRoles: ["admin", "editor", "viewer"]
+    })).resolves.toMatchObject({ ok: true, value: true });
+    await expect(memberships.remove({
+      workspaceId: workspaceA,
+      organizationId: organizationA,
+      userId: userA,
+      actorId: ownerA,
+      expectedRole: "viewer",
+      allowedRoles: ["admin", "editor", "viewer"]
+    })).resolves.toMatchObject({ ok: true, value: true });
+
+    const events = await query<{ event_type: string; payload: Record<string, unknown> }>(
+      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload"->>$1 = $2 AND "payload"->>$3 = $4 ORDER BY "published_at", "id"',
+      ["workspaceId", workspaceA, "userId", userA]
+    );
+    expect(events.map(event => event.event_type)).toEqual([
+      "workspace.membership-role-changed.v1",
+      "workspace.membership-removed.v1"
+    ]);
+    expect(events[0]?.payload).toMatchObject({
+      previousRole: "editor",
+      role: "viewer",
+      actorId: ownerA
+    });
+    expect(events[1]?.payload).toMatchObject({
+      previousRole: "viewer",
+      actorId: ownerA
+    });
+  });
+
   it("rejects a Workspace invitation whose Organization does not own that Workspace", async () => {
     const invitations = createPostgresWorkspaceInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     const result = await invitations.createOrReplacePending({
@@ -221,6 +260,8 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
       "workspace.invitation-state-changed.v1",
       "workspace.membership-created.v1"
     ]));
-    expect(auditEvents).toHaveLength(2);
+    expect(auditEvents).toHaveLength(3);
+    expect(auditEvents.filter(event => event.event_type === "workspace.invitation-state-changed.v1")).toHaveLength(2);
+    expect(auditEvents.filter(event => event.event_type === "workspace.membership-created.v1")).toHaveLength(1);
   });
 });
