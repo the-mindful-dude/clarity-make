@@ -30,6 +30,7 @@ const DEFAULT_RETRY_BASE_MS = 1_000;
 const DEFAULT_RETRY_MAX_MS = 5 * 60_000;
 const DEFAULT_MAX_CONCURRENCY = 10;
 const MAX_ALLOWED_CONCURRENCY = 100;
+const MAX_BATCH_LIMIT = 500;
 
 function defaultRetryDelay(attempts: number): number {
   const exponent = Math.max(0, Math.min(attempts - 1, 20));
@@ -85,11 +86,18 @@ async function dispatchOne(
     }
   }
 
+  let delay: number;
   try {
-    const delay = retryDelayMs(record.attempts);
-    if (!Number.isFinite(delay) || delay < 0) {
-      return { published: 0, rescheduled: 0, deadLettered: 0, failed: 1 };
-    }
+    delay = retryDelayMs(record.attempts);
+  } catch {
+    // A faulty custom retry policy must not reject the whole batch. Fall back
+    // to the bounded built-in policy so this lease can still be rescheduled.
+    delay = defaultRetryDelay(record.attempts);
+  }
+  if (!Number.isFinite(delay) || delay < 0) {
+    return { published: 0, rescheduled: 0, deadLettered: 0, failed: 1 };
+  }
+  try {
     const scheduled = await options.outbox.reschedule(
       record.event.id,
       record.leaseToken,
@@ -115,13 +123,13 @@ export function createEventOutboxDispatcher(options: EventOutboxDispatcherOption
 
   return {
     async dispatchBatch(input: DispatchBatchInput): Promise<Result<DispatchBatchSummary>> {
-      if (!Number.isInteger(input.limit) || input.limit < 1
+      if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > MAX_BATCH_LIMIT
         || !Number.isFinite(input.leaseDurationMs) || input.leaseDurationMs <= 0
         || !Number.isInteger(maxConcurrency) || maxConcurrency < 1
         || maxConcurrency > MAX_ALLOWED_CONCURRENCY) {
         return failure({
           code: "INVALID_OUTBOX_CLAIM",
-          message: "The outbox batch limit and lease duration must be positive, and dispatcher concurrency must be between 1 and 100.",
+          message: "The outbox batch limit must be between 1 and 500, the lease duration must be positive, and dispatcher concurrency must be between 1 and 100.",
           retryable: false
         });
       }
