@@ -157,7 +157,10 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       : {})
   };
   const organizationAccessAdapter = createPostgresOrganizationAccessAdapter(options.persistence);
-  const organizationMemberships = createPostgresOrganizationMembershipRepository(options.persistence);
+  const organizationMemberships = createPostgresOrganizationMembershipRepository(
+    options.persistence,
+    createPostgresEventOutboxTransactionAdapter
+  );
   const organizationInvitations = createPostgresOrganizationInvitationRepository(
     options.persistence,
     createPostgresEventOutboxTransactionAdapter
