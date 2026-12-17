@@ -125,18 +125,21 @@ export interface OrganizationMembershipRepositoryPort {
   changeRole(input: {
     readonly organizationId: string;
     readonly userId: string;
+    readonly actorId: string;
     readonly expectedRole: OrganizationRole;
     readonly nextRole: OrganizationRole;
   }): Promise<Result<boolean>>;
   remove(input: {
     readonly organizationId: string;
     readonly userId: string;
+    readonly actorId: string;
     readonly expectedRole: OrganizationRole;
   }): Promise<Result<boolean>>;
   transferOwnership(input: {
     readonly organizationId: string;
     readonly currentOwnerId: string;
     readonly nextOwnerId: string;
+    readonly actorId: string;
   }): Promise<Result<boolean>>;
 }
 
