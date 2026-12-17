@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { success } from "@repo/core/client";
 import type { Result } from "@repo/core/client";
@@ -16,7 +17,10 @@ const context = {
 };
 const issuedAt = new Date("2026-12-16T10:00:00.000Z");
 
-function setup() {
+function setup(overrides: {
+  readonly now?: () => Date;
+  readonly generateToken?: () => { readonly token: string; readonly tokenHash: string };
+} = {}) {
   let createInput: WorkspaceInvitationCreateInput | undefined;
   const repository: WorkspaceInvitationRepositoryPort = {
     createOrReplacePending: vi.fn(async (input) => {
@@ -57,8 +61,11 @@ function setup() {
   const service = createWorkspaceInvitationService({
     authorization,
     repository,
-    now: () => issuedAt,
-    generateToken: () => ({ token: "T".repeat(43), tokenHash: "c".repeat(64) })
+    now: overrides.now ?? (() => issuedAt),
+    generateToken: overrides.generateToken ?? (() => ({
+      token: "T".repeat(43),
+      tokenHash: createHash("sha256").update("T".repeat(43), "utf8").digest("hex")
+    }))
   });
   return { service, repository, authorization, getCreateInput: () => createInput };
 }
@@ -92,6 +99,60 @@ describe("Workspace invitation service", () => {
       expiresAt: new Date("2026-12-23T10:00:00.000Z")
     });
     expect(repository.createOrReplacePending).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects an invalid clock before generating or persisting an invitation", async () => {
+    const { service, repository } = setup({ now: () => new Date(Number.NaN) });
+    await expect(service.create({
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      context,
+      actorId: "workspace-admin-1",
+      email: "person@example.com",
+      role: "editor"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_INVITATION_CLOCK_UNAVAILABLE", retryable: true }
+    });
+    expect(repository.createOrReplacePending).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { name: "malformed bearer token", token: "short", tokenHash: "c".repeat(64) },
+    { name: "malformed digest", token: "T".repeat(43), tokenHash: "invalid" },
+    { name: "mismatched digest", token: "T".repeat(43), tokenHash: "c".repeat(64) }
+  ])("rejects a $name from the token generator before persistence", async generated => {
+    const { service, repository } = setup({ generateToken: () => generated });
+    await expect(service.create({
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      context,
+      actorId: "workspace-admin-1",
+      email: "person@example.com",
+      role: "editor"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_INVITATION_TOKEN_GENERATION_FAILED", retryable: true }
+    });
+    expect(repository.createOrReplacePending).not.toHaveBeenCalled();
+  });
+
+  it("converts a thrown token generator into a safe issuance failure", async () => {
+    const { service, repository } = setup({
+      generateToken: () => { throw new Error("entropy source unavailable"); }
+    });
+    await expect(service.create({
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      context,
+      actorId: "workspace-admin-1",
+      email: "person@example.com",
+      role: "editor"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_INVITATION_TOKEN_GENERATION_FAILED", retryable: true }
+    });
+    expect(repository.createOrReplacePending).not.toHaveBeenCalled();
   });
 
   it("does not let a Workspace Admin invite another Workspace Admin", async () => {

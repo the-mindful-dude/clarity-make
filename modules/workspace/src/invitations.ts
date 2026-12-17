@@ -11,6 +11,31 @@ import type {
 
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1_000;
 
+const CLOCK_UNAVAILABLE: ApplicationError = {
+  code: "WORKSPACE_INVITATION_CLOCK_UNAVAILABLE",
+  message: "An invitation expiry could not be calculated safely.",
+  retryable: true
+};
+const TOKEN_GENERATION_FAILED: ApplicationError = {
+  code: "WORKSPACE_INVITATION_TOKEN_GENERATION_FAILED",
+  message: "A secure invitation token could not be generated.",
+  retryable: true
+};
+
+function resolveInvitationTimes(now: () => Date): { readonly issuedAt: Date; readonly expiresAt: Date } | null {
+  try {
+    const issuedAtMs = now().getTime();
+    const expiresAtMs = issuedAtMs + INVITATION_TTL_MS;
+    if (!Number.isFinite(issuedAtMs) || !Number.isFinite(expiresAtMs)) return null;
+    const issuedAt = new Date(issuedAtMs);
+    const expiresAt = new Date(expiresAtMs);
+    if (!Number.isFinite(issuedAt.getTime()) || !Number.isFinite(expiresAt.getTime())) return null;
+    return { issuedAt, expiresAt };
+  } catch {
+    return null;
+  }
+}
+
 function normalizeEmail(email: string): string | null {
   const normalized = email.trim().toLowerCase();
   return normalized.length > 0 && normalized.length <= 320 &&
@@ -85,9 +110,25 @@ export function createWorkspaceInvitationService(
           role: input.role
         })) return failure(FORBIDDEN);
 
-      const issuedAt = now();
-      const expiresAt = new Date(issuedAt.getTime() + INVITATION_TTL_MS);
-      const token = generateToken();
+      const times = resolveInvitationTimes(now);
+      if (!times) return failure(CLOCK_UNAVAILABLE);
+
+      let token: { readonly token: string; readonly tokenHash: string };
+      try {
+        const generated = generateToken();
+        if (
+          !generated ||
+          typeof generated.token !== "string" ||
+          !/^[A-Za-z0-9_-]{43}$/.test(generated.token) ||
+          typeof generated.tokenHash !== "string" ||
+          !/^[0-9a-f]{64}$/.test(generated.tokenHash) ||
+          generated.tokenHash !== digestToken(generated.token)
+        ) return failure(TOKEN_GENERATION_FAILED);
+        token = generated;
+      } catch {
+        return failure(TOKEN_GENERATION_FAILED);
+      }
+
       const created = await dependencies.repository.createOrReplacePending({
         workspaceId: input.workspaceId,
         organizationId: input.organizationId,
@@ -95,8 +136,8 @@ export function createWorkspaceInvitationService(
         role: input.role,
         tokenHash: token.tokenHash,
         invitedBy: input.actorId,
-        createdAt: issuedAt,
-        expiresAt
+        createdAt: times.issuedAt,
+        expiresAt: times.expiresAt
       });
       if (!created.ok) return failure(created.error);
       return success({
@@ -104,7 +145,7 @@ export function createWorkspaceInvitationService(
         workspaceId: input.workspaceId,
         normalizedEmail: email,
         role: input.role,
-        expiresAt: expiresAt.toISOString(),
+        expiresAt: times.expiresAt.toISOString(),
         token: token.token
       });
     },

@@ -31,6 +31,8 @@ Pure policy tests cover Owner/Admin/Member action grants, invitation role assign
 
 ## PostgreSQL invitation lifecycle
 
+Invitation issuance validates the injected clock and generated bearer token/digest pair before persistence. Invalid expiry calculations or token output fail safely without creating or replacing a pending invitation.
+
 The database-backed integration suite verifies pending-invitation replacement for a normalized email, token-digest persistence, successful acceptance and membership creation in one transaction, email mismatch rejection without consuming the invitation, expiration state transitions, existing-member protection, and Organization-scoped revocation. Invitation issuance/replacement, acceptance, expiry, and revocation append typed versioned events to the PostgreSQL outbox and immutable event log using the same transaction as the state change. Acceptance appends both membership-created and invitation-state events. If any audit append fails, the domain transaction aborts. Event payloads exclude bearer tokens and invitation email addresses. The application boundary separately requires provider-verified email claims before acceptance.
 
 

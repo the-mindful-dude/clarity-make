@@ -19,7 +19,13 @@ const context = {
 };
 const issuedAt = new Date("2026-12-14T10:00:00.000Z");
 
-function setup(role: "owner" | "admin" | "member" | null = "owner") {
+function setup(
+  role: "owner" | "admin" | "member" | null = "owner",
+  overrides: {
+    readonly now?: () => Date;
+    readonly generateToken?: () => { readonly token: string; readonly tokenHash: string };
+  } = {}
+) {
   let createInput: OrganizationInvitationCreateInput | undefined;
   const acceptance: OrganizationInvitationAcceptance = {
     kind: "accepted",
@@ -46,8 +52,11 @@ function setup(role: "owner" | "admin" | "member" | null = "owner") {
   const service = createOrganizationInvitationService({
     authorization,
     repository,
-    now: () => issuedAt,
-    generateToken: () => ({ token: "A".repeat(43), tokenHash: "b".repeat(64) })
+    now: overrides.now ?? (() => issuedAt),
+    generateToken: overrides.generateToken ?? (() => ({
+      token: "A".repeat(43),
+      tokenHash: invitationTokenDigest("A".repeat(43))
+    }))
   });
   return { service, repository, authorization, getCreateInput: () => createInput, role };
 }
@@ -190,6 +199,51 @@ describe("Organization invitation service", () => {
       revokedBy: "owner-1",
       allowedRoles: ["member"]
     });
+  });
+
+  it("rejects an invalid clock before generating or persisting an invitation", async () => {
+    const { service, repository } = setup("owner", { now: () => new Date(Number.NaN) });
+    await expect(service.create({
+      context,
+      email: "person@example.com",
+      role: "member"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "ORGANIZATION_INVITATION_CLOCK_UNAVAILABLE", retryable: true }
+    });
+    expect(repository.createOrReplacePending).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { name: "malformed bearer token", token: "short", tokenHash: "b".repeat(64) },
+    { name: "malformed digest", token: "A".repeat(43), tokenHash: "invalid" },
+    { name: "mismatched digest", token: "A".repeat(43), tokenHash: "b".repeat(64) }
+  ])("rejects a $name from the token generator before persistence", async generated => {
+    const { service, repository } = setup("owner", { generateToken: () => generated });
+    await expect(service.create({
+      context,
+      email: "person@example.com",
+      role: "member"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "ORGANIZATION_INVITATION_TOKEN_GENERATION_FAILED", retryable: true }
+    });
+    expect(repository.createOrReplacePending).not.toHaveBeenCalled();
+  });
+
+  it("converts a thrown token generator into a safe issuance failure", async () => {
+    const { service, repository } = setup("owner", {
+      generateToken: () => { throw new Error("entropy source unavailable"); }
+    });
+    await expect(service.create({
+      context,
+      email: "person@example.com",
+      role: "member"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "ORGANIZATION_INVITATION_TOKEN_GENERATION_FAILED", retryable: true }
+    });
+    expect(repository.createOrReplacePending).not.toHaveBeenCalled();
   });
 
   it("generates a 256-bit URL-safe token and a lowercase SHA-256 digest", async () => {

@@ -28,6 +28,8 @@ Migration `0009_organization_workspace_memberships` backfills existing Workspace
 
 ## Invitations
 
+Invitation issuance validates the injected clock and generated bearer token/digest pair before persistence. Invalid expiry calculations or token output fail safely without creating or replacing a pending invitation.
+
 Workspace invitation role policy follows the shared [Organization/Workspace access contract](../../docs/architecture/ORGANIZATION_WORKSPACE_ACCESS.md). Workspace Admin can invite Editor/Viewer; Organization Owner/Admin may administer Workspace membership. The migration stores only token hashes and enforces one pending invitation per normalized email/scope. The API application facade exposes authenticated issuance, revocation, and acceptance. Acceptance derives the actor ID and verified email from the authentication provider and atomically creates the required Organization Member and Workspace membership. Issuance/replacement, acceptance, expiry, and revocation append typed versioned events to the PostgreSQL outbox and immutable event log in the same transaction as the invitation and membership writes. Acceptance records both Workspace membership creation and invitation acceptance. Event payloads exclude bearer tokens and invitation email addresses; audit append failures abort the domain transaction. Invitation delivery remains an application-owned integration.
 
 ## PostgreSQL tenant isolation
