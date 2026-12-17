@@ -18,6 +18,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
   const userA = randomUUID();
   const ownerA = randomUUID();
   const userB = randomUUID();
+  const inviteeC = randomUUID();
   const ownerB = randomUUID();
   const organizationA = randomUUID();
   const organizationB = randomUUID();
@@ -34,8 +35,8 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
   }
 
   beforeAll(async () => {
-    await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3), ($4)', [
-      userA, ownerA, userB, ownerB
+    await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3), ($4), ($5)', [
+      userA, ownerA, userB, ownerB, inviteeC
     ]);
     await query(
       'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3), ($4, $5, $6)',
@@ -68,7 +69,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
         });
         await persistence.query({
           text: 'DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])',
-          values: [[userA, ownerA, userB, ownerB]]
+          values: [[userA, ownerA, userB, ownerB, inviteeC]]
         });
       }
     } finally {
@@ -151,5 +152,55 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
       [created.value.id]
     );
     expect(rows).toEqual([{ status: "pending" }]);
+  });
+
+  it("accepts a valid Workspace invitation with atomic Organization and Workspace membership creation", async () => {
+    const invitations = createPostgresWorkspaceInvitationRepository(persistence!);
+    const created = await invitations.createOrReplacePending({
+      workspaceId: workspaceA,
+      organizationId: organizationA,
+      normalizedEmail: prefix + "-accept@example.com",
+      role: "editor",
+      tokenHash: "c".repeat(64),
+      invitedBy: ownerA,
+      createdAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000)
+    });
+    expect(created).toMatchObject({ ok: true });
+    if (!created.ok) throw new Error("Workspace invitation fixture could not be created");
+
+    await expect(invitations.acceptPending({
+      tokenHash: "c".repeat(64),
+      normalizedEmail: prefix + "-accept@example.com",
+      userId: inviteeC
+    })).resolves.toMatchObject({
+      ok: true,
+      value: {
+        kind: "accepted",
+        workspaceId: workspaceA,
+        organizationId: organizationA,
+        role: "editor"
+      }
+    });
+
+    const memberships = await query<{ organization_role: string; workspace_role: string }>(
+      `SELECT
+          "organization_memberships"."role" AS "organization_role",
+          "workspace_memberships"."role" AS "workspace_role"
+        FROM "organization_memberships"
+        INNER JOIN "workspace_memberships"
+          ON "workspace_memberships"."organization_id" = "organization_memberships"."organization_id"
+          AND "workspace_memberships"."user_id" = "organization_memberships"."user_id"
+        WHERE "workspace_memberships"."workspace_id" = $1
+          AND "workspace_memberships"."user_id" = $2`,
+      [workspaceA, inviteeC]
+    );
+    expect(memberships).toEqual([{ organization_role: "member", workspace_role: "editor" }]);
+
+    const invitation = await query<{ status: string; accepted_by: string }>(
+      'SELECT "status", "accepted_by" FROM "workspace_invitations" WHERE "id" = $1',
+      [created.value.id]
+    );
+    expect(invitation).toEqual([{ status: "accepted", accepted_by: inviteeC }]);
   });
 });
