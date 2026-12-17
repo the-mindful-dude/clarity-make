@@ -296,6 +296,41 @@ describe("application module composition", () => {
     }));
   });
 
+  it("rejects a Workspace membership mutation paired with a different Organization through application composition", async () => {
+    const actor: ActorContext = { actorId: "workspace-admin", correlationId: "request-8b" };
+    const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
+    const workspaceAccess = createWorkspaceAccess();
+    vi.mocked(workspaceAccess.getWorkspaceAuthorizationContext).mockResolvedValue(success({
+      organizationMember: true,
+      organizationAdministrator: false,
+      role: "admin"
+    }));
+    const { persistence, sessionQuery } = createPersistence();
+    const application = await createApiApplication({ authentication, projectAccess, workspaceAccess, persistence });
+
+    await expect(application.changeWorkspaceMemberRole({
+      authentication: { credentials: { accessToken: "verified" }, context: { correlationId: "request-8b" } },
+      workspaceId: "workspace-1",
+      organizationId: "different-organization",
+      userId: "member-1",
+      currentRole: "viewer",
+      nextRole: "editor"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_MEMBERSHIP_NOT_FOUND_OR_CHANGED" }
+    });
+
+    expect(workspaceAccess.getWorkspaceAuthorizationContext).toHaveBeenCalledWith({
+      workspaceId: "workspace-1",
+      actorId: "workspace-admin"
+    });
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('UPDATE "workspace_memberships"'),
+      values: ["workspace-1", "different-organization", "member-1", "viewer", "editor", ["editor", "viewer"]]
+    }));
+  });
+
   it("denies Workspace operations when the authenticated actor has no persisted Workspace membership", async () => {
     const authentication: AuthenticationPort = {
       authenticate: vi.fn(async () => success({ actorId: "outsider", correlationId: "request-9" }))
