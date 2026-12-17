@@ -138,7 +138,7 @@ export function createWorkspaceInvitationService(
     },
 
     async revoke(input) {
-      if (!input.workspaceId.trim() || !input.invitationId.trim() ||
+      if (!input.workspaceId.trim() || !input.actorId.trim() || !input.invitationId.trim() ||
         !dependencies.authorization.authorize({
           context: input.context,
           action: "manage-workspace-members"
@@ -150,6 +150,7 @@ export function createWorkspaceInvitationService(
       const revoked = await dependencies.repository.revokePending({
         workspaceId: input.workspaceId,
         invitationId: input.invitationId,
+        revokedBy: input.actorId,
         allowedRoles
       });
       if (!revoked.ok) return failure(revoked.error);
