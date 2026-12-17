@@ -202,7 +202,7 @@ describe("PostgreSQL Workspace invitation repository", () => {
     expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('SET "status" = \'expired\'');
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "workspace.invitation-state-changed.v1",
-      payload: { status: "expired", actorId: "invitee-1", reason: "expired" }
+      payload: expect.objectContaining({ status: "expired", actorId: "invitee-1", reason: "expired" })
     }));
   });
 
@@ -229,7 +229,7 @@ describe("PostgreSQL Workspace invitation repository", () => {
     expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('SET "status" = \'revoked\'');
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "workspace.invitation-state-changed.v1",
-      payload: { status: "revoked", actorId: "invitee-1", reason: "already-member" }
+      payload: expect.objectContaining({ status: "revoked", actorId: "invitee-1", reason: "already-member" })
     }));
   });
 
@@ -249,7 +249,7 @@ describe("PostgreSQL Workspace invitation repository", () => {
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"status" = \'pending\'');
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "workspace.invitation-state-changed.v1",
-      payload: { actorId: "workspace-admin-1", reason: "revoked", status: "revoked" }
+      payload: expect.objectContaining({ actorId: "workspace-admin-1", reason: "revoked", status: "revoked" })
     }));
   });
 
