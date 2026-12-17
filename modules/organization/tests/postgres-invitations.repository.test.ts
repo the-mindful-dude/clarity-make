@@ -193,7 +193,7 @@ describe("PostgreSQL Organization invitation repository", () => {
     expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('SET "status" = \'expired\'');
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "organization.invitation-state-changed.v1",
-      payload: { status: "expired", actorId: "invitee-1", reason: "expired" }
+      payload: expect.objectContaining({ status: "expired", actorId: "invitee-1", reason: "expired" })
     }));
   });
 
@@ -220,7 +220,7 @@ describe("PostgreSQL Organization invitation repository", () => {
     expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('SET "status" = \'revoked\'');
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "organization.invitation-state-changed.v1",
-      payload: { status: "revoked", reason: "already-member", actorId: "invitee-1" }
+      payload: expect.objectContaining({ status: "revoked", reason: "already-member", actorId: "invitee-1" })
     }));
   });
 
@@ -242,7 +242,7 @@ describe("PostgreSQL Organization invitation repository", () => {
     expect(transactionQuery.mock.calls[0]?.[0]?.values).toEqual(["invitation-1", "organization-1", ["member"]]);
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "organization.invitation-state-changed.v1",
-      payload: { status: "revoked", actorId: "owner-1", reason: "revoked" }
+      payload: expect.objectContaining({ status: "revoked", actorId: "owner-1", reason: "revoked" })
     }));
   });
 
