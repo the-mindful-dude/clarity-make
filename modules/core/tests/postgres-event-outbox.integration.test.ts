@@ -249,6 +249,15 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
       ok: true, value: [{ event_id: committedEvent.id, recorded_at: expect.any(Date), payload: committedEvent.payload }]
     });
 
+    const containedHistory = await persistence!.query<{ event_id: string }>({
+      text: 'SELECT "event_id" FROM "event_log" WHERE "event_id" = $2 AND "payload" @> $1::jsonb',
+      values: [committedEvent.payload, committedEvent.id]
+    });
+    expect(containedHistory).toMatchObject({
+      ok: true,
+      value: [{ event_id: committedEvent.id }]
+    });
+
     const present = await persistence!.query<{ id: string }>({
       text: 'SELECT "id" FROM "event_outbox" WHERE "id" = $1',
       values: [committedEvent.id]
