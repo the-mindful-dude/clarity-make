@@ -54,7 +54,7 @@ describe("PostgreSQL event outbox adapter", () => {
         event.version,
         new Date(event.occurredAt),
         event.correlationId,
-        JSON.stringify(event.payload)
+        event.payload
       ]
     }));
     expect(query.mock.calls[0]?.[0]?.text).toContain("$6::jsonb");
@@ -113,6 +113,17 @@ describe("PostgreSQL event outbox adapter", () => {
     expect(statement?.text).toContain('"available_at" <= clock_timestamp()');
     expect(statement?.text).toContain('"lease_expires_at" <= clock_timestamp()');
     expect(statement?.values).toEqual([5, 30_000]);
+  });
+
+  it("decodes legacy JSON-string object payloads when claiming outbox records", async () => {
+    const { outbox, setRows } = setup();
+    setRows([{ ...claimedRow, payload: JSON.stringify(event.payload) }]);
+
+    await expect(outbox.claim({ limit: 1, leaseDurationMs: 30_000 })).resolves.toEqual(success([{
+      event,
+      leaseToken: claimedRow.lease_token,
+      attempts: 1
+    }]));
   });
 
   it("rejects malformed persisted event rows", async () => {
