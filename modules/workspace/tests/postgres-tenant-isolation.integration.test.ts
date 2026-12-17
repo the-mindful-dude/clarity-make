@@ -1,0 +1,148 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDatabaseClient } from "@neuron/db/server";
+import { createPostgresPersistenceAdapter } from "@repo/core/server";
+import type { PersistencePort } from "@repo/core/client";
+import { createPostgresWorkspaceInvitationRepository } from "../src/postgres-invitations.repository.js";
+import { createPostgresWorkspaceMembershipRepository } from "../src/postgres-memberships.repository.js";
+
+const databaseUrl = process.env.DATABASE_URL;
+const describeWithDatabase = databaseUrl ? describe : describe.skip;
+
+describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
+  const client = databaseUrl ? createDatabaseClient(databaseUrl) : undefined;
+  const persistence: PersistencePort | undefined = client
+    ? createPostgresPersistenceAdapter(client)
+    : undefined;
+  const prefix = randomUUID();
+  const userA = randomUUID();
+  const ownerA = randomUUID();
+  const userB = randomUUID();
+  const ownerB = randomUUID();
+  const organizationA = randomUUID();
+  const organizationB = randomUUID();
+  const workspaceA = randomUUID();
+  const workspaceB = randomUUID();
+
+  async function query<T extends Record<string, unknown> = Record<string, unknown>>(
+    text: string,
+    values: readonly unknown[] = []
+  ): Promise<readonly T[]> {
+    const result = await persistence!.query<T>({ text, values });
+    if (!result.ok) throw new Error(result.error.message);
+    return result.value;
+  }
+
+  beforeAll(async () => {
+    await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3), ($4)', [
+      userA, ownerA, userB, ownerB
+    ]);
+    await query(
+      'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3), ($4, $5, $6)',
+      [organizationA, prefix + "-organization-a", ownerA, organizationB, prefix + "-organization-b", ownerB]
+    );
+    await query(
+      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3), ($1, $4, $5), ($6, $7, $8), ($6, $9, $10)',
+      [organizationA, ownerA, "owner", userA, "member", organizationB, ownerB, "owner", userB, "member"]
+    );
+    await query(
+      'INSERT INTO "workspaces" ("id", "organization_id", "name", "user_id") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8)',
+      [workspaceA, organizationA, prefix + "-workspace-a", ownerA, workspaceB, organizationB, prefix + "-workspace-b", ownerB]
+    );
+    await query(
+      'INSERT INTO "workspace_memberships" ("workspace_id", "organization_id", "user_id", "role") VALUES ($1, $2, $3, $4)',
+      [workspaceA, organizationA, userA, "editor"]
+    );
+  });
+
+  afterAll(async () => {
+    if (persistence) {
+      await persistence.query({
+        text: 'DELETE FROM "organizations" WHERE "id" = ANY($1::uuid[])',
+        values: [[organizationA, organizationB]]
+      });
+      await persistence.query({
+        text: 'DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])',
+        values: [[userA, ownerA, userB, ownerB]]
+      });
+    }
+    if (client) await client.end({ timeout: 5 });
+  });
+
+  it("rejects a Workspace membership when the user belongs only to another Organization", async () => {
+    const result = await persistence!.query({
+      text: 'INSERT INTO "workspace_memberships" ("workspace_id", "organization_id", "user_id", "role") VALUES ($1, $2, $3, $4)',
+      values: [workspaceA, organizationA, userB, "viewer"]
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it("rejects a Workspace and Organization pair that does not match the persisted Workspace", async () => {
+    const result = await persistence!.query({
+      text: 'INSERT INTO "workspace_memberships" ("workspace_id", "organization_id", "user_id", "role") VALUES ($1, $2, $3, $4)',
+      values: [workspaceA, organizationB, userB, "viewer"]
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it("does not change a membership when the supplied Organization scope is wrong", async () => {
+    const memberships = createPostgresWorkspaceMembershipRepository(persistence!);
+    await expect(memberships.changeRole({
+      workspaceId: workspaceA,
+      organizationId: organizationB,
+      userId: userA,
+      expectedRole: "editor",
+      nextRole: "viewer",
+      allowedRoles: ["admin", "editor", "viewer"]
+    })).resolves.toMatchObject({ ok: true, value: false });
+
+    const rows = await query<{ role: string }>(
+      'SELECT "role" FROM "workspace_memberships" WHERE "workspace_id" = $1 AND "user_id" = $2',
+      [workspaceA, userA]
+    );
+    expect(rows).toEqual([{ role: "editor" }]);
+  });
+
+  it("rejects a Workspace invitation whose Organization does not own that Workspace", async () => {
+    const invitations = createPostgresWorkspaceInvitationRepository(persistence!);
+    const result = await invitations.createOrReplacePending({
+      workspaceId: workspaceA,
+      organizationId: organizationB,
+      normalizedEmail: prefix + "@example.com",
+      role: "viewer",
+      tokenHash: "a".repeat(64),
+      invitedBy: ownerB,
+      createdAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000)
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it("cannot revoke an invitation through a different Workspace scope", async () => {
+    const invitations = createPostgresWorkspaceInvitationRepository(persistence!);
+    const created = await invitations.createOrReplacePending({
+      workspaceId: workspaceB,
+      organizationId: organizationB,
+      normalizedEmail: prefix + "-invitee@example.com",
+      role: "viewer",
+      tokenHash: "b".repeat(64),
+      invitedBy: ownerB,
+      createdAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000)
+    });
+    expect(created).toMatchObject({ ok: true });
+    if (!created.ok) throw new Error("Workspace invitation fixture could not be created");
+
+    await expect(invitations.revokePending({
+      workspaceId: workspaceA,
+      invitationId: created.value.id,
+      allowedRoles: ["viewer"]
+    })).resolves.toMatchObject({ ok: true, value: false });
+
+    const rows = await query<{ status: string }>(
+      'SELECT "status" FROM "workspace_invitations" WHERE "id" = $1',
+      [created.value.id]
+    );
+    expect(rows).toEqual([{ status: "pending" }]);
+  });
+});
