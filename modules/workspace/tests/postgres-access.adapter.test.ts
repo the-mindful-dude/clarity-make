@@ -104,6 +104,26 @@ describe("PostgreSQL Workspace access adapter", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("rejects empty Workspace and Project scope identifiers before querying", async () => {
+    const { adapter, query } = setup([]);
+
+    await expect(adapter.getWorkspaceAuthorizationContext({
+      workspaceId: " ",
+      actorId: "actor-1"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "INVALID_WORKSPACE_ACCESS_SCOPE" }
+    });
+    await expect(adapter.getProjectAuthorizationContext({
+      projectId: " ",
+      actorId: "actor-1"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "INVALID_PROJECT_ACCESS_SCOPE" }
+    });
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("fails closed on malformed persisted access context", async () => {
     const { adapter } = setup([{
       organization_member: false,

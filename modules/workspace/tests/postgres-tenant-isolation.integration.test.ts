@@ -5,6 +5,7 @@ import { createPostgresEventOutboxTransactionAdapter, createPostgresPersistenceA
 import type { PersistencePort } from "@repo/core/client";
 import { createPostgresWorkspaceInvitationRepository } from "../src/postgres-invitations.repository.js";
 import { createPostgresWorkspaceMembershipRepository } from "../src/postgres-memberships.repository.js";
+import { createPostgresWorkspaceAccessAdapter } from "../src/postgres-access.adapter.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describeWithDatabase = databaseUrl ? describe : describe.skip;
@@ -24,6 +25,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
   const organizationB = randomUUID();
   const workspaceA = randomUUID();
   const workspaceB = randomUUID();
+  const projectA = randomUUID();
 
   async function query<T extends Record<string, unknown> = Record<string, unknown>>(
     text: string,
@@ -54,6 +56,10 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
       'INSERT INTO "workspace_memberships" ("workspace_id", "organization_id", "user_id", "role") VALUES ($1, $2, $3, $4)',
       [workspaceA, organizationA, userA, "editor"]
     );
+    await query(
+      'INSERT INTO "workflows" ("id", "user_id", "workspace_id", "name") VALUES ($1, $2, $3, $4)',
+      [projectA, userA, workspaceA, prefix + "-project-a"]
+    );
   });
 
   afterAll(async () => {
@@ -72,6 +78,10 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
           values: [[workspaceA, workspaceB]]
         });
         await persistence.query({
+          text: 'DELETE FROM "workflows" WHERE "id" = $1',
+          values: [projectA]
+        });
+        await persistence.query({
           text: 'DELETE FROM "workspaces" WHERE "id" = ANY($1::uuid[])',
           values: [[workspaceA, workspaceB]]
         });
@@ -87,6 +97,46 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
     } finally {
       if (client) await client.end({ timeout: 5 });
     }
+  });
+
+  it("resolves Project authorization only through the owning Workspace and Organization", async () => {
+    const access = createPostgresWorkspaceAccessAdapter(persistence!);
+
+    await expect(access.getProjectAuthorizationContext({
+      projectId: projectA,
+      actorId: userA
+    })).resolves.toMatchObject({
+      ok: true,
+      value: {
+        organizationMember: true,
+        organizationAdministrator: false,
+        role: "editor"
+      }
+    });
+
+    await expect(access.getProjectAuthorizationContext({
+      projectId: projectA,
+      actorId: ownerA
+    })).resolves.toMatchObject({
+      ok: true,
+      value: {
+        organizationMember: true,
+        organizationAdministrator: true,
+        role: null
+      }
+    });
+
+    await expect(access.getProjectAuthorizationContext({
+      projectId: projectA,
+      actorId: userB
+    })).resolves.toMatchObject({
+      ok: true,
+      value: {
+        organizationMember: false,
+        organizationAdministrator: false,
+        role: null
+      }
+    });
   });
 
   it("rejects a Workspace membership when the user belongs only to another Organization", async () => {
