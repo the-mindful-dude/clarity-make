@@ -7,11 +7,20 @@ import type { WorkspaceAccessPort, WorkspaceAuthorizationContext } from "@repo/w
 import { createApiApplication } from "../src/api.js";
 
 function createPersistence(queryRows: (statement: SqlStatement) => readonly Record<string, unknown>[] = () => []) {
+  const rowsFor = (statement: SqlStatement) => {
+    if (statement.text.includes('WITH "event_clock"')) {
+      return [{ accepted: true, history_recorded: true }];
+    }
+    if (statement.text.includes('UPDATE "workspace_invitations"') && statement.text.includes("RETURNING")) {
+      return [{ id: "workspace-invitation-1", role: "editor", organization_id: "organization-1" }];
+    }
+    return queryRows(statement);
+  };
   const query = vi.fn(async <T extends Record<string, unknown>>(statement: SqlStatement) =>
-    success(queryRows(statement) as readonly T[])
+    success(rowsFor(statement) as readonly T[])
   );
   const sessionQuery = vi.fn(async <T extends Record<string, unknown>>(statement: SqlStatement) =>
-    queryRows(statement) as readonly T[]
+    rowsFor(statement) as readonly T[]
   );
   const session: PersistenceSession = { query: sessionQuery };
   const persistence: PersistencePort = {
