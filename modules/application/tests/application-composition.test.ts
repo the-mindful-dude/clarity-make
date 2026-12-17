@@ -271,7 +271,7 @@ describe("application module composition", () => {
     const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
     const workspaceAccess = createWorkspaceAccess();
     vi.mocked(workspaceAccess.getWorkspaceAuthorizationContext).mockResolvedValue(success(context));
-    const { persistence, query } = createPersistence(statement => {
+    const { persistence, sessionQuery } = createPersistence(statement => {
       if (statement.text.includes('UPDATE "workspace_memberships"')) return [{ user_id: "member-1", role: "editor" }];
       return [];
     });
@@ -450,7 +450,7 @@ describe("application module composition", () => {
       organizationAdministrator: true,
       role: null
     }));
-    const { persistence, query } = createPersistence(statement => {
+    const { persistence, sessionQuery } = createPersistence(statement => {
       if (statement.text.includes('DELETE FROM "workspace_memberships"')) return [{ user_id: "member-1", role: "viewer" }];
       return [];
     });
@@ -481,7 +481,7 @@ describe("application module composition", () => {
       organizationAdministrator: true,
       role: null
     }));
-    const { persistence, query } = createPersistence(statement => {
+    const { persistence, sessionQuery } = createPersistence(statement => {
       if (statement.text.includes('UPDATE "workspace_invitations"')) return [{ id: "invitation-1" }];
       return [];
     });
