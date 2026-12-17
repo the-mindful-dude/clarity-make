@@ -241,12 +241,12 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
       if (!enqueued.ok) throw new Error("Transactional enqueue failed");
     });
     expect(committed.ok).toBe(true);
-    const committedHistory = await persistence!.query<{ event_id: string; recorded_at: Date }>({
-      text: 'SELECT "event_id", "recorded_at" FROM "event_log" WHERE "event_id" = $1',
+    const committedHistory = await persistence!.query<{ event_id: string; recorded_at: Date; payload: unknown }>({
+      text: 'SELECT "event_id", "recorded_at", "payload" FROM "event_log" WHERE "event_id" = $1',
       values: [committedEvent.id]
     });
     expect(committedHistory).toMatchObject({
-      ok: true, value: [{ event_id: committedEvent.id, recorded_at: expect.any(Date) }]
+      ok: true, value: [{ event_id: committedEvent.id, recorded_at: expect.any(Date), payload: committedEvent.payload }]
     });
 
     const present = await persistence!.query<{ id: string }>({
