@@ -290,7 +290,7 @@ describe("application module composition", () => {
       workspaceId: "workspace-1",
       actorId: "workspace-admin"
     });
-    expect(query).toHaveBeenCalledWith(expect.objectContaining({
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
       text: expect.stringContaining('UPDATE "workspace_memberships"'),
       values: ["workspace-1", "organization-1", "member-1", "viewer", "editor", ["editor", "viewer"]]
     }));
@@ -464,7 +464,7 @@ describe("application module composition", () => {
       targetRole: "viewer"
     })).resolves.toEqual(success(undefined));
 
-    expect(query).toHaveBeenCalledWith(expect.objectContaining({
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
       text: expect.stringContaining('DELETE FROM "workspace_memberships"'),
       values: ["workspace-1", "organization-1", "member-1", "viewer", ["admin", "editor", "viewer"]]
     }));
@@ -493,7 +493,7 @@ describe("application module composition", () => {
       invitationId: "invitation-1"
     })).resolves.toEqual(success(undefined));
 
-    expect(query).toHaveBeenCalledWith(expect.objectContaining({
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
       text: expect.stringContaining('UPDATE "workspace_invitations"'),
       values: ["invitation-1", "workspace-1", ["admin", "editor", "viewer"]]
     }));
