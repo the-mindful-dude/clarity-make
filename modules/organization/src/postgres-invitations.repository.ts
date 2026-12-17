@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { failure, success } from "@repo/core/client";
-import type { DomainEvent, PersistencePort, PersistenceSession } from "@repo/core/client";
-import { createPostgresEventOutboxTransactionAdapter } from "@repo/core/server";
+import type { DomainEvent, EventOutboxPort, PersistencePort, PersistenceSession } from "@repo/core/client";
 import type {
   OrganizationInvitationAcceptance,
   OrganizationInvitationRepositoryPort,
@@ -29,11 +28,16 @@ interface LockedInvitationRow extends Record<string, unknown> {
   is_unexpired: boolean;
 }
 
+type TransactionalOutboxFactory = (
+  session: PersistenceSession
+) => Pick<EventOutboxPort, "enqueue">;
+
 async function enqueueAuditEvent(
   session: PersistenceSession,
-  event: DomainEvent
+  event: DomainEvent,
+  outboxForSession: TransactionalOutboxFactory
 ): Promise<void> {
-  const result = await createPostgresEventOutboxTransactionAdapter(session).enqueue(event);
+  const result = await outboxForSession(session).enqueue(event);
   if (!result.ok) {
     // Throwing is intentional: the surrounding persistence transaction must
     // roll back the domain mutation when its durable audit event cannot append.
@@ -70,7 +74,8 @@ function membershipCreatedEvent(
 }
 
 export function createPostgresOrganizationInvitationRepository(
-  persistence: PersistencePort
+  persistence: PersistencePort,
+  outboxForSession: TransactionalOutboxFactory
 ): OrganizationInvitationRepositoryPort {
   return {
     async createOrReplacePending(input: OrganizationInvitationCreateInput) {
@@ -123,7 +128,7 @@ export function createPostgresOrganizationInvitationRepository(
             actorId: input.invitedBy,
             subjectUserId: null,
             reason: "replaced"
-          }));
+          }), outboxForSession);
         }
         await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
           organizationId: input.organizationId,
@@ -134,7 +139,7 @@ export function createPostgresOrganizationInvitationRepository(
           actorId: input.invitedBy,
           subjectUserId: null,
           reason: "issued"
-        }));
+        }), outboxForSession);
         return { id: row.id };
       });
       return transaction.ok ? success(transaction.value) : failure(transaction.error);
@@ -172,7 +177,7 @@ export function createPostgresOrganizationInvitationRepository(
             actorId: null,
             subjectUserId: null,
             reason: "expired"
-          }));
+          }), outboxForSession);
           return { kind: "expired" };
         }
 
@@ -199,7 +204,7 @@ export function createPostgresOrganizationInvitationRepository(
             actorId: input.userId,
             subjectUserId: input.userId,
             reason: "already-member"
-          }));
+          }), outboxForSession);
           return { kind: "already-member" };
         }
 
@@ -218,7 +223,7 @@ export function createPostgresOrganizationInvitationRepository(
           role: invitation.role,
           source: "invitation",
           invitationId: invitation.id
-        }));
+        }), outboxForSession);
         await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
           organizationId: invitation.organization_id,
           invitationId: invitation.id,
@@ -228,7 +233,7 @@ export function createPostgresOrganizationInvitationRepository(
           actorId: input.userId,
           subjectUserId: input.userId,
           reason: "accepted"
-        }));
+        }), outboxForSession);
         return {
           kind: "accepted",
           organizationId: invitation.organization_id,
@@ -263,7 +268,7 @@ export function createPostgresOrganizationInvitationRepository(
           actorId: input.revokedBy,
           subjectUserId: null,
           reason: "revoked"
-        }));
+        }), outboxForSession);
         return true;
       });
       return transaction.ok ? success(transaction.value) : failure(transaction.error);
