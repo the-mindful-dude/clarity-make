@@ -4,6 +4,12 @@ export const ORGANIZATION_INVITATION_STATE_CHANGED_EVENT =
   "organization.invitation-state-changed.v1" as const;
 export const ORGANIZATION_MEMBERSHIP_CREATED_EVENT =
   "organization.membership-created.v1" as const;
+export const ORGANIZATION_MEMBERSHIP_ROLE_CHANGED_EVENT =
+  "organization.membership-role-changed.v1" as const;
+export const ORGANIZATION_MEMBERSHIP_REMOVED_EVENT =
+  "organization.membership-removed.v1" as const;
+export const ORGANIZATION_OWNERSHIP_TRANSFERRED_EVENT =
+  "organization.ownership-transferred.v1" as const;
 
 export interface OrganizationInvitationStateChangedPayload {
   readonly organizationId: string;
@@ -24,6 +30,28 @@ export interface OrganizationMembershipCreatedPayload {
   readonly invitationId: string;
 }
 
+export interface OrganizationMembershipRoleChangedPayload {
+  readonly organizationId: string;
+  readonly userId: string;
+  readonly previousRole: "admin" | "member";
+  readonly role: "admin" | "member";
+  readonly actorId: string;
+}
+
+export interface OrganizationMembershipRemovedPayload {
+  readonly organizationId: string;
+  readonly userId: string;
+  readonly previousRole: "admin" | "member";
+  readonly actorId: string;
+}
+
+export interface OrganizationOwnershipTransferredPayload {
+  readonly organizationId: string;
+  readonly previousOwnerId: string;
+  readonly nextOwnerId: string;
+  readonly actorId: string;
+}
+
 export type OrganizationInvitationStateChangedEvent = DomainEvent<
   typeof ORGANIZATION_INVITATION_STATE_CHANGED_EVENT,
   OrganizationInvitationStateChangedPayload
@@ -31,4 +59,16 @@ export type OrganizationInvitationStateChangedEvent = DomainEvent<
 export type OrganizationMembershipCreatedEvent = DomainEvent<
   typeof ORGANIZATION_MEMBERSHIP_CREATED_EVENT,
   OrganizationMembershipCreatedPayload
+>;
+export type OrganizationMembershipRoleChangedEvent = DomainEvent<
+  typeof ORGANIZATION_MEMBERSHIP_ROLE_CHANGED_EVENT,
+  OrganizationMembershipRoleChangedPayload
+>;
+export type OrganizationMembershipRemovedEvent = DomainEvent<
+  typeof ORGANIZATION_MEMBERSHIP_REMOVED_EVENT,
+  OrganizationMembershipRemovedPayload
+>;
+export type OrganizationOwnershipTransferredEvent = DomainEvent<
+  typeof ORGANIZATION_OWNERSHIP_TRANSFERRED_EVENT,
+  OrganizationOwnershipTransferredPayload
 >;
