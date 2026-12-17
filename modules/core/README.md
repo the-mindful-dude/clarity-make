@@ -22,7 +22,11 @@ The transaction owner must not swallow a failed Result: doing so would commit
 the domain write without its corresponding outbox record.
 
 The dispatcher claims bounded batches and must acknowledge, reschedule, or
-terminally fail each record with the lease token returned by that claim. A
+terminally fail each record with the lease token returned by that claim. It
+processes a batch with bounded concurrency (10 workers by default, configurable
+from 1 to 100) so a large claim cannot fan out an unbounded number of transport
+and acknowledgement operations. Invalid concurrency configuration is rejected
+before claiming records. A
 worker must stop acting on a record after its lease expires; a later worker may
 already own a new lease. Delivery is at-least-once, so transport consumers must
 deduplicate by event ID and make side effects idempotent. Re-enqueuing the
