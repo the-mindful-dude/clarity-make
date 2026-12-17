@@ -379,7 +379,7 @@ describe("application module composition", () => {
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       email: "Editor@example.com",
-      role: "editor"
+      role: "admin"
     });
 
     expect(result).toMatchObject({
@@ -387,8 +387,8 @@ describe("application module composition", () => {
       value: {
         invitationId: "workspace-invitation-1",
         workspaceId: "workspace-1",
-        normalizedEmail: "editor@example.com",
-        role: "editor"
+        normalizedEmail: "admin@example.com",
+        role: "admin"
       }
     });
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
