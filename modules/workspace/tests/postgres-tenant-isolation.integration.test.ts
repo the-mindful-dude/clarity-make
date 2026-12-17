@@ -56,17 +56,24 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
   });
 
   afterAll(async () => {
-    if (persistence) {
-      await persistence.query({
-        text: 'DELETE FROM "organizations" WHERE "id" = ANY($1::uuid[])',
-        values: [[organizationA, organizationB]]
-      });
-      await persistence.query({
-        text: 'DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])',
-        values: [[userA, ownerA, userB, ownerB]]
-      });
+    try {
+      if (persistence) {
+        await persistence.query({
+          text: 'DELETE FROM "workspace_invitations" WHERE "workspace_id" = ANY($1::uuid[])',
+          values: [[workspaceA, workspaceB]]
+        });
+        await persistence.query({
+          text: 'DELETE FROM "organizations" WHERE "id" = ANY($1::uuid[])',
+          values: [[organizationA, organizationB]]
+        });
+        await persistence.query({
+          text: 'DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])',
+          values: [[userA, ownerA, userB, ownerB]]
+        });
+      }
+    } finally {
+      if (client) await client.end({ timeout: 5 });
     }
-    if (client) await client.end({ timeout: 5 });
   });
 
   it("rejects a Workspace membership when the user belongs only to another Organization", async () => {
