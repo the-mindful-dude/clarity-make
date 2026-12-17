@@ -146,7 +146,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
 
     const events = await query<{ event_type: string; payload: Record<string, unknown> }>(
       'SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb ORDER BY "recorded_sequence"',
-      [JSON.stringify({ workspaceId: workspaceA, userId: userA })]
+      [{ workspaceId: workspaceA, userId: userA }]
     );
     expect(events.map(event => event.event_type)).toEqual([
       "workspace.membership-role-changed.v1",
@@ -258,7 +258,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
 
     const auditEvents = await query<{ event_type: string; payload: Record<string, unknown> }>(
       'SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb',
-      [JSON.stringify({ workspaceId: workspaceA, invitationId: created.value.id })]
+      [{ workspaceId: workspaceA, invitationId: created.value.id }]
     );
     expect(auditEvents.map(event => event.event_type)).toEqual(expect.arrayContaining([
       "workspace.invitation-state-changed.v1",
