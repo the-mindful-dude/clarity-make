@@ -80,7 +80,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
 
     const transferEvents = await query<{ event_type: string; payload: Record<string, unknown> }>(
       'SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb',
-      [JSON.stringify({ organizationId: organizationA, previousOwnerId: ownerA, nextOwnerId: memberA })]
+      [{ organizationId: organizationA, previousOwnerId: ownerA, nextOwnerId: memberA }]
     );
     expect(transferEvents).toHaveLength(1);
     expect(transferEvents[0]).toMatchObject({
@@ -145,7 +145,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
 
     const events = await query<{ event_type: string; payload: Record<string, unknown> }>(
       'SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb ORDER BY "recorded_sequence"',
-      [JSON.stringify({ organizationId: organizationA, userId: ownerA })]
+      [{ organizationId: organizationA, userId: ownerA }]
     );
     expect(events.map(event => event.event_type)).toEqual([
       "organization.membership-role-changed.v1",
