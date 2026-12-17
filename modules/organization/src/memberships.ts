@@ -42,6 +42,7 @@ export function createOrganizationMembershipService(
       const changed = await dependencies.repository.changeRole({
         organizationId: input.context.organizationId,
         userId: input.userId,
+        actorId: input.context.actorId,
         expectedRole: input.currentRole,
         nextRole: input.nextRole
       });
@@ -58,6 +59,7 @@ export function createOrganizationMembershipService(
       const removed = await dependencies.repository.remove({
         organizationId: input.context.organizationId,
         userId: input.userId,
+        actorId: input.context.actorId,
         expectedRole: input.targetRole
       });
       if (!removed.ok) return failure(removed.error);
@@ -75,7 +77,8 @@ export function createOrganizationMembershipService(
       const transferred = await dependencies.repository.transferOwnership({
         organizationId: input.context.organizationId,
         currentOwnerId: input.context.actorId,
-        nextOwnerId: input.nextOwnerId
+        nextOwnerId: input.nextOwnerId,
+        actorId: input.context.actorId
       });
       if (!transferred.ok) return failure(transferred.error);
       return transferred.value ? success(undefined) : failure(NOT_FOUND_OR_CHANGED);
