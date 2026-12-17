@@ -121,6 +121,30 @@ describe("Organization membership service", () => {
     expect(repository.transferOwnership).not.toHaveBeenCalled();
   });
 
+  it("rejects membership mutations without a trusted actor identity", async () => {
+    const { service, repository } = setup();
+    const missingActor = { ...owner, actorId: " " };
+    await expect(service.changeRole({
+      context: missingActor,
+      userId: "member-1",
+      currentRole: "member",
+      nextRole: "admin"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "ORGANIZATION_MEMBERSHIP_FORBIDDEN" }
+    });
+    await expect(service.remove({
+      context: missingActor,
+      userId: "member-1",
+      targetRole: "member"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "ORGANIZATION_MEMBERSHIP_FORBIDDEN" }
+    });
+    expect(repository.changeRole).not.toHaveBeenCalled();
+    expect(repository.remove).not.toHaveBeenCalled();
+  });
+
   it("surfaces a stale membership role as a retryable conflict", async () => {
     const { service, repository } = setup();
     vi.mocked(repository.changeRole).mockResolvedValue(success(false));
