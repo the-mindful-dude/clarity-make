@@ -16,9 +16,12 @@ function setup(options: {
   const query = vi.fn(async <T extends Record<string, unknown>>(statement: SqlStatement) =>
     success((options.query?.(statement) ?? []) as readonly T[])
   );
-  const transactionQuery = vi.fn(async <T extends Record<string, unknown>>(statement: SqlStatement) =>
-    (options.transactionQuery?.(statement) ?? []) as readonly T[]
-  );
+  const transactionQuery = vi.fn(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
+    if (statement.text.includes('WITH "event_clock"')) {
+      return [{ accepted: true, history_recorded: true }] as readonly T[];
+    }
+    return (options.transactionQuery?.(statement) ?? []) as readonly T[];
+  });
   const session: PersistenceSession = { query: transactionQuery };
   const transaction = vi.fn(async <T>(work: (session: PersistenceSession) => Promise<T>) =>
     success(await work(session))
@@ -53,7 +56,7 @@ describe("PostgreSQL Organization invitation repository", () => {
       success({ id: "invitation-2" })
     );
     expect(transaction).toHaveBeenCalledTimes(1);
-    expect(transactionQuery).toHaveBeenCalledTimes(3);
+    expect(transactionQuery).toHaveBeenCalledTimes(4);
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("pg_advisory_xact_lock");
     expect(transactionQuery.mock.calls[0]?.[0]?.values).toEqual([
       "organization-1",
@@ -148,7 +151,7 @@ describe("PostgreSQL Organization invitation repository", () => {
       normalizedEmail: "person@example.com",
       userId: "invitee-1"
     })).resolves.toEqual(success({ kind: "expired" }));
-    expect(transactionQuery).toHaveBeenCalledTimes(2);
+    expect(transactionQuery).toHaveBeenCalledTimes(3);
     expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain("SET \"status\" = 'expired'");
   });
 
@@ -175,20 +178,22 @@ describe("PostgreSQL Organization invitation repository", () => {
     expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain("SET \"status\" = 'revoked'");
   });
 
-  it("revokes only a pending invitation in the requested Organization", async () => {
-    const { repository, query } = setup({
-      query: (statement) => statement.text.includes("RETURNING \"id\"")
-        ? [{ id: "invitation-1" }]
+  it("revokes only a pending invitation in the requested Organization and appends its audit event", async () => {
+    const { repository, transactionQuery } = setup({
+      transactionQuery: (statement) => statement.text.includes('UPDATE "organization_invitations"')
+        ? [{ id: "invitation-1", role: "member" }]
         : []
     });
     await expect(repository.revokePending({
       organizationId: "organization-1",
       invitationId: "invitation-1",
+      revokedBy: "owner-1",
       allowedRoles: ["member"]
     })).resolves.toEqual(success(true));
-    expect(query.mock.calls[0]?.[0]?.text).toContain("\"organization_id\" = $2");
-    expect(query.mock.calls[0]?.[0]?.text).toContain("\"status\" = 'pending'");
-    expect(query.mock.calls[0]?.[0]?.text).toContain("\"role\" = ANY($3::text[])");
-    expect(query.mock.calls[0]?.[0]?.values).toEqual(["invitation-1", "organization-1", ["member"]]);
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("\\"organization_id\\" = $2");
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("\\"status\\" = 'pending'");
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("\\"role\\" = ANY($3::text[])");
+    expect(transactionQuery.mock.calls[0]?.[0]?.values).toEqual(["invitation-1", "organization-1", ["member"]]);
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('WITH "event_clock"');
   });
 });
