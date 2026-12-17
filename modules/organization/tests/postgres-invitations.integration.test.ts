@@ -121,6 +121,31 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
       status: "pending",
       role: "admin"
     });
+
+    const auditEvents = await query<{ event_type: string; payload: Record<string, unknown> }>(
+      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[])',
+      [[first.id, second.id], "invitationId"]
+    );
+    expect(auditEvents).toHaveLength(3);
+    expect(auditEvents).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        event_type: "organization.invitation-state-changed.v1",
+        payload: expect.objectContaining({ invitationId: first.id, reason: "issued", status: "pending" })
+      }),
+      expect.objectContaining({
+        event_type: "organization.invitation-state-changed.v1",
+        payload: expect.objectContaining({
+          invitationId: first.id,
+          previousStatus: "pending",
+          status: "revoked",
+          reason: "replaced"
+        })
+      }),
+      expect.objectContaining({
+        event_type: "organization.invitation-state-changed.v1",
+        payload: expect.objectContaining({ invitationId: second.id, reason: "issued", status: "pending" })
+      })
+    ]));
   });
 
   it("accepts a matching, unexpired invitation and creates the invited Organization role atomically", async () => {
@@ -174,13 +199,24 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
           subjectUserId: inviteeA,
           reason: "accepted"
         })
+      }),
+      expect.objectContaining({
+        event_type: "organization.invitation-state-changed.v1",
+        payload: expect.objectContaining({
+          organizationId: organizationA,
+          invitationId: invitation.id,
+          previousStatus: null,
+          status: "pending",
+          actorId: ownerA,
+          reason: "issued"
+        })
       })
     ]));
     const outboxRows = await query<{ id: string }>(
       'SELECT "id" FROM "event_outbox" WHERE "id" = ANY($1::text[])',
       [auditEvents.map(event => event.event_id)]
     );
-    expect(outboxRows).toHaveLength(2);
+    expect(outboxRows).toHaveLength(3);
 
     const serializedAuditEvents = JSON.stringify(auditEvents);
     expect(serializedAuditEvents).not.toContain(email);
