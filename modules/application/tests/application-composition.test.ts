@@ -221,11 +221,7 @@ describe("application module composition", () => {
     }));
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
       text: expect.stringContaining('INSERT INTO "organization_memberships"'),
-      values: ["organization-1", "verified-user"]
-    }));
-    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
-      text: expect.stringContaining('INSERT INTO "workspace_memberships"'),
-      values: ["workspace-1", "organization-1", "verified-user", "editor"]
+      values: ["organization-1", "verified-user", "member"]
     }));
   });
 
@@ -399,7 +395,11 @@ describe("application module composition", () => {
     }));
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
       text: expect.stringContaining('INSERT INTO "organization_memberships"'),
-      values: ["organization-1", "verified-user", "member"]
+      values: ["organization-1", "verified-user"]
+    }));
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('INSERT INTO "workspace_memberships"'),
+      values: ["workspace-1", "organization-1", "verified-user", "editor"]
     }));
   });
 
