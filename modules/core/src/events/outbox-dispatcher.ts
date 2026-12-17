@@ -9,6 +9,8 @@ export interface EventOutboxDispatcherOptions {
   readonly transport: EventTransportPort;
   readonly channelForEvent: (event: DomainEvent) => string;
   readonly retryDelayMs?: (attempts: number) => number;
+  /** Maximum simultaneous transport and acknowledgement operations. Defaults to 10. */
+  readonly maxConcurrency?: number;
 }
 
 export interface DispatchBatchInput {
@@ -26,6 +28,8 @@ export interface DispatchBatchSummary {
 
 const DEFAULT_RETRY_BASE_MS = 1_000;
 const DEFAULT_RETRY_MAX_MS = 5 * 60_000;
+const DEFAULT_MAX_CONCURRENCY = 10;
+const MAX_ALLOWED_CONCURRENCY = 100;
 
 function defaultRetryDelay(attempts: number): number {
   const exponent = Math.max(0, Math.min(attempts - 1, 20));
@@ -107,14 +111,17 @@ async function dispatchOne(
  */
 export function createEventOutboxDispatcher(options: EventOutboxDispatcherOptions) {
   const retryDelayMs = options.retryDelayMs ?? defaultRetryDelay;
+  const maxConcurrency = options.maxConcurrency ?? DEFAULT_MAX_CONCURRENCY;
 
   return {
     async dispatchBatch(input: DispatchBatchInput): Promise<Result<DispatchBatchSummary>> {
       if (!Number.isInteger(input.limit) || input.limit < 1
-        || !Number.isFinite(input.leaseDurationMs) || input.leaseDurationMs <= 0) {
+        || !Number.isFinite(input.leaseDurationMs) || input.leaseDurationMs <= 0
+        || !Number.isInteger(maxConcurrency) || maxConcurrency < 1
+        || maxConcurrency > MAX_ALLOWED_CONCURRENCY) {
         return failure({
           code: "INVALID_OUTBOX_CLAIM",
-          message: "The outbox batch limit and lease duration must be positive.",
+          message: "The outbox batch limit and lease duration must be positive, and dispatcher concurrency must be between 1 and 100.",
           retryable: false
         });
       }
@@ -135,9 +142,16 @@ export function createEventOutboxDispatcher(options: EventOutboxDispatcherOption
 
       if (!claimed.ok) return failure(claimed.error);
 
-      const outcomes = await Promise.all(
-        claimed.value.map(record => dispatchOne(record, options, retryDelayMs))
-      );
+      const outcomes: Awaited<ReturnType<typeof dispatchOne>>[] = [];
+      let nextIndex = 0;
+      const workerCount = Math.min(maxConcurrency, claimed.value.length);
+      await Promise.all(Array.from({ length: workerCount }, async () => {
+        while (nextIndex < claimed.value.length) {
+          const index = nextIndex++;
+          const record = claimed.value[index];
+          if (record) outcomes[index] = await dispatchOne(record, options, retryDelayMs);
+        }
+      }));
       return success(outcomes.reduce<DispatchBatchSummary>((summary, outcome) => ({
         claimed: summary.claimed,
         published: summary.published + outcome.published,
