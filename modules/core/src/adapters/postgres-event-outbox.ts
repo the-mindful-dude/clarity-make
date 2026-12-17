@@ -88,7 +88,7 @@ function mapPublishedEvent(row: PublishedOutboxRow): Result<{ event: DomainEvent
       version: Number(row.event_version),
       occurredAt: occurredAt.toISOString(),
       correlationId: row.correlation_id,
-      payload: row.payload
+      payload: decodePayload(row.payload)
     },
     publishedAt
   });
@@ -114,6 +114,21 @@ const EVENT_ID_CONFLICT: ApplicationError = {
 
 function validDate(value: Date): boolean {
   return value instanceof Date && Number.isFinite(value.getTime());
+}
+
+/**
+ * Older releases passed JSON text to a ::jsonb parameter, which PostgreSQL
+ * stored as a JSON string scalar. Decode those legacy object/array payloads
+ * while leaving legitimate scalar payloads untouched.
+ */
+function decodePayload(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  try {
+    const decoded: unknown = JSON.parse(value);
+    return typeof decoded === "object" && decoded !== null ? decoded : value;
+  } catch {
+    return value;
+  }
 }
 
 function serializeEvent(event: DomainEvent): Result<string> {
@@ -167,7 +182,7 @@ function mapLeasedEvent(row: OutboxRow): Result<LeasedOutboxEvent> {
       version: Number(row.event_version),
       occurredAt: occurredAtDate.toISOString(),
       correlationId: row.correlation_id,
-      payload: row.payload
+      payload: decodePayload(row.payload)
     },
     leaseToken: row.lease_token,
     attempts: Number(row.attempts)
@@ -267,7 +282,7 @@ export function createPostgresEventOutboxAdapter(
             ) AS "history_recorded"`,
         values: [
           event.id, event.type, event.version,
-          new Date(event.occurredAt), event.correlationId, serialized.value
+          new Date(event.occurredAt), event.correlationId, JSON.parse(serialized.value) as unknown
         ]
       });
       if (!result.ok) return failure(result.error);
