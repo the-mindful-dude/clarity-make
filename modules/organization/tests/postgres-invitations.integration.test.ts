@@ -1,0 +1,229 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDatabaseClient } from "@neuron/db/server";
+import { createPostgresPersistenceAdapter } from "@repo/core/server";
+import type { PersistencePort } from "@repo/core/client";
+import { createPostgresOrganizationInvitationRepository } from "../src/postgres-invitations.repository.js";
+
+const databaseUrl = process.env.DATABASE_URL;
+const describeWithDatabase = databaseUrl ? describe : describe.skip;
+
+describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
+  const client = databaseUrl ? createDatabaseClient(databaseUrl) : undefined;
+  const persistence: PersistencePort | undefined = client
+    ? createPostgresPersistenceAdapter(client)
+    : undefined;
+  const prefix = randomUUID();
+  const ownerA = randomUUID();
+  const ownerB = randomUUID();
+  const inviteeA = randomUUID();
+  const existingMember = randomUUID();
+  const organizationA = randomUUID();
+  const organizationB = randomUUID();
+
+  function tokenHash(): string {
+    return randomUUID().replaceAll("-", "").padEnd(64, "0");
+  }
+
+  async function query<T extends Record<string, unknown> = Record<string, unknown>>(
+    text: string,
+    values: readonly unknown[] = []
+  ): Promise<readonly T[]> {
+    const result = await persistence!.query<T>({ text, values });
+    if (!result.ok) throw new Error(result.error.message);
+    return result.value;
+  }
+
+  async function createInvitation(input: {
+    readonly organizationId?: string;
+    readonly email: string;
+    readonly role?: "admin" | "member";
+    readonly hash?: string;
+    readonly expiresAt?: Date;
+  }) {
+    const hash = input.hash ?? tokenHash();
+    const created = await createPostgresOrganizationInvitationRepository(persistence!).createOrReplacePending({
+      organizationId: input.organizationId ?? organizationA,
+      normalizedEmail: input.email,
+      role: input.role ?? "member",
+      tokenHash: hash,
+      invitedBy: input.organizationId === organizationB ? ownerB : ownerA,
+      createdAt: new Date(),
+      expiresAt: input.expiresAt ?? new Date(Date.now() + 60_000)
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    return { id: created.value.id, hash };
+  }
+
+  beforeAll(async () => {
+    await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3), ($4)', [
+      ownerA, ownerB, inviteeA, existingMember
+    ]);
+    await query(
+      'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3), ($4, $5, $6)',
+      [organizationA, prefix + "-organization-a", ownerA, organizationB, prefix + "-organization-b", ownerB]
+    );
+    await query(
+      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3), ($1, $4, $5), ($6, $7, $8)',
+      [organizationA, ownerA, "owner", existingMember, "member", organizationB, ownerB, "owner"]
+    );
+  });
+
+  afterAll(async () => {
+    try {
+      if (persistence) {
+        await persistence.query({
+          text: 'DELETE FROM "organization_invitations" WHERE "organization_id" = ANY($1::uuid[])',
+          values: [[organizationA, organizationB]]
+        });
+        await persistence.query({
+          text: 'DELETE FROM "organizations" WHERE "id" = ANY($1::uuid[])',
+          values: [[organizationA, organizationB]]
+        });
+        await persistence.query({
+          text: 'DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])',
+          values: [[ownerA, ownerB, inviteeA, existingMember]]
+        });
+      }
+    } finally {
+      if (client) await client.end({ timeout: 5 });
+    }
+  });
+
+  it("replaces a pending invitation for the same normalized email atomically", async () => {
+    const email = prefix + "-replace@example.com";
+    const first = await createInvitation({ email });
+    const second = await createInvitation({ email, role: "admin" });
+
+    const rows = await query<{ id: string; token_hash: string; status: string; role: string }>(
+      'SELECT "id", "token_hash", "status", "role" FROM "organization_invitations" WHERE "organization_id" = $1 AND "normalized_email" = $2 ORDER BY "created_at", "id"',
+      [organizationA, email]
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows.find(row => row.id === first.id)).toMatchObject({
+      token_hash: first.hash,
+      status: "revoked",
+      role: "member"
+    });
+    expect(rows.find(row => row.id === second.id)).toMatchObject({
+      token_hash: second.hash,
+      status: "pending",
+      role: "admin"
+    });
+  });
+
+  it("accepts a matching, unexpired invitation and creates the invited Organization role atomically", async () => {
+    const email = prefix + "-accept@example.com";
+    const invitation = await createInvitation({ email, role: "admin" });
+    const repository = createPostgresOrganizationInvitationRepository(persistence!);
+
+    await expect(repository.acceptPending({
+      tokenHash: invitation.hash,
+      normalizedEmail: email,
+      userId: inviteeA
+    })).resolves.toMatchObject({
+      ok: true,
+      value: { kind: "accepted", organizationId: organizationA, role: "admin" }
+    });
+
+    const membership = await query<{ role: string }>(
+      'SELECT "role" FROM "organization_memberships" WHERE "organization_id" = $1 AND "user_id" = $2',
+      [organizationA, inviteeA]
+    );
+    expect(membership).toEqual([{ role: "admin" }]);
+
+    const accepted = await query<{ status: string; accepted_by: string }>(
+      'SELECT "status", "accepted_by" FROM "organization_invitations" WHERE "id" = $1',
+      [invitation.id]
+    );
+    expect(accepted).toEqual([{ status: "accepted", accepted_by: inviteeA }]);
+  });
+
+  it("does not consume an invitation when the verified email does not match", async () => {
+    const email = prefix + "-email-match@example.com";
+    const invitation = await createInvitation({ email });
+    const repository = createPostgresOrganizationInvitationRepository(persistence!);
+
+    await expect(repository.acceptPending({
+      tokenHash: invitation.hash,
+      normalizedEmail: prefix + "-different@example.com",
+      userId: inviteeA
+    })).resolves.toMatchObject({ ok: true, value: { kind: "invalid" } });
+
+    const rows = await query<{ status: string }>(
+      'SELECT "status" FROM "organization_invitations" WHERE "id" = $1',
+      [invitation.id]
+    );
+    expect(rows).toEqual([{ status: "pending" }]);
+    const membership = await query<{ user_id: string }>(
+      'SELECT "user_id" FROM "organization_memberships" WHERE "organization_id" = $1 AND "user_id" = $2',
+      [organizationA, inviteeA]
+    );
+    expect(membership).toEqual([]);
+  });
+
+  it("marks an expired invitation as expired without creating membership", async () => {
+    const email = prefix + "-expired@example.com";
+    const invitation = await createInvitation({ email, expiresAt: new Date(Date.now() - 1_000) });
+    const repository = createPostgresOrganizationInvitationRepository(persistence!);
+
+    await expect(repository.acceptPending({
+      tokenHash: invitation.hash,
+      normalizedEmail: email,
+      userId: inviteeA
+    })).resolves.toMatchObject({ ok: true, value: { kind: "expired" } });
+
+    const rows = await query<{ status: string }>(
+      'SELECT "status" FROM "organization_invitations" WHERE "id" = $1',
+      [invitation.id]
+    );
+    expect(rows).toEqual([{ status: "expired" }]);
+  });
+
+  it("does not overwrite an existing membership and revokes the redundant invitation", async () => {
+    const email = prefix + "-existing@example.com";
+    const invitation = await createInvitation({ email });
+    const repository = createPostgresOrganizationInvitationRepository(persistence!);
+
+    await expect(repository.acceptPending({
+      tokenHash: invitation.hash,
+      normalizedEmail: email,
+      userId: existingMember
+    })).resolves.toMatchObject({ ok: true, value: { kind: "already-member" } });
+
+    const membership = await query<{ role: string }>(
+      'SELECT "role" FROM "organization_memberships" WHERE "organization_id" = $1 AND "user_id" = $2',
+      [organizationA, existingMember]
+    );
+    expect(membership).toEqual([{ role: "member" }]);
+    const rows = await query<{ status: string }>(
+      'SELECT "status" FROM "organization_invitations" WHERE "id" = $1',
+      [invitation.id]
+    );
+    expect(rows).toEqual([{ status: "revoked" }]);
+  });
+
+  it("scopes revocation to the requested Organization and pending state", async () => {
+    const email = prefix + "-scope@example.com";
+    const invitation = await createInvitation({ organizationId: organizationB, email });
+    const repository = createPostgresOrganizationInvitationRepository(persistence!);
+
+    await expect(repository.revokePending({
+      organizationId: organizationA,
+      invitationId: invitation.id,
+      allowedRoles: ["member", "admin"]
+    })).resolves.toMatchObject({ ok: true, value: false });
+
+    await expect(repository.revokePending({
+      organizationId: organizationB,
+      invitationId: invitation.id,
+      allowedRoles: ["member", "admin"]
+    })).resolves.toMatchObject({ ok: true, value: true });
+
+    const rows = await query<{ status: string }>(
+      'SELECT "status" FROM "organization_invitations" WHERE "id" = $1',
+      [invitation.id]
+    );
+    expect(rows).toEqual([{ status: "revoked" }]);
+  });
+});
