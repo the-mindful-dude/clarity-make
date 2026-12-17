@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { failure, success } from "@repo/core/client";
 import type {
+  DomainEvent,
   PersistencePort,
   PersistenceSession,
   SqlStatement
@@ -29,7 +30,7 @@ function setup(options: {
       });
     }
   });
-  const enqueue = vi.fn(async () => options.outboxFails
+  const enqueue = vi.fn(async (_event: DomainEvent) => options.outboxFails
     ? failure({
         code: "OUTBOX_WRITE_FAILED",
         message: "The audit event could not be stored.",
