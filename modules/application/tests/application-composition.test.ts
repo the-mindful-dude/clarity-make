@@ -359,7 +359,7 @@ describe("application module composition", () => {
   });
 
   it("issues Workspace invitations from a persisted Organization administrator context", async () => {
-    const actor: ActorContext = { actorId: "organization-owner", correlationId: "request-10" };
+    const actor: ActorContext = { actorId: "organization-admin", correlationId: "request-10" };
     const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
     const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
     const workspaceAccess = createWorkspaceAccess();
@@ -378,7 +378,7 @@ describe("application module composition", () => {
       authentication: { credentials: { accessToken: "verified" }, context: { correlationId: "request-10" } },
       workspaceId: "workspace-1",
       organizationId: "organization-1",
-      email: "Editor@example.com",
+      email: "Admin@example.com",
       role: "admin"
     });
 
@@ -396,7 +396,7 @@ describe("application module composition", () => {
     }));
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
       text: expect.stringContaining('INSERT INTO "workspace_invitations"'),
-      values: expect.arrayContaining(["workspace-1", "organization-1", "editor@example.com", "editor"])
+      values: expect.arrayContaining(["workspace-1", "organization-1", "admin@example.com", "admin"])
     }));
   });
 
