@@ -70,3 +70,7 @@ fresh snapshot and then resume from a cursor inside the retained window. Choose
 retention windows longer than the maximum supported consumer outage/recovery
 period. Event history is not an exactly-once processing guarantee: consumers
 must still deduplicate by event ID and make projection effects idempotent.
+
+## PostgreSQL JSONB query parameters
+
+When a SQL predicate casts a bound parameter to `jsonb` (for example, containment with `@>`), pass the JavaScript object or array as the parameter value. Do not pre-serialize it with `JSON.stringify`: postgres.js binds a string as a JSON string scalar, so the predicate will not match an object payload. Serialize only when the SQL contract explicitly expects text. PostgreSQL integration tests exercise structured event payload storage and JSONB containment using native values.
