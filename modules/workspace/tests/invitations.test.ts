@@ -93,7 +93,7 @@ describe("Workspace invitation service", () => {
       organizationId: "organization-1",
       normalizedEmail: "person@example.com",
       role: "editor",
-      tokenHash: "c".repeat(64),
+      tokenHash: createHash("sha256").update("T".repeat(43), "utf8").digest("hex"),
       invitedBy: "workspace-admin-1",
       createdAt: issuedAt,
       expiresAt: new Date("2026-12-23T10:00:00.000Z")

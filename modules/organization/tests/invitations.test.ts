@@ -80,7 +80,7 @@ describe("Organization invitation service", () => {
       organizationId: "organization-1",
       normalizedEmail: "person@example.com",
       role: "member",
-      tokenHash: "b".repeat(64),
+      tokenHash: invitationTokenDigest("A".repeat(43)),
       invitedBy: "owner-1",
       createdAt: issuedAt,
       expiresAt: new Date("2026-12-21T10:00:00.000Z")
