@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabaseClient } from "@neuron/db/server";
-import { createPostgresPersistenceAdapter } from "@repo/core/server";
+import { createPostgresEventOutboxTransactionAdapter, createPostgresPersistenceAdapter } from "@repo/core/server";
 import type { PersistencePort } from "@repo/core/client";
 import { createPostgresOrganizationMembershipRepository } from "../src/postgres-memberships.repository.js";
 
@@ -62,12 +62,23 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
   });
 
   it("transfers ownership atomically while preserving the single-Owner database invariant", async () => {
-    const memberships = createPostgresOrganizationMembershipRepository(persistence!);
+    const memberships = createPostgresOrganizationMembershipRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     await expect(memberships.transferOwnership({
       organizationId: organizationA,
       currentOwnerId: ownerA,
-      nextOwnerId: memberA
+      nextOwnerId: memberA,
+      actorId: ownerA
     })).resolves.toMatchObject({ ok: true, value: true });
+
+    const transferEvents = await query<{ event_type: string; payload: Record<string, unknown> }>(
+      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb',
+      [JSON.stringify({ organizationId: organizationA, previousOwnerId: ownerA, nextOwnerId: memberA })]
+    );
+    expect(transferEvents).toHaveLength(1);
+    expect(transferEvents[0]).toMatchObject({
+      event_type: "organization.ownership-transferred.v1",
+      payload: { actorId: ownerA, previousOwnerId: ownerA, nextOwnerId: memberA }
+    });
 
     const rows = await query<{ user_id: string; role: string }>(
       'SELECT "user_id", "role" FROM "organization_memberships" WHERE "organization_id" = $1 ORDER BY "user_id"',
@@ -88,11 +99,12 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
   });
 
   it("does not transfer ownership to a member from another Organization", async () => {
-    const memberships = createPostgresOrganizationMembershipRepository(persistence!);
+    const memberships = createPostgresOrganizationMembershipRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     await expect(memberships.transferOwnership({
       organizationId: organizationA,
       currentOwnerId: memberA,
-      nextOwnerId: memberB
+      nextOwnerId: memberB,
+      actorId: memberA
     })).resolves.toMatchObject({ ok: true, value: false });
 
     const rows = await query<{ user_id: string; role: string }>(
@@ -108,16 +120,18 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
   });
 
   it("does not change or remove memberships through a different Organization scope", async () => {
-    const memberships = createPostgresOrganizationMembershipRepository(persistence!);
+    const memberships = createPostgresOrganizationMembershipRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     await expect(memberships.changeRole({
       organizationId: organizationA,
       userId: memberB,
+      actorId: ownerA,
       expectedRole: "member",
       nextRole: "admin"
     })).resolves.toMatchObject({ ok: true, value: false });
     await expect(memberships.remove({
       organizationId: organizationA,
       userId: memberB,
+      actorId: ownerA,
       expectedRole: "member"
     })).resolves.toMatchObject({ ok: true, value: false });
 
