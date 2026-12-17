@@ -48,7 +48,7 @@ const createInput = {
 describe("PostgreSQL Organization invitation repository", () => {
   it("revokes a previous pending invitation and inserts only a token digest in one transaction", async () => {
     const { repository, transaction, transactionQuery } = setup({
-      transactionQuery: (statement) => statement.text.includes("RETURNING \"id\"")
+      transactionQuery: (statement) => statement.text.includes('INSERT INTO "organization_invitations"')
         ? [{ id: "invitation-2" }]
         : []
     });
@@ -190,9 +190,9 @@ describe("PostgreSQL Organization invitation repository", () => {
       revokedBy: "owner-1",
       allowedRoles: ["member"]
     })).resolves.toEqual(success(true));
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("\\"organization_id\\" = $2");
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("\\"status\\" = 'pending'");
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("\\"role\\" = ANY($3::text[])");
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"organization_id" = $2');
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"status" = 'pending'');
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"role" = ANY($3::text[])');
     expect(transactionQuery.mock.calls[0]?.[0]?.values).toEqual(["invitation-1", "organization-1", ["member"]]);
     expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('WITH "event_clock"');
   });
