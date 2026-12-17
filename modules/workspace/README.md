@@ -36,4 +36,4 @@ The database-backed integration suite creates isolated Organizations, users, and
 
 ## Testing
 
-Pure policy tests cover all role/action boundaries, Organization-admin-without-Workspace-membership denial, and invitation role assignment. Persistence adapter tests verify that Workspace access queries join both Organization and Workspace membership.
+Pure policy tests cover all role/action boundaries, Organization-admin-without-Workspace-membership denial, and invitation role assignment. Persistence adapter tests verify that Workspace access queries join both Organization and Workspace membership, reject malformed persisted Workspace identifiers, and propagate database failures rather than converting them into missing access. Application-composition tests verify that Workspace Editors cannot issue invitations and that denied invitation operations do not reach persistence.
