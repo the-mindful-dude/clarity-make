@@ -101,7 +101,7 @@ describe("application module composition", () => {
     const actor: ActorContext = { actorId: "owner-1", correlationId: "request-3" };
     const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
     const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
-    const { persistence, query } = createPersistence(statement => {
+    const { persistence, query, sessionQuery } = createPersistence(statement => {
       if (statement.text.includes("SELECT \"role\"")) return [{ role: "owner" }];
       if (statement.text.includes("UPDATE \"organization_memberships\"")) {
         return [{ user_id: "member-1", role: "admin" }];
@@ -122,9 +122,10 @@ describe("application module composition", () => {
 
     expect(authentication.authenticate).toHaveBeenCalledTimes(1);
     expect(query.mock.calls[0]?.[0]?.values).toEqual(["organization-1", "owner-1"]);
-    expect(query.mock.calls[1]?.[0]?.values).toEqual([
-      "organization-1", "member-1", "member", "admin"
-    ]);
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('UPDATE "organization_memberships"'),
+      values: ["organization-1", "member-1", "member", "admin"]
+    }));
   });
 
   it("denies Organization membership operations when the authenticated actor has no persisted membership", async () => {
