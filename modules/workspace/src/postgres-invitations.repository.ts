@@ -1,12 +1,24 @@
+import { randomUUID } from "node:crypto";
 import { failure, success } from "@repo/core/client";
-import type { PersistencePort } from "@repo/core/client";
+import type { DomainEvent, EventOutboxPort, PersistencePort, PersistenceSession } from "@repo/core/client";
 import type {
   WorkspaceInvitationAcceptance,
   WorkspaceInvitationCreateInput,
   WorkspaceInvitationRepositoryPort
 } from "./contracts.js";
+import {
+  WORKSPACE_INVITATION_STATE_CHANGED_EVENT,
+  WORKSPACE_MEMBERSHIP_CREATED_EVENT
+} from "./events.js";
+import type {
+  WorkspaceInvitationStateChangedPayload,
+  WorkspaceMembershipCreatedPayload
+} from "./events.js";
 
-interface IdRow extends Record<string, unknown> { id: string; }
+interface IdRow extends Record<string, unknown> {
+  id: string;
+  role?: "admin" | "editor" | "viewer";
+}
 interface InvitationRow extends Record<string, unknown> {
   id: string;
   workspace_id: string;
@@ -17,24 +29,72 @@ interface InvitationRow extends Record<string, unknown> {
   is_unexpired: boolean;
 }
 
+type TransactionalOutboxFactory = (
+  session: PersistenceSession
+) => Pick<EventOutboxPort, "enqueue">;
+
+async function enqueueAuditEvent(
+  session: PersistenceSession,
+  event: DomainEvent,
+  outboxForSession: TransactionalOutboxFactory
+): Promise<void> {
+  const result = await outboxForSession(session).enqueue(event);
+  if (!result.ok) {
+    // Audit durability is part of the mutation contract: force the enclosing
+    // transaction to roll back when the event cannot be appended.
+    throw new Error(result.error.code);
+  }
+}
+
+function invitationStateEvent(
+  correlationId: string,
+  payload: WorkspaceInvitationStateChangedPayload
+): DomainEvent<typeof WORKSPACE_INVITATION_STATE_CHANGED_EVENT, WorkspaceInvitationStateChangedPayload> {
+  return {
+    id: randomUUID(),
+    type: WORKSPACE_INVITATION_STATE_CHANGED_EVENT,
+    version: 1,
+    occurredAt: new Date().toISOString(),
+    correlationId,
+    payload
+  };
+}
+
+function membershipCreatedEvent(
+  correlationId: string,
+  payload: WorkspaceMembershipCreatedPayload
+): DomainEvent<typeof WORKSPACE_MEMBERSHIP_CREATED_EVENT, WorkspaceMembershipCreatedPayload> {
+  return {
+    id: randomUUID(),
+    type: WORKSPACE_MEMBERSHIP_CREATED_EVENT,
+    version: 1,
+    occurredAt: new Date().toISOString(),
+    correlationId,
+    payload
+  };
+}
+
 export function createPostgresWorkspaceInvitationRepository(
-  persistence: PersistencePort
+  persistence: PersistencePort,
+  outboxForSession: TransactionalOutboxFactory
 ): WorkspaceInvitationRepositoryPort {
   return {
     async createOrReplacePending(input: WorkspaceInvitationCreateInput) {
       const transaction = await persistence.transaction(async (session) => {
-        // Serialize replacements for this Workspace/email pair before relying on
-        // the partial unique index. Concurrent issuers cannot race into a 23505.
+        const correlationId = randomUUID();
+        // Serialize replacements for this Workspace/email pair before relying
+        // on the partial unique index.
         await session.query({
           text: `SELECT pg_advisory_xact_lock(hashtextextended($1 || ':' || $2, 0))`,
           values: [input.workspaceId, input.normalizedEmail]
         });
-        await session.query({
+        const replaced = await session.query<IdRow>({
           text: `UPDATE "workspace_invitations"
             SET "status" = 'revoked', "revoked_at" = clock_timestamp()
             WHERE "workspace_id" = $1
               AND "normalized_email" = $2
-              AND "status" = 'pending'`,
+              AND "status" = 'pending'
+            RETURNING "id", "role"`,
           values: [input.workspaceId, input.normalizedEmail]
         });
         const inserted = await session.query<IdRow>({
@@ -55,7 +115,37 @@ export function createPostgresWorkspaceInvitationRepository(
           ]
         });
         const row = inserted[0];
-        if (!row || typeof row.id !== "string") throw new Error("Workspace invitation insert returned no identity");
+        if (!row || typeof row.id !== "string") {
+          throw new Error("Workspace invitation insert returned no identity");
+        }
+
+        for (const previous of replaced) {
+          if (typeof previous.id !== "string" || !previous.role) {
+            throw new Error("Replaced Workspace invitation returned invalid audit data");
+          }
+          await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
+            workspaceId: input.workspaceId,
+            organizationId: input.organizationId,
+            invitationId: previous.id,
+            previousStatus: "pending",
+            status: "revoked",
+            role: previous.role,
+            actorId: input.invitedBy,
+            subjectUserId: null,
+            reason: "replaced"
+          }), outboxForSession);
+        }
+        await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
+          workspaceId: input.workspaceId,
+          organizationId: input.organizationId,
+          invitationId: row.id,
+          previousStatus: null,
+          status: "pending",
+          role: input.role,
+          actorId: input.invitedBy,
+          subjectUserId: null,
+          reason: "issued"
+        }), outboxForSession);
         return { id: row.id };
       });
       return transaction.ok ? success(transaction.value) : failure(transaction.error);
@@ -63,6 +153,7 @@ export function createPostgresWorkspaceInvitationRepository(
 
     async acceptPending(input) {
       const transaction = await persistence.transaction(async (session): Promise<WorkspaceInvitationAcceptance> => {
+        const correlationId = randomUUID();
         const rows = await session.query<InvitationRow>({
           text: `SELECT
               "id", "workspace_id", "organization_id", "normalized_email",
@@ -83,12 +174,22 @@ export function createPostgresWorkspaceInvitationRepository(
               WHERE "id" = $1 AND "status" = 'pending'`,
             values: [invitation.id]
           });
+          await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
+            workspaceId: invitation.workspace_id,
+            organizationId: invitation.organization_id,
+            invitationId: invitation.id,
+            previousStatus: "pending",
+            status: "expired",
+            role: invitation.role,
+            actorId: input.userId,
+            subjectUserId: null,
+            reason: "expired"
+          }), outboxForSession);
           return { kind: "expired" };
         }
 
-        // Workspace membership is constrained to an Organization membership.
-        // A verified Workspace invite therefore creates the minimum Organization
-        // Member record in this same transaction when one does not yet exist.
+        // Workspace membership has a composite FK to Organization membership.
+        // Both membership writes and invitation consumption remain atomic.
         await session.query({
           text: `INSERT INTO "organization_memberships" ("organization_id", "user_id", "role")
             VALUES ($1, $2, 'member')
@@ -115,6 +216,17 @@ export function createPostgresWorkspaceInvitationRepository(
               WHERE "id" = $1 AND "status" = 'pending'`,
             values: [invitation.id]
           });
+          await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
+            workspaceId: invitation.workspace_id,
+            organizationId: invitation.organization_id,
+            invitationId: invitation.id,
+            previousStatus: "pending",
+            status: "revoked",
+            role: invitation.role,
+            actorId: input.userId,
+            subjectUserId: input.userId,
+            reason: "already-member"
+          }), outboxForSession);
           return { kind: "already-member" };
         }
 
@@ -125,7 +237,29 @@ export function createPostgresWorkspaceInvitationRepository(
             RETURNING "id"`,
           values: [invitation.id, input.userId]
         });
-        if (accepted.length !== 1) throw new Error("Workspace invitation could not be marked accepted");
+        if (accepted.length !== 1) {
+          throw new Error("Workspace invitation could not be marked accepted");
+        }
+
+        await enqueueAuditEvent(session, membershipCreatedEvent(correlationId, {
+          workspaceId: invitation.workspace_id,
+          organizationId: invitation.organization_id,
+          userId: input.userId,
+          role: invitation.role,
+          source: "invitation",
+          invitationId: invitation.id
+        }), outboxForSession);
+        await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
+          workspaceId: invitation.workspace_id,
+          organizationId: invitation.organization_id,
+          invitationId: invitation.id,
+          previousStatus: "pending",
+          status: "accepted",
+          role: invitation.role,
+          actorId: input.userId,
+          subjectUserId: input.userId,
+          reason: "accepted"
+        }), outboxForSession);
         return {
           kind: "accepted",
           workspaceId: invitation.workspace_id,
@@ -137,18 +271,36 @@ export function createPostgresWorkspaceInvitationRepository(
     },
 
     async revokePending(input) {
-      const result = await persistence.query<IdRow>({
-        text: `UPDATE "workspace_invitations"
-          SET "status" = 'revoked', "revoked_at" = clock_timestamp()
-          WHERE "id" = $1
-            AND "workspace_id" = $2
-            AND "status" = 'pending'
-            AND "role" = ANY($3::text[])
-          RETURNING "id"`,
-        values: [input.invitationId, input.workspaceId, input.allowedRoles]
+      const transaction = await persistence.transaction(async (session) => {
+        const revoked = await session.query<IdRow>({
+          text: `UPDATE "workspace_invitations"
+            SET "status" = 'revoked', "revoked_at" = clock_timestamp()
+            WHERE "id" = $1
+              AND "workspace_id" = $2
+              AND "status" = 'pending'
+              AND "role" = ANY($3::text[])
+            RETURNING "id", "role", "organization_id"`,
+          values: [input.invitationId, input.workspaceId, input.allowedRoles]
+        });
+        const invitation = revoked[0];
+        if (!invitation) return false;
+        if (!invitation.role || typeof invitation.organization_id !== "string") {
+          throw new Error("Revoked Workspace invitation returned invalid audit data");
+        }
+        await enqueueAuditEvent(session, invitationStateEvent(randomUUID(), {
+          workspaceId: input.workspaceId,
+          organizationId: invitation.organization_id,
+          invitationId: invitation.id,
+          previousStatus: "pending",
+          status: "revoked",
+          role: invitation.role,
+          actorId: input.revokedBy,
+          subjectUserId: null,
+          reason: "revoked"
+        }), outboxForSession);
+        return true;
       });
-      if (!result.ok) return failure(result.error);
-      return success(result.value.length === 1);
+      return transaction.ok ? success(transaction.value) : failure(transaction.error);
     }
   };
 }
