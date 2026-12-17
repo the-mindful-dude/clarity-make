@@ -118,4 +118,37 @@ describe("PostgreSQL Workspace access adapter", () => {
       error: { code: "WORKSPACE_ACCESS_ROW_INVALID" }
     });
   });
+
+  it.each(["", " ", " workspace-1 ", "\\t"])(
+    "rejects malformed persisted Workspace identifiers (%j)",
+    async workspaceId => {
+      const { adapter, query } = setup([{ workspace_id: workspaceId }]);
+      await expect(adapter.listAccessibleWorkspaceIds("actor-1")).resolves.toMatchObject({
+        ok: false,
+        error: { code: "WORKSPACE_ACCESS_ROW_INVALID" }
+      });
+      expect(query).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it("propagates persistence failures instead of treating them as missing Workspace access", async () => {
+    const query = vi.fn(async () => ({
+      ok: false as const,
+      error: { code: "DATABASE_UNAVAILABLE", message: "Database unavailable", retryable: true }
+    }));
+    const persistence: PersistencePort = {
+      query,
+      transaction: vi.fn(async <T>(_work: (session: PersistenceSession) => Promise<T>) =>
+        success(undefined as T))
+    };
+    const adapter = createPostgresWorkspaceAccessAdapter(persistence);
+
+    await expect(adapter.getWorkspaceAuthorizationContext({
+      workspaceId: "workspace-1",
+      actorId: "actor-1"
+    })).resolves.toEqual({
+      ok: false,
+      error: { code: "DATABASE_UNAVAILABLE", message: "Database unavailable", retryable: true }
+    });
+  });
 });
