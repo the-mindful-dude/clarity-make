@@ -191,7 +191,7 @@ describe("PostgreSQL Organization invitation repository", () => {
       allowedRoles: ["member"]
     })).resolves.toEqual(success(true));
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"organization_id" = $2');
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"status" = 'pending'');
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("\"status\" = 'pending'");
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"role" = ANY($3::text[])');
     expect(transactionQuery.mock.calls[0]?.[0]?.values).toEqual(["invitation-1", "organization-1", ["member"]]);
     expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('WITH "event_clock"');
