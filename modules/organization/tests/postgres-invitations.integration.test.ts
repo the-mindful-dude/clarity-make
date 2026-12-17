@@ -17,6 +17,8 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
   const ownerA = randomUUID();
   const ownerB = randomUUID();
   const inviteeA = randomUUID();
+  const inviteeB = randomUUID();
+  const inviteeC = randomUUID();
   const existingMember = randomUUID();
   const organizationA = randomUUID();
   const organizationB = randomUUID();
@@ -40,6 +42,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     readonly role?: "admin" | "member";
     readonly hash?: string;
     readonly expiresAt?: Date;
+    readonly createdAt?: Date;
   }) {
     const hash = input.hash ?? tokenHash();
     const created = await createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter).createOrReplacePending({
@@ -48,7 +51,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
       role: input.role ?? "member",
       tokenHash: hash,
       invitedBy: input.organizationId === organizationB ? ownerB : ownerA,
-      createdAt: new Date(),
+      createdAt: input.createdAt ?? new Date(),
       expiresAt: input.expiresAt ?? new Date(Date.now() + 60_000)
     });
     if (!created.ok) throw new Error(created.error.message);
@@ -56,8 +59,8 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
   }
 
   beforeAll(async () => {
-    await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3), ($4)', [
-      ownerA, ownerB, inviteeA, existingMember
+    await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3), ($4), ($5), ($6)', [
+      ownerA, ownerB, inviteeA, inviteeB, inviteeC, existingMember
     ]);
     await query(
       'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3), ($4, $5, $6)',
@@ -90,7 +93,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
         });
         await persistence.query({
           text: 'DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])',
-          values: [[ownerA, ownerB, inviteeA, existingMember]]
+          values: [[ownerA, ownerB, inviteeA, inviteeB, inviteeC, existingMember]]
         });
       }
     } finally {
@@ -147,8 +150,8 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     expect(accepted).toEqual([{ status: "accepted", accepted_by: inviteeA }]);
 
     const auditEvents = await query<{ event_id: string; event_type: string; payload: Record<string, unknown> }>(
-      'SELECT "event_id", "event_type", "payload" FROM "event_log" WHERE "payload"->>$1 = $2 AND "payload"->>$3 = $4',
-      ["organizationId", organizationA, "invitationId", invitation.id]
+      'SELECT "event_id", "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb',
+      [JSON.stringify({ organizationId: organizationA, invitationId: invitation.id })]
     );
     expect(auditEvents).toEqual(expect.arrayContaining([
       expect.objectContaining({
@@ -188,7 +191,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     await expect(repository.acceptPending({
       tokenHash: invitation.hash,
       normalizedEmail: prefix + "-different@example.com",
-      userId: inviteeA
+      userId: inviteeB
     })).resolves.toMatchObject({ ok: true, value: { kind: "invalid" } });
 
     const rows = await query<{ status: string }>(
@@ -198,20 +201,25 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     expect(rows).toEqual([{ status: "pending" }]);
     const membership = await query<{ user_id: string }>(
       'SELECT "user_id" FROM "organization_memberships" WHERE "organization_id" = $1 AND "user_id" = $2',
-      [organizationA, inviteeA]
+      [organizationA, inviteeB]
     );
     expect(membership).toEqual([]);
   });
 
   it("marks an expired invitation as expired without creating membership", async () => {
     const email = prefix + "-expired@example.com";
-    const invitation = await createInvitation({ email, expiresAt: new Date(Date.now() - 1_000) });
+    const now = Date.now();
+    const invitation = await createInvitation({
+      email,
+      createdAt: new Date(now - 120_000),
+      expiresAt: new Date(now - 60_000)
+    });
     const repository = createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
 
     await expect(repository.acceptPending({
       tokenHash: invitation.hash,
       normalizedEmail: email,
-      userId: inviteeA
+      userId: inviteeC
     })).resolves.toMatchObject({ ok: true, value: { kind: "expired" } });
 
     const rows = await query<{ status: string }>(
