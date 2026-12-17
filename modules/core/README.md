@@ -24,9 +24,11 @@ the domain write without its corresponding outbox record.
 The dispatcher claims bounded batches and must acknowledge, reschedule, or
 terminally fail each record with the lease token returned by that claim. It
 processes a batch with bounded concurrency (10 workers by default, configurable
-from 1 to 100) so a large claim cannot fan out an unbounded number of transport
-and acknowledgement operations. Invalid concurrency configuration is rejected
-before claiming records. A
+from 1 to 100) and caps each claim at 500 records. This prevents large claims
+from creating unbounded memory use or transport/acknowledgement fan-out. Invalid
+batch limits and concurrency configuration are rejected before claiming records.
+A custom retry-delay policy that throws falls back to the built-in bounded
+exponential backoff, preventing one policy exception from aborting the batch. A
 worker must stop acting on a record after its lease expires; a later worker may
 already own a new lease. Delivery is at-least-once, so transport consumers must
 deduplicate by event ID and make side effects idempotent. Re-enqueuing the
