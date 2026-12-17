@@ -75,9 +75,11 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
         await persistence.query({
           text: 'DELETE FROM "event_outbox" WHERE "id" IN (SELECT "event_id" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[]))',
           values: [[organizationA, organizationB], "organizationId"]
+        });
         await persistence.query({
           text: 'DELETE FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[])',
           values: [[organizationA, organizationB], "organizationId"]
+        });
         await persistence.query({
           text: 'DELETE FROM "organization_invitations" WHERE "organization_id" = ANY($1::uuid[])',
           values: [[organizationA, organizationB]]
@@ -145,8 +147,8 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     expect(accepted).toEqual([{ status: "accepted", accepted_by: inviteeA }]);
 
     const auditEvents = await query<{ event_type: string; payload: Record<string, unknown> }>(
-      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload"->>\'organizationId\' = $1 AND "payload"->>\'invitationId\' = $2',
-      [organizationA, invitation.id]
+      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload"->>$1 = $2 AND "payload"->>$3 = $4',
+      ["organizationId", organizationA, "invitationId", invitation.id]
     );
     expect(auditEvents).toEqual(expect.arrayContaining([
       expect.objectContaining({
