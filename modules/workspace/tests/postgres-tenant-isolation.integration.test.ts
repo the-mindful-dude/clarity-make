@@ -72,6 +72,10 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
           values: [[workspaceA, workspaceB]]
         });
         await persistence.query({
+          text: 'DELETE FROM "workspaces" WHERE "id" = ANY($1::uuid[])',
+          values: [[workspaceA, workspaceB]]
+        });
+        await persistence.query({
           text: 'DELETE FROM "organizations" WHERE "id" = ANY($1::uuid[])',
           values: [[organizationA, organizationB]]
         });
@@ -141,7 +145,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
     })).resolves.toMatchObject({ ok: true, value: true });
 
     const events = await query<{ event_type: string; payload: Record<string, unknown> }>(
-      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload"->>$1 = $2 AND "payload"->>$3 = $4 ORDER BY "published_at", "id"',
+      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload"->>$1 = $2 AND "payload"->>$3 = $4 ORDER BY "recorded_sequence"',
       ["workspaceId", workspaceA, "userId", userA]
     );
     expect(events.map(event => event.event_type)).toEqual([
@@ -175,7 +179,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
   });
 
   it("cannot revoke an invitation through a different Workspace scope", async () => {
-    const invitations = createPostgresWorkspaceInvitationRepository(persistence!);
+    const invitations = createPostgresWorkspaceInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     const created = await invitations.createOrReplacePending({
       workspaceId: workspaceB,
       organizationId: organizationB,
@@ -204,7 +208,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
   });
 
   it("accepts a valid Workspace invitation with atomic Organization and Workspace membership creation", async () => {
-    const invitations = createPostgresWorkspaceInvitationRepository(persistence!);
+    const invitations = createPostgresWorkspaceInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     const created = await invitations.createOrReplacePending({
       workspaceId: workspaceA,
       organizationId: organizationA,
