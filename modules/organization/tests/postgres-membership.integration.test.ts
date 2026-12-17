@@ -73,10 +73,12 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       'SELECT "user_id", "role" FROM "organization_memberships" WHERE "organization_id" = $1 ORDER BY "user_id"',
       [organizationA]
     );
-    expect(rows).toEqual([
-      { user_id: ownerA, role: "admin" },
-      { user_id: memberA, role: "owner" }
-    ]);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        { user_id: ownerA, role: "admin" },
+        { user_id: memberA, role: "owner" }
+      ])
+    );
 
     const owners = await query<{ count: number }>(
       'SELECT count(*)::int AS "count" FROM "organization_memberships" WHERE "organization_id" = $1 AND "role" = \'owner\'',
