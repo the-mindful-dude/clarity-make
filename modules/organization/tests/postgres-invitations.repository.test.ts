@@ -77,6 +77,7 @@ describe("PostgreSQL Organization invitation repository", () => {
       createInput.expiresAt,
       createInput.createdAt
     ]);
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('WITH "event_clock"');
   });
 
   it("locks a pending invitation, verifies expiry and email, then creates membership and accepts atomically", async () => {
