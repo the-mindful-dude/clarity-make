@@ -534,4 +534,64 @@ describe("application module composition", () => {
     }));
   });
 
+
+  it("denies Organization invitation issuance when persisted membership is not an administrator", async () => {
+    const authentication: AuthenticationPort = {
+      authenticate: vi.fn(async () => success({ actorId: "organization-member", correlationId: "request-15" }))
+    };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
+    const { persistence, query, sessionQuery } = createPersistence(statement => {
+      if (statement.text.includes('SELECT "role"')) return [{ role: "member" }];
+      return [];
+    });
+    const application = await createApiApplication({
+      authentication, projectAccess, workspaceAccess: createWorkspaceAccess(), persistence
+    });
+
+    await expect(application.createOrganizationInvitation({
+      authentication: { credentials: {}, context: { correlationId: "request-15" } },
+      organizationId: "organization-1",
+      email: "new.member@example.com",
+      role: "member"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "ORGANIZATION_INVITATION_FORBIDDEN" }
+    });
+
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(sessionQuery).not.toHaveBeenCalled();
+  });
+
+  it("denies Workspace invitation issuance by an Editor without creating a delivery or persistence side effect", async () => {
+    const authentication: AuthenticationPort = {
+      authenticate: vi.fn(async () => success({ actorId: "workspace-editor", correlationId: "request-16" }))
+    };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
+    const workspaceAccess = createWorkspaceAccess();
+    vi.mocked(workspaceAccess.getWorkspaceAuthorizationContext).mockResolvedValue(success({
+      organizationMember: true,
+      organizationAdministrator: false,
+      role: "editor"
+    }));
+    const { persistence, sessionQuery } = createPersistence();
+    const application = await createApiApplication({ authentication, projectAccess, workspaceAccess, persistence });
+
+    await expect(application.createWorkspaceInvitation({
+      authentication: { credentials: {}, context: { correlationId: "request-16" } },
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      email: "new.editor@example.com",
+      role: "viewer"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_INVITATION_FORBIDDEN" }
+    });
+
+    expect(workspaceAccess.getWorkspaceAuthorizationContext).toHaveBeenCalledWith({
+      workspaceId: "workspace-1",
+      actorId: "workspace-editor"
+    });
+    expect(sessionQuery).not.toHaveBeenCalled();
+  });
+
 });
