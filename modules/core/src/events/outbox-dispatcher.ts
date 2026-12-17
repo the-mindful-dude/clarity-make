@@ -95,7 +95,9 @@ async function dispatchOne(
     delay = defaultRetryDelay(record.attempts);
   }
   if (!Number.isFinite(delay) || delay < 0) {
-    return { published: 0, rescheduled: 0, deadLettered: 0, failed: 1 };
+    // Invalid custom values are no safer than a thrown policy: preserve progress
+    // by using the same bounded fallback rather than leaving the lease to expire.
+    delay = defaultRetryDelay(record.attempts);
   }
   try {
     const scheduled = await options.outbox.reschedule(

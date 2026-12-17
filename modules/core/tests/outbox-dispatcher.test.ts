@@ -21,6 +21,7 @@ function setup(overrides: {
   reschedule?: EventOutboxPort["reschedule"];
   markFailed?: EventOutboxPort["markFailed"];
   maxConcurrency?: number;
+  retryDelayMs?: (attempts: number) => number;
 } = {}) {
   const record: LeasedOutboxEvent = {
     event,
@@ -43,7 +44,8 @@ function setup(overrides: {
     outbox,
     transport,
     channelForEvent: () => "projects:project-1",
-    ...(overrides.maxConcurrency !== undefined ? { maxConcurrency: overrides.maxConcurrency } : {})
+    ...(overrides.maxConcurrency !== undefined ? { maxConcurrency: overrides.maxConcurrency } : {}),
+    ...(overrides.retryDelayMs !== undefined ? { retryDelayMs: overrides.retryDelayMs } : {})
   });
   return { dispatcher, outbox, transport, record };
 }
@@ -169,6 +171,55 @@ describe("core event outbox dispatcher", () => {
       "EVENT_TRANSPORT_UNAVAILABLE"
     );
   });
+
+  it("uses a configured custom retry delay", async () => {
+    const retryDelayMs = vi.fn(() => 2_500);
+    const { dispatcher, outbox, record } = setup({
+      retryDelayMs,
+      publish: vi.fn(async () => failure({
+        code: "EVENT_TRANSPORT_UNAVAILABLE",
+        message: "Unavailable",
+        retryable: true
+      }))
+    });
+
+    await expect(dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 30_000 }))
+      .resolves.toEqual(success({
+        claimed: 1, published: 0, rescheduled: 1, deadLettered: 0, failed: 0
+      }));
+    expect(retryDelayMs).toHaveBeenCalledWith(record.attempts);
+    expect(outbox.reschedule).toHaveBeenCalledWith(
+      event.id,
+      record.leaseToken,
+      2_500,
+      "EVENT_TRANSPORT_UNAVAILABLE"
+    );
+  });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, -1])(
+    "falls back to bounded backoff when a custom retry policy returns %s",
+    async invalidDelay => {
+      const { dispatcher, outbox, record } = setup({
+        retryDelayMs: () => invalidDelay,
+        publish: vi.fn(async () => failure({
+          code: "EVENT_TRANSPORT_UNAVAILABLE",
+          message: "Unavailable",
+          retryable: true
+        }))
+      });
+
+      await expect(dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 30_000 }))
+        .resolves.toEqual(success({
+          claimed: 1, published: 0, rescheduled: 1, deadLettered: 0, failed: 0
+        }));
+      expect(outbox.reschedule).toHaveBeenCalledWith(
+        event.id,
+        record.leaseToken,
+        2_000,
+        "EVENT_TRANSPORT_UNAVAILABLE"
+      );
+    }
+  );
 
   it("bounds concurrent transport work while processing the complete claimed batch", async () => {
     let active = 0;

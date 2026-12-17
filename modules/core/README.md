@@ -27,8 +27,9 @@ processes a batch with bounded concurrency (10 workers by default, configurable
 from 1 to 100) and caps each claim at 500 records. This prevents large claims
 from creating unbounded memory use or transport/acknowledgement fan-out. Invalid
 batch limits and concurrency configuration are rejected before claiming records.
-A custom retry-delay policy that throws falls back to the built-in bounded
-exponential backoff, preventing one policy exception from aborting the batch. A
+A custom retry-delay policy that throws or returns a negative/non-finite delay falls
+back to the built-in bounded exponential backoff, preventing a faulty policy
+from stranding a claimed record until lease expiry. A
 worker must stop acting on a record after its lease expires; a later worker may
 already own a new lease. Delivery is at-least-once, so transport consumers must
 deduplicate by event ID and make side effects idempotent. Re-enqueuing the
