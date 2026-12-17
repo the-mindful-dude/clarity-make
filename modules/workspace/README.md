@@ -30,6 +30,10 @@ Migration `0009_organization_workspace_memberships` backfills existing Workspace
 
 Workspace invitation role policy follows the shared [Organization/Workspace access contract](../../docs/architecture/ORGANIZATION_WORKSPACE_ACCESS.md). Workspace Admin can invite Editor/Viewer; Organization Owner/Admin may administer Workspace membership. The migration stores only token hashes and enforces one pending invitation per normalized email/scope. The API application facade exposes authenticated issuance, revocation, and acceptance. Acceptance derives the actor ID and verified email from the authentication provider and atomically creates the required Organization Member and Workspace membership. Invitation delivery remains an application-owned integration.
 
+## PostgreSQL tenant isolation
+
+The database-backed integration suite creates isolated Organizations, users, and Workspaces and verifies that composite foreign keys reject cross-Organization memberships and mismatched Workspace/Organization pairs. It also verifies that role changes and invitation revocation cannot cross Workspace scope, invitation issuance cannot pair a Workspace with another Organization, and invitation acceptance commits the Organization membership, Workspace membership, and accepted invitation state together. These tests run when `DATABASE_URL` is available; CI provisions PostgreSQL and applies migrations before running them.
+
 ## Testing
 
 Pure policy tests cover all role/action boundaries, Organization-admin-without-Workspace-membership denial, and invitation role assignment. Persistence adapter tests verify that Workspace access queries join both Organization and Workspace membership.
