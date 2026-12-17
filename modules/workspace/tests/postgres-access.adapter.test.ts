@@ -119,7 +119,7 @@ describe("PostgreSQL Workspace access adapter", () => {
     });
   });
 
-  it.each(["", " ", " workspace-1 ", "\\t"])(
+  it.each(["", " ", " workspace-1 ", "\t"])(
     "rejects malformed persisted Workspace identifiers (%j)",
     async workspaceId => {
       const { adapter, query } = setup([{ workspace_id: workspaceId }]);
