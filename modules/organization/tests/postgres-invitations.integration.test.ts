@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabaseClient } from "@neuron/db/server";
-import { createPostgresPersistenceAdapter } from "@repo/core/server";
+import { createPostgresEventOutboxTransactionAdapter, createPostgresPersistenceAdapter } from "@repo/core/server";
 import type { PersistencePort } from "@repo/core/client";
 import { createPostgresOrganizationInvitationRepository } from "../src/postgres-invitations.repository.js";
 
@@ -42,7 +42,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     readonly expiresAt?: Date;
   }) {
     const hash = input.hash ?? tokenHash();
-    const created = await createPostgresOrganizationInvitationRepository(persistence!).createOrReplacePending({
+    const created = await createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter).createOrReplacePending({
       organizationId: input.organizationId ?? organizationA,
       normalizedEmail: input.email,
       role: input.role ?? "member",
@@ -123,7 +123,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
   it("accepts a matching, unexpired invitation and creates the invited Organization role atomically", async () => {
     const email = prefix + "-accept@example.com";
     const invitation = await createInvitation({ email, role: "admin" });
-    const repository = createPostgresOrganizationInvitationRepository(persistence!);
+    const repository = createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
 
     await expect(repository.acceptPending({
       tokenHash: invitation.hash,
@@ -146,8 +146,8 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     );
     expect(accepted).toEqual([{ status: "accepted", accepted_by: inviteeA }]);
 
-    const auditEvents = await query<{ event_type: string; payload: Record<string, unknown> }>(
-      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload"->>$1 = $2 AND "payload"->>$3 = $4',
+    const auditEvents = await query<{ event_id: string; event_type: string; payload: Record<string, unknown> }>(
+      'SELECT "event_id", "event_type", "payload" FROM "event_log" WHERE "payload"->>$1 = $2 AND "payload"->>$3 = $4',
       ["organizationId", organizationA, "invitationId", invitation.id]
     );
     expect(auditEvents).toEqual(expect.arrayContaining([
@@ -173,12 +173,17 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
         })
       })
     ]));
+    const outboxRows = await query<{ id: string }>(
+      'SELECT "id" FROM "event_outbox" WHERE "id" = ANY($1::text[])',
+      [auditEvents.map(event => event.event_id)]
+    );
+    expect(outboxRows).toHaveLength(2);
   });
 
   it("does not consume an invitation when the verified email does not match", async () => {
     const email = prefix + "-email-match@example.com";
     const invitation = await createInvitation({ email });
-    const repository = createPostgresOrganizationInvitationRepository(persistence!);
+    const repository = createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
 
     await expect(repository.acceptPending({
       tokenHash: invitation.hash,
@@ -201,7 +206,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
   it("marks an expired invitation as expired without creating membership", async () => {
     const email = prefix + "-expired@example.com";
     const invitation = await createInvitation({ email, expiresAt: new Date(Date.now() - 1_000) });
-    const repository = createPostgresOrganizationInvitationRepository(persistence!);
+    const repository = createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
 
     await expect(repository.acceptPending({
       tokenHash: invitation.hash,
@@ -219,7 +224,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
   it("does not overwrite an existing membership and revokes the redundant invitation", async () => {
     const email = prefix + "-existing@example.com";
     const invitation = await createInvitation({ email });
-    const repository = createPostgresOrganizationInvitationRepository(persistence!);
+    const repository = createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
 
     await expect(repository.acceptPending({
       tokenHash: invitation.hash,
@@ -242,7 +247,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
   it("scopes revocation to the requested Organization and pending state", async () => {
     const email = prefix + "-scope@example.com";
     const invitation = await createInvitation({ organizationId: organizationB, email });
-    const repository = createPostgresOrganizationInvitationRepository(persistence!);
+    const repository = createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
 
     await expect(repository.revokePending({
       organizationId: organizationA,
