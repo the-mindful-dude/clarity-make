@@ -52,6 +52,16 @@ function decodeCursor(value: string): Result<EventHistoryCursor> {
     });
   }
 }
+function decodePayload(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  try {
+    const decoded: unknown = JSON.parse(value);
+    return typeof decoded === "object" && decoded !== null ? decoded : value;
+  } catch {
+    return value;
+  }
+}
+
 function mapHistoryRecord(row: EventHistoryRow): Result<EventHistoryRecord> {
   const occurredAt = row.occurred_at instanceof Date
     ? row.occurred_at
@@ -74,7 +84,7 @@ function mapHistoryRecord(row: EventHistoryRow): Result<EventHistoryRecord> {
   return success({
     event: {
       id: row.event_id, type: row.event_type, version: Number(row.event_version),
-      occurredAt: occurredAt.toISOString(), correlationId: row.correlation_id, payload: row.payload
+      occurredAt: occurredAt.toISOString(), correlationId: row.correlation_id, payload: decodePayload(row.payload)
     },
     sequence: row.recorded_sequence_cursor,
     recordedAt: row.recorded_at_cursor
