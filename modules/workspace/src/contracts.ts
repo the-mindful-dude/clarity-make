@@ -91,6 +91,7 @@ export interface WorkspaceInvitationRepositoryPort {
   revokePending(input: {
     readonly workspaceId: string;
     readonly invitationId: string;
+    readonly revokedBy: string;
     readonly allowedRoles: readonly WorkspaceRole[];
   }): Promise<Result<boolean>>;
 }
@@ -123,6 +124,7 @@ export interface WorkspaceInvitationPort {
   revoke(input: {
     readonly workspaceId: string;
     readonly context: WorkspaceAuthorizationContext;
+    readonly actorId: string;
     readonly invitationId: string;
   }): Promise<Result<void>>;
 }
@@ -138,6 +140,7 @@ export interface WorkspaceMembershipRepositoryPort {
     readonly workspaceId: string;
     readonly organizationId: string;
     readonly userId: string;
+    readonly actorId: string;
     readonly expectedRole: WorkspaceRole;
     readonly nextRole: WorkspaceRole;
     readonly allowedRoles: readonly WorkspaceRole[];
@@ -146,6 +149,7 @@ export interface WorkspaceMembershipRepositoryPort {
     readonly workspaceId: string;
     readonly organizationId: string;
     readonly userId: string;
+    readonly actorId: string;
     readonly expectedRole: WorkspaceRole;
     readonly allowedRoles: readonly WorkspaceRole[];
   }): Promise<Result<boolean>>;
@@ -156,6 +160,7 @@ export interface WorkspaceMembershipPort {
     readonly workspaceId: string;
     readonly organizationId: string;
     readonly context: WorkspaceAuthorizationContext;
+    readonly actorId: string;
     readonly userId: string;
     readonly currentRole: WorkspaceRole;
     readonly nextRole: WorkspaceRole;
@@ -164,6 +169,7 @@ export interface WorkspaceMembershipPort {
     readonly workspaceId: string;
     readonly organizationId: string;
     readonly context: WorkspaceAuthorizationContext;
+    readonly actorId: string;
     readonly userId: string;
     readonly targetRole: WorkspaceRole;
   }): Promise<Result<void>>;
