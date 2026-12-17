@@ -140,6 +140,36 @@ describe("core event outbox dispatcher", () => {
     expect(outbox.claim).not.toHaveBeenCalled();
   });
 
+  it("rejects batches above the supported maximum before claiming", async () => {
+    const { dispatcher, outbox } = setup();
+
+    await expect(dispatcher.dispatchBatch({ limit: 501, leaseDurationMs: 30_000 }))
+      .resolves.toMatchObject({ ok: false, error: { code: "INVALID_OUTBOX_CLAIM" } });
+    expect(outbox.claim).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the bounded retry policy when a custom retry policy throws", async () => {
+    const { dispatcher, outbox } = setup({
+      retryDelayMs: () => { throw new Error("retry policy failure"); },
+      publish: vi.fn(async () => failure({
+        code: "EVENT_TRANSPORT_UNAVAILABLE",
+        message: "Unavailable",
+        retryable: true
+      }))
+    });
+
+    await expect(dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 30_000 }))
+      .resolves.toEqual(success({
+        claimed: 1, published: 0, rescheduled: 1, deadLettered: 0, failed: 0
+      }));
+    expect(outbox.reschedule).toHaveBeenCalledWith(
+      event.id,
+      "lease-1",
+      2_000,
+      "EVENT_TRANSPORT_UNAVAILABLE"
+    );
+  });
+
   it("bounds concurrent transport work while processing the complete claimed batch", async () => {
     let active = 0;
     let peak = 0;
