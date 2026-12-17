@@ -1,86 +1,151 @@
 import { describe, expect, it, vi } from "vitest";
-import { success } from "@repo/core/client";
-import type { PersistencePort, PersistenceSession, SqlStatement } from "@repo/core/client";
+import { failure, success } from "@repo/core/client";
+import type { DomainEvent, PersistencePort, PersistenceSession, SqlStatement } from "@repo/core/client";
 import { createPostgresWorkspaceMembershipRepository } from "../src/postgres-memberships.repository.js";
 
-function setup(rows: readonly Record<string, unknown>[] = []) {
-  const query = vi.fn(async <T extends Record<string, unknown>>(statement: SqlStatement) =>
-    success(rows as readonly T[])
+function setup(options: {
+  readonly rows?: readonly Record<string, unknown>[];
+  readonly outboxFails?: boolean;
+} = {}) {
+  const query = vi.fn(async <T extends Record<string, unknown>>() => success([] as readonly T[]));
+  const transactionQuery = vi.fn(async <T extends Record<string, unknown>>(_statement: SqlStatement) =>
+    (options.rows ?? []) as readonly T[]
   );
-  const persistence: PersistencePort = {
+  const session: PersistenceSession = { query: transactionQuery };
+  const transaction = vi.fn(async <T>(work: (session: PersistenceSession) => Promise<T>) => {
+    try {
+      return success(await work(session));
+    } catch {
+      return failure({
+        code: "PERSISTENCE_TRANSACTION_FAILED",
+        message: "The persistence transaction could not be completed.",
+        retryable: false
+      });
+    }
+  });
+  const enqueue = vi.fn(async (_event: DomainEvent) => options.outboxFails
+    ? failure({ code: "OUTBOX_WRITE_FAILED", message: "Audit append failed.", retryable: false })
+    : success(undefined));
+  const outboxForSession = vi.fn((_session: PersistenceSession) => ({ enqueue }));
+  const persistence: PersistencePort = { query, transaction };
+  return {
+    repository: createPostgresWorkspaceMembershipRepository(persistence, outboxForSession),
     query,
-    transaction: vi.fn(async <T>(_work: (session: PersistenceSession) => Promise<T>) => success(undefined as T))
+    transaction,
+    transactionQuery,
+    enqueue,
+    outboxForSession,
+    session
   };
-  return { repository: createPostgresWorkspaceMembershipRepository(persistence), query };
 }
 
 describe("PostgreSQL Workspace membership repository", () => {
-  it("changes a role within the expected Workspace and Organization and assignable role set", async () => {
-    const { repository, query } = setup([{ user_id: "viewer-1", role: "editor" }]);
+  it("changes a role within Workspace and Organization scope and appends the role-change event atomically", async () => {
+    const { repository, transactionQuery, enqueue, outboxForSession, session } = setup({
+      rows: [{ user_id: "viewer-1", role: "editor" }]
+    });
     await expect(repository.changeRole({
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       userId: "viewer-1",
+      actorId: "admin-1",
       expectedRole: "viewer",
       nextRole: "editor",
       allowedRoles: ["editor", "viewer"]
     })).resolves.toEqual(success(true));
-    expect(query.mock.calls[0]?.[0]?.text).toContain('"workspace_id" = $1');
-    expect(query.mock.calls[0]?.[0]?.text).toContain('"organization_id" = $2');
-    expect(query.mock.calls[0]?.[0]?.text).toContain('"role" = ANY($6::text[])');
-    expect(query.mock.calls[0]?.[0]?.text).toContain('$5 = ANY($6::text[])');
-    expect(query.mock.calls[0]?.[0]?.values).toEqual([
-      "workspace-1",
-      "organization-1",
-      "viewer-1",
-      "viewer",
-      "editor",
-      ["editor", "viewer"]
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"workspace_id" = $1');
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"organization_id" = $2');
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"role" = ANY($6::text[])');
+    expect(transactionQuery.mock.calls[0]?.[0]?.values).toEqual([
+      "workspace-1", "organization-1", "viewer-1", "viewer", "editor", ["editor", "viewer"]
     ]);
+    expect(outboxForSession).toHaveBeenCalledWith(session);
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
+      type: "workspace.membership-role-changed.v1",
+      payload: {
+        workspaceId: "workspace-1",
+        organizationId: "organization-1",
+        userId: "viewer-1",
+        previousRole: "viewer",
+        role: "editor",
+        actorId: "admin-1"
+      }
+    }));
   });
 
   it("refuses a role change outside the caller's assignable role set before SQL", async () => {
-    const { repository, query } = setup();
+    const { repository, transactionQuery } = setup();
     await expect(repository.changeRole({
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       userId: "member-1",
+      actorId: "admin-1",
       expectedRole: "editor",
       nextRole: "admin",
       allowedRoles: ["editor", "viewer"]
     })).resolves.toEqual(success(false));
-    expect(query).not.toHaveBeenCalled();
+    expect(transactionQuery).not.toHaveBeenCalled();
   });
 
-  it("removes a membership only within the scoped Workspace and allowed role set", async () => {
-    const { repository, query } = setup([{ user_id: "viewer-1", role: "viewer" }]);
+  it("removes a membership only within the scoped Workspace and appends a removal event", async () => {
+    const { repository, transactionQuery, enqueue } = setup({
+      rows: [{ user_id: "viewer-1", role: "viewer" }]
+    });
     await expect(repository.remove({
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       userId: "viewer-1",
+      actorId: "admin-1",
       expectedRole: "viewer",
       allowedRoles: ["editor", "viewer"]
     })).resolves.toEqual(success(true));
-    expect(query.mock.calls[0]?.[0]?.text).toContain('DELETE FROM "workspace_memberships"');
-    expect(query.mock.calls[0]?.[0]?.text).toContain('"role" = ANY($5::text[])');
-    expect(query.mock.calls[0]?.[0]?.values).toEqual([
-      "workspace-1",
-      "organization-1",
-      "viewer-1",
-      "viewer",
-      ["editor", "viewer"]
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('DELETE FROM "workspace_memberships"');
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"role" = ANY($5::text[])');
+    expect(transactionQuery.mock.calls[0]?.[0]?.values).toEqual([
+      "workspace-1", "organization-1", "viewer-1", "viewer", ["editor", "viewer"]
     ]);
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
+      type: "workspace.membership-removed.v1",
+      payload: {
+        workspaceId: "workspace-1",
+        organizationId: "organization-1",
+        userId: "viewer-1",
+        previousRole: "viewer",
+        actorId: "admin-1"
+      }
+    }));
   });
 
   it("does not remove a Workspace Admin when the actor cannot assign that role", async () => {
-    const { repository, query } = setup();
+    const { repository, transactionQuery } = setup();
     await expect(repository.remove({
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       userId: "admin-1",
+      actorId: "workspace-admin-2",
       expectedRole: "admin",
       allowedRoles: ["editor", "viewer"]
     })).resolves.toEqual(success(false));
-    expect(query).not.toHaveBeenCalled();
+    expect(transactionQuery).not.toHaveBeenCalled();
+  });
+
+  it("rolls back a role change when its audit append fails", async () => {
+    const { repository, enqueue } = setup({
+      rows: [{ user_id: "viewer-1", role: "editor" }],
+      outboxFails: true
+    });
+    await expect(repository.changeRole({
+      workspaceId: "workspace-1",
+      organizationId: "organization-1",
+      userId: "viewer-1",
+      actorId: "admin-1",
+      expectedRole: "viewer",
+      nextRole: "editor",
+      allowedRoles: ["editor", "viewer"]
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "PERSISTENCE_TRANSACTION_FAILED" }
+    });
+    expect(enqueue).toHaveBeenCalledTimes(1);
   });
 });
