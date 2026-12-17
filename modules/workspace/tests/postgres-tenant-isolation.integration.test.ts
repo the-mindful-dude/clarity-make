@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabaseClient } from "@neuron/db/server";
-import { createPostgresPersistenceAdapter } from "@repo/core/server";
+import { createPostgresEventOutboxTransactionAdapter, createPostgresPersistenceAdapter } from "@repo/core/server";
 import type { PersistencePort } from "@repo/core/client";
 import { createPostgresWorkspaceInvitationRepository } from "../src/postgres-invitations.repository.js";
 import { createPostgresWorkspaceMembershipRepository } from "../src/postgres-memberships.repository.js";
@@ -60,6 +60,14 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
     try {
       if (persistence) {
         await persistence.query({
+          text: 'DELETE FROM "event_outbox" WHERE "id" IN (SELECT "event_id" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[]))',
+          values: [[workspaceA, workspaceB], "workspaceId"]
+        });
+        await persistence.query({
+          text: 'DELETE FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[])',
+          values: [[workspaceA, workspaceB], "workspaceId"]
+        });
+        await persistence.query({
           text: 'DELETE FROM "workspace_invitations" WHERE "workspace_id" = ANY($1::uuid[])',
           values: [[workspaceA, workspaceB]]
         });
@@ -94,11 +102,12 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
   });
 
   it("does not change a membership when the supplied Organization scope is wrong", async () => {
-    const memberships = createPostgresWorkspaceMembershipRepository(persistence!);
+    const memberships = createPostgresWorkspaceMembershipRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     await expect(memberships.changeRole({
       workspaceId: workspaceA,
       organizationId: organizationB,
       userId: userA,
+      actorId: ownerA,
       expectedRole: "editor",
       nextRole: "viewer",
       allowedRoles: ["admin", "editor", "viewer"]
@@ -112,7 +121,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
   });
 
   it("rejects a Workspace invitation whose Organization does not own that Workspace", async () => {
-    const invitations = createPostgresWorkspaceInvitationRepository(persistence!);
+    const invitations = createPostgresWorkspaceInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     const result = await invitations.createOrReplacePending({
       workspaceId: workspaceA,
       organizationId: organizationB,
@@ -144,6 +153,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
     await expect(invitations.revokePending({
       workspaceId: workspaceA,
       invitationId: created.value.id,
+      revokedBy: ownerA,
       allowedRoles: ["viewer"]
     })).resolves.toMatchObject({ ok: true, value: false });
 
@@ -202,5 +212,15 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
       [created.value.id]
     );
     expect(invitation).toEqual([{ status: "accepted", accepted_by: inviteeC }]);
+
+    const auditEvents = await query<{ event_type: string; payload: Record<string, unknown> }>(
+      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload"->>$1 = $2 AND "payload"->>$3 = $4',
+      ["workspaceId", workspaceA, "invitationId", created.value.id]
+    );
+    expect(auditEvents.map(event => event.event_type)).toEqual(expect.arrayContaining([
+      "workspace.invitation-state-changed.v1",
+      "workspace.membership-created.v1"
+    ]));
+    expect(auditEvents).toHaveLength(2);
   });
 });
