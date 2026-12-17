@@ -33,7 +33,7 @@ export function createOrganizationMembershipService(
 ): OrganizationMembershipPort {
   return {
     async changeRole(input): Promise<Result<void>> {
-      if (!input.context.organizationId.trim() || !input.userId.trim() ||
+      if (!input.context.organizationId.trim() || !input.context.actorId.trim() || !input.userId.trim() ||
         !dependencies.authorization.canChangeMemberRole({
           context: input.context,
           currentRole: input.currentRole,
@@ -51,7 +51,7 @@ export function createOrganizationMembershipService(
     },
 
     async remove(input): Promise<Result<void>> {
-      if (!input.context.organizationId.trim() || !input.userId.trim() ||
+      if (!input.context.organizationId.trim() || !input.context.actorId.trim() || !input.userId.trim() ||
         !dependencies.authorization.canRemoveMember({
           context: input.context,
           targetRole: input.targetRole
