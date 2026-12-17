@@ -162,8 +162,14 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
     options.persistence,
     createPostgresEventOutboxTransactionAdapter
   );
-  const workspaceMemberships = createPostgresWorkspaceMembershipRepository(options.persistence);
-  const workspaceInvitations = createPostgresWorkspaceInvitationRepository(options.persistence);
+  const workspaceMemberships = createPostgresWorkspaceMembershipRepository(
+    options.persistence,
+    createPostgresEventOutboxTransactionAdapter
+  );
+  const workspaceInvitations = createPostgresWorkspaceInvitationRepository(
+    options.persistence,
+    createPostgresEventOutboxTransactionAdapter
+  );
 
   await runtime.modules.registerAll(
     [
@@ -321,6 +327,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         workspaceId: input.workspaceId,
         organizationId: input.organizationId,
         context: resolved.value.context,
+        actorId: resolved.value.actorId,
         userId: input.userId,
         currentRole: input.currentRole,
         nextRole: input.nextRole
@@ -334,6 +341,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         workspaceId: input.workspaceId,
         organizationId: input.organizationId,
         context: resolved.value.context,
+        actorId: resolved.value.actorId,
         userId: input.userId,
         targetRole: input.targetRole
       });
@@ -358,6 +366,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       return workspaceInvitationService.revoke({
         workspaceId: input.workspaceId,
         context: resolved.value.context,
+        actorId: resolved.value.actorId,
         invitationId: input.invitationId
       });
     },
