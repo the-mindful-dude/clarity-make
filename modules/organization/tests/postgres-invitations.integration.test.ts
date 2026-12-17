@@ -151,7 +151,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
 
     const auditEvents = await query<{ event_id: string; event_type: string; payload: Record<string, unknown> }>(
       'SELECT "event_id", "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb',
-      [JSON.stringify({ organizationId: organizationA, invitationId: invitation.id })]
+      [{ organizationId: organizationA, invitationId: invitation.id }]
     );
     expect(auditEvents).toEqual(expect.arrayContaining([
       expect.objectContaining({
