@@ -48,6 +48,7 @@ describe("Workspace membership service", () => {
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,
+      actorId: "workspace-admin-1",
       userId: "viewer-1",
       currentRole: "viewer",
       nextRole: "editor"
@@ -56,6 +57,7 @@ describe("Workspace membership service", () => {
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       userId: "viewer-1",
+      actorId: "workspace-admin-1",
       expectedRole: "viewer",
       nextRole: "editor",
       allowedRoles: ["editor", "viewer"]
@@ -68,6 +70,7 @@ describe("Workspace membership service", () => {
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,
+      actorId: "workspace-admin-1",
       userId: "member-1",
       currentRole: "editor",
       nextRole: "admin"
@@ -79,6 +82,7 @@ describe("Workspace membership service", () => {
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,
+      actorId: "workspace-admin-1",
       userId: "other-admin",
       currentRole: "admin",
       nextRole: "editor"
@@ -95,6 +99,7 @@ describe("Workspace membership service", () => {
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: organizationAdmin,
+      actorId: "organization-admin-1",
       userId: "member-1",
       currentRole: "viewer",
       nextRole: "admin"
@@ -112,6 +117,7 @@ describe("Workspace membership service", () => {
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,
+      actorId: "workspace-admin-1",
       userId: "editor-1",
       targetRole: "editor"
     })).resolves.toEqual(success(undefined));
@@ -119,6 +125,7 @@ describe("Workspace membership service", () => {
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,
+      actorId: "workspace-admin-1",
       userId: "admin-2",
       targetRole: "admin"
     })).resolves.toMatchObject({
@@ -135,6 +142,7 @@ describe("Workspace membership service", () => {
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,
+      actorId: "workspace-admin-1",
       userId: "viewer-1",
       currentRole: "viewer",
       nextRole: "editor"
