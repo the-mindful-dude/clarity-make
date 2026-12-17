@@ -87,6 +87,9 @@ export function createPostgresOrganizationMembershipRepository(
       if (input.expectedRole === "owner" || input.nextRole === "owner") {
         return success(false);
       }
+      // Keep the narrowed role contract across the transaction callback boundary.
+      const previousRole: "admin" | "member" = input.expectedRole;
+      const nextRole: "admin" | "member" = input.nextRole;
       const transaction = await persistence.transaction(async (session) => {
         const changed = await session.query<MembershipRow>({
           text: `UPDATE "organization_memberships"
@@ -99,8 +102,8 @@ export function createPostgresOrganizationMembershipRepository(
           values: [
             input.organizationId,
             input.userId,
-            input.expectedRole,
-            input.nextRole
+            previousRole,
+            nextRole
           ]
         });
         const row = changed[0];
@@ -108,7 +111,7 @@ export function createPostgresOrganizationMembershipRepository(
         await enqueueAuditEvent(session, roleChangedEvent(randomUUID(), {
           organizationId: input.organizationId,
           userId: row.user_id,
-          previousRole: input.expectedRole,
+          previousRole,
           role: row.role as "admin" | "member",
           actorId: input.actorId
         }), outboxForSession);
