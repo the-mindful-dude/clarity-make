@@ -1,13 +1,24 @@
+import { randomUUID } from "node:crypto";
 import { failure, success } from "@repo/core/client";
-import type { PersistencePort } from "@repo/core/client";
+import type { DomainEvent, PersistencePort, PersistenceSession } from "@repo/core/client";
+import { createPostgresEventOutboxTransactionAdapter } from "@repo/core/server";
 import type {
   OrganizationInvitationAcceptance,
   OrganizationInvitationRepositoryPort,
   OrganizationInvitationCreateInput
 } from "./contracts.js";
+import {
+  ORGANIZATION_INVITATION_STATE_CHANGED_EVENT,
+  ORGANIZATION_MEMBERSHIP_CREATED_EVENT
+} from "./events.js";
+import type {
+  OrganizationInvitationStateChangedPayload,
+  OrganizationMembershipCreatedPayload
+} from "./events.js";
 
 interface InvitationIdRow extends Record<string, unknown> {
   id: string;
+  role?: "admin" | "member";
 }
 interface LockedInvitationRow extends Record<string, unknown> {
   id: string;
@@ -18,24 +29,66 @@ interface LockedInvitationRow extends Record<string, unknown> {
   is_unexpired: boolean;
 }
 
+async function enqueueAuditEvent(
+  session: PersistenceSession,
+  event: DomainEvent
+): Promise<void> {
+  const result = await createPostgresEventOutboxTransactionAdapter(session).enqueue(event);
+  if (!result.ok) {
+    // Throwing is intentional: the surrounding persistence transaction must
+    // roll back the domain mutation when its durable audit event cannot append.
+    throw new Error(result.error.code);
+  }
+}
+
+function invitationStateEvent(
+  correlationId: string,
+  payload: OrganizationInvitationStateChangedPayload
+): DomainEvent<typeof ORGANIZATION_INVITATION_STATE_CHANGED_EVENT, OrganizationInvitationStateChangedPayload> {
+  return {
+    id: randomUUID(),
+    type: ORGANIZATION_INVITATION_STATE_CHANGED_EVENT,
+    version: 1,
+    occurredAt: new Date().toISOString(),
+    correlationId,
+    payload
+  };
+}
+
+function membershipCreatedEvent(
+  correlationId: string,
+  payload: OrganizationMembershipCreatedPayload
+): DomainEvent<typeof ORGANIZATION_MEMBERSHIP_CREATED_EVENT, OrganizationMembershipCreatedPayload> {
+  return {
+    id: randomUUID(),
+    type: ORGANIZATION_MEMBERSHIP_CREATED_EVENT,
+    version: 1,
+    occurredAt: new Date().toISOString(),
+    correlationId,
+    payload
+  };
+}
+
 export function createPostgresOrganizationInvitationRepository(
   persistence: PersistencePort
 ): OrganizationInvitationRepositoryPort {
   return {
     async createOrReplacePending(input: OrganizationInvitationCreateInput) {
       const transaction = await persistence.transaction(async (session) => {
+        const correlationId = randomUUID();
         // Serialize replacements for this Organization/email pair before
         // relying on the partial unique index.
         await session.query({
           text: `SELECT pg_advisory_xact_lock(hashtextextended($1 || ':' || $2, 0))`,
           values: [input.organizationId, input.normalizedEmail]
         });
-        await session.query({
+        const replaced = await session.query<InvitationIdRow>({
           text: `UPDATE "organization_invitations"
             SET "status" = 'revoked', "revoked_at" = clock_timestamp()
             WHERE "organization_id" = $1
               AND "normalized_email" = $2
-              AND "status" = 'pending'`,
+              AND "status" = 'pending'
+            RETURNING "id", "role"`,
           values: [input.organizationId, input.normalizedEmail]
         });
         const inserted = await session.query<InvitationIdRow>({
@@ -56,6 +109,32 @@ export function createPostgresOrganizationInvitationRepository(
         });
         const row = inserted[0];
         if (!row || typeof row.id !== "string") throw new Error("Organization invitation insert returned no identity");
+
+        for (const previous of replaced) {
+          if (typeof previous.id !== "string" || !previous.role) {
+            throw new Error("Replaced Organization invitation returned invalid audit data");
+          }
+          await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
+            organizationId: input.organizationId,
+            invitationId: previous.id,
+            previousStatus: "pending",
+            status: "revoked",
+            role: previous.role,
+            actorId: input.invitedBy,
+            subjectUserId: null,
+            reason: "replaced"
+          }));
+        }
+        await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
+          organizationId: input.organizationId,
+          invitationId: row.id,
+          previousStatus: null,
+          status: "pending",
+          role: input.role,
+          actorId: input.invitedBy,
+          subjectUserId: null,
+          reason: "issued"
+        }));
         return { id: row.id };
       });
       return transaction.ok ? success(transaction.value) : failure(transaction.error);
@@ -63,6 +142,7 @@ export function createPostgresOrganizationInvitationRepository(
 
     async acceptPending(input) {
       const transaction = await persistence.transaction(async (session): Promise<OrganizationInvitationAcceptance> => {
+        const correlationId = randomUUID();
         const locked = await session.query<LockedInvitationRow>({
           text: `SELECT
               "id", "organization_id", "normalized_email", "role", "status",
@@ -83,6 +163,16 @@ export function createPostgresOrganizationInvitationRepository(
               WHERE "id" = $1 AND "status" = 'pending'`,
             values: [invitation.id]
           });
+          await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
+            organizationId: invitation.organization_id,
+            invitationId: invitation.id,
+            previousStatus: "pending",
+            status: "expired",
+            role: invitation.role,
+            actorId: null,
+            subjectUserId: null,
+            reason: "expired"
+          }));
           return { kind: "expired" };
         }
 
@@ -100,6 +190,16 @@ export function createPostgresOrganizationInvitationRepository(
               WHERE "id" = $1 AND "status" = 'pending'`,
             values: [invitation.id]
           });
+          await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
+            organizationId: invitation.organization_id,
+            invitationId: invitation.id,
+            previousStatus: "pending",
+            status: "revoked",
+            role: invitation.role,
+            actorId: input.userId,
+            subjectUserId: input.userId,
+            reason: "already-member"
+          }));
           return { kind: "already-member" };
         }
 
@@ -111,6 +211,24 @@ export function createPostgresOrganizationInvitationRepository(
           values: [invitation.id, input.userId]
         });
         if (accepted.length !== 1) throw new Error("Organization invitation could not be marked accepted");
+
+        await enqueueAuditEvent(session, membershipCreatedEvent(correlationId, {
+          organizationId: invitation.organization_id,
+          userId: input.userId,
+          role: invitation.role,
+          source: "invitation",
+          invitationId: invitation.id
+        }));
+        await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
+          organizationId: invitation.organization_id,
+          invitationId: invitation.id,
+          previousStatus: "pending",
+          status: "accepted",
+          role: invitation.role,
+          actorId: input.userId,
+          subjectUserId: input.userId,
+          reason: "accepted"
+        }));
         return {
           kind: "accepted",
           organizationId: invitation.organization_id,
@@ -121,18 +239,34 @@ export function createPostgresOrganizationInvitationRepository(
     },
 
     async revokePending(input) {
-      const result = await persistence.query<InvitationIdRow>({
-        text: `UPDATE "organization_invitations"
-          SET "status" = 'revoked', "revoked_at" = clock_timestamp()
-          WHERE "id" = $1
-            AND "organization_id" = $2
-            AND "status" = 'pending'
-            AND "role" = ANY($3::text[])
-          RETURNING "id"`,
-        values: [input.invitationId, input.organizationId, input.allowedRoles]
+      const transaction = await persistence.transaction(async (session) => {
+        const correlationId = randomUUID();
+        const revoked = await session.query<InvitationIdRow>({
+          text: `UPDATE "organization_invitations"
+            SET "status" = 'revoked', "revoked_at" = clock_timestamp()
+            WHERE "id" = $1
+              AND "organization_id" = $2
+              AND "status" = 'pending'
+              AND "role" = ANY($3::text[])
+            RETURNING "id", "role"`,
+          values: [input.invitationId, input.organizationId, input.allowedRoles]
+        });
+        const invitation = revoked[0];
+        if (!invitation) return false;
+        if (!invitation.role) throw new Error("Revoked Organization invitation returned invalid audit data");
+        await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
+          organizationId: input.organizationId,
+          invitationId: invitation.id,
+          previousStatus: "pending",
+          status: "revoked",
+          role: invitation.role,
+          actorId: input.revokedBy,
+          subjectUserId: null,
+          reason: "revoked"
+        }));
+        return true;
       });
-      if (!result.ok) return failure(result.error);
-      return success(result.value.length === 1);
+      return transaction.ok ? success(transaction.value) : failure(transaction.error);
     }
   };
 }
