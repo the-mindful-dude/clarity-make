@@ -39,8 +39,8 @@ function mapAccessContext(row: WorkspaceAccessRow): Result<WorkspaceAuthorizatio
   });
 }
 
-function invalidActor(actorId: string): boolean {
-  return typeof actorId !== "string" || actorId.trim().length === 0;
+function invalidIdentifier(value: string): boolean {
+  return typeof value !== "string" || value.trim().length === 0 || value.trim() !== value;
 }
 
 export function createPostgresWorkspaceAccessAdapter(
@@ -48,7 +48,7 @@ export function createPostgresWorkspaceAccessAdapter(
 ): WorkspaceAccessPort {
   return {
     async listAccessibleWorkspaceIds(actorId: string) {
-      if (invalidActor(actorId)) {
+      if (invalidIdentifier(actorId)) {
         return failure({
           code: "INVALID_WORKSPACE_ACCESS_ACTOR",
           message: "A trusted actor ID is required to resolve Workspace access.",
@@ -81,7 +81,7 @@ export function createPostgresWorkspaceAccessAdapter(
     },
 
     async getWorkspaceAuthorizationContext(input) {
-      if (invalidActor(input.actorId) || invalidActor(input.workspaceId)) {
+      if (invalidIdentifier(input.actorId) || invalidIdentifier(input.workspaceId)) {
         return failure({
           code: "INVALID_WORKSPACE_ACCESS_SCOPE",
           message: "Trusted actor and Workspace IDs are required to resolve access.",
@@ -112,7 +112,7 @@ export function createPostgresWorkspaceAccessAdapter(
     },
 
     async getProjectAuthorizationContext(input) {
-      if (invalidActor(input.actorId) || invalidActor(input.projectId)) {
+      if (invalidIdentifier(input.actorId) || invalidIdentifier(input.projectId)) {
         return failure({
           code: "INVALID_PROJECT_ACCESS_SCOPE",
           message: "Trusted actor and Project IDs are required to resolve Workspace access.",

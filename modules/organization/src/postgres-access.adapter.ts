@@ -15,7 +15,14 @@ export function createPostgresOrganizationAccessAdapter(
 ): OrganizationAccessPort {
   return {
     async getAuthorizationContext(input): Promise<Result<OrganizationAuthorizationContext | null>> {
-      if (!input.organizationId.trim() || !input.actorId.trim()) {
+      if (
+        typeof input.organizationId !== "string" ||
+        input.organizationId.trim().length === 0 ||
+        input.organizationId.trim() !== input.organizationId ||
+        typeof input.actorId !== "string" ||
+        input.actorId.trim().length === 0 ||
+        input.actorId.trim() !== input.actorId
+      ) {
         return failure({
           code: "INVALID_ORGANIZATION_ACCESS_SCOPE",
           message: "Trusted actor and Organization identifiers are required to resolve access.",

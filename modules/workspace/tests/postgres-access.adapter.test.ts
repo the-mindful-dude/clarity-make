@@ -95,34 +95,47 @@ describe("PostgreSQL Workspace access adapter", () => {
     })).resolves.toEqual(success(null));
   });
 
-  it("rejects empty actor identifiers before issuing a query", async () => {
-    const { adapter, query } = setup([]);
-    await expect(adapter.listAccessibleWorkspaceIds(" ")).resolves.toMatchObject({
-      ok: false,
-      error: { code: "INVALID_WORKSPACE_ACCESS_ACTOR" }
-    });
-    expect(query).not.toHaveBeenCalled();
-  });
+  it.each(["", " ", "\t", " actor-1 "])(
+    "rejects malformed actor identifiers (%j) before issuing a query",
+    async actorId => {
+      const { adapter, query } = setup([]);
+      await expect(adapter.listAccessibleWorkspaceIds(actorId)).resolves.toMatchObject({
+        ok: false,
+        error: { code: "INVALID_WORKSPACE_ACCESS_ACTOR" }
+      });
+      expect(query).not.toHaveBeenCalled();
+    }
+  );
 
-  it("rejects empty Workspace and Project scope identifiers before querying", async () => {
-    const { adapter, query } = setup([]);
+  it.each(["", " ", "\t", " workspace-1 "])(
+    "rejects malformed Workspace scope identifiers (%j) before querying",
+    async workspaceId => {
+      const { adapter, query } = setup([]);
+      await expect(adapter.getWorkspaceAuthorizationContext({
+        workspaceId,
+        actorId: "actor-1"
+      })).resolves.toMatchObject({
+        ok: false,
+        error: { code: "INVALID_WORKSPACE_ACCESS_SCOPE" }
+      });
+      expect(query).not.toHaveBeenCalled();
+    }
+  );
 
-    await expect(adapter.getWorkspaceAuthorizationContext({
-      workspaceId: " ",
-      actorId: "actor-1"
-    })).resolves.toMatchObject({
-      ok: false,
-      error: { code: "INVALID_WORKSPACE_ACCESS_SCOPE" }
-    });
-    await expect(adapter.getProjectAuthorizationContext({
-      projectId: " ",
-      actorId: "actor-1"
-    })).resolves.toMatchObject({
-      ok: false,
-      error: { code: "INVALID_PROJECT_ACCESS_SCOPE" }
-    });
-    expect(query).not.toHaveBeenCalled();
-  });
+  it.each(["", " ", "\t", " project-1 "])(
+    "rejects malformed Project scope identifiers (%j) before querying",
+    async projectId => {
+      const { adapter, query } = setup([]);
+      await expect(adapter.getProjectAuthorizationContext({
+        projectId,
+        actorId: "actor-1"
+      })).resolves.toMatchObject({
+        ok: false,
+        error: { code: "INVALID_PROJECT_ACCESS_SCOPE" }
+      });
+      expect(query).not.toHaveBeenCalled();
+    }
+  );
 
   it("fails closed on malformed persisted access context", async () => {
     const { adapter } = setup([{

@@ -48,15 +48,33 @@ describe("PostgreSQL Organization access adapter", () => {
     });
   });
 
-  it("rejects empty scope identifiers without querying persistence", async () => {
-    const { adapter, query } = setup([]);
-    await expect(adapter.getAuthorizationContext({
-      organizationId: " ",
-      actorId: "actor-1"
-    })).resolves.toMatchObject({
-      ok: false,
-      error: { code: "INVALID_ORGANIZATION_ACCESS_SCOPE" }
-    });
-    expect(query).not.toHaveBeenCalled();
-  });
+  it.each(["", " ", "\t", " organization-1 "])(
+    "rejects malformed Organization identifiers (%j) without querying persistence",
+    async organizationId => {
+      const { adapter, query } = setup([]);
+      await expect(adapter.getAuthorizationContext({
+        organizationId,
+        actorId: "actor-1"
+      })).resolves.toMatchObject({
+        ok: false,
+        error: { code: "INVALID_ORGANIZATION_ACCESS_SCOPE" }
+      });
+      expect(query).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(["", " ", "\t", " actor-1 "])(
+    "rejects malformed actor identifiers (%j) without querying persistence",
+    async actorId => {
+      const { adapter, query } = setup([]);
+      await expect(adapter.getAuthorizationContext({
+        organizationId: "organization-1",
+        actorId
+      })).resolves.toMatchObject({
+        ok: false,
+        error: { code: "INVALID_ORGANIZATION_ACCESS_SCOPE" }
+      });
+      expect(query).not.toHaveBeenCalled();
+    }
+  );
 });

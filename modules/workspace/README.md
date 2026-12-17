@@ -34,6 +34,8 @@ Workspace invitation role policy follows the shared [Organization/Workspace acce
 
 ## PostgreSQL tenant isolation
 
+The PostgreSQL access adapter rejects blank and whitespace-padded actor, Workspace, and Project scope identifiers before issuing a query.
+
 The database-backed integration suite creates isolated Organizations, users, and Workspaces and verifies that composite foreign keys reject cross-Organization memberships and mismatched Workspace/Organization pairs. It also verifies that role changes and invitation revocation cannot cross Workspace scope, invitation issuance cannot pair a Workspace with another Organization, and invitation acceptance commits the Organization membership, Workspace membership, and accepted invitation state together. Project authorization is tested against a real Workspace-owned Project: an explicit same-Organization Workspace member receives the persisted Workspace role, an Organization Owner without explicit Workspace membership receives administration context but no Project-content role, and a member of another Organization receives no access context. PostgreSQL assertions verify durable event-log entries for invitation issuance/acceptance, membership creation, role changes, and membership removal. These tests run when `DATABASE_URL` is available; CI provisions PostgreSQL and applies migrations before running them.
 
 ## Testing
