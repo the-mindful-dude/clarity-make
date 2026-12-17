@@ -1,62 +1,157 @@
+import { randomUUID } from "node:crypto";
 import { failure, success } from "@repo/core/client";
-import type { PersistencePort } from "@repo/core/client";
+import type {
+  DomainEvent,
+  EventOutboxPort,
+  PersistencePort,
+  PersistenceSession
+} from "@repo/core/client";
 import type { OrganizationMembershipRepositoryPort } from "./contracts.js";
+import {
+  ORGANIZATION_MEMBERSHIP_REMOVED_EVENT,
+  ORGANIZATION_MEMBERSHIP_ROLE_CHANGED_EVENT,
+  ORGANIZATION_OWNERSHIP_TRANSFERRED_EVENT
+} from "./events.js";
+import type {
+  OrganizationMembershipRemovedPayload,
+  OrganizationMembershipRoleChangedPayload,
+  OrganizationOwnershipTransferredPayload
+} from "./events.js";
 
 interface MembershipRow extends Record<string, unknown> {
   user_id: string;
   role: "owner" | "admin" | "member";
 }
 
+type TransactionalOutboxFactory = (
+  session: PersistenceSession
+) => Pick<EventOutboxPort, "enqueue">;
+
+async function enqueueAuditEvent(
+  session: PersistenceSession,
+  event: DomainEvent,
+  outboxForSession: TransactionalOutboxFactory
+): Promise<void> {
+  const result = await outboxForSession(session).enqueue(event);
+  if (!result.ok) throw new Error(result.error.code);
+}
+
+function roleChangedEvent(
+  correlationId: string,
+  payload: OrganizationMembershipRoleChangedPayload
+): DomainEvent<typeof ORGANIZATION_MEMBERSHIP_ROLE_CHANGED_EVENT, OrganizationMembershipRoleChangedPayload> {
+  return {
+    id: randomUUID(),
+    type: ORGANIZATION_MEMBERSHIP_ROLE_CHANGED_EVENT,
+    version: 1,
+    occurredAt: new Date().toISOString(),
+    correlationId,
+    payload
+  };
+}
+
+function removedEvent(
+  correlationId: string,
+  payload: OrganizationMembershipRemovedPayload
+): DomainEvent<typeof ORGANIZATION_MEMBERSHIP_REMOVED_EVENT, OrganizationMembershipRemovedPayload> {
+  return {
+    id: randomUUID(),
+    type: ORGANIZATION_MEMBERSHIP_REMOVED_EVENT,
+    version: 1,
+    occurredAt: new Date().toISOString(),
+    correlationId,
+    payload
+  };
+}
+
+function ownershipTransferredEvent(
+  correlationId: string,
+  payload: OrganizationOwnershipTransferredPayload
+): DomainEvent<typeof ORGANIZATION_OWNERSHIP_TRANSFERRED_EVENT, OrganizationOwnershipTransferredPayload> {
+  return {
+    id: randomUUID(),
+    type: ORGANIZATION_OWNERSHIP_TRANSFERRED_EVENT,
+    version: 1,
+    occurredAt: new Date().toISOString(),
+    correlationId,
+    payload
+  };
+}
+
 export function createPostgresOrganizationMembershipRepository(
-  persistence: PersistencePort
+  persistence: PersistencePort,
+  outboxForSession: TransactionalOutboxFactory
 ): OrganizationMembershipRepositoryPort {
   return {
     async changeRole(input) {
       if (input.expectedRole === "owner" || input.nextRole === "owner") {
         return success(false);
       }
-      const result = await persistence.query<MembershipRow>({
-        text: `UPDATE "organization_memberships"
-          SET "role" = $4
-          WHERE "organization_id" = $1
-            AND "user_id" = $2
-            AND "role" = $3
-            AND "role" <> 'owner'
-          RETURNING "user_id", "role"`,
-        values: [
-          input.organizationId,
-          input.userId,
-          input.expectedRole,
-          input.nextRole
-        ]
+      const transaction = await persistence.transaction(async (session) => {
+        const changed = await session.query<MembershipRow>({
+          text: `UPDATE "organization_memberships"
+            SET "role" = $4
+            WHERE "organization_id" = $1
+              AND "user_id" = $2
+              AND "role" = $3
+              AND "role" <> 'owner'
+            RETURNING "user_id", "role"`,
+          values: [
+            input.organizationId,
+            input.userId,
+            input.expectedRole,
+            input.nextRole
+          ]
+        });
+        const row = changed[0];
+        if (!row) return false;
+        await enqueueAuditEvent(session, roleChangedEvent(randomUUID(), {
+          organizationId: input.organizationId,
+          userId: row.user_id,
+          previousRole: input.expectedRole,
+          role: row.role as "admin" | "member",
+          actorId: input.actorId
+        }), outboxForSession);
+        return true;
       });
-      if (!result.ok) return failure(result.error);
-      return success(result.value.length === 1);
+      return transaction.ok ? success(transaction.value) : failure(transaction.error);
     },
 
     async remove(input) {
       if (input.expectedRole === "owner") return success(false);
-      const result = await persistence.query<MembershipRow>({
-        text: `DELETE FROM "organization_memberships"
-          WHERE "organization_id" = $1
-            AND "user_id" = $2
-            AND "role" = $3
-            AND "role" <> 'owner'
-          RETURNING "user_id", "role"`,
-        values: [input.organizationId, input.userId, input.expectedRole]
+      const transaction = await persistence.transaction(async (session) => {
+        const removed = await session.query<MembershipRow>({
+          text: `DELETE FROM "organization_memberships"
+            WHERE "organization_id" = $1
+              AND "user_id" = $2
+              AND "role" = $3
+              AND "role" <> 'owner'
+            RETURNING "user_id", "role"`,
+          values: [input.organizationId, input.userId, input.expectedRole]
+        });
+        const row = removed[0];
+        if (!row) return false;
+        await enqueueAuditEvent(session, removedEvent(randomUUID(), {
+          organizationId: input.organizationId,
+          userId: row.user_id,
+          previousRole: row.role as "admin" | "member",
+          actorId: input.actorId
+        }), outboxForSession);
+        return true;
       });
-      if (!result.ok) return failure(result.error);
-      return success(result.value.length === 1);
+      return transaction.ok ? success(transaction.value) : failure(transaction.error);
     },
 
     async transferOwnership(input) {
       if (input.currentOwnerId === input.nextOwnerId) return success(false);
       const transaction = await persistence.transaction(async (session) => {
+        const correlationId = randomUUID();
         // The Organization row is the serialization point for ownership changes.
-        await session.query({
+        const organizations = await session.query<{ id: string }>({
           text: `SELECT "id" FROM "organizations" WHERE "id" = $1 FOR UPDATE`,
           values: [input.organizationId]
         });
+        if (organizations.length !== 1) return false;
         const members = await session.query<MembershipRow>({
           text: `SELECT "user_id", "role"
             FROM "organization_memberships"
@@ -92,6 +187,13 @@ export function createPostgresOrganizationMembershipRepository(
           values: [input.organizationId, input.nextOwnerId]
         });
         if (promoted.length !== 1) throw new Error("Target Organization member changed during ownership transfer");
+
+        await enqueueAuditEvent(session, ownershipTransferredEvent(correlationId, {
+          organizationId: input.organizationId,
+          previousOwnerId: input.currentOwnerId,
+          nextOwnerId: input.nextOwnerId,
+          actorId: input.actorId
+        }), outboxForSession);
         return true;
       });
       return transaction.ok ? success(transaction.value) : failure(transaction.error);
