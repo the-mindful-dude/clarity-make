@@ -66,7 +66,11 @@ export function createPostgresWorkspaceAccessAdapter(
         values: [actorId]
       });
       if (!result.ok) return failure(result.error);
-      if (result.value.some(row => typeof row.workspace_id !== "string" || row.workspace_id.length === 0)) {
+      if (result.value.some(row =>
+        typeof row.workspace_id !== "string" ||
+        row.workspace_id.length === 0 ||
+        row.workspace_id.trim() !== row.workspace_id
+      )) {
         return failure({
           code: "WORKSPACE_ACCESS_ROW_INVALID",
           message: "A persisted Workspace membership could not be decoded.",
