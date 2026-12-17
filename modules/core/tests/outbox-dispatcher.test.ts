@@ -20,6 +20,7 @@ function setup(overrides: {
   markPublished?: EventOutboxPort["markPublished"];
   reschedule?: EventOutboxPort["reschedule"];
   markFailed?: EventOutboxPort["markFailed"];
+  maxConcurrency?: number;
 } = {}) {
   const record: LeasedOutboxEvent = {
     event,
@@ -42,6 +43,7 @@ function setup(overrides: {
     outbox,
     transport,
     channelForEvent: () => "projects:project-1",
+    ...(overrides.maxConcurrency !== undefined ? { maxConcurrency: overrides.maxConcurrency } : {})
   });
   return { dispatcher, outbox, transport, record };
 }
@@ -134,6 +136,42 @@ describe("core event outbox dispatcher", () => {
     const { dispatcher, outbox } = setup();
 
     await expect(dispatcher.dispatchBatch({ limit: 0, leaseDurationMs: 30_000 }))
+      .resolves.toMatchObject({ ok: false, error: { code: "INVALID_OUTBOX_CLAIM" } });
+    expect(outbox.claim).not.toHaveBeenCalled();
+  });
+
+  it("bounds concurrent transport work while processing the complete claimed batch", async () => {
+    let active = 0;
+    let peak = 0;
+    const records = Array.from({ length: 7 }, (_, index): LeasedOutboxEvent => ({
+      event: { ...event, id: `event-${index}` },
+      leaseToken: `lease-${index}`,
+      attempts: 1
+    }));
+    const { dispatcher, transport } = setup({
+      maxConcurrency: 2,
+      claim: vi.fn(async () => success(records)),
+      publish: vi.fn(async () => {
+        active += 1;
+        peak = Math.max(peak, active);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        active -= 1;
+        return success(undefined);
+      })
+    });
+
+    await expect(dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 30_000 }))
+      .resolves.toEqual(success({
+        claimed: 7, published: 7, rescheduled: 0, deadLettered: 0, failed: 0
+      }));
+    expect(transport.publish).toHaveBeenCalledTimes(7);
+    expect(peak).toBe(2);
+  });
+
+  it.each([0, -1, 1.5, 101])("rejects invalid dispatcher concurrency %s before claiming", async maxConcurrency => {
+    const { dispatcher, outbox } = setup({ maxConcurrency });
+
+    await expect(dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 30_000 }))
       .resolves.toMatchObject({ ok: false, error: { code: "INVALID_OUTBOX_CLAIM" } });
     expect(outbox.claim).not.toHaveBeenCalled();
   });
