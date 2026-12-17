@@ -181,6 +181,10 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
       [auditEvents.map(event => event.event_id)]
     );
     expect(outboxRows).toHaveLength(2);
+
+    const serializedAuditEvents = JSON.stringify(auditEvents);
+    expect(serializedAuditEvents).not.toContain(email);
+    expect(serializedAuditEvents).not.toContain(invitation.hash);
   });
 
   it("does not consume an invitation when the verified email does not match", async () => {
