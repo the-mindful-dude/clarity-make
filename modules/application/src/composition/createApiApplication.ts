@@ -1,6 +1,6 @@
 import { ACTOR_CONTEXT_ESTABLISHED_EVENT, failure } from "@repo/core/client";
 import type { ActorContextEstablishedEvent, PersistencePort, Result } from "@repo/core/client";
-import { createModuleRuntime } from "@repo/core/server";
+import { createModuleRuntime, createPostgresEventOutboxTransactionAdapter } from "@repo/core/server";
 import { createAuthenticationModule } from "@repo/authentication/server";
 import type { AuthenticationInput, AuthenticationPort } from "@repo/authentication/client";
 import { authenticationPort } from "@repo/authentication/client";
@@ -158,7 +158,10 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   };
   const organizationAccessAdapter = createPostgresOrganizationAccessAdapter(options.persistence);
   const organizationMemberships = createPostgresOrganizationMembershipRepository(options.persistence);
-  const organizationInvitations = createPostgresOrganizationInvitationRepository(options.persistence);
+  const organizationInvitations = createPostgresOrganizationInvitationRepository(
+    options.persistence,
+    createPostgresEventOutboxTransactionAdapter
+  );
   const workspaceMemberships = createPostgresWorkspaceMembershipRepository(options.persistence);
   const workspaceInvitations = createPostgresWorkspaceInvitationRepository(options.persistence);
 
