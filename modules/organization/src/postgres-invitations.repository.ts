@@ -174,7 +174,7 @@ export function createPostgresOrganizationInvitationRepository(
             previousStatus: "pending",
             status: "expired",
             role: invitation.role,
-            actorId: null,
+            actorId: input.userId,
             subjectUserId: null,
             reason: "expired"
           }), outboxForSession);
