@@ -176,6 +176,7 @@ describe("Workspace invitation service", () => {
     await expect(service.revoke({
       workspaceId: "workspace-1",
       context: { organizationMember: true, organizationAdministrator: false, role: "viewer" },
+      actorId: "viewer-1",
       invitationId: "workspace-invitation-1"
     })).resolves.toMatchObject({
       ok: false,
@@ -189,11 +190,13 @@ describe("Workspace invitation service", () => {
     await expect(service.revoke({
       workspaceId: "workspace-1",
       context,
+      actorId: "workspace-admin-1",
       invitationId: "workspace-invitation-1"
     })).resolves.toEqual(success(undefined));
     expect(repository.revokePending).toHaveBeenCalledWith({
       workspaceId: "workspace-1",
       invitationId: "workspace-invitation-1",
+      revokedBy: "workspace-admin-1",
       allowedRoles: ["editor", "viewer"]
     });
   });
