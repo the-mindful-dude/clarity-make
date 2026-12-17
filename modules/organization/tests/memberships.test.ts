@@ -50,6 +50,7 @@ describe("Organization membership service", () => {
     expect(repository.changeRole).toHaveBeenCalledWith({
       organizationId: "organization-1",
       userId: "member-1",
+      actorId: "owner-1",
       expectedRole: "member",
       nextRole: "admin"
     });
