@@ -73,6 +73,14 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     try {
       if (persistence) {
         await persistence.query({
+          text: 'DELETE FROM "event_outbox" WHERE "id" IN (SELECT "event_id" FROM "event_log" WHERE "payload"->>\'organizationId\' = ANY($1::text[]))',
+          values: [[organizationA, organizationB]]
+        });
+        await persistence.query({
+          text: 'DELETE FROM "event_log" WHERE "payload"->>\'organizationId\' = ANY($1::text[])',
+          values: [[organizationA, organizationB]]
+        });
+        await persistence.query({
           text: 'DELETE FROM "organization_invitations" WHERE "organization_id" = ANY($1::uuid[])',
           values: [[organizationA, organizationB]]
         });
@@ -137,6 +145,34 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
       [invitation.id]
     );
     expect(accepted).toEqual([{ status: "accepted", accepted_by: inviteeA }]);
+
+    const auditEvents = await query<{ event_type: string; payload: Record<string, unknown> }>(
+      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload"->>\'organizationId\' = $1 AND "payload"->>\'invitationId\' = $2',
+      [organizationA, invitation.id]
+    );
+    expect(auditEvents).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        event_type: "organization.membership-created.v1",
+        payload: expect.objectContaining({
+          organizationId: organizationA,
+          userId: inviteeA,
+          role: "admin",
+          invitationId: invitation.id
+        })
+      }),
+      expect.objectContaining({
+        event_type: "organization.invitation-state-changed.v1",
+        payload: expect.objectContaining({
+          organizationId: organizationA,
+          invitationId: invitation.id,
+          previousStatus: "pending",
+          status: "accepted",
+          actorId: inviteeA,
+          subjectUserId: inviteeA,
+          reason: "accepted"
+        })
+      })
+    ]));
   });
 
   it("does not consume an invitation when the verified email does not match", async () => {
@@ -217,6 +253,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     await expect(repository.revokePending({
       organizationId: organizationB,
       invitationId: invitation.id,
+      revokedBy: ownerB,
       allowedRoles: ["member", "admin"]
     })).resolves.toMatchObject({ ok: true, value: true });
 
