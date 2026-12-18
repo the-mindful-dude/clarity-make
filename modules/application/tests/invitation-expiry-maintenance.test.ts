@@ -24,8 +24,10 @@ describe("invitation expiry maintenance", () => {
       workspaceExpired: 2,
       totalExpired: 5
     }));
-    expect(repositories.organization.expirePending).toHaveBeenCalledExactlyOnceWith({ limit: 75 });
-    expect(repositories.workspace.expirePending).toHaveBeenCalledExactlyOnceWith({ limit: 75 });
+    expect(repositories.organization.expirePending).toHaveBeenCalledTimes(1);
+    expect(repositories.organization.expirePending).toHaveBeenCalledWith({ limit: 75 });
+    expect(repositories.workspace.expirePending).toHaveBeenCalledTimes(1);
+    expect(repositories.workspace.expirePending).toHaveBeenCalledWith({ limit: 75 });
     expect(repositories.organization.expirePending.mock.invocationCallOrder[0])
       .toBeLessThan(repositories.workspace.expirePending.mock.invocationCallOrder[0] ?? 0);
   });

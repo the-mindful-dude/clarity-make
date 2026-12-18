@@ -316,4 +316,56 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     );
     expect(rows).toEqual([{ status: "revoked" }]);
   });
+  it("expires invitations in bounded expiry order and records system-attributed audit events", async () => {
+    const oldest = await createInvitation({
+      email: prefix + "-expiry-oldest@example.com",
+      expiresAt: new Date(Date.now() - 120_000)
+    });
+    const next = await createInvitation({
+      email: prefix + "-expiry-next@example.com",
+      expiresAt: new Date(Date.now() - 60_000)
+    });
+    const future = await createInvitation({
+      email: prefix + "-expiry-future@example.com",
+      expiresAt: new Date(Date.now() + 60_000)
+    });
+    const repository = createPostgresOrganizationInvitationRepository(
+      persistence!,
+      createPostgresEventOutboxTransactionAdapter
+    );
+
+    await expect(repository.expirePending({ limit: 1 })).resolves.toEqual({ ok: true, value: 1 });
+    let statuses = await query<{ id: string; status: string }>(
+      'SELECT "id", "status" FROM "organization_invitations" WHERE "id" = ANY($1::uuid[]) ORDER BY "expires_at"',
+      [[oldest.id, next.id, future.id]]
+    );
+    expect(statuses).toEqual([
+      { id: oldest.id, status: "expired" },
+      { id: next.id, status: "pending" },
+      { id: future.id, status: "pending" }
+    ]);
+
+    await expect(repository.expirePending({ limit: 1 })).resolves.toEqual({ ok: true, value: 1 });
+    statuses = await query<{ id: string; status: string }>(
+      'SELECT "id", "status" FROM "organization_invitations" WHERE "id" = ANY($1::uuid[]) ORDER BY "expires_at"',
+      [[oldest.id, next.id, future.id]]
+    );
+    expect(statuses).toEqual([
+      { id: oldest.id, status: "expired" },
+      { id: next.id, status: "expired" },
+      { id: future.id, status: "pending" }
+    ]);
+
+    const audit = await query<{ payload: Record<string, unknown> }>(
+      'SELECT "payload" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[])',
+      [[oldest.id, next.id], "invitationId"]
+    );
+    expect(audit).toHaveLength(2);
+    expect(audit.map(row => row.payload)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ invitationId: oldest.id, status: "expired", actorId: null, reason: "expired" }),
+      expect.objectContaining({ invitationId: next.id, status: "expired", actorId: null, reason: "expired" })
+    ]));
+    expect(JSON.stringify(audit)).not.toContain(prefix + "-expiry-oldest@example.com");
+  });
+
 });

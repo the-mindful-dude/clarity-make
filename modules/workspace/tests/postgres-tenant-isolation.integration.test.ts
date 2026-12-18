@@ -322,4 +322,61 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
     expect(serializedAuditEvents).not.toContain(prefix + "-accept@example.com");
     expect(serializedAuditEvents).not.toContain("c".repeat(64));
   });
+  it("expires Workspace invitations in bounded expiry order with atomic system audit records", async () => {
+    const invitations = createPostgresWorkspaceInvitationRepository(
+      persistence!,
+      createPostgresEventOutboxTransactionAdapter
+    );
+    const createExpired = async (suffix: string, expiresAt: Date) => {
+      const result = await invitations.createOrReplacePending({
+        workspaceId: workspaceA,
+        organizationId: organizationA,
+        normalizedEmail: prefix + "-expiry-" + suffix + "@example.com",
+        role: "viewer",
+        tokenHash: randomUUID().replaceAll("-", "").padEnd(64, "0"),
+        invitedBy: ownerA,
+        createdAt: new Date(),
+        expiresAt
+      });
+      if (!result.ok) throw new Error(result.error.message);
+      return result.value.id;
+    };
+    const oldestId = await createExpired("oldest", new Date(Date.now() - 120_000));
+    const nextId = await createExpired("next", new Date(Date.now() - 60_000));
+    const futureId = await createExpired("future", new Date(Date.now() + 60_000));
+
+    await expect(invitations.expirePending({ limit: 1 })).resolves.toEqual({ ok: true, value: 1 });
+    let statuses = await query<{ id: string; status: string }>(
+      'SELECT "id", "status" FROM "workspace_invitations" WHERE "id" = ANY($1::uuid[]) ORDER BY "expires_at"',
+      [[oldestId, nextId, futureId]]
+    );
+    expect(statuses).toEqual([
+      { id: oldestId, status: "expired" },
+      { id: nextId, status: "pending" },
+      { id: futureId, status: "pending" }
+    ]);
+
+    await expect(invitations.expirePending({ limit: 1 })).resolves.toEqual({ ok: true, value: 1 });
+    statuses = await query<{ id: string; status: string }>(
+      'SELECT "id", "status" FROM "workspace_invitations" WHERE "id" = ANY($1::uuid[]) ORDER BY "expires_at"',
+      [[oldestId, nextId, futureId]]
+    );
+    expect(statuses).toEqual([
+      { id: oldestId, status: "expired" },
+      { id: nextId, status: "expired" },
+      { id: futureId, status: "pending" }
+    ]);
+
+    const audit = await query<{ payload: Record<string, unknown> }>(
+      'SELECT "payload" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[])',
+      [[oldestId, nextId], "invitationId"]
+    );
+    expect(audit).toHaveLength(2);
+    expect(audit.map(row => row.payload)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ invitationId: oldestId, status: "expired", actorId: null, reason: "expired" }),
+      expect.objectContaining({ invitationId: nextId, status: "expired", actorId: null, reason: "expired" })
+    ]));
+    expect(JSON.stringify(audit)).not.toContain(prefix + "-expiry-oldest@example.com");
+  });
+
 });
