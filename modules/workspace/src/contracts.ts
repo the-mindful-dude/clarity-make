@@ -1,5 +1,5 @@
 import { createPortToken } from "@repo/core/client";
-import type { Result } from "@repo/core/client";
+import type { Result, SecretCiphertextEnvelope } from "@repo/core/client";
 
 export const WORKSPACE_ROLES = ["admin", "editor", "viewer"] as const;
 export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
@@ -71,6 +71,8 @@ export type WorkspaceInvitationAcceptance =
   | { readonly kind: "already-member" };
 
 export interface WorkspaceInvitationCreateInput {
+  readonly id: string;
+  readonly deliveryEnvelope?: SecretCiphertextEnvelope;
   readonly workspaceId: string;
   readonly organizationId: string;
   readonly normalizedEmail: string;
@@ -104,8 +106,9 @@ export interface WorkspaceInvitationReceipt {
   readonly normalizedEmail: string;
   readonly role: WorkspaceRole;
   readonly expiresAt: string;
-  /** Return this bearer token once through a trusted delivery channel; never persist or log it. */
-  readonly token: string;
+  /** Present only when no encrypted delivery channel is configured. */
+  readonly token?: string;
+  readonly deliveryQueued: boolean;
 }
 
 export interface WorkspaceInvitationPort {

@@ -87,7 +87,8 @@ describe("Workspace invitation service", () => {
       normalizedEmail: "person@example.com",
       role: "editor",
       expiresAt: "2026-12-23T10:00:00.000Z",
-      token: "T".repeat(43)
+      token: "T".repeat(43),
+      deliveryQueued: false
     }));
     expect(getCreateInput()).toMatchObject({
       workspaceId: "workspace-1",

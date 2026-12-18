@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { failure, success } from "@repo/core/client";
-import type { DomainEvent, EventOutboxPort, PersistencePort, PersistenceSession } from "@repo/core/client";
+import type { DomainEvent, EventOutboxPort, PersistencePort, PersistenceSession, InvitationDeliveryIntentRepositoryPort } from "@repo/core/client";
 import type {
   WorkspaceInvitationAcceptance,
   WorkspaceInvitationCreateInput,
@@ -74,9 +74,16 @@ function membershipCreatedEvent(
   };
 }
 
+async function cancelDeliveryIntent(session: PersistenceSession, resourceId: string, deliveryIntents?: InvitationDeliveryIntentRepositoryPort): Promise<void> {
+  if (!deliveryIntents) return;
+  const cancelled = await deliveryIntents.cancel(session, { resourceType: "workspace", resourceId });
+  if (!cancelled.ok) throw new Error(cancelled.error.code);
+}
+
 export function createPostgresWorkspaceInvitationRepository(
   persistence: PersistencePort,
-  outboxForSession: TransactionalOutboxFactory
+  outboxForSession: TransactionalOutboxFactory,
+  deliveryIntents?: InvitationDeliveryIntentRepositoryPort
 ): WorkspaceInvitationRepositoryPort {
   return {
     async createOrReplacePending(input: WorkspaceInvitationCreateInput) {
@@ -99,11 +106,12 @@ export function createPostgresWorkspaceInvitationRepository(
         });
         const inserted = await session.query<IdRow>({
           text: `INSERT INTO "workspace_invitations" (
-              "workspace_id", "organization_id", "normalized_email", "role",
+              "id", "workspace_id", "organization_id", "normalized_email", "role",
               "token_hash", "status", "invited_by", "expires_at", "created_at"
-            ) VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7, $8)
+            ) VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9)
             RETURNING "id"`,
           values: [
+            input.id,
             input.workspaceId,
             input.organizationId,
             input.normalizedEmail,
@@ -118,11 +126,17 @@ export function createPostgresWorkspaceInvitationRepository(
         if (!row || typeof row.id !== "string") {
           throw new Error("Workspace invitation insert returned no identity");
         }
+        if (input.deliveryEnvelope) {
+          if (!deliveryIntents) throw new Error("Workspace invitation delivery is not configured");
+          const queued = await deliveryIntents.create(session, { tenantId: input.organizationId, resourceType: "workspace", resourceId: row.id, expiresAt: input.expiresAt.toISOString(), envelope: input.deliveryEnvelope });
+          if (!queued.ok) throw new Error(queued.error.code);
+        }
 
         for (const previous of replaced) {
           if (typeof previous.id !== "string" || !previous.role) {
             throw new Error("Replaced Workspace invitation returned invalid audit data");
           }
+          await cancelDeliveryIntent(session, previous.id, deliveryIntents);
           await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
             workspaceId: input.workspaceId,
             organizationId: input.organizationId,
@@ -192,6 +206,7 @@ export function createPostgresWorkspaceInvitationRepository(
             (invitation.role !== "admin" && invitation.role !== "editor" && invitation.role !== "viewer")) {
             throw new Error("Expired Workspace invitation returned invalid audit data");
           }
+          await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
           await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
             workspaceId: invitation.workspace_id,
             organizationId: invitation.organization_id,
@@ -226,6 +241,7 @@ export function createPostgresWorkspaceInvitationRepository(
           invitation.normalized_email !== input.normalizedEmail) return { kind: "invalid" };
 
         if (!invitation.is_unexpired) {
+          await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
           await session.query({
             text: `UPDATE "workspace_invitations"
               SET "status" = 'expired'
@@ -274,6 +290,7 @@ export function createPostgresWorkspaceInvitationRepository(
               WHERE "id" = $1 AND "status" = 'pending'`,
             values: [invitation.id]
           });
+          await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
           await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
             workspaceId: invitation.workspace_id,
             organizationId: invitation.organization_id,
@@ -298,6 +315,7 @@ export function createPostgresWorkspaceInvitationRepository(
         if (accepted.length !== 1) {
           throw new Error("Workspace invitation could not be marked accepted");
         }
+        await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
 
         await enqueueAuditEvent(session, membershipCreatedEvent(correlationId, {
           workspaceId: invitation.workspace_id,
@@ -345,6 +363,7 @@ export function createPostgresWorkspaceInvitationRepository(
         if (!invitation.role || typeof invitation.organization_id !== "string") {
           throw new Error("Revoked Workspace invitation returned invalid audit data");
         }
+        await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
         await enqueueAuditEvent(session, invitationStateEvent(randomUUID(), {
           workspaceId: input.workspaceId,
           organizationId: invitation.organization_id,
