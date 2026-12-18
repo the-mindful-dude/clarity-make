@@ -81,6 +81,7 @@ describe("invitation delivery dispatcher", () => {
       recipientEmail: "person@example.com",
       invitationToken: "A".repeat(43)
     }));
+    expect(harness.repository.claim).toHaveBeenCalledWith({ limit: 4, leaseDurationMs: 60_000, maxAttempts: 8 });
     expect(harness.repository.renewLease).toHaveBeenCalledWith("intent-1", "lease-1", 60_000);
     expect(harness.repository.markDelivered).toHaveBeenCalledWith("intent-1", "lease-1");
   });

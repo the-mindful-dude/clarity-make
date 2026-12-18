@@ -18,7 +18,7 @@ export interface CreateInvitationDeliveryIntent {
 export interface InvitationDeliveryIntentRepositoryPort {
   create(session: PersistenceSession, input: CreateInvitationDeliveryIntent): Promise<Result<{ readonly id: string }>>;
   cancel(session: PersistenceSession, input: { readonly resourceType: InvitationDeliveryResourceType; readonly resourceId: string }): Promise<Result<number>>;
-  claim(input: { readonly limit: number; readonly leaseDurationMs: number }): Promise<Result<readonly InvitationDeliveryIntent[]>>;
+  claim(input: { readonly limit: number; readonly leaseDurationMs: number; readonly maxAttempts: number }): Promise<Result<readonly InvitationDeliveryIntent[]>>;
   /** Revalidates a claim immediately before decrypting or contacting the transport. */
   isLeaseActive(id: string, leaseToken: string): Promise<Result<boolean>>;
   /** Extends a still-active lease immediately before an external delivery side effect. */

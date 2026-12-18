@@ -198,7 +198,7 @@ export function createInvitationDeliveryDispatcher(
         });
       }
 
-      const claimed = await options.repository.claim({ limit, leaseDurationMs: lease });
+      const claimed = await options.repository.claim({ limit, leaseDurationMs: lease, maxAttempts });
       if (!claimed.ok) return claimed;
 
       let nextIndex = 0;
