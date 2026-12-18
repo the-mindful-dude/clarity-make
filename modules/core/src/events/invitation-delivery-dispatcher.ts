@@ -179,8 +179,8 @@ export function createInvitationDeliveryDispatcher(
         !Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
         !Number.isSafeInteger(lease) || lease < 1_000 || lease > 900_000 ||
         !Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 20 ||
-        !Number.isSafeInteger(base) || base < 1 ||
-        !Number.isSafeInteger(maxDelay) || maxDelay < base ||
+        !Number.isSafeInteger(base) || base < 1 || base > 86_400_000 ||
+        !Number.isSafeInteger(maxDelay) || maxDelay < base || maxDelay > 86_400_000 ||
         !Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > 20
       ) {
         return failure({

@@ -190,6 +190,22 @@ describe("invitation delivery dispatcher", () => {
     expect(harness.repository.markDelivered).toHaveBeenCalledTimes(7);
   });
 
+  it("rejects retry delays that exceed the PostgreSQL repository limit", async () => {
+    const harness = createHarness();
+    const worker = createInvitationDeliveryDispatcher({
+      repository: harness.repository as never,
+      encryption: harness.encryption as never,
+      transport: harness.transport as never,
+      baseRetryDelayMs: 5_000,
+      maxRetryDelayMs: 86_400_001
+    });
+    await expect(worker.run()).resolves.toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INVITATION_DELIVERY_CONFIGURATION" }
+    });
+    expect(harness.repository.claim).not.toHaveBeenCalled();
+  });
+
   it("rejects concurrency outside the supported worker bound before claiming work", async () => {
     const harness = createHarness();
     const worker = createInvitationDeliveryDispatcher({
