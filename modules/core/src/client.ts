@@ -7,3 +7,4 @@ export * from "./ports/event-transport.js";
 export * from "./ports/event-outbox.js";
 export * from "./ports/event-consumer-checkpoint.js";
 export * from "./ports/event-history.js";
+export * from "./ports/secret-encryption.js";
