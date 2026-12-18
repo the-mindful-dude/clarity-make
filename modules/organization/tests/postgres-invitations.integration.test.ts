@@ -76,7 +76,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     try {
       if (persistence) {
         await persistence.query({
-          text: 'DELETE FROM "event_outbox" WHERE "id" IN (SELECT "event_id" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[]) AND "payload"->>$3 = $4 AND "payload"->>'reason' = 'expired')',
+          text: 'DELETE FROM "event_outbox" WHERE "id" IN (SELECT "event_id" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[]))',
           values: [[organizationA, organizationB], "organizationId"]
         });
         await persistence.query({
@@ -360,7 +360,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     ]);
 
     const audit = await query<{ payload: Record<string, unknown> }>(
-      'SELECT "payload" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[])',
+      'SELECT "payload" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[]) AND "payload"->>$3 = $4',
       [[oldest.id, next.id], "invitationId", "reason", "expired"]
     );
     expect(audit).toHaveLength(2);
