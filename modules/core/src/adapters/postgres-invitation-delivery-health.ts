@@ -18,7 +18,7 @@ export function createPostgresInvitationDeliveryHealthReader(persistence:Persist
     CAST(COALESCE(FLOOR(EXTRACT(EPOCH FROM (clock_timestamp()-MIN("created_at") FILTER (WHERE "status"='pending')))*1000),0) AS text) AS "oldest_pending_age_ms",
     CAST(COALESCE(FLOOR(EXTRACT(EPOCH FROM (clock_timestamp()-MIN("created_at") FILTER (WHERE "status"='leased')))*1000),0) AS text) AS "oldest_leased_age_ms"
    FROM "invitation_delivery_intents"`, values: []});
-   if(!result.ok)return result;
+   if(!result.ok)return failure(STORAGE_FAILED);
    const row=result.value[0]; if(!row)return failure(STORAGE_FAILED);
    const values=[row.pending_count,row.leased_count,row.delivered_count,row.failed_count,row.cancelled_count,row.expired_count,row.oldest_pending_age_ms,row.oldest_leased_age_ms].map(nonNegativeInteger);
    if(values.some(v=>v===undefined))return failure(STORAGE_FAILED);

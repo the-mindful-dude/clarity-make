@@ -43,7 +43,7 @@ describe("PostgreSQL invitation delivery health reader", () => {
   it("rejects malformed, negative, fractional and unsafe database metrics", async () => {
     for (const invalid of ["-1", "1.5", "9007199254740992", "not-a-number", null]) {
       const { reader, query } = setup();
-      query.mockResolvedValueOnce(success([{ ...row, pending_count: invalid }]));
+      query.mockResolvedValueOnce(success([{ ...row, pending_count: invalid }]) as never);
       await expect(reader.read()).resolves.toMatchObject({
         ok: false, error: { code: "INVITATION_DELIVERY_HEALTH_UNAVAILABLE", retryable: true }
       });
@@ -53,7 +53,7 @@ describe("PostgreSQL invitation delivery health reader", () => {
     const { reader, query } = setup();
     query.mockResolvedValueOnce(failure({
       code: "DATABASE_SECRET_DETAILS", message: "private database detail", retryable: true
-    }));
+    }) as never);
     await expect(reader.read()).resolves.toMatchObject({
       ok: false, error: { code: "INVITATION_DELIVERY_HEALTH_UNAVAILABLE" }
     });
