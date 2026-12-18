@@ -16,7 +16,7 @@ export function createInvitationDeliveryDispatcher(options:InvitationDeliveryDis
    const context={purpose:"invitation-delivery",tenantId:intent.tenantId,resourceType:intent.resourceType+"-invitation",resourceId:intent.resourceId,expiresAt:intent.expiresAt};
    let payloadResult:Result<InvitationDeliveryPayload>;
    try{const decrypted=await options.encryption.decrypt({envelope:intent.envelope,context});payloadResult=decrypted.ok?decodePayload(decrypted.value):failure(decrypted.error);}catch{payloadResult=failure({code:"SECRET_DECRYPTION_FAILED",message:"The invitation payload could not be decrypted.",retryable:false});}
-   let error:ApplicationError|null=null;
+   let error:ApplicationError=INVALID_PAYLOAD;
    if(payloadResult.ok){
     try{const sent=await options.transport.send({idempotencyKey:intent.id,recipientEmail:payloadResult.value.recipientEmail,invitationToken:payloadResult.value.invitationToken,resourceType:intent.resourceType,resourceId:intent.resourceId,expiresAt:intent.expiresAt});if(sent.ok){const ack=await options.repository.markDelivered(intent.id,intent.leaseToken);if(!ack.ok)return failure(ack.error);delivered++;continue;}error=sent.error;}catch{error={code:"INVITATION_DELIVERY_TRANSPORT_FAILED",message:"The invitation delivery transport failed.",retryable:true};}
    }else error=payloadResult.error;
