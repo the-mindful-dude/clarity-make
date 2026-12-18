@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabaseClient } from "@neuron/db/server";
-import { createPostgresEventOutboxTransactionAdapter, createPostgresPersistenceAdapter } from "@repo/core/server";
+import { createPostgresEventOutboxTransactionAdapter, createPostgresPersistenceAdapter, createPostgresInvitationDeliveryIntentRepository } from "@repo/core/server";
 import type { PersistencePort } from "@repo/core/client";
 import { createPostgresOrganizationInvitationRepository } from "../src/postgres-invitations.repository.js";
 
@@ -75,6 +75,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
   afterAll(async () => {
     try {
       if (persistence) {
+        await persistence.query({ text: 'DELETE FROM "invitation_delivery_intents" WHERE "tenant_id" = ANY($1::uuid[])', values: [[organizationA, organizationB]] });
         await persistence.query({
           text: 'DELETE FROM "event_outbox" WHERE "id" IN (SELECT "event_id" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[]))',
           values: [[organizationA, organizationB], "organizationId"]
@@ -101,6 +102,27 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     }
   });
 
+  it("creates encrypted delivery intents atomically and cancels replaced invitations", async () => {
+    const delivery = createPostgresInvitationDeliveryIntentRepository(persistence!);
+    const repository = createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter, delivery);
+    const email = prefix + "-delivery@example.com";
+    const envelope = { formatVersion: 1 as const, algorithm: "AES-256-GCM", keyId: "integration-key", nonce: "AAAAAAAAAAAAAAAA", authenticationTag: "AAAAAAAAAAAAAAAAAAAAAA", ciphertext: "encrypted-recipient-and-token" };
+    const firstId = randomUUID();
+    const secondId = randomUUID();
+    const input = { organizationId: organizationA, normalizedEmail: email, role: "member" as const, tokenHash: tokenHash(), invitedBy: ownerA, createdAt: new Date(), expiresAt: new Date(Date.now() + 60_000), deliveryEnvelope: envelope };
+    const first = await repository.createOrReplacePending({ ...input, id: firstId });
+    expect(first).toEqual({ ok: true, value: { id: firstId } });
+    const second = await repository.createOrReplacePending({ ...input, id: secondId, tokenHash: tokenHash() });
+    expect(second).toEqual({ ok: true, value: { id: secondId } });
+    const intents = await query<{ resource_id: string; status: string; encrypted_payload: unknown }>(
+      'SELECT "resource_id", "status", "encrypted_payload" FROM "invitation_delivery_intents" WHERE "tenant_id" = $1 AND "resource_id" = ANY($2::uuid[])',
+      [organizationA, [firstId, secondId]]
+    );
+    expect(intents).toHaveLength(2);
+    expect(intents.find(row => row.resource_id === firstId)?.status).toBe("cancelled");
+    expect(intents.find(row => row.resource_id === secondId)?.status).toBe("pending");
+    expect(JSON.stringify(intents.map(row => row.encrypted_payload))).not.toContain(email);
+  });
   it("replaces a pending invitation for the same normalized email atomically", async () => {
     const email = prefix + "-replace@example.com";
     const first = await createInvitation({ email });
