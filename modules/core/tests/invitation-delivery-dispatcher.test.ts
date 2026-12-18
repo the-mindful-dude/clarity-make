@@ -207,7 +207,7 @@ describe("invitation delivery dispatcher", () => {
   it("does not contact the provider when the pre-send lease renewal loses its fence", async () => {
     const harness = createHarness();
     harness.repository.renewLease.mockResolvedValueOnce(failure({ code: "INVITATION_DELIVERY_LEASE_LOST", message: "Lease lost", retryable: false }));
-    await expect(harness.dispatcher.run()).resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });
+    await expect(harness.dispatcher.run()).resolves.toEqual(success({ claimed: 1, delivered: 0, retried: 0, failed: 0, skipped: 1 }));
     expect(harness.repository.renewLease).toHaveBeenCalledTimes(1);
     expect(harness.transport.send).not.toHaveBeenCalled();
     expect(harness.repository.markDelivered).not.toHaveBeenCalled();

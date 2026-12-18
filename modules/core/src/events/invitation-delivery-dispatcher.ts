@@ -119,7 +119,12 @@ export function createInvitationDeliveryDispatcher(
         if (!beforeSend.value) return success({ ...EMPTY_COUNTS, skipped: 1 });
         // Decryption may consume most of the original lease. Renew before the provider side effect.
         const renewed = await options.repository.renewLease(intent.id, intent.leaseToken, lease);
-        if (!renewed.ok) return failure(renewed.error);
+        if (!renewed.ok) {
+          if (renewed.error.code === "INVITATION_DELIVERY_LEASE_LOST") {
+            return success({ ...EMPTY_COUNTS, skipped: 1 });
+          }
+          return failure(renewed.error);
+        }
         try {
           const sent = await options.transport.send({
             idempotencyKey: intent.id,
