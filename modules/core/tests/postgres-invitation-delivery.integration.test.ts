@@ -53,7 +53,10 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     });
     expect(stored.ok).toBe(true);
     if (!stored.ok) throw new Error("Delivery intent lookup failed");
-    expect(stored.value[0]?.encrypted_payload).toEqual(envelope);
+    const persistedEnvelope = typeof stored.value[0]?.encrypted_payload === "string"
+      ? JSON.parse(stored.value[0].encrypted_payload as string)
+      : stored.value[0]?.encrypted_payload;
+    expect(persistedEnvelope).toEqual(envelope);
     expect(JSON.stringify(stored.value[0]?.encrypted_payload)).not.toContain("person@example.com");
     expect(stored.value[0]?.status).toBe("pending");
 

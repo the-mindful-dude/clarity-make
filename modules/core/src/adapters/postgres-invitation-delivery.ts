@@ -18,8 +18,10 @@ function validEnvelope(v:unknown):v is SecretCiphertextEnvelope {
 }
 function mapRow(r:DeliveryIntentRow):Result<InvitationDeliveryIntent>{
  const expiry=r.expires_at instanceof Date?r.expires_at:new Date(r.expires_at);
- if(typeof r.id!=="string"||typeof r.tenant_id!=="string"||(r.resource_type!=="organization"&&r.resource_type!=="workspace")||typeof r.resource_id!=="string"||!Number.isFinite(expiry.getTime())||typeof r.lease_token!=="string"||!r.lease_token||!Number.isSafeInteger(Number(r.attempts))||Number(r.attempts)<1||!validEnvelope(r.encrypted_payload))return failure({code:"INVITATION_DELIVERY_ROW_INVALID",message:"A persisted invitation delivery record could not be decoded.",retryable:false});
- return success({id:r.id,tenantId:r.tenant_id,resourceType:r.resource_type,resourceId:r.resource_id,expiresAt:expiry.toISOString(),envelope:r.encrypted_payload,leaseToken:r.lease_token,attempts:Number(r.attempts)});
+ let envelope: unknown = r.encrypted_payload;
+ if (typeof envelope === "string") { try { envelope = JSON.parse(envelope); } catch { return failure({code:"INVITATION_DELIVERY_ROW_INVALID",message:"A persisted invitation delivery record could not be decoded.",retryable:false}); } }
+ if(typeof r.id!=="string"||typeof r.tenant_id!=="string"||(r.resource_type!=="organization"&&r.resource_type!=="workspace")||typeof r.resource_id!=="string"||!Number.isFinite(expiry.getTime())||typeof r.lease_token!=="string"||!r.lease_token||!Number.isSafeInteger(Number(r.attempts))||Number(r.attempts)<1||!validEnvelope(envelope))return failure({code:"INVITATION_DELIVERY_ROW_INVALID",message:"A persisted invitation delivery record could not be decoded.",retryable:false});
+ return success({id:r.id,tenantId:r.tenant_id,resourceType:r.resource_type,resourceId:r.resource_id,expiresAt:expiry.toISOString(),envelope,leaseToken:r.lease_token,attempts:Number(r.attempts)});
 }
 function validLease(id:string,token:string):boolean{return !!id&&!!token;}
 export function createPostgresInvitationDeliveryIntentRepository(persistence:PersistencePort):InvitationDeliveryIntentRepositoryPort{
