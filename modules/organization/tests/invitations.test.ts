@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { success } from "@repo/core/client";
+import type { SecretCiphertextEnvelope, SecretEncryptionPort } from "@repo/core/client";
 import type {
   OrganizationAuthorizationPort,
   OrganizationInvitationAcceptance,
@@ -24,6 +25,7 @@ function setup(
   overrides: {
     readonly now?: () => Date;
     readonly generateToken?: () => { readonly token: string; readonly tokenHash: string };
+    readonly deliveryEncryption?: SecretEncryptionPort;
   } = {}
 ) {
   let createInput: OrganizationInvitationCreateInput | undefined;
@@ -57,12 +59,24 @@ function setup(
     generateToken: overrides.generateToken ?? (() => ({
       token: "A".repeat(43),
       tokenHash: invitationTokenDigest("A".repeat(43))
-    }))
+    })),
+    ...(overrides.deliveryEncryption ? { deliveryEncryption: overrides.deliveryEncryption } : {})
   });
   return { service, repository, authorization, getCreateInput: () => createInput, role };
 }
 
 describe("Organization invitation service", () => {
+  it("queues an authenticated encrypted payload and omits the bearer token from the receipt", async () => {
+    const envelope: SecretCiphertextEnvelope = { formatVersion: 1, algorithm: "AES-256-GCM", keyId: "test-key", nonce: "AAAAAAAAAAAAAAAA", authenticationTag: "AAAAAAAAAAAAAAAAAAAAAA", ciphertext: "encrypted" };
+    const encryption: SecretEncryptionPort = { encrypt: vi.fn(async () => success(envelope)), decrypt: vi.fn(async () => success("")), rewrap: vi.fn(async () => success(envelope)) };
+    const { service, getCreateInput } = setup("owner", { deliveryEncryption: encryption });
+    const result = await service.create({ context, email: "Person@Example.com", role: "member" });
+    expect(result).toMatchObject({ ok: true, value: { deliveryQueued: true, invitationId: expect.any(String) } });
+    if (result.ok) expect(result.value).not.toHaveProperty("token");
+    expect(encryption.encrypt).toHaveBeenCalledWith(expect.objectContaining({ plaintext: JSON.stringify({ recipientEmail: "person@example.com", invitationToken: "A".repeat(43) }), context: expect.objectContaining({ purpose: "invitation-delivery", tenantId: "organization-1", resourceType: "organization-invitation", expiresAt: "2026-12-21T10:00:00.000Z" }) }));
+    expect(getCreateInput()).toMatchObject({ id: expect.any(String), deliveryEnvelope: envelope });
+  });
+
   it("normalizes email, persists only the token digest and applies a seven-day expiry", async () => {
     const { service, repository, getCreateInput } = setup();
     const result = await service.create({

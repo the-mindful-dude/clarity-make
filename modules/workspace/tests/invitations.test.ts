@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { success } from "@repo/core/client";
-import type { Result } from "@repo/core/client";
+import type { Result, SecretCiphertextEnvelope, SecretEncryptionPort } from "@repo/core/client";
 import type {
   WorkspaceAuthorizationPort,
   WorkspaceInvitationAcceptance,
@@ -20,6 +20,7 @@ const issuedAt = new Date("2026-12-16T10:00:00.000Z");
 function setup(overrides: {
   readonly now?: () => Date;
   readonly generateToken?: () => { readonly token: string; readonly tokenHash: string };
+  readonly deliveryEncryption?: SecretEncryptionPort;
 } = {}) {
   let createInput: WorkspaceInvitationCreateInput | undefined;
   const repository: WorkspaceInvitationRepositoryPort = {
@@ -66,12 +67,24 @@ function setup(overrides: {
     generateToken: overrides.generateToken ?? (() => ({
       token: "T".repeat(43),
       tokenHash: createHash("sha256").update("T".repeat(43), "utf8").digest("hex")
-    }))
+    })),
+    ...(overrides.deliveryEncryption ? { deliveryEncryption: overrides.deliveryEncryption } : {})
   });
   return { service, repository, authorization, getCreateInput: () => createInput };
 }
 
 describe("Workspace invitation service", () => {
+  it("queues an authenticated encrypted payload and omits the bearer token from the receipt", async () => {
+    const envelope: SecretCiphertextEnvelope = { formatVersion: 1, algorithm: "AES-256-GCM", keyId: "test-key", nonce: "AAAAAAAAAAAAAAAA", authenticationTag: "AAAAAAAAAAAAAAAAAAAAAA", ciphertext: "encrypted" };
+    const encryption: SecretEncryptionPort = { encrypt: vi.fn(async () => success(envelope)), decrypt: vi.fn(async () => success("")), rewrap: vi.fn(async () => success(envelope)) };
+    const { service, getCreateInput } = setup({ deliveryEncryption: encryption });
+    const result = await service.create({ workspaceId: "workspace-1", organizationId: "organization-1", context, actorId: "workspace-admin-1", email: "Person@Example.com", role: "editor" });
+    expect(result).toMatchObject({ ok: true, value: { deliveryQueued: true, invitationId: expect.any(String) } });
+    if (result.ok) expect(result.value).not.toHaveProperty("token");
+    expect(encryption.encrypt).toHaveBeenCalledWith(expect.objectContaining({ plaintext: JSON.stringify({ recipientEmail: "person@example.com", invitationToken: "T".repeat(43) }), context: expect.objectContaining({ purpose: "invitation-delivery", tenantId: "organization-1", resourceType: "workspace-invitation", expiresAt: "2026-12-23T10:00:00.000Z" }) }));
+    expect(getCreateInput()).toMatchObject({ id: expect.any(String), deliveryEnvelope: envelope });
+  });
+
   it("normalizes email and returns a one-time bearer token while persisting only its digest", async () => {
     const { service, repository, getCreateInput } = setup();
     await expect(service.create({
