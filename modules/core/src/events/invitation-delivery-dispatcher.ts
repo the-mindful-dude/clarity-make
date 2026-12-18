@@ -117,6 +117,9 @@ export function createInvitationDeliveryDispatcher(
         const beforeSend = await options.repository.isLeaseActive(intent.id, intent.leaseToken);
         if (!beforeSend.ok) return failure(beforeSend.error);
         if (!beforeSend.value) return success({ ...EMPTY_COUNTS, skipped: 1 });
+        // Decryption may consume most of the original lease. Renew before the provider side effect.
+        const renewed = await options.repository.renewLease(intent.id, intent.leaseToken, lease);
+        if (!renewed.ok) return failure(renewed.error);
         try {
           const sent = await options.transport.send({
             idempotencyKey: intent.id,

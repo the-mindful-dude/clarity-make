@@ -84,6 +84,12 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     expect(second.value[0]?.leaseToken).not.toBe(first.value[0]?.leaseToken);
     await expect(repository!.isLeaseActive(intentId, first.value[0]!.leaseToken)).resolves.toEqual({ ok: true, value: false });
     await expect(repository!.isLeaseActive(intentId, second.value[0]!.leaseToken)).resolves.toEqual({ ok: true, value: true });
+    await expect(repository!.renewLease(intentId, first.value[0]!.leaseToken, 120_000)).resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });
+    await expect(repository!.renewLease(intentId, second.value[0]!.leaseToken, 120_000)).resolves.toEqual({ ok: true, value: undefined });
+    const renewedLease = await persistence!.query<{ lease_expires_at: Date | string }>({ text: 'SELECT "lease_expires_at" FROM "invitation_delivery_intents" WHERE "id" = $1', values: [intentId] });
+    expect(renewedLease.ok).toBe(true);
+    if (!renewedLease.ok) throw new Error("Renewed lease lookup failed");
+    expect(new Date(renewedLease.value[0]!.lease_expires_at).getTime()).toBeGreaterThan(Date.now() + 100_000);
 
     await expect(repository!.markDelivered(intentId, first.value[0]!.leaseToken))
       .resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });

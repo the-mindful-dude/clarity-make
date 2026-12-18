@@ -38,6 +38,7 @@ function createHarness(options: {
   const repository = {
     claim: vi.fn(async () => success(options.intents ?? [intent])),
     isLeaseActive: vi.fn(async () => success(options.leaseActive ?? true)),
+    renewLease: vi.fn(async () => success(undefined)),
     markDelivered: vi.fn(async () => success(undefined)),
     reschedule: vi.fn(async () => success(undefined)),
     markFailed: vi.fn(async () => success(undefined))
@@ -80,6 +81,7 @@ describe("invitation delivery dispatcher", () => {
       recipientEmail: "person@example.com",
       invitationToken: "A".repeat(43)
     }));
+    expect(harness.repository.renewLease).toHaveBeenCalledWith("intent-1", "lease-1", 60_000);
     expect(harness.repository.markDelivered).toHaveBeenCalledWith("intent-1", "lease-1");
   });
 
@@ -202,6 +204,16 @@ describe("invitation delivery dispatcher", () => {
     expect(harness.repository.markFailed).not.toHaveBeenCalled();
   });
 
+  it("does not contact the provider when the pre-send lease renewal loses its fence", async () => {
+    const harness = createHarness();
+    harness.repository.renewLease.mockResolvedValueOnce(failure({ code: "INVITATION_DELIVERY_LEASE_LOST", message: "Lease lost", retryable: false }));
+    await expect(harness.dispatcher.run()).resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });
+    expect(harness.repository.renewLease).toHaveBeenCalledTimes(1);
+    expect(harness.transport.send).not.toHaveBeenCalled();
+    expect(harness.repository.markDelivered).not.toHaveBeenCalled();
+    expect(harness.repository.reschedule).not.toHaveBeenCalled();
+    expect(harness.repository.markFailed).not.toHaveBeenCalled();
+  });
   it("processes claimed invitations concurrently without exceeding the configured worker limit", async () => {
     let active = 0;
     let maximumActive = 0;

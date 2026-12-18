@@ -21,6 +21,8 @@ export interface InvitationDeliveryIntentRepositoryPort {
   claim(input: { readonly limit: number; readonly leaseDurationMs: number }): Promise<Result<readonly InvitationDeliveryIntent[]>>;
   /** Revalidates a claim immediately before decrypting or contacting the transport. */
   isLeaseActive(id: string, leaseToken: string): Promise<Result<boolean>>;
+  /** Extends a still-active lease immediately before an external delivery side effect. */
+  renewLease(id: string, leaseToken: string, leaseDurationMs: number): Promise<Result<void>>;
   markDelivered(id: string, leaseToken: string): Promise<Result<void>>;
   reschedule(id: string, leaseToken: string, delayMs: number, failureCode: string): Promise<Result<void>>;
   markFailed(id: string, leaseToken: string, failureCode: string): Promise<Result<void>>;

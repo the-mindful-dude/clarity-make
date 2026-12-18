@@ -256,3 +256,5 @@ This file deliberately does not contain future product feature tickets. Once the
 
 
 - CI run #1607 identified an invitation-delivery payload validation regression: the email regex excluded the literal character `s` rather than whitespace, causing valid addresses such as `person@example.com` to be dead-lettered. Corrected the validator, bounded recipient addresses to 320 characters, and added regression coverage for valid multi-label domains, whitespace, CRLF header injection, oversized addresses and malformed base64url tokens.
+
+- The invitation delivery dispatcher now renews the active, lease-token-fenced claim immediately before the provider side effect. PostgreSQL renewal rejects expired or stale leases and refreshes the lease window using the database clock; a worker that loses the fence does not contact the provider. This narrows the decrypt-to-send lease-expiry window but does not replace provider idempotency for requests longer than the renewed lease.
