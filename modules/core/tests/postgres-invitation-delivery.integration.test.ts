@@ -1,0 +1,85 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, describe, expect, it } from "vitest";
+import { createDatabaseClient } from "@neuron/db/server";
+import { createPostgresPersistenceAdapter } from "../src/adapters/postgres-persistence.js";
+import { createPostgresInvitationDeliveryIntentRepository } from "../src/adapters/postgres-invitation-delivery.js";
+import type { SecretCiphertextEnvelope } from "../src/ports/secret-encryption.js";
+
+const databaseUrl = process.env.DATABASE_URL;
+const describeWithDatabase = databaseUrl ? describe : describe.skip;
+
+describeWithDatabase("PostgreSQL invitation delivery intents", () => {
+  const client = databaseUrl ? createDatabaseClient(databaseUrl) : undefined;
+  const persistence = client ? createPostgresPersistenceAdapter(client) : undefined;
+  const repository = persistence ? createPostgresInvitationDeliveryIntentRepository(persistence) : undefined;
+  const tenantId = randomUUID();
+  const invitationId = randomUUID();
+  const envelope: SecretCiphertextEnvelope = {
+    formatVersion: 1,
+    algorithm: "AES-256-GCM",
+    keyId: "integration-key",
+    nonce: "AAAAAAAAAAAAAAAA",
+    authenticationTag: "AAAAAAAAAAAAAAAAAAAAAA",
+    ciphertext: "ciphertext-only-not-a-real-secret"
+  };
+
+  afterAll(async () => {
+    if (persistence) {
+      await persistence.query({
+        text: 'DELETE FROM "invitation_delivery_intents" WHERE "tenant_id" = $1',
+        values: [tenantId]
+      });
+    }
+    if (client) await client.end({ timeout: 5 });
+  });
+
+  it("persists ciphertext only, claims atomically, fences stale leases and supports cancellation", async () => {
+    const created = await persistence!.transaction(async session =>
+      repository!.create(session, {
+        tenantId,
+        resourceType: "organization",
+        resourceId: invitationId,
+        expiresAt: new Date(Date.now() + 24 * 60 * 60_000).toISOString(),
+        envelope
+      })
+    );
+    expect(created.ok).toBe(true);
+    if (!created.ok || !created.value.ok) throw new Error("Delivery intent creation failed");
+    const intentId = created.value.value.id;
+
+    const stored = await persistence!.query<{ encrypted_payload: unknown; status: string }>({
+      text: 'SELECT "encrypted_payload", "status" FROM "invitation_delivery_intents" WHERE "id" = $1',
+      values: [intentId]
+    });
+    expect(stored.ok).toBe(true);
+    if (!stored.ok) throw new Error("Delivery intent lookup failed");
+    expect(stored.value[0]?.encrypted_payload).toEqual(envelope);
+    expect(JSON.stringify(stored.value[0]?.encrypted_payload)).not.toContain("person@example.com");
+    expect(stored.value[0]?.status).toBe("pending");
+
+    const first = await repository!.claim({ limit: 1, leaseDurationMs: 60_000 });
+    expect(first.ok).toBe(true);
+    if (!first.ok) throw new Error("Initial delivery claim failed");
+    expect(first.value).toHaveLength(1);
+
+    await persistence!.query({
+      text: 'UPDATE "invitation_delivery_intents" SET "lease_expires_at" = clock_timestamp() - interval \'1 second\' WHERE "id" = $1',
+      values: [intentId]
+    });
+    const second = await repository!.claim({ limit: 1, leaseDurationMs: 60_000 });
+    expect(second.ok).toBe(true);
+    if (!second.ok) throw new Error("Lease recovery claim failed");
+    expect(second.value).toHaveLength(1);
+    expect(second.value[0]?.attempts).toBe(2);
+    expect(second.value[0]?.leaseToken).not.toBe(first.value[0]?.leaseToken);
+
+    await expect(repository!.markDelivered(intentId, first.value[0]!.leaseToken))
+      .resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });
+    await expect(repository!.cancelForResource({
+      resourceType: "organization",
+      resourceId: invitationId
+    })).resolves.toEqual({ ok: true, value: 1 });
+    await expect(repository!.markDelivered(intentId, second.value[0]!.leaseToken))
+      .resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });
+  });
+});

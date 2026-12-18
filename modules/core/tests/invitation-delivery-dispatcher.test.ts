@@ -1,0 +1,162 @@
+import { describe, expect, it, vi } from "vitest";
+import { failure, success } from "../src/contracts/result.js";
+import type { InvitationDeliveryIntent, InvitationDeliveryTransportPort } from "../src/ports/invitation-delivery.js";
+import type { SecretCiphertextEnvelope, SecretEncryptionPort } from "../src/ports/secret-encryption.js";
+import { createInvitationDeliveryDispatcher } from "../src/events/invitation-delivery-dispatcher.js";
+
+const envelope: SecretCiphertextEnvelope = {
+  formatVersion: 1,
+  algorithm: "AES-256-GCM",
+  keyId: "test-key",
+  nonce: "AAAAAAAAAAAAAAAA",
+  authenticationTag: "AAAAAAAAAAAAAAAAAAAAAA",
+  ciphertext: "encrypted"
+};
+
+function createIntent(overrides: Partial<InvitationDeliveryIntent> = {}): InvitationDeliveryIntent {
+  return {
+    id: "intent-1",
+    tenantId: "tenant-1",
+    resourceType: "organization",
+    resourceId: "invitation-1",
+    expiresAt: "2027-01-01T00:00:00.000Z",
+    envelope,
+    leaseToken: "lease-1",
+    attempts: 1,
+    ...overrides
+  };
+}
+
+function createHarness(options: {
+  readonly decrypt?: SecretEncryptionPort["decrypt"];
+  readonly send?: InvitationDeliveryTransportPort["send"];
+  readonly attempts?: number;
+} = {}) {
+  const intent = createIntent(options.attempts ? { attempts: options.attempts } : {});
+  const repository = {
+    claim: vi.fn(async () => success([intent])),
+    markDelivered: vi.fn(async () => success(undefined)),
+    reschedule: vi.fn(async () => success(undefined)),
+    markFailed: vi.fn(async () => success(undefined))
+  };
+  const encryption = {
+    decrypt: options.decrypt ?? vi.fn(async () => success(JSON.stringify({
+      recipientEmail: "person@example.com",
+      invitationToken: "A".repeat(43)
+    })))
+  };
+  const transport = {
+    send: options.send ?? vi.fn(async () => success(undefined))
+  };
+  const dispatcher = createInvitationDeliveryDispatcher({
+    repository: repository as never,
+    encryption: encryption as never,
+    transport: transport as never
+  });
+  return { dispatcher, repository, encryption, transport, intent };
+}
+
+describe("invitation delivery dispatcher", () => {
+  it("decrypts with the persisted tenant/resource/expiry context and delivers idempotently", async () => {
+    const harness = createHarness();
+    await expect(harness.dispatcher.run({ limit: 4 })).resolves.toEqual(success({
+      claimed: 1, delivered: 1, retried: 0, failed: 0
+    }));
+    expect(harness.encryption.decrypt).toHaveBeenCalledWith({
+      envelope,
+      context: {
+        purpose: "invitation-delivery",
+        tenantId: "tenant-1",
+        resourceType: "organization-invitation",
+        resourceId: "invitation-1",
+        expiresAt: "2027-01-01T00:00:00.000Z"
+      }
+    });
+    expect(harness.transport.send).toHaveBeenCalledWith(expect.objectContaining({
+      idempotencyKey: "intent-1",
+      recipientEmail: "person@example.com",
+      invitationToken: "A".repeat(43)
+    }));
+    expect(harness.repository.markDelivered).toHaveBeenCalledWith("intent-1", "lease-1");
+  });
+
+  it("reschedules retryable transport failures with bounded exponential backoff", async () => {
+    const harness = createHarness({
+      send: vi.fn(async () => failure({
+        code: "MAIL_PROVIDER_BUSY",
+        message: "Unavailable",
+        retryable: true
+      }))
+    });
+    await expect(harness.dispatcher.run()).resolves.toEqual(success({
+      claimed: 1, delivered: 0, retried: 1, failed: 0
+    }));
+    expect(harness.repository.reschedule).toHaveBeenCalledWith(
+      "intent-1", "lease-1", 5_000, "MAIL_PROVIDER_BUSY"
+    );
+  });
+
+  it("dead-letters after the configured attempt ceiling", async () => {
+    const harness = createHarness({
+      attempts: 8,
+      send: vi.fn(async () => failure({
+        code: "MAIL_PROVIDER_BUSY",
+        message: "Unavailable",
+        retryable: true
+      }))
+    });
+    await expect(harness.dispatcher.run()).resolves.toEqual(success({
+      claimed: 1, delivered: 0, retried: 0, failed: 1
+    }));
+    expect(harness.repository.markFailed).toHaveBeenCalledWith(
+      "intent-1", "lease-1", "MAIL_PROVIDER_BUSY"
+    );
+    expect(harness.repository.reschedule).not.toHaveBeenCalled();
+  });
+
+  it("does not send malformed decrypted payloads and permanently fails them", async () => {
+    const harness = createHarness({
+      decrypt: vi.fn(async () => success(JSON.stringify({
+        recipientEmail: "not-an-email",
+        invitationToken: "short"
+      })))
+    });
+    await expect(harness.dispatcher.run()).resolves.toEqual(success({
+      claimed: 1, delivered: 0, retried: 0, failed: 1
+    }));
+    expect(harness.transport.send).not.toHaveBeenCalled();
+    expect(harness.repository.markFailed).toHaveBeenCalledWith(
+      "intent-1", "lease-1", "INVITATION_DELIVERY_PAYLOAD_INVALID"
+    );
+  });
+
+  it("does not retry non-retryable encryption failures", async () => {
+    const harness = createHarness({
+      decrypt: vi.fn(async () => failure({
+        code: "SECRET_DECRYPTION_FAILED",
+        message: "Invalid ciphertext",
+        retryable: false
+      }))
+    });
+    await expect(harness.dispatcher.run()).resolves.toMatchObject({
+      ok: true,
+      value: { delivered: 0, retried: 0, failed: 1 }
+    });
+    expect(harness.transport.send).not.toHaveBeenCalled();
+  });
+
+  it("rejects unsafe worker configuration before claiming work", async () => {
+    const harness = createHarness();
+    const worker = createInvitationDeliveryDispatcher({
+      repository: harness.repository as never,
+      encryption: harness.encryption as never,
+      transport: harness.transport as never,
+      maxAttempts: 0
+    });
+    await expect(worker.run()).resolves.toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INVITATION_DELIVERY_CONFIGURATION" }
+    });
+    expect(harness.repository.claim).not.toHaveBeenCalled();
+  });
+});

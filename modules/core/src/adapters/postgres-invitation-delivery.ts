@@ -1,0 +1,41 @@
+import { randomUUID } from "node:crypto";
+import { failure, success } from "../contracts/result.js";
+import type { ApplicationError, Result } from "../contracts/result.js";
+import type { PersistencePort, PersistenceSession } from "../ports/persistence.js";
+import type { CreateInvitationDeliveryIntent, InvitationDeliveryIntent, InvitationDeliveryIntentRepositoryPort } from "../ports/invitation-delivery.js";
+import type { SecretCiphertextEnvelope } from "../ports/secret-encryption.js";
+interface DeliveryIntentRow extends Record<string, unknown> {
+  id: string; tenant_id: string; resource_type: "organization" | "workspace"; resource_id: string;
+  expires_at: Date | string; encrypted_payload: unknown; lease_token: string; attempts: number;
+}
+const INVALID_INPUT: ApplicationError = { code:"INVALID_INVITATION_DELIVERY_INTENT",message:"The invitation delivery intent is invalid.",retryable:false };
+const LEASE_LOST: ApplicationError = { code:"INVITATION_DELIVERY_LEASE_LOST",message:"The invitation delivery lease is no longer owned by this worker.",retryable:false };
+const STORAGE_FAILED: ApplicationError = { code:"INVITATION_DELIVERY_STORAGE_FAILED",message:"The invitation delivery operation could not be completed.",retryable:true };
+function validTimestamp(v:string):boolean{return Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;}
+function validEnvelope(v:unknown):v is SecretCiphertextEnvelope {
+ if(!v||typeof v!=="object")return false;const e=v as Record<string,unknown>;
+ return e.formatVersion===1&&typeof e.algorithm==="string"&&!!e.algorithm&&typeof e.keyId==="string"&&!!e.keyId&&typeof e.nonce==="string"&&typeof e.authenticationTag==="string"&&typeof e.ciphertext==="string";
+}
+function mapRow(r:DeliveryIntentRow):Result<InvitationDeliveryIntent>{
+ const expiry=r.expires_at instanceof Date?r.expires_at:new Date(r.expires_at);
+ if(typeof r.id!=="string"||typeof r.tenant_id!=="string"||(r.resource_type!=="organization"&&r.resource_type!=="workspace")||typeof r.resource_id!=="string"||!Number.isFinite(expiry.getTime())||typeof r.lease_token!=="string"||!r.lease_token||!Number.isSafeInteger(Number(r.attempts))||Number(r.attempts)<1||!validEnvelope(r.encrypted_payload))return failure({code:"INVITATION_DELIVERY_ROW_INVALID",message:"A persisted invitation delivery record could not be decoded.",retryable:false});
+ return success({id:r.id,tenantId:r.tenant_id,resourceType:r.resource_type,resourceId:r.resource_id,expiresAt:expiry.toISOString(),envelope:r.encrypted_payload,leaseToken:r.lease_token,attempts:Number(r.attempts)});
+}
+function validLease(id:string,token:string):boolean{return !!id&&!!token;}
+export function createPostgresInvitationDeliveryIntentRepository(persistence:PersistencePort):InvitationDeliveryIntentRepositoryPort{
+ return {
+  async create(session:PersistenceSession,input:CreateInvitationDeliveryIntent){
+   if(!input||typeof input.tenantId!=="string"||!input.tenantId.trim()||typeof input.resourceId!=="string"||!input.resourceId.trim()||(input.resourceType!=="organization"&&input.resourceType!=="workspace")||!validTimestamp(input.expiresAt)||Date.parse(input.expiresAt)<=Date.now()||!validEnvelope(input.envelope))return failure(INVALID_INPUT);
+   try{const rows=await session.query<{id:string}>({text:`INSERT INTO "invitation_delivery_intents" ("id","tenant_id","resource_type","resource_id","expires_at","encrypted_payload") VALUES ($1,$2,$3,$4,$5,$6::jsonb) RETURNING "id"`,values:[input.id??randomUUID(),input.tenantId,input.resourceType,input.resourceId,input.expiresAt,JSON.stringify(input.envelope)]});return typeof rows[0]?.id==="string"?success({id:rows[0].id}):failure(STORAGE_FAILED);}catch{return failure(STORAGE_FAILED);}
+  },
+  async claim(input){
+   if(!Number.isSafeInteger(input.limit)||input.limit<1||input.limit>100||!Number.isSafeInteger(input.leaseDurationMs)||input.leaseDurationMs<1000||input.leaseDurationMs>900000)return failure({code:"INVALID_INVITATION_DELIVERY_CLAIM",message:"The delivery claim limit or lease duration is outside the supported range.",retryable:false});
+   const result=await persistence.query<DeliveryIntentRow>({text:`WITH "expired" AS (UPDATE "invitation_delivery_intents" SET "status"='expired',"lease_token"=NULL,"lease_expires_at"=NULL,"updated_at"=clock_timestamp() WHERE "status" IN ('pending','leased') AND "expires_at"<=clock_timestamp() RETURNING "id"), "candidates" AS (SELECT "id" FROM "invitation_delivery_intents" WHERE "expires_at">clock_timestamp() AND "available_at"<=clock_timestamp() AND ("status"='pending' OR ("status"='leased' AND "lease_expires_at"<=clock_timestamp())) ORDER BY "available_at","created_at","id" LIMIT $1 FOR UPDATE SKIP LOCKED) UPDATE "invitation_delivery_intents" AS "intent" SET "status"='leased',"attempts"="intent"."attempts"+1,"lease_token"=gen_random_uuid(),"lease_expires_at"=clock_timestamp()+($2*interval '1 millisecond'),"updated_at"=clock_timestamp() FROM "candidates" WHERE "intent"."id"="candidates"."id" RETURNING "intent"."id","intent"."tenant_id","intent"."resource_type","intent"."resource_id","intent"."expires_at","intent"."encrypted_payload","intent"."lease_token","intent"."attempts"`,values:[input.limit,input.leaseDurationMs]});
+   if(!result.ok)return result;const mapped:InvitationDeliveryIntent[]=[];for(const row of result.value){const item=mapRow(row);if(!item.ok)return item;mapped.push(item.value);}return success(mapped);
+  },
+  async markDelivered(id,token){if(!validLease(id,token))return failure(INVALID_INPUT);const r=await persistence.query<{id:string}>({text:`UPDATE "invitation_delivery_intents" SET "status"='delivered',"delivered_at"=clock_timestamp(),"lease_token"=NULL,"lease_expires_at"=NULL,"updated_at"=clock_timestamp() WHERE "id"=$1 AND "status"='leased' AND "lease_token"=$2 AND "lease_expires_at">clock_timestamp() RETURNING "id"`,values:[id,token]});if(!r.ok)return r;return r.value.length===1?success(undefined):failure(LEASE_LOST);},
+  async reschedule(id,token,delay,code){if(!validLease(id,token)||!Number.isSafeInteger(delay)||delay<0||delay>86400000||!/^[A-Z0-9_]{1,96}$/.test(code))return failure(INVALID_INPUT);const r=await persistence.query<{id:string}>({text:`UPDATE "invitation_delivery_intents" SET "status"='pending',"available_at"=clock_timestamp()+($3*interval '1 millisecond'),"last_error_code"=$4,"lease_token"=NULL,"lease_expires_at"=NULL,"updated_at"=clock_timestamp() WHERE "id"=$1 AND "status"='leased' AND "lease_token"=$2 AND "lease_expires_at">clock_timestamp() RETURNING "id"`,values:[id,token,delay,code]});if(!r.ok)return r;return r.value.length===1?success(undefined):failure(LEASE_LOST);},
+  async markFailed(id,token,code){if(!validLease(id,token)||!/^[A-Z0-9_]{1,96}$/.test(code))return failure(INVALID_INPUT);const r=await persistence.query<{id:string}>({text:`UPDATE "invitation_delivery_intents" SET "status"='failed',"last_error_code"=$3,"lease_token"=NULL,"lease_expires_at"=NULL,"updated_at"=clock_timestamp() WHERE "id"=$1 AND "status"='leased' AND "lease_token"=$2 AND "lease_expires_at">clock_timestamp() RETURNING "id"`,values:[id,token,code]});if(!r.ok)return r;return r.value.length===1?success(undefined):failure(LEASE_LOST);},
+  async cancelForResource(input){if(!input.resourceId.trim()||(input.resourceType!=="organization"&&input.resourceType!=="workspace"))return failure(INVALID_INPUT);const result=await persistence.transaction(async session=>{const rows=await session.query<{id:string}>({text:`UPDATE "invitation_delivery_intents" SET "status"='cancelled',"lease_token"=NULL,"lease_expires_at"=NULL,"updated_at"=clock_timestamp() WHERE "resource_type"=$1 AND "resource_id"=$2 AND "status" IN ('pending','leased') RETURNING "id"`,values:[input.resourceType,input.resourceId]});return rows.length;});return result.ok?success(result.value):failure(result.error);}
+ };
+}

@@ -1,0 +1,34 @@
+import type { Result } from "../contracts/result.js";
+import type { PersistenceSession } from "./persistence.js";
+import type { SecretCiphertextEnvelope } from "./secret-encryption.js";
+import { createPortToken } from "./token.js";
+
+export type InvitationDeliveryResourceType = "organization" | "workspace";
+export interface InvitationDeliveryPayload { readonly recipientEmail: string; readonly invitationToken: string; }
+export interface InvitationDeliveryIntent {
+  readonly id: string; readonly tenantId: string; readonly resourceType: InvitationDeliveryResourceType;
+  readonly resourceId: string; readonly expiresAt: string; readonly envelope: SecretCiphertextEnvelope;
+  readonly leaseToken: string; readonly attempts: number;
+}
+export interface CreateInvitationDeliveryIntent {
+  readonly id?: string; readonly tenantId: string; readonly resourceType: InvitationDeliveryResourceType;
+  readonly resourceId: string; readonly expiresAt: string; readonly envelope: SecretCiphertextEnvelope;
+}
+/** create() uses the invitation's active transaction session for atomic issuance + enqueue. */
+export interface InvitationDeliveryIntentRepositoryPort {
+  create(session: PersistenceSession, input: CreateInvitationDeliveryIntent): Promise<Result<{ readonly id: string }>>;
+  claim(input: { readonly limit: number; readonly leaseDurationMs: number }): Promise<Result<readonly InvitationDeliveryIntent[]>>;
+  markDelivered(id: string, leaseToken: string): Promise<Result<void>>;
+  reschedule(id: string, leaseToken: string, delayMs: number, failureCode: string): Promise<Result<void>>;
+  markFailed(id: string, leaseToken: string, failureCode: string): Promise<Result<void>>;
+  cancelForResource(input: { readonly resourceType: InvitationDeliveryResourceType; readonly resourceId: string }): Promise<Result<number>>;
+}
+export interface InvitationDeliveryTransportPort {
+  /** Delivery is at-least-once; provider integrations must deduplicate by idempotencyKey. */
+  send(input: {
+    readonly idempotencyKey: string; readonly recipientEmail: string; readonly invitationToken: string;
+    readonly resourceType: InvitationDeliveryResourceType; readonly resourceId: string; readonly expiresAt: string;
+  }): Promise<Result<void>>;
+}
+export const invitationDeliveryIntentRepositoryPort = createPortToken<InvitationDeliveryIntentRepositoryPort>("core.invitation-delivery-intents");
+export const invitationDeliveryTransportPort = createPortToken<InvitationDeliveryTransportPort>("core.invitation-delivery-transport");
