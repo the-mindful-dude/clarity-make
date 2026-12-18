@@ -27,6 +27,7 @@ function setup(overrides: {
       createInput = input;
       return success({ id: "workspace-invitation-1" });
     }),
+    expirePending: vi.fn(async () => success(0)),
     acceptPending: vi.fn(async (): Promise<Result<WorkspaceInvitationAcceptance>> =>
       success({
         kind: "accepted",

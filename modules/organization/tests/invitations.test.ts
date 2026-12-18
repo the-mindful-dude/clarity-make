@@ -38,6 +38,7 @@ function setup(
       return success({ id: "invitation-1" });
     }),
     acceptPending: vi.fn(async () => success(acceptance)),
+    expirePending: vi.fn(async () => success(0)),
     revokePending: vi.fn(async () => success(true))
   };
   const authorization: OrganizationAuthorizationPort = {
