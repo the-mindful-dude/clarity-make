@@ -15,21 +15,25 @@ export interface SecretEncryptionContext {
   readonly expiresAt: string;
 }
 
-/**
- * Versioned, serializable ciphertext metadata. keyId is an opaque, non-secret
- * key identifier; key material must never be stored in this envelope.
- */
-export interface SecretCiphertextEnvelope {
+export interface SecretCiphertextMetadata {
   readonly formatVersion: 1;
   readonly algorithm: string;
+  /** Opaque, non-secret key identifier. It is authenticated as associated data. */
   readonly keyId: string;
+}
+
+/**
+ * Versioned, serializable ciphertext metadata. Binary fields use canonical,
+ * unpadded base64url encoding. Key material must never be stored in this envelope.
+ */
+export interface SecretCiphertextEnvelope extends SecretCiphertextMetadata {
   readonly nonce: string;
   readonly authenticationTag: string;
   readonly ciphertext: string;
 }
 
 export interface SecretEncryptionPort {
-  /** Encrypts with the active key and authenticates the supplied context. */
+  /** Encrypts with the active key and authenticates the supplied context and metadata. */
   encrypt(input: {
     readonly plaintext: string;
     readonly context: SecretEncryptionContext;
@@ -60,17 +64,20 @@ export const secretEncryptionPort =
 
 /**
  * Deterministic associated-data encoding shared by encryption providers.
- * The tuple format and field order are versioned; do not replace with
- * arbitrary object serialization.
+ * Context and key-selection metadata are both authenticated. The tuple format
+ * and field order are versioned; do not replace with arbitrary object serialization.
  */
-export function createSecretEncryptionContextAad(context: SecretEncryptionContext): string {
-  const values = [
+export function createSecretEncryptionAad(
+  context: SecretEncryptionContext,
+  metadata: SecretCiphertextMetadata
+): string {
+  const contextValues = [
     context.purpose,
     context.tenantId,
     context.resourceType,
     context.resourceId
   ];
-  if (values.some(value =>
+  if (contextValues.some(value =>
     typeof value !== "string" || value.length === 0 || value.trim() !== value
   )) {
     throw new TypeError("Secret encryption context identifiers must be non-empty and unpadded.");
@@ -84,8 +91,23 @@ export function createSecretEncryptionContextAad(context: SecretEncryptionContex
     throw new TypeError("Secret encryption context expiry must be a canonical ISO-8601 UTC timestamp.");
   }
 
+  if (
+    metadata.formatVersion !== 1 ||
+    typeof metadata.algorithm !== "string" ||
+    metadata.algorithm.length === 0 ||
+    metadata.algorithm.trim() !== metadata.algorithm ||
+    typeof metadata.keyId !== "string" ||
+    metadata.keyId.length === 0 ||
+    metadata.keyId.trim() !== metadata.keyId
+  ) {
+    throw new TypeError("Secret ciphertext metadata is invalid or unsupported.");
+  }
+
   return JSON.stringify([
-    "clarity.secret-encryption-context.v1",
+    "clarity.secret-encryption-aad.v1",
+    metadata.formatVersion,
+    metadata.algorithm,
+    metadata.keyId,
     context.purpose,
     context.tenantId,
     context.resourceType,

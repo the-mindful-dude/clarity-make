@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  createSecretEncryptionContextAad,
+  createSecretEncryptionAad,
   secretEncryptionPort,
+  type SecretCiphertextMetadata,
   type SecretEncryptionContext,
   type SecretEncryptionPort
 } from "../src/client.js";
@@ -14,14 +15,22 @@ const context: SecretEncryptionContext = {
   resourceId: "invitation-456",
   expiresAt: "2026-12-25T12:00:00.000Z"
 };
+const metadata: SecretCiphertextMetadata = {
+  formatVersion: 1,
+  algorithm: "AES-256-GCM",
+  keyId: "invitation-key-2026-01"
+};
 
 describe("secret encryption contract", () => {
   it("produces deterministic, versioned associated data", () => {
-    expect(createSecretEncryptionContextAad(context)).toBe(
-      createSecretEncryptionContextAad({ ...context })
+    expect(createSecretEncryptionAad(context, metadata)).toBe(
+      createSecretEncryptionAad({ ...context }, { ...metadata })
     );
-    expect(createSecretEncryptionContextAad(context)).toBe(JSON.stringify([
-      "clarity.secret-encryption-context.v1",
+    expect(createSecretEncryptionAad(context, metadata)).toBe(JSON.stringify([
+      "clarity.secret-encryption-aad.v1",
+      1,
+      "AES-256-GCM",
+      "invitation-key-2026-01",
       "invitation-delivery-token",
       "organization-123",
       "organization-invitation",
@@ -30,18 +39,20 @@ describe("secret encryption contract", () => {
     ]));
   });
 
-  it("binds tenant, purpose, resource identity, and expiry independently", () => {
-    const baseline = createSecretEncryptionContextAad(context);
-    const variants: SecretEncryptionContext[] = [
+  it("binds tenant, purpose, resource identity, expiry, algorithm, and key ID independently", () => {
+    const baseline = createSecretEncryptionAad(context, metadata);
+    const contextVariants: SecretEncryptionContext[] = [
       { ...context, purpose: "other-purpose" },
       { ...context, tenantId: "organization-789" },
       { ...context, resourceType: "workspace-invitation" },
       { ...context, resourceId: "invitation-789" },
       { ...context, expiresAt: "2026-12-26T12:00:00.000Z" }
     ];
-    for (const variant of variants) {
-      expect(createSecretEncryptionContextAad(variant)).not.toBe(baseline);
+    for (const variant of contextVariants) {
+      expect(createSecretEncryptionAad(variant, metadata)).not.toBe(baseline);
     }
+    expect(createSecretEncryptionAad(context, { ...metadata, algorithm: "other-algorithm" })).not.toBe(baseline);
+    expect(createSecretEncryptionAad(context, { ...metadata, keyId: "invitation-key-2026-02" })).not.toBe(baseline);
   });
 
   it.each([
@@ -52,7 +63,17 @@ describe("secret encryption contract", () => {
     { ...context, expiresAt: "2026-12-25" },
     { ...context, expiresAt: "not-a-date" }
   ])("rejects invalid or non-canonical context values", invalid => {
-    expect(() => createSecretEncryptionContextAad(invalid)).toThrow(TypeError);
+    expect(() => createSecretEncryptionAad(invalid, metadata)).toThrow(TypeError);
+  });
+
+  it.each([
+    { ...metadata, algorithm: "" },
+    { ...metadata, algorithm: " AES-256-GCM" },
+    { ...metadata, keyId: "" },
+    { ...metadata, keyId: " invitation-key" },
+    { ...metadata, formatVersion: 2 }
+  ])("rejects unsupported or malformed ciphertext metadata", invalid => {
+    expect(() => createSecretEncryptionAad(context, invalid)).toThrow(TypeError);
   });
 
   it("exposes a typed port token for server-side provider registration", () => {
