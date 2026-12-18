@@ -25,6 +25,11 @@ export interface PublishedOutboxEventPage {
   readonly hasMore: boolean;
 }
 
+export interface ClaimedOutboxBatch {
+  readonly events: readonly LeasedOutboxEvent[];
+  readonly exhaustedCount: number;
+}
+
 export interface ClaimOutboxEvents {
   readonly limit: number;
   readonly leaseDurationMs: number;
@@ -60,6 +65,8 @@ export interface EventOutboxPort {
   enqueue(event: DomainEvent): Promise<Result<void>>;
 
   claim(input: ClaimOutboxEvents): Promise<Result<readonly LeasedOutboxEvent[]>>;
+  /** Optional richer claim contract for implementations that report atomic terminal transitions. */
+  claimWithSummary?(input: ClaimOutboxEvents): Promise<Result<ClaimedOutboxBatch>>;
 
   replayPublished(input: ReplayPublishedEvents): Promise<Result<PublishedOutboxEventPage>>;
 

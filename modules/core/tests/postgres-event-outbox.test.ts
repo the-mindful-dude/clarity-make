@@ -37,7 +37,8 @@ const claimedRow = {
   correlation_id: event.correlationId,
   payload: event.payload,
   lease_token: "00000000-0000-4000-8000-000000000001",
-  attempts: 1
+  attempts: 1,
+  exhausted_count: "0"
 };
 
 describe("PostgreSQL event outbox adapter", () => {
@@ -113,6 +114,14 @@ describe("PostgreSQL event outbox adapter", () => {
     expect(statement?.text).toContain('"available_at" <= clock_timestamp()');
     expect(statement?.text).toContain('"lease_expires_at" <= clock_timestamp()');
     expect(statement?.values).toEqual([5, 30_000, 8]);
+  });
+
+  it("reports atomically exhausted records in claim summaries, including empty claims", async () => {
+    const { outbox, query, setRows } = setup();
+    setRows([{ exhausted_count: "2" }]);
+    await expect(outbox.claimWithSummary!({ limit: 1, leaseDurationMs: 30_000, maxAttempts: 8 }))
+      .resolves.toEqual(success({ events: [], exhaustedCount: 2 }));
+    expect(query.mock.calls[0]?.[0]?.text).toContain('RIGHT JOIN (SELECT 1) AS "summary" ON TRUE');
   });
 
   it("decodes legacy JSON-string object payloads when claiming outbox records", async () => {

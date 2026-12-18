@@ -35,3 +35,6 @@ The event outbox dispatcher now enforces a configurable total-attempt ceiling (d
 ## Event outbox operational visibility
 
 The server-only PostgreSQL event-outbox health reader reports aggregate pending, processing, published and failed counts; runnable pending work; expired processing leases; retry-ceiling failures; and oldest pending, processing and failed event ages. All age calculations use the PostgreSQL clock. The snapshot deliberately excludes event IDs, payloads, correlation IDs and tenant information. The application exposes a factory through its server maintenance entry point; deployment code remains responsible for authenticating and authorizing access to operational metrics.
+
+
+The PostgreSQL outbox claim optionally reports the number of retry-exhausted records terminalized in that exact atomic claim. The dispatcher includes these database-side transitions in the batch `deadLettered` count, including empty-claim batches. Legacy EventOutboxPort implementations remain compatible through the original claim method.

@@ -288,4 +288,21 @@ describe("core event outbox dispatcher", () => {
         claimed: 1, published: 0, rescheduled: 0, deadLettered: 0, failed: 1
       }));
   });
+  it("includes database-side retry exhaustion in the batch dead-letter count", async () => {
+    const record: LeasedOutboxEvent = { event, leaseToken: "lease-1", attempts: 2 };
+    const claimWithSummary = vi.fn(async () => success({ events: [record], exhaustedCount: 3 }));
+    const transport: EventTransportPort = { publish: vi.fn(async () => success(undefined)), subscribe: vi.fn(async () => success(() => undefined)) };
+    const dispatcher = createEventOutboxDispatcher({
+      outbox: {
+        enqueue: vi.fn(async () => success(undefined)), claim: vi.fn(async () => success([record])),
+        claimWithSummary, replayPublished: vi.fn(async () => success({ events: [], nextCursor: null, checkpointCursor: null, hasMore: false })),
+        markPublished: vi.fn(async () => success(undefined)), reschedule: vi.fn(async () => success(undefined)),
+        markFailed: vi.fn(async () => success(undefined))
+      },
+      transport, channelForEvent: () => "projects:project-1"
+    });
+    await expect(dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 30_000 }))
+      .resolves.toEqual(success({ claimed: 1, published: 1, rescheduled: 0, deadLettered: 3, failed: 0 }));
+  });
+
 });

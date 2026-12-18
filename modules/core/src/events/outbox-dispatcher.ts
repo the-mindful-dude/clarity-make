@@ -143,12 +143,16 @@ export function createEventOutboxDispatcher(options: EventOutboxDispatcherOption
       }
 
       let claimed: Result<readonly LeasedOutboxEvent[]>;
+      let exhaustedCount = 0;
       try {
-        claimed = await options.outbox.claim({
-          limit: input.limit,
-          leaseDurationMs: input.leaseDurationMs,
-          maxAttempts
-        });
+        if (options.outbox.claimWithSummary) {
+          const batch = await options.outbox.claimWithSummary({ limit: input.limit, leaseDurationMs: input.leaseDurationMs, maxAttempts });
+          if (!batch.ok) return failure(batch.error);
+          claimed = success(batch.value.events);
+          exhaustedCount = batch.value.exhaustedCount;
+        } else {
+          claimed = await options.outbox.claim({ limit: input.limit, leaseDurationMs: input.leaseDurationMs, maxAttempts });
+        }
       } catch {
         return failure({
           code: "OUTBOX_CLAIM_FAILED",
@@ -179,7 +183,7 @@ export function createEventOutboxDispatcher(options: EventOutboxDispatcherOption
         claimed: claimed.value.length,
         published: 0,
         rescheduled: 0,
-        deadLettered: 0,
+        deadLettered: exhaustedCount,
         failed: 0
       }));
     }

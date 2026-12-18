@@ -280,3 +280,6 @@ This file deliberately does not contain future product feature tickets. Once the
 - Added a server-only PostgreSQL health reader for aggregate pending, processing, published and failed counts, runnable pending work, expired leases, retry-ceiling failures, and oldest pending/processing/failed ages.
 - Exposed the reader through the application maintenance facade. The query returns aggregate metrics only and does not select event IDs, payloads, correlation IDs or tenant data.
 - Deployment integrations remain responsible for authenticating and authorizing access to maintenance metrics; no public API endpoint was added.
+
+
+- Event outbox claim reporting now includes the count of retry-exhausted records atomically terminalized during the current claim. The dispatcher includes these database-side transitions in `deadLettered`, including empty-claim batches; older outbox implementations remain compatible.

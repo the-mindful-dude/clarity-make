@@ -204,8 +204,8 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
       values: [event.id]
     });
 
-    await expect(store.claim({ limit: 1, leaseDurationMs: 30_000, maxAttempts: 8 }))
-      .resolves.toEqual({ ok: true, value: [] });
+    await expect(store.claimWithSummary!({ limit: 1, leaseDurationMs: 30_000, maxAttempts: 8 }))
+      .resolves.toMatchObject({ ok: true, value: { events: [], exhaustedCount: 1 } });
     const terminal = await persistence!.query<{ status: string; failure_code: string | null; lease_token: string | null }>({
       text: 'SELECT "status", "failure_code", "lease_token" FROM "event_outbox" WHERE "id" = $1',
       values: [event.id]

@@ -189,6 +189,279 @@ function mapLeasedEvent(row: OutboxRow): Result<LeasedOutboxEvent> {
   });
 }
 
+async function claimOutboxEvents(
+  persistence: PersistencePort,
+  input: { readonly limit: number; readonly leaseDurationMs: number; readonly maxAttempts: number }
+): Promise<Result<import("../ports/event-outbox.js").ClaimedOutboxBatch>> {
+  if (!Number.isSafeInteger(input.limit) || input.limit < 1 ||
+    !Number.isFinite(input.leaseDurationMs) || input.leaseDurationMs <= 0 ||
+    !Number.isSafeInteger(input.maxAttempts) || input.maxAttempts < 1 || input.maxAttempts > 20) {
+    return failure({ code: "INVALID_OUTBOX_CLAIM", message: "The outbox claim limit and lease duration must be valid.", retryable: false });
+  }
+      const result = await persistence.query<OutboxRow & { exhausted_count: number | string }>({
+        text: `WITH "exhausted" AS (
+          UPDATE "event_outbox"
+          SET "status" = 'failed',
+              "failure_code" = 'EVENT_OUTBOX_ATTEMPTS_EXHAUSTED',
+              "lease_token" = NULL,
+              "lease_expires_at" = NULL
+          WHERE "attempts" >= $3
+            AND (
+              "status" = 'pending'
+              OR ("status" = 'processing' AND "lease_expires_at" <= clock_timestamp())
+            )
+          RETURNING "id"
+        ),
+        "candidates" AS (
+          SELECT "id"
+          FROM "event_outbox"
+          WHERE "attempts" < $3
+            AND (
+              ("status" = 'pending' AND "available_at" <= clock_timestamp())
+              OR ("status" = 'processing' AND "lease_expires_at" <= clock_timestamp())
+            )
+          ORDER BY
+            CASE WHEN "status" = 'pending' THEN "available_at" ELSE "lease_expires_at" END,
+            "created_at",
+            "id"
+          LIMIT $1
+          FOR UPDATE SKIP LOCKED
+        ),
+        "claimed" AS (
+          UPDATE "event_outbox" AS "outbox"
+          SET
+            "status" = 'processing',
+            "attempts" = "outbox"."attempts" + 1,
+            "lease_token" = gen_random_uuid(),
+            "lease_expires_at" = clock_timestamp() + ($2::double precision * interval '1 millisecond'),
+            "failure_code" = NULL
+          FROM "candidates"
+          WHERE "outbox"."id" = "candidates"."id"
+          RETURNING
+            "outbox"."id",
+            "outbox"."event_type",
+            "outbox"."event_version",
+            "outbox"."occurred_at",
+            "outbox"."correlation_id",
+            "outbox"."payload",
+            "outbox"."lease_token",
+            "outbox"."attempts"
+        )
+        SELECT "claimed".*, CAST((SELECT COUNT(*) FROM "exhausted") AS integer) AS "exhausted_count"
+        FROM "claimed"
+        RIGHT JOIN (SELECT 1) AS "summary" ON TRUE`,
+        values: [input.limit, input.leaseDurationMs, input.maxAttempts]
+      });
+
+  if (!result.ok) return failure(result.error);
+  const records: LeasedOutboxEvent[] = [];
+  let exhaustedCount: number | undefined;
+  for (const row of result.value) {
+    const parsedCount = Number(row.exhausted_count);
+    if (!Number.isSafeInteger(parsedCount) || parsedCount < 0 ||
+      (exhaustedCount !== undefined && exhaustedCount !== parsedCount)) {
+      return failure({ code: "OUTBOX_ROW_INVALID", message: "The outbox claim summary could not be decoded.", retryable: false });
+    }
+    exhaustedCount = parsedCount;
+    if (row.id == null) continue;
+    const mapped = mapLeasedEvent(row);
+    if (!mapped.ok) return mapped;
+    records.push(mapped.value);
+  }
+  return success({ events: records, exhaustedCount: exhaustedCount ?? 0 });
+}
+
+import { failure, success } from "../contracts/result.js";
+import type { ApplicationError, Result } from "../contracts/result.js";
+import type { DomainEvent } from "../contracts/events.js";
+import type {
+  EventOutboxPort,
+  LeasedOutboxEvent,
+  PublishedOutboxEventPage,
+  ReplayPublishedEvents
+} from "../ports/event-outbox.js";
+import type { PersistencePort, PersistenceSession, SqlStatement } from "../ports/persistence.js";
+
+interface OutboxRow extends Record<string, unknown> {
+  id: string;
+  event_type: string;
+  event_version: number;
+  occurred_at: Date | string;
+  correlation_id: string;
+  payload: unknown;
+  lease_token: string;
+  attempts: number;
+}
+
+interface PublishedOutboxRow extends Record<string, unknown> {
+  id: string;
+  event_type: string;
+  event_version: number;
+  occurred_at: Date | string;
+  correlation_id: string;
+  payload: unknown;
+  published_at: Date | string;
+  published_at_cursor: string;
+}
+
+interface EventReplayPosition {
+  readonly version: 1;
+  readonly publishedAt: string;
+  readonly eventId: string;
+}
+
+function encodeReplayCursor(position: EventReplayPosition): string {
+  return encodeURIComponent(JSON.stringify(position));
+}
+
+function decodeReplayCursor(cursor: string): Result<EventReplayPosition> {
+  try {
+    if (cursor.length > 2_048) throw new Error("Cursor is too large");
+    const parsed: unknown = JSON.parse(decodeURIComponent(cursor));
+    if (
+      typeof parsed !== "object" || parsed === null ||
+      !("version" in parsed) || parsed.version !== 1 ||
+      !("publishedAt" in parsed) || typeof parsed.publishedAt !== "string" ||
+      !("eventId" in parsed) || typeof parsed.eventId !== "string" || parsed.eventId.length === 0 ||
+      !Number.isFinite(Date.parse(parsed.publishedAt))
+    ) {
+      throw new Error("Invalid cursor");
+    }
+    return success({ version: 1, publishedAt: parsed.publishedAt, eventId: parsed.eventId });
+  } catch {
+    return failure({
+      code: "INVALID_EVENT_REPLAY_CURSOR",
+      message: "The published-event replay cursor is invalid.",
+      retryable: false
+    });
+  }
+}
+
+function mapPublishedEvent(row: PublishedOutboxRow): Result<{ event: DomainEvent; publishedAt: Date }> {
+  const occurredAt = row.occurred_at instanceof Date ? row.occurred_at : new Date(row.occurred_at);
+  const publishedAt = row.published_at instanceof Date ? row.published_at : new Date(row.published_at);
+  if (
+    typeof row.id !== "string" || row.id.length === 0 ||
+    typeof row.event_type !== "string" || row.event_type.length === 0 ||
+    !Number.isSafeInteger(Number(row.event_version)) || Number(row.event_version) < 1 ||
+    typeof row.correlation_id !== "string" || row.correlation_id.length === 0 ||
+    !validDate(occurredAt) || !validDate(publishedAt) ||
+    row.payload === undefined
+  ) {
+    return failure({
+      code: "OUTBOX_ROW_INVALID",
+      message: "A persisted published event could not be decoded.",
+      retryable: false
+    });
+  }
+  return success({
+    event: {
+      id: row.id,
+      type: row.event_type,
+      version: Number(row.event_version),
+      occurredAt: occurredAt.toISOString(),
+      correlationId: row.correlation_id,
+      payload: decodePayload(row.payload)
+    },
+    publishedAt
+  });
+}
+
+const LEASE_LOST: ApplicationError = {
+  code: "OUTBOX_LEASE_LOST",
+  message: "The outbox lease is no longer owned by this worker.",
+  retryable: false
+};
+
+const INVALID_EVENT: ApplicationError = {
+  code: "INVALID_OUTBOX_EVENT",
+  message: "The event does not satisfy the durable outbox contract.",
+  retryable: false
+};
+
+const EVENT_ID_CONFLICT: ApplicationError = {
+  code: "OUTBOX_EVENT_ID_CONFLICT",
+  message: "An event with this ID already exists with different contents.",
+  retryable: false
+};
+
+function validDate(value: Date): boolean {
+  return value instanceof Date && Number.isFinite(value.getTime());
+}
+
+/**
+ * Older releases passed JSON text to a ::jsonb parameter, which PostgreSQL
+ * stored as a JSON string scalar. Decode those legacy object/array payloads
+ * while leaving legitimate scalar payloads untouched.
+ */
+function decodePayload(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  try {
+    const decoded: unknown = JSON.parse(value);
+    return typeof decoded === "object" && decoded !== null ? decoded : value;
+  } catch {
+    return value;
+  }
+}
+
+function serializeEvent(event: DomainEvent): Result<string> {
+  if (
+    !event ||
+    typeof event.id !== "string" || event.id.length === 0 ||
+    typeof event.type !== "string" || event.type.length === 0 ||
+    !Number.isSafeInteger(event.version) || event.version < 1 ||
+    typeof event.correlationId !== "string" || event.correlationId.length === 0 ||
+    typeof event.occurredAt !== "string" ||
+    !Number.isFinite(Date.parse(event.occurredAt))
+  ) {
+    return failure(INVALID_EVENT);
+  }
+
+  try {
+    const payload = JSON.stringify(event.payload);
+    if (payload === undefined) return failure(INVALID_EVENT);
+    return success(payload);
+  } catch {
+    return failure(INVALID_EVENT);
+  }
+}
+
+function mapLeasedEvent(row: OutboxRow): Result<LeasedOutboxEvent> {
+  const occurredAtDate = row.occurred_at instanceof Date
+    ? row.occurred_at
+    : new Date(row.occurred_at);
+
+  if (
+    !validDate(occurredAtDate) ||
+    typeof row.id !== "string" || row.id.length === 0 ||
+    typeof row.event_type !== "string" || row.event_type.length === 0 ||
+    !Number.isSafeInteger(Number(row.event_version)) || Number(row.event_version) < 1 ||
+    typeof row.correlation_id !== "string" || row.correlation_id.length === 0 ||
+    typeof row.lease_token !== "string" || row.lease_token.length === 0 ||
+    !Number.isSafeInteger(Number(row.attempts)) || Number(row.attempts) < 1 ||
+    !Number.isFinite(occurredAtDate.getTime())
+  ) {
+    return failure({
+      code: "OUTBOX_ROW_INVALID",
+      message: "A persisted outbox record could not be decoded.",
+      retryable: false
+    });
+  }
+
+  return success({
+    event: {
+      id: row.id,
+      type: row.event_type,
+      version: Number(row.event_version),
+      occurredAt: occurredAtDate.toISOString(),
+      correlationId: row.correlation_id,
+      payload: decodePayload(row.payload)
+    },
+    leaseToken: row.lease_token,
+    attempts: Number(row.attempts)
+  });
+}
+
 /**
  * PostgreSQL implementation of the durable outbox port.
  *
@@ -293,79 +566,12 @@ export function createPostgresEventOutboxAdapter(
     },
 
     async claim(input) {
-      if (
-        !Number.isSafeInteger(input.limit) || input.limit < 1 ||
-        !Number.isFinite(input.leaseDurationMs) || input.leaseDurationMs <= 0 ||
-        !Number.isSafeInteger(input.maxAttempts) || input.maxAttempts < 1 || input.maxAttempts > 20
-      ) {
-        return failure({
-          code: "INVALID_OUTBOX_CLAIM",
-          message: "The outbox claim limit and lease duration must be valid.",
-          retryable: false
-        });
-      }
+      const result = await claimOutboxEvents(persistence, input);
+      return result.ok ? success(result.value.events) : failure(result.error);
+    },
 
-      const result = await persistence.query<OutboxRow>({
-        text: `WITH "exhausted" AS (
-          UPDATE "event_outbox"
-          SET "status" = 'failed',
-              "failure_code" = 'EVENT_OUTBOX_ATTEMPTS_EXHAUSTED',
-              "lease_token" = NULL,
-              "lease_expires_at" = NULL
-          WHERE "attempts" >= $3
-            AND (
-              "status" = 'pending'
-              OR ("status" = 'processing' AND "lease_expires_at" <= clock_timestamp())
-            )
-          RETURNING "id"
-        ),
-        "candidates" AS (
-          SELECT "id"
-          FROM "event_outbox"
-          WHERE "attempts" < $3
-            AND (
-              ("status" = 'pending' AND "available_at" <= clock_timestamp())
-              OR ("status" = 'processing' AND "lease_expires_at" <= clock_timestamp())
-            )
-          ORDER BY
-            CASE WHEN "status" = 'pending' THEN "available_at" ELSE "lease_expires_at" END,
-            "created_at",
-            "id"
-          LIMIT $1
-          FOR UPDATE SKIP LOCKED
-        ),
-        "claimed" AS (
-          UPDATE "event_outbox" AS "outbox"
-          SET
-            "status" = 'processing',
-            "attempts" = "outbox"."attempts" + 1,
-            "lease_token" = gen_random_uuid(),
-            "lease_expires_at" = clock_timestamp() + ($2::double precision * interval '1 millisecond'),
-            "failure_code" = NULL
-          FROM "candidates"
-          WHERE "outbox"."id" = "candidates"."id"
-          RETURNING
-            "outbox"."id",
-            "outbox"."event_type",
-            "outbox"."event_version",
-            "outbox"."occurred_at",
-            "outbox"."correlation_id",
-            "outbox"."payload",
-            "outbox"."lease_token",
-            "outbox"."attempts"
-        )
-        SELECT * FROM "claimed"`,
-        values: [input.limit, input.leaseDurationMs, input.maxAttempts]
-      });
-      if (!result.ok) return failure(result.error);
-
-      const records: LeasedOutboxEvent[] = [];
-      for (const row of result.value) {
-        const mapped = mapLeasedEvent(row);
-        if (!mapped.ok) return mapped;
-        records.push(mapped.value);
-      }
-      return success(records);
+    async claimWithSummary(input) {
+      return claimOutboxEvents(persistence, input);
     },
 
     async replayPublished(input: ReplayPublishedEvents): Promise<Result<PublishedOutboxEventPage>> {
