@@ -46,6 +46,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
   }) {
     const hash = input.hash ?? tokenHash();
     const created = await createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter).createOrReplacePending({
+      id: randomUUID(),
       organizationId: input.organizationId ?? organizationA,
       normalizedEmail: input.email,
       role: input.role ?? "member",

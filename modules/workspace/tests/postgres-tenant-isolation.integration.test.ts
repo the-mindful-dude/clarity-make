@@ -238,7 +238,8 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
   it("rejects a Workspace invitation whose Organization does not own that Workspace", async () => {
     const invitations = createPostgresWorkspaceInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     const result = await invitations.createOrReplacePending({
-      workspaceId: workspaceA,
+            id: randomUUID(),
+workspaceId: workspaceA,
       organizationId: organizationB,
       normalizedEmail: prefix + "@example.com",
       role: "viewer",
@@ -253,7 +254,8 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
   it("cannot revoke an invitation through a different Workspace scope", async () => {
     const invitations = createPostgresWorkspaceInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     const created = await invitations.createOrReplacePending({
-      workspaceId: workspaceB,
+            id: randomUUID(),
+workspaceId: workspaceB,
       organizationId: organizationB,
       normalizedEmail: prefix + "-invitee@example.com",
       role: "viewer",
@@ -282,7 +284,8 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
   it("accepts a valid Workspace invitation with atomic Organization and Workspace membership creation", async () => {
     const invitations = createPostgresWorkspaceInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     const created = await invitations.createOrReplacePending({
-      workspaceId: workspaceA,
+            id: randomUUID(),
+workspaceId: workspaceA,
       organizationId: organizationA,
       normalizedEmail: prefix + "-accept@example.com",
       role: "editor",
@@ -351,7 +354,8 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
     );
     const createExpired = async (suffix: string, expiresAt: Date) => {
       const result = await invitations.createOrReplacePending({
-        workspaceId: workspaceA,
+              id: randomUUID(),
+workspaceId: workspaceA,
         organizationId: organizationA,
         normalizedEmail: prefix + "-expiry-" + suffix + "@example.com",
         role: "viewer",
