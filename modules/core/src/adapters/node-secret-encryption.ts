@@ -79,7 +79,7 @@ function isSupportedEnvelope(envelope: SecretCiphertextEnvelope): boolean {
 export function createNodeSecretEncryptionAdapter(
   keyProvider: SecretEncryptionKeyProvider
 ): SecretEncryptionPort {
-  return {
+  const adapter: SecretEncryptionPort = {
     async encrypt(input): Promise<Result<SecretCiphertextEnvelope>> {
       let key: Buffer | null = null;
       try {
@@ -154,9 +154,10 @@ export function createNodeSecretEncryptionAdapter(
     },
 
     async rewrap(input): Promise<Result<SecretCiphertextEnvelope>> {
-      const plaintext = await this.decrypt(input);
+      const plaintext = await adapter.decrypt(input);
       if (!plaintext.ok) return failure(plaintext.error);
-      return this.encrypt({ plaintext: plaintext.value, context: input.context });
+      return adapter.encrypt({ plaintext: plaintext.value, context: input.context });
     }
   };
+  return adapter;
 }
