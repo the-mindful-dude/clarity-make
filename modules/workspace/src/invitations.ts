@@ -133,10 +133,15 @@ export function createWorkspaceInvitationService(
       const invitationId = randomUUID();
       let deliveryEnvelope;
       if (dependencies.deliveryEncryption) {
-        const encrypted = await dependencies.deliveryEncryption.encrypt({
+        let encrypted;
+        try {
+          encrypted = await dependencies.deliveryEncryption.encrypt({
           plaintext: JSON.stringify({ recipientEmail: email, invitationToken: token.token }),
           context: { purpose: "invitation-delivery", tenantId: input.organizationId, resourceType: "workspace-invitation", resourceId: invitationId, expiresAt: times.expiresAt.toISOString() }
-        });
+          });
+        } catch {
+          return failure({ code: "WORKSPACE_INVITATION_ENCRYPTION_FAILED", message: "The invitation delivery payload could not be encrypted.", retryable: true });
+        }
         if (!encrypted.ok) return failure(encrypted.error);
         deliveryEnvelope = encrypted.value;
       }

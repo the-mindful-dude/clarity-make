@@ -147,10 +147,15 @@ export function createOrganizationInvitationService(
       const invitationId = randomUUID();
       let deliveryEnvelope;
       if (dependencies.deliveryEncryption) {
-        const encrypted = await dependencies.deliveryEncryption.encrypt({
+        let encrypted;
+        try {
+          encrypted = await dependencies.deliveryEncryption.encrypt({
           plaintext: JSON.stringify({ recipientEmail: normalizedEmail, invitationToken: token.token }),
           context: { purpose: "invitation-delivery", tenantId: input.context.organizationId, resourceType: "organization-invitation", resourceId: invitationId, expiresAt: times.expiresAt.toISOString() }
-        });
+          });
+        } catch {
+          return failure({ code: "ORGANIZATION_INVITATION_ENCRYPTION_FAILED", message: "The invitation delivery payload could not be encrypted.", retryable: true });
+        }
         if (!encrypted.ok) return failure(encrypted.error);
         deliveryEnvelope = encrypted.value;
       }
