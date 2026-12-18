@@ -66,7 +66,7 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     if (!queuedHealth.ok) throw new Error("Delivery health query failed");
     expect(queuedHealth.value.pendingCount).toBeGreaterThan(0);
 
-    const first = await repository!.claim({ limit: 1, leaseDurationMs: 60_000 });
+    const first = await repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 });
     expect(first.ok).toBe(true);
     if (!first.ok) throw new Error("Initial delivery claim failed");
     expect(first.value).toHaveLength(1);
@@ -94,12 +94,23 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
 
     await expect(repository!.markDelivered(intentId, first.value[0]!.leaseToken))
       .resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });
+    const exhaustedResourceId = randomUUID();
+    const exhaustedCreated = await persistence!.transaction(session => repository!.create(session, {
+      tenantId,
+      resourceType: "organization",
+      resourceId: exhaustedResourceId,
+      expiresAt: new Date(Date.now() + 24 * 60 * 60_000).toISOString(),
+      envelope
+    }));
+    expect(exhaustedCreated.ok).toBe(true);
+    if (!exhaustedCreated.ok || !exhaustedCreated.value.ok) throw new Error("Exhausted intent creation failed");
+    const exhaustedIntentId = exhaustedCreated.value.value.id;
     await persistence!.query({
-      text: 'UPDATE "invitation_delivery_intents" SET "attempts" = 8, "status" = \'pending\', "lease_token" = NULL, "lease_expires_at" = NULL, "available_at" = clock_timestamp() WHERE "id" = $1',
-      values: [intentId]
+      text: 'UPDATE "invitation_delivery_intents" SET "attempts" = 8, "available_at" = clock_timestamp() WHERE "id" = $1',
+      values: [exhaustedIntentId]
     });
     await expect(repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 })).resolves.toEqual({ ok: true, value: [] });
-    const exhausted = await persistence!.query<{ status: string; last_error_code: string | null }>({ text: 'SELECT "status", "last_error_code" FROM "invitation_delivery_intents" WHERE "id" = $1', values: [intentId] });
+    const exhausted = await persistence!.query<{ status: string; last_error_code: string | null }>({ text: 'SELECT "status", "last_error_code" FROM "invitation_delivery_intents" WHERE "id" = $1', values: [exhaustedIntentId] });
     expect(exhausted.ok).toBe(true);
     if (!exhausted.ok) throw new Error("Exhausted intent lookup failed");
     expect(exhausted.value[0]).toEqual({ status: "failed", last_error_code: "INVITATION_DELIVERY_ATTEMPTS_EXHAUSTED" });
