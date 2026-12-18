@@ -31,10 +31,12 @@ function createHarness(options: {
   readonly decrypt?: SecretEncryptionPort["decrypt"];
   readonly send?: InvitationDeliveryTransportPort["send"];
   readonly attempts?: number;
+  readonly leaseActive?: boolean;
 } = {}) {
   const intent = createIntent(options.attempts ? { attempts: options.attempts } : {});
   const repository = {
     claim: vi.fn(async () => success([intent])),
+    isLeaseActive: vi.fn(async () => success(options.leaseActive ?? true)),
     markDelivered: vi.fn(async () => success(undefined)),
     reschedule: vi.fn(async () => success(undefined)),
     markFailed: vi.fn(async () => success(undefined))
@@ -60,7 +62,7 @@ describe("invitation delivery dispatcher", () => {
   it("decrypts with the persisted tenant/resource/expiry context and delivers idempotently", async () => {
     const harness = createHarness();
     await expect(harness.dispatcher.run({ limit: 4 })).resolves.toEqual(success({
-      claimed: 1, delivered: 1, retried: 0, failed: 0
+      claimed: 1, delivered: 1, retried: 0, failed: 0, skipped: 0
     }));
     expect(harness.encryption.decrypt).toHaveBeenCalledWith({
       envelope,
@@ -89,7 +91,7 @@ describe("invitation delivery dispatcher", () => {
       }))
     });
     await expect(harness.dispatcher.run()).resolves.toEqual(success({
-      claimed: 1, delivered: 0, retried: 1, failed: 0
+      claimed: 1, delivered: 0, retried: 1, failed: 0, skipped: 0
     }));
     expect(harness.repository.reschedule).toHaveBeenCalledWith(
       "intent-1", "lease-1", 5_000, "MAIL_PROVIDER_BUSY"
@@ -106,7 +108,7 @@ describe("invitation delivery dispatcher", () => {
       }))
     });
     await expect(harness.dispatcher.run()).resolves.toEqual(success({
-      claimed: 1, delivered: 0, retried: 0, failed: 1
+      claimed: 1, delivered: 0, retried: 0, failed: 1, skipped: 0
     }));
     expect(harness.repository.markFailed).toHaveBeenCalledWith(
       "intent-1", "lease-1", "MAIL_PROVIDER_BUSY"
@@ -122,7 +124,7 @@ describe("invitation delivery dispatcher", () => {
       })))
     });
     await expect(harness.dispatcher.run()).resolves.toEqual(success({
-      claimed: 1, delivered: 0, retried: 0, failed: 1
+      claimed: 1, delivered: 0, retried: 0, failed: 1, skipped: 0
     }));
     expect(harness.transport.send).not.toHaveBeenCalled();
     expect(harness.repository.markFailed).toHaveBeenCalledWith(
@@ -140,11 +142,22 @@ describe("invitation delivery dispatcher", () => {
     });
     await expect(harness.dispatcher.run()).resolves.toMatchObject({
       ok: true,
-      value: { delivered: 0, retried: 0, failed: 1 }
+      value: { delivered: 0, retried: 0, failed: 1, skipped: 0 }
     });
     expect(harness.transport.send).not.toHaveBeenCalled();
   });
 
+  it("skips a cancelled or reclaimed lease before decrypting or sending", async () => {
+    const harness = createHarness({ leaseActive: false });
+    await expect(harness.dispatcher.run()).resolves.toEqual(success({
+      claimed: 1, delivered: 0, retried: 0, failed: 0, skipped: 1
+    }));
+    expect(harness.encryption.decrypt).not.toHaveBeenCalled();
+    expect(harness.transport.send).not.toHaveBeenCalled();
+    expect(harness.repository.markDelivered).not.toHaveBeenCalled();
+    expect(harness.repository.reschedule).not.toHaveBeenCalled();
+    expect(harness.repository.markFailed).not.toHaveBeenCalled();
+  });
   it("rejects unsafe worker configuration before claiming work", async () => {
     const harness = createHarness();
     const worker = createInvitationDeliveryDispatcher({

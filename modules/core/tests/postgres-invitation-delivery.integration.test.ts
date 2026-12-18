@@ -64,6 +64,7 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     expect(first.ok).toBe(true);
     if (!first.ok) throw new Error("Initial delivery claim failed");
     expect(first.value).toHaveLength(1);
+    await expect(repository!.isLeaseActive(intentId, first.value[0]!.leaseToken)).resolves.toEqual({ ok: true, value: true });
 
     await persistence!.query({
       text: 'UPDATE "invitation_delivery_intents" SET "lease_expires_at" = clock_timestamp() - interval \'1 second\' WHERE "id" = $1',
@@ -75,6 +76,8 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     expect(second.value).toHaveLength(1);
     expect(second.value[0]?.attempts).toBe(2);
     expect(second.value[0]?.leaseToken).not.toBe(first.value[0]?.leaseToken);
+    await expect(repository!.isLeaseActive(intentId, first.value[0]!.leaseToken)).resolves.toEqual({ ok: true, value: false });
+    await expect(repository!.isLeaseActive(intentId, second.value[0]!.leaseToken)).resolves.toEqual({ ok: true, value: true });
 
     await expect(repository!.markDelivered(intentId, first.value[0]!.leaseToken))
       .resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });
@@ -83,6 +86,7 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
       resourceType: "organization",
       resourceId: invitationId
     })).resolves.toEqual({ ok: true, value: 1 });
+    await expect(repository!.isLeaseActive(intentId, second.value[0]!.leaseToken)).resolves.toEqual({ ok: true, value: false });
     await expect(repository!.markDelivered(intentId, second.value[0]!.leaseToken))
       .resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });
   });
