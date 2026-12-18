@@ -106,7 +106,8 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     await store.enqueue(event);
     const first = await store.claim({
       limit: 1,
-      leaseDurationMs: 24 * 60 * 60_000
+      leaseDurationMs: 24 * 60 * 60_000,
+      maxAttempts: 8
     });
     expect(first.ok).toBe(true);
     if (!first.ok) throw new Error("Initial claim failed");
@@ -118,7 +119,8 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     });
     const second = await store.claim({
       limit: 1,
-      leaseDurationMs: 24 * 60 * 60_000
+      leaseDurationMs: 24 * 60 * 60_000,
+      maxAttempts: 8
     });
     expect(second.ok).toBe(true);
     if (!second.ok) throw new Error("Recovery claim failed");
@@ -144,7 +146,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     const store = outbox!;
     const event = makeEvent("retry-terminal");
     await store.enqueue(event);
-    const first = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000 });
+    const first = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000, maxAttempts: 8 });
     expect(first.ok).toBe(true);
     if (!first.ok) throw new Error("Initial claim failed");
 
@@ -168,7 +170,8 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     });
     const retry = await store.claim({
       limit: 1,
-      leaseDurationMs: 24 * 60 * 60_000
+      leaseDurationMs: 24 * 60 * 60_000,
+      maxAttempts: 8
     });
     expect(retry.ok).toBe(true);
     if (!retry.ok) throw new Error("Retry claim failed");
@@ -184,7 +187,8 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     // Other tests may still have valid processing leases; assert this terminal event is absent.
     const terminal = await store.claim({
       limit: 1,
-      leaseDurationMs: 24 * 60 * 60_000
+      leaseDurationMs: 24 * 60 * 60_000,
+      maxAttempts: 8
     });
     expect(terminal.ok).toBe(true);
     if (!terminal.ok) throw new Error("Terminal-state claim failed");
@@ -229,7 +233,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     });
     expect(invalidLease.ok).toBe(false);
 
-    const claim = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000 });
+    const claim = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000, maxAttempts: 8 });
     expect(claim).toMatchObject({ ok: true });
     if (!claim.ok) throw new Error("Outbox claim failed after rejected invalid updates");
     expect(claim.value[0]!.event.id).toBe(event.id);
@@ -295,7 +299,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     const store = outbox!;
     const event = makeEvent("adapter-restart");
     await store.enqueue(event);
-    const first = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000 });
+    const first = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000, maxAttempts: 8 });
     expect(first.ok).toBe(true);
     if (!first.ok) throw new Error("Initial claim failed");
 
@@ -306,7 +310,8 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     const restartedOutbox: EventOutboxPort = createPostgresEventOutboxAdapter(persistence!);
     const recovered = await restartedOutbox.claim({
       limit: 1,
-      leaseDurationMs: 24 * 60 * 60_000
+      leaseDurationMs: 24 * 60 * 60_000,
+      maxAttempts: 8
     });
     expect(recovered).toMatchObject({ ok: true });
     if (!recovered.ok) throw new Error("Restart recovery claim failed");
