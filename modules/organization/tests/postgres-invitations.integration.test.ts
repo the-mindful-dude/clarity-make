@@ -319,14 +319,17 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
   it("expires invitations in bounded expiry order and records system-attributed audit events", async () => {
     const oldest = await createInvitation({
       email: prefix + "-expiry-oldest@example.com",
+      createdAt: new Date(Date.now() - 240_000),
       expiresAt: new Date(Date.now() - 120_000)
     });
     const next = await createInvitation({
       email: prefix + "-expiry-next@example.com",
+      createdAt: new Date(Date.now() - 180_000),
       expiresAt: new Date(Date.now() - 60_000)
     });
     const future = await createInvitation({
       email: prefix + "-expiry-future@example.com",
+      createdAt: new Date(Date.now() - 60_000),
       expiresAt: new Date(Date.now() + 60_000)
     });
     const repository = createPostgresOrganizationInvitationRepository(

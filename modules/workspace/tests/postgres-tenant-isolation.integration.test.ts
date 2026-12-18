@@ -335,7 +335,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
         role: "viewer",
         tokenHash: randomUUID().replaceAll("-", "").padEnd(64, "0"),
         invitedBy: ownerA,
-        createdAt: new Date(),
+        createdAt: new Date(expiresAt.getTime() - 60_000),
         expiresAt
       });
       if (!result.ok) throw new Error(result.error.message);
