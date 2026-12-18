@@ -145,6 +145,60 @@ export function createPostgresOrganizationInvitationRepository(
       return transaction.ok ? success(transaction.value) : failure(transaction.error);
     },
 
+    async expirePending(input) {
+      if (!Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > 500) {
+        return failure({
+          code: "INVALID_ORGANIZATION_INVITATION_EXPIRY_BATCH",
+          message: "The invitation expiry batch size must be an integer between 1 and 500.",
+          retryable: false
+        });
+      }
+      const transaction = await persistence.transaction(async (session) => {
+        const correlationId = randomUUID();
+        const expired = await session.query<{
+          id: string;
+          organization_id: string;
+          role: "admin" | "member";
+        }>({
+          text: `WITH "candidates" AS (
+              SELECT "id"
+              FROM "organization_invitations"
+              WHERE "status" = 'pending' AND "expires_at" <= clock_timestamp()
+              ORDER BY "expires_at" ASC, "id" ASC
+              LIMIT $1
+              FOR UPDATE SKIP LOCKED
+            )
+            UPDATE "organization_invitations" AS "invitation"
+            SET "status" = 'expired'
+            FROM "candidates"
+            WHERE "invitation"."id" = "candidates"."id"
+              AND "invitation"."status" = 'pending'
+              AND "invitation"."expires_at" <= clock_timestamp()
+            RETURNING "invitation"."id", "invitation"."organization_id", "invitation"."role"`,
+          values: [input.limit]
+        });
+        for (const invitation of expired) {
+          if (typeof invitation.id !== "string" ||
+            typeof invitation.organization_id !== "string" ||
+            (invitation.role !== "admin" && invitation.role !== "member")) {
+            throw new Error("Expired Organization invitation returned invalid audit data");
+          }
+          await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
+            organizationId: invitation.organization_id,
+            invitationId: invitation.id,
+            previousStatus: "pending",
+            status: "expired",
+            role: invitation.role,
+            actorId: null,
+            subjectUserId: null,
+            reason: "expired"
+          }), outboxForSession);
+        }
+        return expired.length;
+      });
+      return transaction.ok ? success(transaction.value) : failure(transaction.error);
+    },
+
     async acceptPending(input) {
       const transaction = await persistence.transaction(async (session): Promise<OrganizationInvitationAcceptance> => {
         const correlationId = randomUUID();

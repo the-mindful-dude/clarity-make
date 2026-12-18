@@ -83,6 +83,8 @@ export interface WorkspaceInvitationCreateInput {
 
 export interface WorkspaceInvitationRepositoryPort {
   createOrReplacePending(input: WorkspaceInvitationCreateInput): Promise<Result<{ readonly id: string }>>;
+  /** Expires a bounded batch using the database clock and appends audit events atomically. */
+  expirePending(input: { readonly limit: number }): Promise<Result<number>>;
   acceptPending(input: {
     readonly tokenHash: string;
     readonly normalizedEmail: string;

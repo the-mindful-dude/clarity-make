@@ -246,6 +246,64 @@ describe("PostgreSQL Organization invitation repository", () => {
     }));
   });
 
+  it("expires due invitations in a bounded, skip-locked batch and audits each transition in the same transaction", async () => {
+    const { repository, transaction, transactionQuery, enqueue } = setup({
+      transactionQuery: (statement) => statement.text.includes('UPDATE "organization_invitations" AS "invitation"')
+        ? [
+            { id: "expired-1", organization_id: "organization-1", role: "member" },
+            { id: "expired-2", organization_id: "organization-2", role: "admin" }
+          ]
+        : []
+    });
+    await expect(repository.expirePending({ limit: 100 })).resolves.toEqual(success(2));
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(transactionQuery).toHaveBeenCalledTimes(1);
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("FOR UPDATE SKIP LOCKED");
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"expires_at" <= clock_timestamp()');
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('ORDER BY "expires_at" ASC, "id" ASC');
+    expect(transactionQuery.mock.calls[0]?.[0]?.values).toEqual([100]);
+    expect(enqueue).toHaveBeenCalledTimes(2);
+    expect(enqueue).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      type: "organization.invitation-state-changed.v1",
+      payload: {
+        organizationId: "organization-1",
+        invitationId: "expired-1",
+        previousStatus: "pending",
+        status: "expired",
+        role: "member",
+        actorId: null,
+        subjectUserId: null,
+        reason: "expired"
+      }
+    }));
+    expect(enqueue.mock.calls[0]?.[0]?.correlationId).toBe(enqueue.mock.calls[1]?.[0]?.correlationId);
+  });
+
+  it("rejects invalid expiry batch sizes without opening a transaction", async () => {
+    const { repository, transaction } = setup();
+    await expect(repository.expirePending({ limit: 0 })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "INVALID_ORGANIZATION_INVITATION_EXPIRY_BATCH" }
+    });
+    await expect(repository.expirePending({ limit: 501 })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "INVALID_ORGANIZATION_INVITATION_EXPIRY_BATCH" }
+    });
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it("rolls back an expiry batch when an audit event cannot be appended", async () => {
+    const { repository, enqueue } = setup({
+      outboxFails: true,
+      transactionQuery: () => [{ id: "expired-1", organization_id: "organization-1", role: "member" }]
+    });
+    await expect(repository.expirePending({ limit: 10 })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "PERSISTENCE_TRANSACTION_FAILED" }
+    });
+    expect(enqueue).toHaveBeenCalledTimes(1);
+  });
+
   it("fails the domain transaction when the durable audit append fails", async () => {
     const { repository, enqueue } = setup({
       outboxFails: true,
