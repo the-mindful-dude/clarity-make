@@ -253,3 +253,6 @@ This file deliberately does not contain future product feature tickets. Once the
 - Scheduler authentication, alert routing, provider selection and deployment-specific thresholds remain deployment-owned until selected.
 
 - Corrected the health-reader metric contract to describe leased age as intent age since creation; the schema does not persist a lease-start timestamp, so it must not be presented as lease duration.
+
+
+- CI run #1607 identified an invitation-delivery payload validation regression: the email regex excluded the literal character `s` rather than whitespace, causing valid addresses such as `person@example.com` to be dead-lettered. Corrected the validator, bounded recipient addresses to 320 characters, and added regression coverage for valid multi-label domains, whitespace, CRLF header injection, oversized addresses and malformed base64url tokens.

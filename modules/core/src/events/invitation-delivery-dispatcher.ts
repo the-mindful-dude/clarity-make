@@ -47,7 +47,7 @@ function decodePayload(value: string): Result<InvitationDeliveryPayload> {
     const candidate = payload as Record<string, unknown>;
     if (
       typeof candidate.recipientEmail !== "string" ||
-      !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(candidate.recipientEmail) ||
+      (candidate.recipientEmail.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidate.recipientEmail)) ||
       typeof candidate.invitationToken !== "string" ||
       !/^[A-Za-z0-9_-]{43}$/.test(candidate.invitationToken)
     ) return failure(INVALID_PAYLOAD);

@@ -133,6 +133,37 @@ describe("invitation delivery dispatcher", () => {
     );
   });
 
+  it("rejects whitespace, header-injection and oversized recipient addresses before transport", async () => {
+    const invalidEmails = [
+      "person @example.com",
+      "person@example .com",
+      "person@example.com\r\nBcc: attacker@example.com",
+      "a".repeat(310) + "@example.com"
+    ];
+    for (const recipientEmail of invalidEmails) {
+      const harness = createHarness({
+        decrypt: vi.fn(async () => success(JSON.stringify({ recipientEmail, invitationToken: "A".repeat(43) })))
+      });
+      await expect(harness.dispatcher.run()).resolves.toMatchObject({ ok: true, value: { delivered: 0, failed: 1 } });
+      expect(harness.transport.send).not.toHaveBeenCalled();
+      expect(harness.repository.markFailed).toHaveBeenCalledWith("intent-1", "lease-1", "INVITATION_DELIVERY_PAYLOAD_INVALID");
+    }
+  });
+
+  it("accepts valid multi-label recipient domains and rejects non-base64url tokens", async () => {
+    const valid = createHarness({
+      decrypt: vi.fn(async () => success(JSON.stringify({ recipientEmail: "person+alerts@mail.eu.example.com", invitationToken: "Z".repeat(43) })))
+    });
+    await expect(valid.dispatcher.run()).resolves.toMatchObject({ ok: true, value: { delivered: 1, failed: 0 } });
+    expect(valid.transport.send).toHaveBeenCalledTimes(1);
+
+    const invalid = createHarness({
+      decrypt: vi.fn(async () => success(JSON.stringify({ recipientEmail: "person@example.com", invitationToken: "A".repeat(42) + "+" })))
+    });
+    await expect(invalid.dispatcher.run()).resolves.toMatchObject({ ok: true, value: { delivered: 0, failed: 1 } });
+    expect(invalid.transport.send).not.toHaveBeenCalled();
+  });
+
   it("does not retry non-retryable encryption failures", async () => {
     const harness = createHarness({
       decrypt: vi.fn(async () => failure({
