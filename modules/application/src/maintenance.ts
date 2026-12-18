@@ -1,4 +1,4 @@
-export { createPostgresInvitationDeliveryWorker, createPostgresInvitationDeliveryHealthReaderForApplication } from "./maintenance/invitation-delivery.js";
+export { createPostgresInvitationDeliveryWorker, createPostgresInvitationDeliveryHealthReaderForApplication, createPostgresEventOutboxHealthReaderForApplication } from "./maintenance/invitation-delivery.js";
 export {
   createInvitationExpiryMaintenance,
   createPostgresInvitationExpiryMaintenance

@@ -38,6 +38,24 @@ export interface ClaimOutboxEvents {
  * Implementations must claim records atomically, make enqueue idempotent by
  * event ID, and require the current lease token for every terminal/retry update.
  */
+/** Aggregate-only operational view; no event IDs, payloads, or tenant data are exposed. */
+export interface EventOutboxHealthSnapshot {
+  readonly pendingCount: number;
+  readonly processingCount: number;
+  readonly publishedCount: number;
+  readonly failedCount: number;
+  readonly readyPendingCount: number;
+  readonly expiredLeaseCount: number;
+  readonly retryExhaustedCount: number;
+  readonly oldestPendingAgeMs: number;
+  readonly oldestProcessingAgeMs: number;
+  readonly oldestFailedAgeMs: number;
+}
+
+export interface EventOutboxHealthReader {
+  read(): Promise<Result<EventOutboxHealthSnapshot>>;
+}
+
 export interface EventOutboxPort {
   enqueue(event: DomainEvent): Promise<Result<void>>;
 

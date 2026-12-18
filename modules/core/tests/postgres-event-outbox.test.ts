@@ -98,7 +98,7 @@ describe("PostgreSQL event outbox adapter", () => {
   it("claims due and expired records atomically with SKIP LOCKED and fresh lease tokens", async () => {
     const { outbox, query, setRows } = setup();
     setRows([claimedRow]);
-    await expect(outbox.claim({ limit: 5, leaseDurationMs: 30_000 }))
+    await expect(outbox.claim({ limit: 5, leaseDurationMs: 30_000, maxAttempts: 8 }))
       .resolves.toEqual(success([{
         event,
         leaseToken: claimedRow.lease_token,
@@ -112,14 +112,14 @@ describe("PostgreSQL event outbox adapter", () => {
     expect(statement?.text).toContain("clock_timestamp() + ($2::double precision * interval '1 millisecond')");
     expect(statement?.text).toContain('"available_at" <= clock_timestamp()');
     expect(statement?.text).toContain('"lease_expires_at" <= clock_timestamp()');
-    expect(statement?.values).toEqual([5, 30_000]);
+    expect(statement?.values).toEqual([5, 30_000, 8]);
   });
 
   it("decodes legacy JSON-string object payloads when claiming outbox records", async () => {
     const { outbox, setRows } = setup();
     setRows([{ ...claimedRow, payload: JSON.stringify(event.payload) }]);
 
-    await expect(outbox.claim({ limit: 1, leaseDurationMs: 30_000 })).resolves.toEqual(success([{
+    await expect(outbox.claim({ limit: 1, leaseDurationMs: 30_000, maxAttempts: 8 })).resolves.toEqual(success([{
       event,
       leaseToken: claimedRow.lease_token,
       attempts: 1
@@ -132,7 +132,8 @@ describe("PostgreSQL event outbox adapter", () => {
 
     await expect(outbox.claim({
       limit: 1,
-      leaseDurationMs: 30_000
+      leaseDurationMs: 30_000,
+      maxAttempts: 8
     })).resolves.toMatchObject({
       ok: false,
       error: { code: "OUTBOX_ROW_INVALID" }
@@ -144,7 +145,8 @@ describe("PostgreSQL event outbox adapter", () => {
 
     await expect(outbox.claim({
       limit: 0,
-      leaseDurationMs: 30_000
+      leaseDurationMs: 30_000,
+      maxAttempts: 8
     })).resolves.toMatchObject({
       ok: false,
       error: { code: "INVALID_OUTBOX_CLAIM" }
