@@ -11,3 +11,4 @@ export * from "./events/outbox-dispatcher.js";
 export * from "./adapters/postgres-event-outbox.js";
 export * from "./adapters/postgres-event-consumer-checkpoint.js";
 export * from "./adapters/postgres-event-history.js";
+export * from "./adapters/node-secret-encryption.js";
