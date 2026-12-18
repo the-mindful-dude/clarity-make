@@ -151,6 +151,7 @@ export function createNodeSecretEncryptionAdapter(
           algorithm: envelope.algorithm,
           keyId: envelope.keyId
         }), "utf8");
+        if (!isContextUnexpired(input.context, now)) return failure(CONTEXT_EXPIRED);
         const material = await keyProvider.getKey(envelope.keyId);
         if (!material) return failure(DECRYPTION_FAILED);
         key = copyKey(material);
