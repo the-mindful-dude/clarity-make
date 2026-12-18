@@ -90,11 +90,11 @@ Use the architecture document as the source of truth for dependency direction. I
 
 ## Branch and delivery policy
 
-- Use the existing primary branch for routine, bounded engineering work when the repository workflow and permissions allow it.
-- Do not create a branch for every task, checklist item, or phase. Create a separate branch only for a genuinely large, independently reviewable scope that benefits from isolation.
-- Branch names must be concise, professional, and describe the engineering scope. Do not include task IDs, phase labels, or temporary execution language in branch names.
-- Never create branches merely to satisfy a task/phase naming convention. Do not recreate deleted branches unless explicitly requested.
-- Commit and push completed work to the intended remote branch; do not leave completed work only in a local or sandbox workspace.
+- Use the single long-lived `dev` branch for all agent implementation work, commits, and pushes. Treat `main` as the integration/release branch; do not push routine implementation work directly to `main`.
+- Do not create any additional branches. Continue all future work on the existing `dev` branch, regardless of task size.
+- Do not recreate deleted branches or create temporary task/phase branches.
+- Commit and push completed work to `dev`; do not leave completed work only in a local or sandbox workspace.
+- Do not merge changes or create pull requests unless the repository owner explicitly requests that action.
 
 ## Engineering standards
 
