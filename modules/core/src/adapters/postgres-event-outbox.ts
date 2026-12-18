@@ -295,7 +295,8 @@ export function createPostgresEventOutboxAdapter(
     async claim(input) {
       if (
         !Number.isSafeInteger(input.limit) || input.limit < 1 ||
-        !Number.isFinite(input.leaseDurationMs) || input.leaseDurationMs <= 0
+        !Number.isFinite(input.leaseDurationMs) || input.leaseDurationMs <= 0 ||
+        !Number.isSafeInteger(input.maxAttempts) || input.maxAttempts < 1 || input.maxAttempts > 20
       ) {
         return failure({
           code: "INVALID_OUTBOX_CLAIM",
@@ -305,12 +306,27 @@ export function createPostgresEventOutboxAdapter(
       }
 
       const result = await persistence.query<OutboxRow>({
-        text: `WITH "candidates" AS (
+        text: `WITH "exhausted" AS (
+          UPDATE "event_outbox"
+          SET "status" = 'failed',
+              "failure_code" = 'EVENT_OUTBOX_ATTEMPTS_EXHAUSTED',
+              "lease_token" = NULL,
+              "lease_expires_at" = NULL
+          WHERE "attempts" >= $3
+            AND (
+              "status" = 'pending'
+              OR ("status" = 'processing' AND "lease_expires_at" <= clock_timestamp())
+            )
+          RETURNING "id"
+        ),
+        "candidates" AS (
           SELECT "id"
           FROM "event_outbox"
-          WHERE
-            ("status" = 'pending' AND "available_at" <= clock_timestamp())
-            OR ("status" = 'processing' AND "lease_expires_at" <= clock_timestamp())
+          WHERE "attempts" < $3
+            AND (
+              ("status" = 'pending' AND "available_at" <= clock_timestamp())
+              OR ("status" = 'processing' AND "lease_expires_at" <= clock_timestamp())
+            )
           ORDER BY
             CASE WHEN "status" = 'pending' THEN "available_at" ELSE "lease_expires_at" END,
             "created_at",
@@ -339,7 +355,7 @@ export function createPostgresEventOutboxAdapter(
             "outbox"."attempts"
         )
         SELECT * FROM "claimed"`,
-        values: [input.limit, input.leaseDurationMs]
+        values: [input.limit, input.leaseDurationMs, input.maxAttempts]
       });
       if (!result.ok) return failure(result.error);
 

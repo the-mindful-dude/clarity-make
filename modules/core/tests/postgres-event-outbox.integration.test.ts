@@ -83,8 +83,9 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     });
 
     const [workerA, workerB] = await Promise.all([
-      store.claim({ limit: 6, leaseDurationMs: 24 * 60 * 60_000 }),
-      store.claim({ limit: 6, leaseDurationMs: 24 * 60 * 60_000 })
+      store.claim({ limit: 6, leaseDurationMs: 24 * 60 * 60_000,
+      maxAttempts: 8 }),
+      store.claim({ limit: 6, leaseDurationMs: 24 * 60 * 60_000, maxAttempts: 8 })
     ]);
 
     expect(workerA.ok).toBe(true);
@@ -188,6 +189,27 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     expect(terminal.ok).toBe(true);
     if (!terminal.ok) throw new Error("Terminal-state claim failed");
     expect(terminal.value.some(record => record.event.id === event.id)).toBe(false);
+  });
+
+  it("terminalizes retry-exhausted pending work atomically during claims", async () => {
+    const store = outbox!;
+    const event = makeEvent("retry-exhaustion");
+    await store.enqueue(event);
+    await persistence!.query({
+      text: 'UPDATE "event_outbox" SET "attempts" = 8, "available_at" = clock_timestamp() + interval \'1 hour\' WHERE "id" = $1',
+      values: [event.id]
+    });
+
+    await expect(store.claim({ limit: 1, leaseDurationMs: 30_000, maxAttempts: 8 }))
+      .resolves.toEqual({ ok: true, value: [] });
+    const terminal = await persistence!.query<{ status: string; failure_code: string | null; lease_token: string | null }>({
+      text: 'SELECT "status", "failure_code", "lease_token" FROM "event_outbox" WHERE "id" = $1',
+      values: [event.id]
+    });
+    expect(terminal).toMatchObject({
+      ok: true,
+      value: [{ status: "failed", failure_code: "EVENT_OUTBOX_ATTEMPTS_EXHAUSTED", lease_token: null }]
+    });
   });
 
   it("enforces persisted status and lease-state invariants", async () => {

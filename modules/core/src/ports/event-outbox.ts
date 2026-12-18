@@ -28,6 +28,8 @@ export interface PublishedOutboxEventPage {
 export interface ClaimOutboxEvents {
   readonly limit: number;
   readonly leaseDurationMs: number;
+  /** Terminalize pending/expired claims that have exhausted this attempt budget. */
+  readonly maxAttempts: number;
 }
 
 /**

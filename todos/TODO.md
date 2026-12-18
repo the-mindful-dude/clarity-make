@@ -266,3 +266,10 @@ This file deliberately does not contain future product feature tickets. Once the
 
 - Extended the aggregate health reader with ready-pending count, expired-lease count, retry-ceiling dead-letter count, and oldest failed-intent age. All values are calculated with PostgreSQL's clock and remain aggregate-only; no tenant, invitation, recipient, ciphertext or token data is returned.
 - Corrected the PostgreSQL delivery integration fixture to pass the required configured `maxAttempts` value when reclaiming an expired lease.
+
+
+### Event outbox retry ceiling
+
+- Added a bounded configurable event-outbox attempt budget (default 8, maximum 20) and passed it from the dispatcher into PostgreSQL claims.
+- The atomic claim statement terminalizes pending or expired-lease events that have exhausted the budget, clears lease state, and excludes them from claims. The database remains the authority, so worker restarts cannot bypass the retry ceiling.
+- Added dispatcher contract tests and PostgreSQL integration coverage for terminalization, including pending work whose retry availability is still in the future.

@@ -22,6 +22,7 @@ function setup(overrides: {
   markFailed?: EventOutboxPort["markFailed"];
   maxConcurrency?: number;
   retryDelayMs?: (attempts: number) => number;
+  maxAttempts?: number;
 } = {}) {
   const record: LeasedOutboxEvent = {
     event,
@@ -45,7 +46,8 @@ function setup(overrides: {
     transport,
     channelForEvent: () => "projects:project-1",
     ...(overrides.maxConcurrency !== undefined ? { maxConcurrency: overrides.maxConcurrency } : {}),
-    ...(overrides.retryDelayMs !== undefined ? { retryDelayMs: overrides.retryDelayMs } : {})
+    ...(overrides.retryDelayMs !== undefined ? { retryDelayMs: overrides.retryDelayMs } : {}),
+    ...(overrides.maxAttempts !== undefined ? { maxAttempts: overrides.maxAttempts } : {})
   });
   return { dispatcher, outbox, transport, record };
 }
@@ -132,6 +134,21 @@ describe("core event outbox dispatcher", () => {
         message: "Unavailable",
         retryable: true
       }));
+  });
+
+  it("passes the configured retry ceiling into the atomic database claim", async () => {
+    const claim = vi.fn(async () => success([]));
+    const { dispatcher } = setup({ claim, maxAttempts: 4 });
+    await expect(dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 30_000 }))
+      .resolves.toEqual(success({ claimed: 0, published: 0, rescheduled: 0, deadLettered: 0, failed: 0 }));
+    expect(claim).toHaveBeenCalledWith({ limit: 10, leaseDurationMs: 30_000, maxAttempts: 4 });
+  });
+
+  it.each([0, -1, 1.5, 21])("rejects invalid retry ceilings %s before claiming", async maxAttempts => {
+    const { dispatcher, outbox } = setup({ maxAttempts });
+    await expect(dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 30_000 }))
+      .resolves.toMatchObject({ ok: false, error: { code: "INVALID_OUTBOX_CLAIM" } });
+    expect(outbox.claim).not.toHaveBeenCalled();
   });
 
   it("rejects invalid claim bounds before accessing the outbox", async () => {

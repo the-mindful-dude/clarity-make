@@ -11,6 +11,8 @@ export interface EventOutboxDispatcherOptions {
   readonly retryDelayMs?: (attempts: number) => number;
   /** Maximum simultaneous transport and acknowledgement operations. Defaults to 10. */
   readonly maxConcurrency?: number;
+  /** Maximum total transport attempts before the database dead-letters an event. Defaults to 8. */
+  readonly maxAttempts?: number;
 }
 
 export interface DispatchBatchInput {
@@ -31,6 +33,8 @@ const DEFAULT_RETRY_MAX_MS = 5 * 60_000;
 const DEFAULT_MAX_CONCURRENCY = 10;
 const MAX_ALLOWED_CONCURRENCY = 100;
 const MAX_BATCH_LIMIT = 500;
+const DEFAULT_MAX_ATTEMPTS = 8;
+const MAX_ALLOWED_ATTEMPTS = 20;
 
 function defaultRetryDelay(attempts: number): number {
   const exponent = Math.max(0, Math.min(attempts - 1, 20));
@@ -122,13 +126,15 @@ async function dispatchOne(
 export function createEventOutboxDispatcher(options: EventOutboxDispatcherOptions) {
   const retryDelayMs = options.retryDelayMs ?? defaultRetryDelay;
   const maxConcurrency = options.maxConcurrency ?? DEFAULT_MAX_CONCURRENCY;
+  const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
 
   return {
     async dispatchBatch(input: DispatchBatchInput): Promise<Result<DispatchBatchSummary>> {
       if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > MAX_BATCH_LIMIT
         || !Number.isFinite(input.leaseDurationMs) || input.leaseDurationMs <= 0
         || !Number.isInteger(maxConcurrency) || maxConcurrency < 1
-        || maxConcurrency > MAX_ALLOWED_CONCURRENCY) {
+        || maxConcurrency > MAX_ALLOWED_CONCURRENCY
+        || !Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > MAX_ALLOWED_ATTEMPTS) {
         return failure({
           code: "INVALID_OUTBOX_CLAIM",
           message: "The outbox batch limit must be between 1 and 500, the lease duration must be positive, and dispatcher concurrency must be between 1 and 100.",
@@ -140,7 +146,8 @@ export function createEventOutboxDispatcher(options: EventOutboxDispatcherOption
       try {
         claimed = await options.outbox.claim({
           limit: input.limit,
-          leaseDurationMs: input.leaseDurationMs
+          leaseDurationMs: input.leaseDurationMs,
+          maxAttempts
         });
       } catch {
         return failure({

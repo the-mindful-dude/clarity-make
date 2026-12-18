@@ -29,3 +29,5 @@ The PostgreSQL claim operation enforces the configured attempt ceiling before ha
 
 
 The aggregate health snapshot also separates immediately runnable pending work, expired active leases, retry-ceiling dead letters, and the age of the oldest failed intent. These signals are aggregate-only and use the database clock; they do not expose tenant or recipient data.
+
+The event outbox dispatcher now enforces a configurable total-attempt ceiling (default 8, maximum 20) in the atomic PostgreSQL claim operation. Pending events at the ceiling and expired processing leases at the ceiling are transitioned to terminal `failed` with `EVENT_OUTBOX_ATTEMPTS_EXHAUSTED` before any worker can reclaim them. This prevents crashed workers and repeated transient failures from producing unbounded delivery attempts.
