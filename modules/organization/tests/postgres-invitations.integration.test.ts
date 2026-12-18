@@ -361,7 +361,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
 
     const audit = await query<{ payload: Record<string, unknown> }>(
       'SELECT "payload" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[])',
-      [[oldest.id, next.id], "invitationId"]
+      [[oldest.id, next.id], "invitationId", "reason", "expired"]
     );
     expect(audit).toHaveLength(2);
     expect(audit.map(row => row.payload)).toEqual(expect.arrayContaining([

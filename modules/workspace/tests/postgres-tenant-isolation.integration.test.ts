@@ -369,7 +369,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
 
     const audit = await query<{ payload: Record<string, unknown> }>(
       'SELECT "payload" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[])',
-      [[oldestId, nextId], "invitationId"]
+      [[oldestId, nextId], "invitationId", "reason", "expired"]
     );
     expect(audit).toHaveLength(2);
     expect(audit.map(row => row.payload)).toEqual(expect.arrayContaining([
