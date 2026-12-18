@@ -73,7 +73,7 @@ describe("secret encryption contract", () => {
     { ...metadata, keyId: " invitation-key" },
     { ...metadata, formatVersion: 2 }
   ])("rejects unsupported or malformed ciphertext metadata", invalid => {
-    expect(() => createSecretEncryptionAad(context, invalid)).toThrow(TypeError);
+    expect(() => createSecretEncryptionAad(context, invalid as SecretCiphertextMetadata)).toThrow(TypeError);
   });
 
   it("exposes a typed port token for server-side provider registration", () => {
