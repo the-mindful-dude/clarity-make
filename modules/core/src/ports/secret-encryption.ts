@@ -11,7 +11,7 @@ export interface SecretEncryptionContext {
   readonly tenantId: string;
   readonly resourceType: string;
   readonly resourceId: string;
-  /** Canonical ISO-8601 UTC timestamp; callers must enforce expiry before decrypting. */
+  /** Canonical ISO-8601 UTC timestamp; adapters must reject encrypt/decrypt after expiry. */
   readonly expiresAt: string;
 }
 
@@ -41,7 +41,7 @@ export interface SecretEncryptionPort {
 
   /**
    * Decrypts only when the envelope is supported and the supplied context
-   * exactly matches the context used during encryption.
+   * exactly matches the context used during encryption and has not expired.
    */
   decrypt(input: {
     readonly envelope: SecretCiphertextEnvelope;

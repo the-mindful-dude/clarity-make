@@ -37,6 +37,11 @@ const ENCRYPTION_FAILED: ApplicationError = {
   message: "The secret could not be encrypted.",
   retryable: false
 };
+const CONTEXT_EXPIRED: ApplicationError = {
+  code: "SECRET_ENCRYPTION_CONTEXT_EXPIRED",
+  message: "The encrypted secret context has expired.",
+  retryable: false
+};
 const DECRYPTION_FAILED: ApplicationError = {
   code: "SECRET_DECRYPTION_FAILED",
   message: "The secret ciphertext is invalid, unsupported, or cannot be authenticated.",
@@ -47,6 +52,16 @@ function isCanonicalBase64Url(value: unknown, allowEmpty = false): value is stri
   if (typeof value !== "string" || (!allowEmpty && value.length === 0) ||
     !/^[A-Za-z0-9_-]*$/.test(value)) return false;
   return Buffer.from(value, "base64url").toString("base64url") === value;
+}
+
+function isContextUnexpired(context: { readonly expiresAt: string }, now: () => Date): boolean {
+  try {
+    const currentTime = now().getTime();
+    const expiry = Date.parse(context.expiresAt);
+    return Number.isFinite(currentTime) && Number.isFinite(expiry) && expiry > currentTime;
+  } catch {
+    return false;
+  }
 }
 
 function copyKey(material: Uint8Array): Buffer | null {
@@ -69,6 +84,11 @@ function isSupportedEnvelope(envelope: SecretCiphertextEnvelope): boolean {
     isCanonicalBase64Url(envelope.ciphertext, true);
 }
 
+/** Clock dependency is injectable so expiry behavior can be tested deterministically. */
+export interface NodeSecretEncryptionAdapterOptions {
+  readonly now?: () => Date;
+}
+
 /**
  * Node.js AES-256-GCM implementation of SecretEncryptionPort.
  *
@@ -78,8 +98,10 @@ function isSupportedEnvelope(envelope: SecretCiphertextEnvelope): boolean {
  * application only the minimum encrypt/decrypt permissions it requires.
  */
 export function createNodeSecretEncryptionAdapter(
-  keyProvider: SecretEncryptionKeyProvider
+  keyProvider: SecretEncryptionKeyProvider,
+  options: NodeSecretEncryptionAdapterOptions = {}
 ): SecretEncryptionPort {
+  const now = options.now ?? (() => new Date());
   const adapter: SecretEncryptionPort = {
     async encrypt(input): Promise<Result<SecretCiphertextEnvelope>> {
       let key: Buffer | null = null;
@@ -96,6 +118,7 @@ export function createNodeSecretEncryptionAdapter(
           keyId: active.keyId
         };
         const aad = Buffer.from(createSecretEncryptionAad(input.context, metadata), "utf8");
+        if (!isContextUnexpired(input.context, now)) return failure(CONTEXT_EXPIRED);
         const nonce = randomBytes(NONCE_BYTES);
         const cipher = createCipheriv(NODE_CIPHER_ALGORITHM, key, nonce, {
           authTagLength: AUTHENTICATION_TAG_BYTES
