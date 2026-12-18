@@ -251,3 +251,5 @@ This file deliberately does not contain future product feature tickets. Once the
 - Added a read-only PostgreSQL health reader for aggregate pending, leased, delivered, failed, cancelled and expired counts plus oldest pending/leased queue ages.
 - Exposed it through the server-only application maintenance facade. Results intentionally exclude tenant IDs, recipient addresses, ciphertext and bearer tokens.
 - Scheduler authentication, alert routing, provider selection and deployment-specific thresholds remain deployment-owned until selected.
+
+- Corrected the health-reader metric contract to describe leased age as intent age since creation; the schema does not persist a lease-start timestamp, so it must not be presented as lease duration.

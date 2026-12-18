@@ -17,12 +17,12 @@ export function createPostgresInvitationDeliveryHealthReader(persistence:Persist
     CAST(COUNT(*) FILTER (WHERE "status"='expired') AS text) AS "expired_count",
     CAST(COALESCE(FLOOR(EXTRACT(EPOCH FROM (clock_timestamp()-MIN("created_at") FILTER (WHERE "status"='pending')))*1000),0) AS text) AS "oldest_pending_age_ms",
     CAST(COALESCE(FLOOR(EXTRACT(EPOCH FROM (clock_timestamp()-MIN("created_at") FILTER (WHERE "status"='leased')))*1000),0) AS text) AS "oldest_leased_age_ms"
-   FROM "invitation_delivery_intents"`});
+   FROM "invitation_delivery_intents"`, values: []});
    if(!result.ok)return result;
    const row=result.value[0]; if(!row)return failure(STORAGE_FAILED);
    const values=[row.pending_count,row.leased_count,row.delivered_count,row.failed_count,row.cancelled_count,row.expired_count,row.oldest_pending_age_ms,row.oldest_leased_age_ms].map(nonNegativeInteger);
    if(values.some(v=>v===undefined))return failure(STORAGE_FAILED);
-   return {ok:true,value:{pendingCount:values[0]!,leasedCount:values[1]!,deliveredCount:values[2]!,failedCount:values[3]!,cancelledCount:values[4]!,expiredCount:values[5]!,oldestPendingAgeMs:values[6]!,oldestLeasedAgeMs:values[7]!}};
+   return {ok:true,value:{pendingCount:values[0]!,leasedCount:values[1]!,deliveredCount:values[2]!,failedCount:values[3]!,cancelledCount:values[4]!,expiredCount:values[5]!,oldestPendingAgeMs:values[6]!,oldestLeasedIntentAgeMs:values[7]!}};
   } catch { return failure(STORAGE_FAILED); }
  }};
 }

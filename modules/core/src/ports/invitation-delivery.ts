@@ -26,7 +26,7 @@ export interface InvitationDeliveryIntentRepositoryPort {
   markFailed(id: string, leaseToken: string, failureCode: string): Promise<Result<void>>;
   cancelForResource(input: { readonly resourceType: InvitationDeliveryResourceType; readonly resourceId: string }): Promise<Result<number>>;
 }
-export interface InvitationDeliveryHealthSnapshot { readonly pendingCount:number; readonly leasedCount:number; readonly deliveredCount:number; readonly failedCount:number; readonly cancelledCount:number; readonly expiredCount:number; readonly oldestPendingAgeMs:number; readonly oldestLeasedAgeMs:number; }
+export interface InvitationDeliveryHealthSnapshot { readonly pendingCount:number; readonly leasedCount:number; readonly deliveredCount:number; readonly failedCount:number; readonly cancelledCount:number; readonly expiredCount:number; readonly oldestPendingAgeMs:number; /** Age of the oldest currently leased intent since it was created, not lease duration. */ readonly oldestLeasedIntentAgeMs:number; }
 export interface InvitationDeliveryHealthReader { read():Promise<Result<InvitationDeliveryHealthSnapshot>>; }
 export interface InvitationDeliveryTransportPort {
   /** Delivery is at-least-once; provider integrations must deduplicate by idempotencyKey. */
