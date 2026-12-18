@@ -37,7 +37,7 @@ function createHarness(options: {
   const intent = createIntent(options.attempts ? { attempts: options.attempts } : {});
   const repository = {
     claim: vi.fn(async () => success(options.intents ?? [intent])),
-    isLeaseActive: vi.fn(async () => successdefaultLeaseActive),
+    isLeaseActive: vi.fn(async () => success(options.leaseActive ?? true)),
     markDelivered: vi.fn(async () => success(undefined)),
     reschedule: vi.fn(async () => success(undefined)),
     markFailed: vi.fn(async () => success(undefined))
@@ -159,6 +159,18 @@ describe("invitation delivery dispatcher", () => {
     expect(harness.repository.reschedule).not.toHaveBeenCalled();
     expect(harness.repository.markFailed).not.toHaveBeenCalled();
   });
+  it("revalidates the lease after decryption and skips a cancellation before transport", async () => {
+    const harness = createHarness();
+    harness.repository.isLeaseActive.mockResolvedValueOnce(success(true)).mockResolvedValueOnce(success(false));
+    await expect(harness.dispatcher.run()).resolves.toEqual(success({ claimed:1,delivered:0,retried:0,failed:0,skipped:1 }));
+    expect(harness.repository.isLeaseActive).toHaveBeenCalledTimes(2);
+    expect(harness.encryption.decrypt).toHaveBeenCalledTimes(1);
+    expect(harness.transport.send).not.toHaveBeenCalled();
+    expect(harness.repository.markDelivered).not.toHaveBeenCalled();
+    expect(harness.repository.reschedule).not.toHaveBeenCalled();
+    expect(harness.repository.markFailed).not.toHaveBeenCalled();
+  });
+
   it("processes claimed invitations concurrently without exceeding the configured worker limit", async () => {
     let active = 0;
     let maximumActive = 0;

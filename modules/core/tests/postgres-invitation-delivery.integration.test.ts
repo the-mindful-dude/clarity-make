@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { createDatabaseClient } from "@neuron/db/server";
 import { createPostgresPersistenceAdapter } from "../src/adapters/postgres-persistence.js";
 import { createPostgresInvitationDeliveryIntentRepository } from "../src/adapters/postgres-invitation-delivery.js";
+import { createPostgresInvitationDeliveryHealthReader } from "../src/adapters/postgres-invitation-delivery-health.js";
 import type { SecretCiphertextEnvelope } from "../src/ports/secret-encryption.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -12,6 +13,7 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
   const client = databaseUrl ? createDatabaseClient(databaseUrl) : undefined;
   const persistence = client ? createPostgresPersistenceAdapter(client) : undefined;
   const repository = persistence ? createPostgresInvitationDeliveryIntentRepository(persistence) : undefined;
+  const healthReader = persistence ? createPostgresInvitationDeliveryHealthReader(persistence) : undefined;
   const tenantId = randomUUID();
   const invitationId = randomUUID();
   const envelope: SecretCiphertextEnvelope = {
@@ -59,6 +61,10 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     expect(persistedEnvelope).toEqual(envelope);
     expect(JSON.stringify(stored.value[0]?.encrypted_payload)).not.toContain("person@example.com");
     expect(stored.value[0]?.status).toBe("pending");
+    const queuedHealth = await healthReader!.read();
+    expect(queuedHealth.ok).toBe(true);
+    if (!queuedHealth.ok) throw new Error("Delivery health query failed");
+    expect(queuedHealth.value.pendingCount).toBeGreaterThan(0);
 
     const first = await repository!.claim({ limit: 1, leaseDurationMs: 60_000 });
     expect(first.ok).toBe(true);
@@ -87,6 +93,10 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
       resourceId: invitationId
     })).resolves.toEqual({ ok: true, value: 1 });
     await expect(repository!.isLeaseActive(intentId, second.value[0]!.leaseToken)).resolves.toEqual({ ok: true, value: false });
+    const cancelledHealth = await healthReader!.read();
+    expect(cancelledHealth.ok).toBe(true);
+    if (!cancelledHealth.ok) throw new Error("Delivery health query failed");
+    expect(cancelledHealth.value.cancelledCount).toBeGreaterThan(0);
     await expect(repository!.markDelivered(intentId, second.value[0]!.leaseToken))
       .resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });
   });

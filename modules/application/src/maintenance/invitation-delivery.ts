@@ -1,6 +1,6 @@
 import type { PersistencePort, SecretEncryptionPort, InvitationDeliveryTransportPort } from "@repo/core/client";
-import { createPostgresInvitationDeliveryIntentRepository, createInvitationDeliveryDispatcher } from "@repo/core/server";
-import type { InvitationDeliveryDispatcher, InvitationDeliveryDispatcherOptions } from "@repo/core/server";
+import { createPostgresInvitationDeliveryIntentRepository, createPostgresInvitationDeliveryHealthReader, createInvitationDeliveryDispatcher } from "@repo/core/server";
+import type { InvitationDeliveryDispatcher, InvitationDeliveryDispatcherOptions, InvitationDeliveryHealthReader } from "@repo/core/server";
 
 /** Creates an explicitly invoked worker; scheduling and transport credentials remain deployment-owned. */
 export function createPostgresInvitationDeliveryWorker(input: {
@@ -15,4 +15,8 @@ export function createPostgresInvitationDeliveryWorker(input: {
     transport: input.transport,
     ...input.options
   });
+}
+
+export function createPostgresInvitationDeliveryHealthReaderForApplication(input:{readonly persistence:PersistencePort}):InvitationDeliveryHealthReader {
+  return createPostgresInvitationDeliveryHealthReader(input.persistence);
 }

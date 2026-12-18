@@ -244,3 +244,10 @@ This file deliberately does not contain future product feature tickets. Once the
 - When configured, ciphertext intent creation shares the invitation and audit PostgreSQL transaction; API receipts omit bearer tokens. Without an encryption provider, legacy one-time token receipts remain available for compatibility.
 - Replacement, revocation, acceptance and expiry cancel pending/leased delivery intents in the corresponding domain transaction. The application exposes an explicitly invoked PostgreSQL worker factory requiring an injected idempotent transport. The dispatcher processes batches with bounded configurable concurrency (default 5, maximum 20), revalidates lease ownership before decrypting and again immediately before sending, and returns per-outcome counts.
 - Production requirements remain: managed KMS/HSM key provider, approved mail transport, scheduler/monitoring, and target-deployment integration tests. Do not enable delivery mode without those providers.
+
+
+### Invitation delivery operational visibility
+
+- Added a read-only PostgreSQL health reader for aggregate pending, leased, delivered, failed, cancelled and expired counts plus oldest pending/leased queue ages.
+- Exposed it through the server-only application maintenance facade. Results intentionally exclude tenant IDs, recipient addresses, ciphertext and bearer tokens.
+- Scheduler authentication, alert routing, provider selection and deployment-specific thresholds remain deployment-owned until selected.
