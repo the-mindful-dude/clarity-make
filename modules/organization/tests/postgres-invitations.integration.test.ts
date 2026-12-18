@@ -76,7 +76,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     try {
       if (persistence) {
         await persistence.query({
-          text: 'DELETE FROM "event_outbox" WHERE "id" IN (SELECT "event_id" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[]))',
+          text: 'DELETE FROM "event_outbox" WHERE "id" IN (SELECT "event_id" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[]) AND "payload"->>'reason' = 'expired')',
           values: [[organizationA, organizationB], "organizationId"]
         });
         await persistence.query({
