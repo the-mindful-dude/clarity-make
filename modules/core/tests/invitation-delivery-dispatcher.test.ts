@@ -37,7 +37,7 @@ function createHarness(options: {
   const intent = createIntent(options.attempts ? { attempts: options.attempts } : {});
   const repository = {
     claim: vi.fn(async () => success(options.intents ?? [intent])),
-    isLeaseActive: vi.fn(async () => success(options.leaseActive ?? true)),
+    isLeaseActive: vi.fn(async () => successdefaultLeaseActive),
     markDelivered: vi.fn(async () => success(undefined)),
     reschedule: vi.fn(async () => success(undefined)),
     markFailed: vi.fn(async () => success(undefined))

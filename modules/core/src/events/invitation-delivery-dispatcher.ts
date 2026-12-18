@@ -112,6 +112,11 @@ export function createInvitationDeliveryDispatcher(
 
       let error: ApplicationError = INVALID_PAYLOAD;
       if (payload.ok) {
+        // Decryption can take long enough for an invitation to be accepted or
+        // revoked. Revalidate again at the external-side-effect boundary.
+        const beforeSend = await options.repository.isLeaseActive(intent.id, intent.leaseToken);
+        if (!beforeSend.ok) return failure(beforeSend.error);
+        if (!beforeSend.value) return success({ ...EMPTY_COUNTS, skipped: 1 });
         try {
           const sent = await options.transport.send({
             idempotencyKey: intent.id,
