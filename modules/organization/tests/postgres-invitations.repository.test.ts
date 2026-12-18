@@ -86,6 +86,7 @@ describe("PostgreSQL Organization invitation repository", () => {
     expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('RETURNING "id", "role"');
     expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('INSERT INTO "organization_invitations"');
     expect(transactionQuery.mock.calls[2]?.[0]?.values).toEqual([
+      createInput.id,
       "organization-1",
       "person@example.com",
       "member",

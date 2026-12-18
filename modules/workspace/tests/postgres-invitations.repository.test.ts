@@ -81,7 +81,7 @@ describe("PostgreSQL Workspace invitation repository", () => {
     expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('RETURNING "id", "role"');
     expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('INSERT INTO "workspace_invitations"');
     expect(transactionQuery.mock.calls[2]?.[0]?.values).toEqual([
-      "workspace-1", "organization-1", "person@example.com", "editor",
+      input.id, "workspace-1", "organization-1", "person@example.com", "editor",
       "a".repeat(64), "workspace-admin-1", input.expiresAt, input.createdAt
     ]);
     expect(outboxForSession).toHaveBeenCalledTimes(2);
