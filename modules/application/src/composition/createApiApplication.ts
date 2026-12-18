@@ -1,6 +1,7 @@
 import { ACTOR_CONTEXT_ESTABLISHED_EVENT, failure } from "@repo/core/client";
 import type { ActorContextEstablishedEvent, PersistencePort, Result } from "@repo/core/client";
-import { createModuleRuntime, createPostgresEventOutboxTransactionAdapter } from "@repo/core/server";
+import { createModuleRuntime, createPostgresEventOutboxTransactionAdapter, createPostgresInvitationDeliveryIntentRepository } from "@repo/core/server";
+import type { SecretEncryptionPort } from "@repo/core/client";
 import { createAuthenticationModule } from "@repo/authentication/server";
 import type { AuthenticationInput, AuthenticationPort } from "@repo/authentication/client";
 import { authenticationPort } from "@repo/authentication/client";
@@ -107,6 +108,8 @@ export interface CreateApiApplicationOptions {
   readonly projectAccess: ProjectAccessPort;
   readonly workspaceAccess: WorkspaceAccessPort;
   readonly persistence: PersistencePort;
+  /** When configured, invitation tokens are encrypted into durable delivery intents and omitted from API receipts. */
+  readonly invitationDeliveryEncryption?: SecretEncryptionPort;
   readonly onActorContextEstablished?: (event: ActorContextEstablishedEvent) => void | Promise<void>;
 }
 
@@ -157,13 +160,15 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       : {})
   };
   const organizationAccessAdapter = createPostgresOrganizationAccessAdapter(options.persistence);
+  const invitationDeliveryIntents = createPostgresInvitationDeliveryIntentRepository(options.persistence);
   const organizationMemberships = createPostgresOrganizationMembershipRepository(
     options.persistence,
     createPostgresEventOutboxTransactionAdapter
   );
   const organizationInvitations = createPostgresOrganizationInvitationRepository(
     options.persistence,
-    createPostgresEventOutboxTransactionAdapter
+    createPostgresEventOutboxTransactionAdapter,
+    invitationDeliveryIntents
   );
   const workspaceMemberships = createPostgresWorkspaceMembershipRepository(
     options.persistence,
@@ -171,7 +176,8 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   );
   const workspaceInvitations = createPostgresWorkspaceInvitationRepository(
     options.persistence,
-    createPostgresEventOutboxTransactionAdapter
+    createPostgresEventOutboxTransactionAdapter,
+    invitationDeliveryIntents
   );
 
   await runtime.modules.registerAll(
@@ -180,12 +186,14 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       createOrganizationModule({
         access: organizationAccessAdapter,
         memberships: organizationMemberships,
-        invitations: organizationInvitations
+        invitations: organizationInvitations,
+        ...(options.invitationDeliveryEncryption ? { deliveryEncryption: options.invitationDeliveryEncryption } : {})
       }),
       createWorkspaceModule({
         access: options.workspaceAccess,
         memberships: workspaceMemberships,
-        invitations: workspaceInvitations
+        invitations: workspaceInvitations,
+        ...(options.invitationDeliveryEncryption ? { deliveryEncryption: options.invitationDeliveryEncryption } : {})
       }),
       createProjectsModule(projectsOptions)
     ],

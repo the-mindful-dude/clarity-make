@@ -237,3 +237,10 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 - Boundary rules are enforced by CI and have negative tests.
 
 This file deliberately does not contain future product feature tickets. Once the foundation passes, create a separate feature backlog from the approved vision and architecture.
+
+### Durable invitation delivery integration update
+
+- Organization and Workspace issuance now optionally encrypts recipient/token payloads using `SecretEncryptionPort`, binding tenant, invitation ID, resource type, purpose and expiry into authenticated context.
+- When configured, ciphertext intent creation shares the invitation and audit PostgreSQL transaction; API receipts omit bearer tokens. Without an encryption provider, legacy one-time token receipts remain available for compatibility.
+- Replacement, revocation, acceptance and expiry cancel pending/leased delivery intents in the corresponding domain transaction. The application exposes an explicitly invoked PostgreSQL worker factory requiring an injected idempotent transport.
+- Production requirements remain: managed KMS/HSM key provider, approved mail transport, scheduler/monitoring, and target-deployment integration tests. Do not enable delivery mode without those providers.
