@@ -39,6 +39,16 @@ export function createPostgresInvitationDeliveryIntentRepository(persistence:Per
   async reschedule(id,token,delay,code){if(!validLease(id,token)||!Number.isSafeInteger(delay)||delay<0||delay>86400000||!/^[A-Z0-9_]{1,96}$/.test(code))return failure(INVALID_INPUT);const r=await persistence.query<{id:string}>({text:`UPDATE "invitation_delivery_intents" SET "status"='pending',"available_at"=clock_timestamp()+($3*interval '1 millisecond'),"last_error_code"=$4,"lease_token"=NULL,"lease_expires_at"=NULL,"updated_at"=clock_timestamp() WHERE "id"=$1 AND "status"='leased' AND "lease_token"=$2 AND "lease_expires_at">clock_timestamp() RETURNING "id"`,values:[id,token,delay,code]});if(!r.ok)return r;return r.value.length===1?success(undefined):failure(LEASE_LOST);},
   async markFailed(id,token,code){if(!validLease(id,token)||!/^[A-Z0-9_]{1,96}$/.test(code))return failure(INVALID_INPUT);const r=await persistence.query<{id:string}>({text:`UPDATE "invitation_delivery_intents" SET "status"='failed',"last_error_code"=$3,"lease_token"=NULL,"lease_expires_at"=NULL,"updated_at"=clock_timestamp() WHERE "id"=$1 AND "status"='leased' AND "lease_token"=$2 AND "lease_expires_at">clock_timestamp() RETURNING "id"`,values:[id,token,code]});if(!r.ok)return r;return r.value.length===1?success(undefined):failure(LEASE_LOST);},
   async cancel(session,input){if(!input.resourceId.trim()||(input.resourceType!=="organization"&&input.resourceType!=="workspace"))return failure(INVALID_INPUT);try{const rows=await session.query<{id:string}>({text:`UPDATE "invitation_delivery_intents" SET "status"='cancelled',"lease_token"=NULL,"lease_expires_at"=NULL,"updated_at"=clock_timestamp() WHERE "resource_type"=$1 AND "resource_id"=$2 AND "status" IN ('pending','leased') RETURNING "id"`,values:[input.resourceType,input.resourceId]});return success(rows.length);}catch{return failure(STORAGE_FAILED);}},
-  async cancelForResource(input){if(!input.resourceId.trim()||(input.resourceType!=="organization"&&input.resourceType!=="workspace"))return failure(INVALID_INPUT);const result=await persistence.transaction(async session=>{const cancelled=await this.cancel(session,input);if(!cancelled.ok)throw new Error(cancelled.error.code);return cancelled.value;});return result.ok?success(result.value):failure(result.error);}
+  async cancelForResource(input){
+   if(!input||typeof input.resourceId!=="string"||!input.resourceId.trim()||(input.resourceType!=="organization"&&input.resourceType!=="workspace"))return failure(INVALID_INPUT);
+   const result=await persistence.transaction(async session=>{
+    const rows=await session.query<{id:string}>({
+     text:"UPDATE \"invitation_delivery_intents\" SET \"status\"=$3,\"lease_token\"=NULL,\"lease_expires_at\"=NULL,\"updated_at\"=clock_timestamp() WHERE \"resource_type\"=$1 AND \"resource_id\"=$2 AND \"status\" IN ($4,$5) RETURNING \"id\"",
+     values:[input.resourceType,input.resourceId,"cancelled","pending","leased"]
+    });
+    return rows.length;
+   });
+   return result.ok?success(result.value):failure(result.error);
+  }
  };
 }

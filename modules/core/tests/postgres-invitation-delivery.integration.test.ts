@@ -78,7 +78,8 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
 
     await expect(repository!.markDelivered(intentId, first.value[0]!.leaseToken))
       .resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });
-    await expect(repository!.cancelForResource({
+    const cancelForResource = repository!.cancelForResource;
+    await expect(cancelForResource({
       resourceType: "organization",
       resourceId: invitationId
     })).resolves.toEqual({ ok: true, value: 1 });
