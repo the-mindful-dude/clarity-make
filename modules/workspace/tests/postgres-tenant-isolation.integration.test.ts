@@ -66,7 +66,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
     try {
       if (persistence) {
         await persistence.query({
-          text: 'DELETE FROM "event_outbox" WHERE "id" IN (SELECT "event_id" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[]) AND "payload"->>'reason' = 'expired')',
+          text: 'DELETE FROM "event_outbox" WHERE "id" IN (SELECT "event_id" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[]) AND "payload"->>$3 = $4 AND "payload"->>'reason' = 'expired')',
           values: [[workspaceA, workspaceB], "workspaceId"]
         });
         await persistence.query({
