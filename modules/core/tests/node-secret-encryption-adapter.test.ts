@@ -70,7 +70,11 @@ describe("Node secret encryption adapter", () => {
     expect(first.ok && second.ok).toBe(true);
     if (!first.ok || !second.ok) return;
     expect(first.value.nonce).not.toBe(second.value.nonce);
-    expect(first.value.ciphertext).toBe(second.value.ciphertext);
+    expect(first.value.ciphertext).not.toBe(second.value.ciphertext);
+    await expect(adapter.decrypt({ envelope: first.value, context }))
+      .resolves.toEqual({ ok: true, value: "same-secret" });
+    await expect(adapter.decrypt({ envelope: second.value, context }))
+      .resolves.toEqual({ ok: true, value: "same-secret" });
   });
 
   it("rejects changes to tenant, resource, purpose, and expiry context", async () => {
