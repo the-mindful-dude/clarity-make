@@ -65,6 +65,7 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     expect(queuedHealth.ok).toBe(true);
     if (!queuedHealth.ok) throw new Error("Delivery health query failed");
     expect(queuedHealth.value.pendingCount).toBeGreaterThan(0);
+    expect(queuedHealth.value.readyPendingCount).toBeGreaterThan(0);
 
     const first = await repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 });
     expect(first.ok).toBe(true);
@@ -76,6 +77,11 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
       text: 'UPDATE "invitation_delivery_intents" SET "lease_expires_at" = clock_timestamp() - interval \'1 second\' WHERE "id" = $1',
       values: [intentId]
     });
+    const expiredLeaseHealth = await healthReader!.read();
+    expect(expiredLeaseHealth.ok).toBe(true);
+    if (!expiredLeaseHealth.ok) throw new Error("Expired lease health query failed");
+    expect(expiredLeaseHealth.value.expiredLeaseCount).toBeGreaterThan(0);
+
     const second = await repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 });
     expect(second.ok).toBe(true);
     if (!second.ok) throw new Error("Lease recovery claim failed");
@@ -114,6 +120,11 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     expect(exhausted.ok).toBe(true);
     if (!exhausted.ok) throw new Error("Exhausted intent lookup failed");
     expect(exhausted.value[0]).toEqual({ status: "failed", last_error_code: "INVITATION_DELIVERY_ATTEMPTS_EXHAUSTED" });
+    const exhaustedHealth = await healthReader!.read();
+    expect(exhaustedHealth.ok).toBe(true);
+    if (!exhaustedHealth.ok) throw new Error("Retry exhaustion health query failed");
+    expect(exhaustedHealth.value.retryExhaustedCount).toBeGreaterThan(0);
+    expect(exhaustedHealth.value.oldestFailedAgeMs).toBeGreaterThanOrEqual(0);
 
     const cancelForResource = repository!.cancelForResource;
     await expect(cancelForResource({
