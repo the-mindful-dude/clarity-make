@@ -8,6 +8,7 @@ import {
 } from "../ports/secret-encryption.js";
 
 const ALGORITHM = "AES-256-GCM";
+const NODE_CIPHER_ALGORITHM: "aes-256-gcm" = "aes-256-gcm";
 const NONCE_BYTES = 12;
 const AUTHENTICATION_TAG_BYTES = 16;
 
@@ -85,7 +86,7 @@ export function createNodeSecretEncryptionAdapter(
       try {
         if (typeof input.plaintext !== "string") return failure(ENCRYPTION_FAILED);
         const active = await keyProvider.getActiveKey();
-        if (!active || typeof active.keyId !== "string") return failure(KEY_UNAVAILABLE);
+        if (!active || typeof active.keyId !== "string" || active.keyId.length === 0 || active.keyId.trim() !== active.keyId) return failure(KEY_UNAVAILABLE);
         key = copyKey(active.material);
         if (!key) return failure(KEY_UNAVAILABLE);
 
@@ -96,7 +97,7 @@ export function createNodeSecretEncryptionAdapter(
         };
         const aad = Buffer.from(createSecretEncryptionAad(input.context, metadata), "utf8");
         const nonce = randomBytes(NONCE_BYTES);
-        const cipher = createCipheriv(ALGORITHM.toLowerCase(), key, nonce, {
+        const cipher = createCipheriv(NODE_CIPHER_ALGORITHM, key, nonce, {
           authTagLength: AUTHENTICATION_TAG_BYTES
         });
         cipher.setAAD(aad);
@@ -133,7 +134,7 @@ export function createNodeSecretEncryptionAdapter(
         if (!key) return failure(DECRYPTION_FAILED);
 
         const decipher = createDecipheriv(
-          ALGORITHM.toLowerCase(),
+          NODE_CIPHER_ALGORITHM,
           key,
           Buffer.from(envelope.nonce, "base64url"),
           { authTagLength: AUTHENTICATION_TAG_BYTES }
