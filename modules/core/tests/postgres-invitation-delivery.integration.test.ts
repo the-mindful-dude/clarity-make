@@ -76,7 +76,7 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
       text: 'UPDATE "invitation_delivery_intents" SET "lease_expires_at" = clock_timestamp() - interval \'1 second\' WHERE "id" = $1',
       values: [intentId]
     });
-    const second = await repository!.claim({ limit: 1, leaseDurationMs: 60_000 });
+    const second = await repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 });
     expect(second.ok).toBe(true);
     if (!second.ok) throw new Error("Lease recovery claim failed");
     expect(second.value).toHaveLength(1);

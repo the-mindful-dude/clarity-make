@@ -6,7 +6,7 @@ import { createPostgresInvitationDeliveryHealthReader } from "../src/adapters/po
 const row = {
   pending_count: "3", leased_count: "2", delivered_count: "10", failed_count: "1",
   cancelled_count: "4", expired_count: "5", oldest_pending_age_ms: "12000",
-  oldest_leased_age_ms: "30000"
+  oldest_leased_age_ms: "30000", ready_pending_count: "2", expired_lease_count: "1", retry_exhausted_count: "3", oldest_failed_age_ms: "45000"
 };
 function setup() {
   const query = vi.fn(async (_statement: SqlStatement) => success([row]));
@@ -19,7 +19,7 @@ describe("PostgreSQL invitation delivery health reader", () => {
     await expect(reader.read()).resolves.toEqual(success({
       pendingCount: 3, leasedCount: 2, deliveredCount: 10, failedCount: 1,
       cancelledCount: 4, expiredCount: 5, oldestPendingAgeMs: 12000,
-      oldestLeasedIntentAgeMs: 30000
+      oldestLeasedIntentAgeMs: 30000, readyPendingCount: 2, expiredLeaseCount: 1, retryExhaustedCount: 3, oldestFailedAgeMs: 45000
     }));
     const statement = query.mock.calls[0]?.[0];
     expect(statement?.values).toEqual([]);
@@ -33,7 +33,7 @@ describe("PostgreSQL invitation delivery health reader", () => {
     query.mockResolvedValueOnce(success([{
       pending_count: "0", leased_count: "0", delivered_count: "0", failed_count: "0",
       cancelled_count: "0", expired_count: "0", oldest_pending_age_ms: "0",
-      oldest_leased_age_ms: "0"
+      oldest_leased_age_ms: "0", ready_pending_count: "0", expired_lease_count: "0", retry_exhausted_count: "0", oldest_failed_age_ms: "0"
     }]));
     await expect(reader.read()).resolves.toMatchObject({
       ok: true,

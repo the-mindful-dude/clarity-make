@@ -26,3 +26,6 @@ These primitives are provider-neutral and are integrated with Organization/Works
 
 
 The PostgreSQL claim operation enforces the configured attempt ceiling before handing work to a worker. Expired leases at or beyond the ceiling transition to a terminal failed state with `INVITATION_DELIVERY_ATTEMPTS_EXHAUSTED`; they are not sent again after worker crashes or lease expiry.
+
+
+The aggregate health snapshot also separates immediately runnable pending work, expired active leases, retry-ceiling dead letters, and the age of the oldest failed intent. These signals are aggregate-only and use the database clock; they do not expose tenant or recipient data.

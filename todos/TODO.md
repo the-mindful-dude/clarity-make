@@ -260,3 +260,9 @@ This file deliberately does not contain future product feature tickets. Once the
 - The invitation delivery dispatcher now renews the active, lease-token-fenced claim immediately before the provider side effect. PostgreSQL renewal rejects expired or stale leases and refreshes the lease window using the database clock; a worker that loses the fence records the intent as skipped and does not contact the provider. This narrows the decrypt-to-send lease-expiry window but does not replace provider idempotency for requests longer than the renewed lease.
 
 - Enforced the invitation-delivery retry ceiling inside the atomic PostgreSQL claim query. Expired leases and pending intents at the configured attempt limit are terminalized before candidates are claimed, preventing repeated external sends after worker crashes from bypassing dispatcher-side retry checks. Added PostgreSQL integration coverage for exhausted-intent terminalization and claim exclusion.
+
+
+### Invitation delivery queue diagnostics
+
+- Extended the aggregate health reader with ready-pending count, expired-lease count, retry-ceiling dead-letter count, and oldest failed-intent age. All values are calculated with PostgreSQL's clock and remain aggregate-only; no tenant, invitation, recipient, ciphertext or token data is returned.
+- Corrected the PostgreSQL delivery integration fixture to pass the required configured `maxAttempts` value when reclaiming an expired lease.
