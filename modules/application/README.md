@@ -28,4 +28,4 @@ Core now exposes transaction-bound durable delivery-intent storage and a lease-b
 
 ## Tests
 
-API composition and domain tests cover persisted-role authorization, membership changes, invitation lifecycle, provider-verified acceptance and tenant isolation. Core delivery tests cover delivery, retry, terminal failure, malformed payloads, lease recovery and fencing.
+API composition and domain tests cover persisted-role authorization, membership changes, invitation lifecycle, provider-verified acceptance and tenant isolation. Core delivery tests cover delivery, bounded concurrent processing, retry, terminal failure, malformed payloads, lease recovery, cancellation and lease fencing.

@@ -32,10 +32,11 @@ function createHarness(options: {
   readonly send?: InvitationDeliveryTransportPort["send"];
   readonly attempts?: number;
   readonly leaseActive?: boolean;
+  readonly intents?: readonly InvitationDeliveryIntent[];
 } = {}) {
   const intent = createIntent(options.attempts ? { attempts: options.attempts } : {});
   const repository = {
-    claim: vi.fn(async () => success([intent])),
+    claim: vi.fn(async () => success(options.intents ?? [intent])),
     isLeaseActive: vi.fn(async () => success(options.leaseActive ?? true)),
     markDelivered: vi.fn(async () => success(undefined)),
     reschedule: vi.fn(async () => success(undefined)),
@@ -158,6 +159,52 @@ describe("invitation delivery dispatcher", () => {
     expect(harness.repository.reschedule).not.toHaveBeenCalled();
     expect(harness.repository.markFailed).not.toHaveBeenCalled();
   });
+  it("processes claimed invitations concurrently without exceeding the configured worker limit", async () => {
+    let active = 0;
+    let maximumActive = 0;
+    const intents = Array.from({ length: 7 }, (_, index) =>
+      createIntent({ id: `intent-${index + 1}` })
+    );
+    const harness = createHarness({
+      intents,
+      send: vi.fn(async () => {
+        active += 1;
+        maximumActive = Math.max(maximumActive, active);
+        await new Promise(resolve => setTimeout(resolve, 10));
+        active -= 1;
+        return success(undefined);
+      })
+    });
+    const worker = createInvitationDeliveryDispatcher({
+      repository: harness.repository as never,
+      encryption: harness.encryption as never,
+      transport: harness.transport as never,
+      concurrency: 3
+    });
+
+    await expect(worker.run({ limit: 7 })).resolves.toEqual(success({
+      claimed: 7, delivered: 7, retried: 0, failed: 0, skipped: 0
+    }));
+    expect(maximumActive).toBe(3);
+    expect(harness.transport.send).toHaveBeenCalledTimes(7);
+    expect(harness.repository.markDelivered).toHaveBeenCalledTimes(7);
+  });
+
+  it("rejects concurrency outside the supported worker bound before claiming work", async () => {
+    const harness = createHarness();
+    const worker = createInvitationDeliveryDispatcher({
+      repository: harness.repository as never,
+      encryption: harness.encryption as never,
+      transport: harness.transport as never,
+      concurrency: 21
+    });
+    await expect(worker.run()).resolves.toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INVITATION_DELIVERY_CONFIGURATION" }
+    });
+    expect(harness.repository.claim).not.toHaveBeenCalled();
+  });
+
   it("rejects unsafe worker configuration before claiming work", async () => {
     const harness = createHarness();
     const worker = createInvitationDeliveryDispatcher({
