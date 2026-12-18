@@ -89,7 +89,8 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     const renewedLease = await persistence!.query<{ lease_expires_at: Date | string }>({ text: 'SELECT "lease_expires_at" FROM "invitation_delivery_intents" WHERE "id" = $1', values: [intentId] });
     expect(renewedLease.ok).toBe(true);
     if (!renewedLease.ok) throw new Error("Renewed lease lookup failed");
-    expect(new Date(renewedLease.value[0]!.lease_expires_at).getTime()).toBeGreaterThan(Date.now() + 100_000);
+    const leaseExpiry = renewedLease.value[0]!.lease_expires_at;
+    expect((leaseExpiry instanceof Date ? leaseExpiry : new Date(leaseExpiry)).getTime()).toBeGreaterThan(Date.now() + 100_000);
 
     await expect(repository!.markDelivered(intentId, first.value[0]!.leaseToken))
       .resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });
