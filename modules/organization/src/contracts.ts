@@ -1,5 +1,5 @@
 import { createPortToken } from "@repo/core/client";
-import type { Result } from "@repo/core/client";
+import type { Result, SecretCiphertextEnvelope } from "@repo/core/client";
 
 export const ORGANIZATION_ROLES = ["owner", "admin", "member"] as const;
 export type OrganizationRole = (typeof ORGANIZATION_ROLES)[number];
@@ -59,6 +59,8 @@ export const organizationAccessPort =
   createPortToken<OrganizationAccessPort>("organization.access");
 
 export interface OrganizationInvitationCreateInput {
+  readonly id: string;
+  readonly deliveryEnvelope?: SecretCiphertextEnvelope;
   readonly organizationId: string;
   readonly normalizedEmail: string;
   readonly role: OrganizationInvitationRole;
@@ -96,8 +98,9 @@ export interface OrganizationInvitationReceipt {
   readonly normalizedEmail: string;
   readonly role: OrganizationInvitationRole;
   readonly expiresAt: string;
-  /** Return this bearer token once through a trusted delivery channel; never persist or log it. */
-  readonly token: string;
+  /** Present only when no encrypted delivery channel is configured. */
+  readonly token?: string;
+  readonly deliveryQueued: boolean;
 }
 
 export interface OrganizationInvitationPort {

@@ -75,7 +75,8 @@ describe("Organization invitation service", () => {
       normalizedEmail: "person@example.com",
       role: "member",
       expiresAt: "2026-12-21T10:00:00.000Z",
-      token: "A".repeat(43)
+      token: "A".repeat(43),
+      deliveryQueued: false
     }));
     expect(getCreateInput()).toMatchObject({
       organizationId: "organization-1",

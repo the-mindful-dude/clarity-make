@@ -1,6 +1,6 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { failure, success } from "@repo/core/client";
-import type { ApplicationError, Result } from "@repo/core/client";
+import type { ApplicationError, Result, SecretEncryptionPort } from "@repo/core/client";
 import type {
   OrganizationAuthorizationPort,
   OrganizationInvitationPort,
@@ -103,6 +103,7 @@ export interface OrganizationInvitationServiceDependencies {
   readonly repository: OrganizationInvitationRepositoryPort;
   readonly now?: () => Date;
   readonly generateToken?: () => InvitationToken;
+  readonly deliveryEncryption?: SecretEncryptionPort;
 }
 
 export function createOrganizationInvitationService(
@@ -143,7 +144,19 @@ export function createOrganizationInvitationService(
         return failure(TOKEN_GENERATION_FAILED);
       }
 
+      const invitationId = randomUUID();
+      let deliveryEnvelope;
+      if (dependencies.deliveryEncryption) {
+        const encrypted = await dependencies.deliveryEncryption.encrypt({
+          plaintext: JSON.stringify({ recipientEmail: normalizedEmail, invitationToken: token.token }),
+          context: { purpose: "invitation-delivery", tenantId: input.context.organizationId, resourceType: "organization-invitation", resourceId: invitationId, expiresAt: times.expiresAt.toISOString() }
+        });
+        if (!encrypted.ok) return failure(encrypted.error);
+        deliveryEnvelope = encrypted.value;
+      }
       const persisted = await dependencies.repository.createOrReplacePending({
+        id: invitationId,
+        ...(deliveryEnvelope ? { deliveryEnvelope } : {}),
         organizationId: input.context.organizationId,
         normalizedEmail,
         role: input.role,
@@ -159,7 +172,8 @@ export function createOrganizationInvitationService(
         normalizedEmail,
         role: input.role,
         expiresAt: times.expiresAt.toISOString(),
-        token: token.token
+        deliveryQueued: !!deliveryEnvelope,
+        ...(!deliveryEnvelope ? { token: token.token } : {})
       });
     },
 

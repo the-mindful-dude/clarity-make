@@ -17,6 +17,7 @@ export interface CreateInvitationDeliveryIntent {
 /** create() uses the invitation's active transaction session for atomic issuance + enqueue. */
 export interface InvitationDeliveryIntentRepositoryPort {
   create(session: PersistenceSession, input: CreateInvitationDeliveryIntent): Promise<Result<{ readonly id: string }>>;
+  cancel(session: PersistenceSession, input: { readonly resourceType: InvitationDeliveryResourceType; readonly resourceId: string }): Promise<Result<number>>;
   claim(input: { readonly limit: number; readonly leaseDurationMs: number }): Promise<Result<readonly InvitationDeliveryIntent[]>>;
   markDelivered(id: string, leaseToken: string): Promise<Result<void>>;
   reschedule(id: string, leaseToken: string, delayMs: number, failureCode: string): Promise<Result<void>>;

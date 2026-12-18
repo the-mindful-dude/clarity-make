@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { failure, success } from "@repo/core/client";
-import type { DomainEvent, EventOutboxPort, PersistencePort, PersistenceSession } from "@repo/core/client";
+import type { DomainEvent, EventOutboxPort, PersistencePort, PersistenceSession, InvitationDeliveryIntentRepositoryPort } from "@repo/core/client";
 import type {
   OrganizationInvitationAcceptance,
   OrganizationInvitationRepositoryPort,
@@ -73,9 +73,16 @@ function membershipCreatedEvent(
   };
 }
 
+async function cancelDeliveryIntent(session: PersistenceSession, resourceId: string, deliveryIntents?: InvitationDeliveryIntentRepositoryPort): Promise<void> {
+  if (!deliveryIntents) return;
+  const cancelled = await deliveryIntents.cancel(session, { resourceType: "organization", resourceId });
+  if (!cancelled.ok) throw new Error(cancelled.error.code);
+}
+
 export function createPostgresOrganizationInvitationRepository(
   persistence: PersistencePort,
-  outboxForSession: TransactionalOutboxFactory
+  outboxForSession: TransactionalOutboxFactory,
+  deliveryIntents?: InvitationDeliveryIntentRepositoryPort
 ): OrganizationInvitationRepositoryPort {
   return {
     async createOrReplacePending(input: OrganizationInvitationCreateInput) {
@@ -98,11 +105,12 @@ export function createPostgresOrganizationInvitationRepository(
         });
         const inserted = await session.query<InvitationIdRow>({
           text: `INSERT INTO "organization_invitations" (
-              "organization_id", "normalized_email", "role", "token_hash",
+              "id", "organization_id", "normalized_email", "role", "token_hash",
               "status", "invited_by", "expires_at", "created_at"
-            ) VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7)
+            ) VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7, $8)
             RETURNING "id"`,
           values: [
+            input.id,
             input.organizationId,
             input.normalizedEmail,
             input.role,
@@ -114,11 +122,17 @@ export function createPostgresOrganizationInvitationRepository(
         });
         const row = inserted[0];
         if (!row || typeof row.id !== "string") throw new Error("Organization invitation insert returned no identity");
+        if (input.deliveryEnvelope) {
+          if (!deliveryIntents) throw new Error("Organization invitation delivery is not configured");
+          const queued = await deliveryIntents.create(session, { tenantId: input.organizationId, resourceType: "organization", resourceId: row.id, expiresAt: input.expiresAt.toISOString(), envelope: input.deliveryEnvelope });
+          if (!queued.ok) throw new Error(queued.error.code);
+        }
 
         for (const previous of replaced) {
           if (typeof previous.id !== "string" || !previous.role) {
             throw new Error("Replaced Organization invitation returned invalid audit data");
           }
+          await cancelDeliveryIntent(session, previous.id, deliveryIntents);
           await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
             organizationId: input.organizationId,
             invitationId: previous.id,
@@ -183,6 +197,7 @@ export function createPostgresOrganizationInvitationRepository(
             (invitation.role !== "admin" && invitation.role !== "member")) {
             throw new Error("Expired Organization invitation returned invalid audit data");
           }
+          await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
           await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
             organizationId: invitation.organization_id,
             invitationId: invitation.id,
@@ -216,6 +231,7 @@ export function createPostgresOrganizationInvitationRepository(
           return { kind: "invalid" };
         }
         if (!invitation.is_unexpired) {
+          await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
           await session.query({
             text: `UPDATE "organization_invitations"
               SET "status" = 'expired'
@@ -249,6 +265,7 @@ export function createPostgresOrganizationInvitationRepository(
               WHERE "id" = $1 AND "status" = 'pending'`,
             values: [invitation.id]
           });
+          await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
           await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
             organizationId: invitation.organization_id,
             invitationId: invitation.id,
@@ -270,6 +287,7 @@ export function createPostgresOrganizationInvitationRepository(
           values: [invitation.id, input.userId]
         });
         if (accepted.length !== 1) throw new Error("Organization invitation could not be marked accepted");
+        await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
 
         await enqueueAuditEvent(session, membershipCreatedEvent(correlationId, {
           organizationId: invitation.organization_id,
@@ -313,6 +331,7 @@ export function createPostgresOrganizationInvitationRepository(
         const invitation = revoked[0];
         if (!invitation) return false;
         if (!invitation.role) throw new Error("Revoked Organization invitation returned invalid audit data");
+        await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
         await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
           organizationId: input.organizationId,
           invitationId: invitation.id,
