@@ -46,3 +46,6 @@ The event-outbox dispatcher renews each active lease with its current fencing to
 ## Transactional event-history consumers
 
 The server-only `createEventHistoryConsumer` processes one bounded keyset-replay page per invocation. It applies every event through a caller-supplied projection handler using the same PostgreSQL transaction session that advances the consumer checkpoint. Projection failure or checkpoint compare-and-set conflict aborts the transaction, preventing partial page application or progress loss. Consumers should make projection writes idempotent and schedule repeated bounded invocations while `hasMore` is true. A cursor that falls behind the event-history retention watermark remains a hard recovery condition requiring projection rebuild from a fresh snapshot.
+
+
+The replay consumer validates checkpoint identity/revision and page shape before opening a write transaction. Projection-handler and checkpoint compare-and-set errors are preserved as structured application errors instead of being obscured by the persistence transaction wrapper. Unexpected projection exceptions return a sanitized retryable projection failure; no exception details or event payloads are exposed.

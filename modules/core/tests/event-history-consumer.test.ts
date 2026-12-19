@@ -64,4 +64,33 @@ describe("durable event-history consumer", () => {
     expect(load).not.toHaveBeenCalled();
     expect(replay).not.toHaveBeenCalled();
   });
+  it("preserves the projection's application error while rolling back", async () => {
+    const projectionError = { code: "PROJECT_NOT_FOUND", message: "Projection target is missing.", retryable: false };
+    const { consumer, query, apply } = setup(failure(projectionError));
+    await expect(consumer.processBatch({ limit: 10 })).resolves.toEqual(failure(projectionError));
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("rejects an inconsistent replay page before opening a transaction", async () => {
+    const { consumer, transaction, replay } = setup();
+    replay.mockResolvedValueOnce(success({
+      records: events.map((event, index) => ({ event, sequence: String(index + 1), recordedAt: event.occurredAt })),
+      nextCursor: null, checkpointCursor: null, retainedFrom: "2026-01-01T00:00:00.000Z", hasMore: false
+    }));
+    await expect(consumer.processBatch({ limit: 10 })).resolves.toMatchObject({
+      ok: false, error: { code: "EVENT_HISTORY_CONSUMER_PAGE_INVALID" }
+    });
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it("rejects a checkpoint returned for a different consumer", async () => {
+    const { consumer, load, replay } = setup();
+    load.mockResolvedValueOnce(success({ consumerId: "another-consumer", cursor: null, revision: 0, updatedAt: null }));
+    await expect(consumer.processBatch({ limit: 10 })).resolves.toMatchObject({
+      ok: false, error: { code: "EVENT_HISTORY_CONSUMER_CHECKPOINT_INVALID" }
+    });
+    expect(replay).not.toHaveBeenCalled();
+  });
+
 });

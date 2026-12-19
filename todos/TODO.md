@@ -310,3 +310,10 @@ This file deliberately does not contain future product feature tickets. Once the
 
 
 - CI correction: exported the explicit `EventOutboxDispatcher` interface from the core server entry point. The application worker factory had referenced this type before it was exported; the prior worker-composition build failed at this missing export. The dispatcher now declares the interface as its return contract.
+
+
+### Event-history consumer hardening
+
+- Validate the loaded checkpoint identity and revision invariants, and reject malformed/inconsistent replay pages before opening a projection transaction.
+- Preserve structured projection and checkpoint errors across transaction rollback rather than masking them with the persistence adapter's generic transaction error.
+- Convert unexpected projection exceptions to a stable sanitized retryable application error; add regression tests for error preservation, invalid replay pages and mismatched checkpoint identities.

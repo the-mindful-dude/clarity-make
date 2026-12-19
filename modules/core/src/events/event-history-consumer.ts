@@ -15,10 +15,7 @@ export interface EventHistoryConsumerOptions {
   readonly apply: (session: PersistenceSession, event: DomainEvent) => Promise<Result<void>>;
 }
 
-export interface EventHistoryConsumerBatchInput {
-  readonly limit: number;
-}
-
+export interface EventHistoryConsumerBatchInput { readonly limit: number; }
 export interface EventHistoryConsumerBatchSummary {
   readonly processed: number;
   readonly hasMore: boolean;
@@ -33,8 +30,18 @@ const INVALID_INPUT: ApplicationError = {
 };
 const INVALID_PAGE: ApplicationError = {
   code: "EVENT_HISTORY_CONSUMER_PAGE_INVALID",
-  message: "The replay page did not provide a checkpoint for its processed events.",
+  message: "The replay page is inconsistent or does not provide a checkpoint for its processed events.",
   retryable: false
+};
+const INVALID_CHECKPOINT: ApplicationError = {
+  code: "EVENT_HISTORY_CONSUMER_CHECKPOINT_INVALID",
+  message: "The consumer checkpoint does not match the requested consumer or has an invalid revision.",
+  retryable: false
+};
+const PROJECTION_FAILED: ApplicationError = {
+  code: "EVENT_HISTORY_PROJECTION_FAILED",
+  message: "The event projection could not be applied; the replay page was rolled back.",
+  retryable: true
 };
 
 /**
@@ -51,9 +58,24 @@ export function createEventHistoryConsumer(options: EventHistoryConsumerOptions)
 
       const loaded = await options.checkpoints.load(options.consumerId);
       if (!loaded.ok) return failure(loaded.error);
+      if (loaded.value.consumerId !== options.consumerId ||
+        !Number.isSafeInteger(loaded.value.revision) || loaded.value.revision < 0 ||
+        (loaded.value.revision === 0 && loaded.value.cursor !== null) ||
+        (loaded.value.revision > 0 && (typeof loaded.value.cursor !== "string" || loaded.value.cursor.length === 0))) {
+        return failure(INVALID_CHECKPOINT);
+      }
+
       const page = await options.history.replay({ after: loaded.value.cursor, limit: input.limit });
       if (!page.ok) return failure(page.error);
-      if (page.value.records.length === 0) {
+      const records = page.value.records;
+      if (!Array.isArray(records) || records.length > input.limit ||
+        (records.length === 0 && page.value.hasMore) ||
+        (records.length > 0 && (typeof page.value.checkpointCursor !== "string" ||
+          page.value.checkpointCursor.length === 0)) ||
+        (page.value.hasMore && (typeof page.value.nextCursor !== "string" ||
+          page.value.nextCursor.length === 0))) return failure(INVALID_PAGE);
+
+      if (records.length === 0) {
         return success({
           processed: 0,
           hasMore: false,
@@ -61,25 +83,37 @@ export function createEventHistoryConsumer(options: EventHistoryConsumerOptions)
           checkpointRevision: loaded.value.revision
         });
       }
-      if (!page.value.checkpointCursor) return failure(INVALID_PAGE);
 
+      let operationError: ApplicationError | null = null;
       const transaction = await options.persistence.transaction(async session => {
-        for (const record of page.value.records) {
-          const applied = await options.apply(session, record.event);
-          if (!applied.ok) throw new Error(applied.error.code);
+        for (const record of records) {
+          let applied: Result<void>;
+          try {
+            applied = await options.apply(session, record.event);
+          } catch {
+            operationError = PROJECTION_FAILED;
+            throw new Error(PROJECTION_FAILED.code);
+          }
+          if (!applied.ok) {
+            operationError = applied.error;
+            throw new Error(applied.error.code);
+          }
         }
         const checkpoints = createPostgresEventConsumerCheckpointTransactionAdapter(session);
         const advanced = await checkpoints.advance({
           consumerId: options.consumerId,
           expectedRevision: loaded.value.revision,
-          cursor: page.value.checkpointCursor
+          cursor: page.value.checkpointCursor as string
         });
-        if (!advanced.ok) throw new Error(advanced.error.code);
+        if (!advanced.ok) {
+          operationError = advanced.error;
+          throw new Error(advanced.error.code);
+        }
         return advanced.value;
       });
-      if (!transaction.ok) return failure(transaction.error);
+      if (!transaction.ok) return failure(operationError ?? transaction.error);
       return success({
-        processed: page.value.records.length,
+        processed: records.length,
         hasMore: page.value.hasMore,
         checkpointCursor: transaction.value.cursor,
         checkpointRevision: transaction.value.revision
