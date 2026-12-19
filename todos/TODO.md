@@ -291,3 +291,11 @@ This file deliberately does not contain future product feature tickets. Once the
 - The dispatcher renews a claimed event immediately before transport publication. A stale, expired or otherwise unrenewable lease is counted as a failed dispatch and never reaches the transport.
 - Added dispatcher ordering and no-publish-on-lost-lease tests, PostgreSQL adapter SQL/fencing tests, and database integration coverage for successful extension and expired-lease rejection.
 - The operation remains optional for compatibility with older custom adapters; production adapters should implement renewal. Transport idempotency remains required because an external publish can outlive a lease or succeed before acknowledgement fails.
+
+
+### Durable event-outbox worker composition
+
+- Added a server-only application factory that composes the PostgreSQL event-outbox adapter, bounded dispatcher, injected event transport and explicit channel resolver.
+- Exposed the worker through the application maintenance/server entry point without adding a public API endpoint, implicit timer, scheduler or provider credentials.
+- Added composition-level tests covering the full claim → fenced lease renewal → transport publish → acknowledgement path and the no-publish behavior when renewal loses the lease.
+- Deployment remains responsible for worker scheduling/supervision, transport configuration and authorization-safe channel routing; delivery semantics remain at-least-once.

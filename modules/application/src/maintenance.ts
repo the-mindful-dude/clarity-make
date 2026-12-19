@@ -8,3 +8,5 @@ export type {
   InvitationExpiryMaintenanceResult,
   InvitationExpiryRepositories
 } from "./maintenance/invitation-expiry.js";
+
+export { createPostgresEventOutboxWorker } from "./maintenance/outbox.js";

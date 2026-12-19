@@ -29,3 +29,8 @@ Core now exposes transaction-bound durable delivery-intent storage and a lease-b
 ## Tests
 
 API composition and domain tests cover persisted-role authorization, membership changes, invitation lifecycle, provider-verified acceptance and tenant isolation. Core delivery tests cover delivery, bounded concurrent processing, retry, terminal failure, malformed payloads, lease recovery, cancellation and lease fencing.
+
+
+## Durable event-outbox worker
+
+The server-only application maintenance facade exposes `createPostgresEventOutboxWorker`. It composes the PostgreSQL outbox adapter with the core bounded-concurrency dispatcher and an injected event transport and channel resolver. Deployment code explicitly invokes `dispatchBatch`; scheduler cadence, process supervision, transport credentials and authorization of channel routing remain deployment responsibilities. The PostgreSQL adapter renews the active lease with its fencing token immediately before publish. Delivery remains at-least-once, so downstream consumers must be idempotent.
