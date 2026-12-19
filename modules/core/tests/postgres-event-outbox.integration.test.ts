@@ -145,7 +145,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
   it("renews only an active lease and refuses renewal after expiry", async () => {
     const store = outbox!; const event = makeEvent("lease-renewal");
     await expect(store.enqueue(event)).resolves.toMatchObject({ ok: true });
-    const claimed = await store.claim({ limit: 1, leaseDurationMs: 30_000, maxAttempts: 8 });
+    const claimed = await store.claim({ limit: 500, leaseDurationMs: 30_000, maxAttempts: 8 });
     expect(claimed.ok).toBe(true); if (!claimed.ok) throw new Error("Lease renewal fixture claim failed");
     const lease = claimed.value.find(record => record.event.id === event.id);
     if (!lease) throw new Error("Lease renewal fixture event was not claimed");
