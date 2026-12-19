@@ -299,3 +299,11 @@ This file deliberately does not contain future product feature tickets. Once the
 - Exposed the worker through the application maintenance/server entry point without adding a public API endpoint, implicit timer, scheduler or provider credentials.
 - Added composition-level tests covering the full claim → fenced lease renewal → transport publish → acknowledgement path and the no-publish behavior when renewal loses the lease.
 - Deployment remains responsible for worker scheduling/supervision, transport configuration and authorization-safe channel routing; delivery semantics remain at-least-once.
+
+
+### Transactional event-history consumer
+
+- Added a reusable server-side replay consumer that loads a durable revisioned checkpoint, reads one bounded event-history page, applies projection changes and advances the checkpoint inside one shared PostgreSQL transaction.
+- Projection handler failures and checkpoint CAS conflicts abort the page transaction; the page can then be replayed without partially committed projection writes.
+- Added coverage for successful multi-event page processing, atomic checkpoint advancement, rollback on projection failure and bounded input validation.
+- Consumers must keep projection writes idempotent, invoke bounded batches until caught up, and rebuild from a fresh snapshot when replay cursors expire beyond retention.

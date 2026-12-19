@@ -41,3 +41,8 @@ The PostgreSQL outbox claim optionally reports the number of retry-exhausted rec
 
 
 The event-outbox dispatcher renews each active lease with its current fencing token immediately before transport publication. PostgreSQL refuses renewal when the lease has expired, the status changed, or another worker has reclaimed the event; in those cases the dispatcher does not invoke the transport. This narrows the claim-to-publish expiry window but does not eliminate duplicates when a transport request outlives the renewed lease or succeeds before acknowledgement fails. Consumers and transports must retain idempotency protections. Legacy EventOutboxPort adapters may omit the optional renewal method for compatibility, but production adapters should implement it.
+
+
+## Transactional event-history consumers
+
+The server-only `createEventHistoryConsumer` processes one bounded keyset-replay page per invocation. It applies every event through a caller-supplied projection handler using the same PostgreSQL transaction session that advances the consumer checkpoint. Projection failure or checkpoint compare-and-set conflict aborts the transaction, preventing partial page application or progress loss. Consumers should make projection writes idempotent and schedule repeated bounded invocations while `hasMore` is true. A cursor that falls behind the event-history retention watermark remains a hard recovery condition requiring projection rebuild from a fresh snapshot.
