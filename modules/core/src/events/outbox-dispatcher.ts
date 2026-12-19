@@ -52,8 +52,17 @@ function transportFailure(): ApplicationError {
 async function dispatchOne(
   record: LeasedOutboxEvent,
   options: EventOutboxDispatcherOptions,
-  retryDelayMs: (attempts: number) => number
+  retryDelayMs: (attempts: number) => number,
+  leaseDurationMs: number
 ): Promise<Pick<DispatchBatchSummary, "published" | "rescheduled" | "deadLettered" | "failed">> {
+  if (options.outbox.renewLease) {
+    try {
+      const renewed = await options.outbox.renewLease(record.event.id, record.leaseToken, leaseDurationMs);
+      if (!renewed.ok) return { published: 0, rescheduled: 0, deadLettered: 0, failed: 1 };
+    } catch {
+      return { published: 0, rescheduled: 0, deadLettered: 0, failed: 1 };
+    }
+  }
   let result: Result<void>;
   try {
     result = await options.transport.publish(options.channelForEvent(record.event), record.event);
@@ -170,7 +179,7 @@ export function createEventOutboxDispatcher(options: EventOutboxDispatcherOption
         while (nextIndex < claimed.value.length) {
           const index = nextIndex++;
           const record = claimed.value[index];
-          if (record) outcomes[index] = await dispatchOne(record, options, retryDelayMs);
+          if (record) outcomes[index] = await dispatchOne(record, options, retryDelayMs, input.leaseDurationMs);
         }
       }));
       return success(outcomes.reduce<DispatchBatchSummary>((summary, outcome) => ({

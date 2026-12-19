@@ -18,6 +18,7 @@ function setup(overrides: {
   publish?: EventTransportPort["publish"];
   claim?: EventOutboxPort["claim"];
   markPublished?: EventOutboxPort["markPublished"];
+  renewLease?: NonNullable<EventOutboxPort["renewLease"]>;
   reschedule?: EventOutboxPort["reschedule"];
   markFailed?: EventOutboxPort["markFailed"];
   maxConcurrency?: number;
@@ -33,6 +34,7 @@ function setup(overrides: {
     enqueue: vi.fn(async () => success(undefined)),
     claim: overrides.claim ?? vi.fn(async () => success([record])),
     replayPublished: vi.fn(async () => success({ events: [], nextCursor: null, checkpointCursor: null, hasMore: false })),
+    ...(overrides.renewLease ? { renewLease: overrides.renewLease } : {}),
     markPublished: overrides.markPublished ?? vi.fn(async () => success(undefined)),
     reschedule: overrides.reschedule ?? vi.fn(async () => success(undefined)),
     markFailed: overrides.markFailed ?? vi.fn(async () => success(undefined))
@@ -62,6 +64,25 @@ describe("core event outbox dispatcher", () => {
       }));
     expect(transport.publish).toHaveBeenCalledWith("projects:project-1", event);
     expect(outbox.markPublished).toHaveBeenCalledWith(event.id, record.leaseToken);
+  });
+
+  it("renews the active lease immediately before publishing", async () => {
+    const order: string[] = [];
+    const renewLease = vi.fn(async () => { order.push("renew"); return success(undefined); });
+    const publish = vi.fn(async () => { order.push("publish"); return success(undefined); });
+    const { dispatcher, outbox } = setup({ renewLease, publish });
+    await expect(dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 45_000 })).resolves.toEqual(success({ claimed: 1, published: 1, rescheduled: 0, deadLettered: 0, failed: 0 }));
+    expect(renewLease).toHaveBeenCalledWith(event.id, "lease-1", 45_000);
+    expect(order).toEqual(["renew", "publish"]);
+    expect(outbox.markPublished).toHaveBeenCalledWith(event.id, "lease-1");
+  });
+
+  it("does not publish when the lease cannot be renewed", async () => {
+    const publish = vi.fn(async () => success(undefined));
+    const { dispatcher, outbox } = setup({ renewLease: vi.fn(async () => failure({ code: "OUTBOX_LEASE_LOST", message: "Lease lost", retryable: false })), publish });
+    await expect(dispatcher.dispatchBatch({ limit: 10, leaseDurationMs: 30_000 })).resolves.toEqual(success({ claimed: 1, published: 0, rescheduled: 0, deadLettered: 0, failed: 1 }));
+    expect(publish).not.toHaveBeenCalled();
+    expect(outbox.markPublished).not.toHaveBeenCalled();
   });
 
   it("reschedules retryable delivery failures with exponential backoff", async () => {

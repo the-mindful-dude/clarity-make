@@ -70,6 +70,9 @@ export interface EventOutboxPort {
 
   replayPublished(input: ReplayPublishedEvents): Promise<Result<PublishedOutboxEventPage>>;
 
+  /** Extend the current unexpired lease immediately before an external publish. */
+  renewLease?(eventId: string, leaseToken: string, leaseDurationMs: number): Promise<Result<void>>;
+
   markPublished(eventId: string, leaseToken: string): Promise<Result<void>>;
 
   reschedule(

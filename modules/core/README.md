@@ -38,3 +38,6 @@ The server-only PostgreSQL event-outbox health reader reports aggregate pending,
 
 
 The PostgreSQL outbox claim optionally reports the number of retry-exhausted records terminalized in that exact atomic claim. The dispatcher includes these database-side transitions in the batch `deadLettered` count, including empty-claim batches. Legacy EventOutboxPort implementations remain compatible through the original claim method.
+
+
+The event-outbox dispatcher renews each active lease with its current fencing token immediately before transport publication. PostgreSQL refuses renewal when the lease has expired, the status changed, or another worker has reclaimed the event; in those cases the dispatcher does not invoke the transport. This narrows the claim-to-publish expiry window but does not eliminate duplicates when a transport request outlives the renewed lease or succeeds before acknowledgement fails. Consumers and transports must retain idempotency protections. Legacy EventOutboxPort adapters may omit the optional renewal method for compatibility, but production adapters should implement it.

@@ -439,6 +439,17 @@ export function createPostgresEventOutboxAdapter(
       });
     },
 
+    async renewLease(eventId, leaseToken, leaseDurationMs) {
+      if (!Number.isFinite(leaseDurationMs) || leaseDurationMs <= 0) return failure({ code: "INVALID_OUTBOX_LEASE_RENEWAL", message: "A positive lease duration is required.", retryable: false });
+      const result = await persistence.query({
+        text: `UPDATE "event_outbox" SET "lease_expires_at" = clock_timestamp() + ($3::double precision * interval '1 millisecond')
+          WHERE "id" = $1 AND "status" = 'processing' AND "lease_token" = $2 AND "lease_expires_at" > clock_timestamp()
+          RETURNING "id"`,
+        values: [eventId, leaseToken, leaseDurationMs]
+      });
+      return result.ok ? result.value.length === 1 ? success(undefined) : failure(LEASE_LOST) : failure(result.error);
+    },
+
     async markPublished(eventId, leaseToken) {
       const result = await persistence.query({
         text: `UPDATE "event_outbox"

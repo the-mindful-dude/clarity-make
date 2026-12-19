@@ -283,3 +283,11 @@ This file deliberately does not contain future product feature tickets. Once the
 
 
 - Event outbox claim reporting now includes the count of retry-exhausted records atomically terminalized during the current claim. The dispatcher includes these database-side transitions in `deadLettered`, including empty-claim batches; older outbox implementations remain compatible.
+
+
+### Event outbox pre-publish lease renewal
+
+- Added an optional lease-renewal operation to the durable outbox port and implemented it in PostgreSQL with the database clock, current lease token, processing-state check and unexpired-lease predicate.
+- The dispatcher renews a claimed event immediately before transport publication. A stale, expired or otherwise unrenewable lease is counted as a failed dispatch and never reaches the transport.
+- Added dispatcher ordering and no-publish-on-lost-lease tests, PostgreSQL adapter SQL/fencing tests, and database integration coverage for successful extension and expired-lease rejection.
+- The operation remains optional for compatibility with older custom adapters; production adapters should implement renewal. Transport idempotency remains required because an external publish can outlive a lease or succeed before acknowledgement fails.

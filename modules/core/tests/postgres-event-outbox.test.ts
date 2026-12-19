@@ -163,6 +163,25 @@ describe("PostgreSQL event outbox adapter", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("renews only the current unexpired lease using the database clock", async () => {
+    const { outbox, query, setRows } = setup();
+    setRows([{ id: event.id }]);
+    await expect(outbox.renewLease!(event.id, claimedRow.lease_token, 45_000)).resolves.toEqual(success(undefined));
+    const sql = query.mock.calls[0]?.[0]?.text ?? "";
+    expect(sql).toContain("clock_timestamp() + ($3::double precision * interval");
+    expect(sql).toContain('"lease_token" = $2');
+    expect(sql).toContain('"lease_expires_at" > clock_timestamp()');
+    expect(query.mock.calls[0]?.[0]?.values).toEqual([event.id, claimedRow.lease_token, 45_000]);
+    query.mockClear();
+    await expect(outbox.renewLease!(event.id, claimedRow.lease_token, 0)).resolves.toMatchObject({ ok: false, error: { code: "INVALID_OUTBOX_LEASE_RENEWAL" } });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("returns lease-lost when renewal affects no current claim", async () => {
+    const { outbox, setRows } = setup(); setRows([]);
+    await expect(outbox.renewLease!(event.id, claimedRow.lease_token, 30_000)).resolves.toMatchObject({ ok: false, error: { code: "OUTBOX_LEASE_LOST" } });
+  });
+
   it("fences publication acknowledgements by status, token, and lease expiry", async () => {
     const { outbox, query, setRows } = setup();
     setRows([{ id: event.id }]);

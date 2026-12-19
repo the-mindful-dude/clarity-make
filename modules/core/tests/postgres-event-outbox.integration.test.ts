@@ -142,6 +142,20 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     )).resolves.toMatchObject({ ok: true });
   });
 
+  it("renews only an active lease and refuses renewal after expiry", async () => {
+    const store = outbox!; const event = makeEvent("lease-renewal");
+    await expect(store.enqueue(event)).resolves.toMatchObject({ ok: true });
+    const claimed = await store.claim({ limit: 1, leaseDurationMs: 30_000, maxAttempts: 8 });
+    expect(claimed.ok).toBe(true); if (!claimed.ok) throw new Error("Lease renewal fixture claim failed");
+    const lease = claimed.value.find(record => record.event.id === event.id);
+    if (!lease) throw new Error("Lease renewal fixture event was not claimed");
+    await expect(store.renewLease!(event.id, lease.leaseToken, 60_000)).resolves.toMatchObject({ ok: true });
+    const extended = await persistence!.query<{ sufficiently_extended: boolean }>({ text: `SELECT "lease_expires_at" > clock_timestamp() + interval '50 seconds' AS "sufficiently_extended" FROM "event_outbox" WHERE "id" = $1`, values: [event.id] });
+    expect(extended).toMatchObject({ ok: true, value: [{ sufficiently_extended: true }] });
+    await persistence!.query({ text: `UPDATE "event_outbox" SET "lease_expires_at" = clock_timestamp() - interval '1 second' WHERE "id" = $1`, values: [event.id] });
+    await expect(store.renewLease!(event.id, lease.leaseToken, 60_000)).resolves.toMatchObject({ ok: false, error: { code: "OUTBOX_LEASE_LOST" } });
+  });
+
   it("reschedules retryable work and terminally fails after the next claim", async () => {
     const store = outbox!;
     const event = makeEvent("retry-terminal");
