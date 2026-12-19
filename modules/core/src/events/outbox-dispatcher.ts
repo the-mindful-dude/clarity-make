@@ -28,6 +28,10 @@ export interface DispatchBatchSummary {
   readonly failed: number;
 }
 
+export interface EventOutboxDispatcher {
+  dispatchBatch(input: DispatchBatchInput): Promise<Result<DispatchBatchSummary>>;
+}
+
 const DEFAULT_RETRY_BASE_MS = 1_000;
 const DEFAULT_RETRY_MAX_MS = 5 * 60_000;
 const DEFAULT_MAX_CONCURRENCY = 10;
@@ -132,7 +136,7 @@ async function dispatchOne(
  * A successful transport publish followed by a failed acknowledgement can
  * produce a duplicate on lease expiry; consumers must therefore be idempotent.
  */
-export function createEventOutboxDispatcher(options: EventOutboxDispatcherOptions) {
+export function createEventOutboxDispatcher(options: EventOutboxDispatcherOptions): EventOutboxDispatcher {
   const retryDelayMs = options.retryDelayMs ?? defaultRetryDelay;
   const maxConcurrency = options.maxConcurrency ?? DEFAULT_MAX_CONCURRENCY;
   const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;

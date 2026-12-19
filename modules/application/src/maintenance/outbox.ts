@@ -4,10 +4,7 @@ import {
   createEventOutboxDispatcher,
   createPostgresEventOutboxAdapter
 } from "@repo/core/server";
-import type {
-  EventOutboxDispatcher,
-  EventOutboxDispatcherOptions
-} from "@repo/core/server";
+import type { EventOutboxDispatcher, EventOutboxDispatcherOptions } from "@repo/core/server";
 
 /**
  * Composes the durable PostgreSQL event-outbox worker.

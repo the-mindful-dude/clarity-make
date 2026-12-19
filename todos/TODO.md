@@ -307,3 +307,6 @@ This file deliberately does not contain future product feature tickets. Once the
 - Projection handler failures and checkpoint CAS conflicts abort the page transaction; the page can then be replayed without partially committed projection writes.
 - Added coverage for successful multi-event page processing, atomic checkpoint advancement, rollback on projection failure and bounded input validation.
 - Consumers must keep projection writes idempotent, invoke bounded batches until caught up, and rebuild from a fresh snapshot when replay cursors expire beyond retention.
+
+
+- CI correction: exported the explicit `EventOutboxDispatcher` interface from the core server entry point. The application worker factory had referenced this type before it was exported; the prior worker-composition build failed at this missing export. The dispatcher now declares the interface as its return contract.

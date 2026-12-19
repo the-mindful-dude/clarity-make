@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { failure, success } from "../src/contracts/result.js";
-import type { EventConsumerCheckpointPort, EventHistoryPort, PersistencePort, PersistenceSession, SqlStatement } from "../src/client.js";
+import type { DomainEvent, EventConsumerCheckpointPort, EventHistoryPort, PersistencePort, PersistenceSession, SqlStatement } from "../src/client.js";
 import { createEventHistoryConsumer } from "../src/events/event-history-consumer.js";
 
 const events = [
@@ -27,7 +27,7 @@ function setup(applyResult = success(undefined)) {
   });
   const persistence = { query: vi.fn(), transaction } as unknown as PersistencePort;
   const checkpoints = { load, advance: vi.fn() } as unknown as EventConsumerCheckpointPort;
-  const apply = vi.fn(async () => applyResult);
+  const apply = vi.fn(async (_session: PersistenceSession, _event: DomainEvent) => applyResult);
   const consumer = createEventHistoryConsumer({ consumerId: "project-projection-v1", history, checkpoints, persistence, apply });
   return { consumer, load, replay, transaction, query, apply };
 }
