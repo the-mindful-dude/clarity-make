@@ -49,3 +49,6 @@ The server-only `createEventHistoryConsumer` processes one bounded keyset-replay
 
 
 The replay consumer validates checkpoint identity/revision and page shape before opening a write transaction. Projection-handler and checkpoint compare-and-set errors are preserved as structured application errors instead of being obscured by the persistence transaction wrapper. Unexpected projection exceptions return a sanitized retryable projection failure; no exception details or event payloads are exposed.
+
+
+Replay pages are validated before projection writes: event identities must be unique, sequence positions strictly increase, event metadata and timestamps must decode, and page cursors must advance consistently. A continuation cursor must match the page checkpoint cursor; a terminal page must not advertise a continuation. Empty pages cannot claim more work. These checks prevent malformed adapters from causing duplicate application, checkpoint stalls or skipped replay ranges.

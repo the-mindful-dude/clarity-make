@@ -49,7 +49,7 @@ describe("durable event-history consumer", () => {
   it("rolls back the page and does not advance the checkpoint when projection application fails", async () => {
     const { consumer, transaction, query, apply } = setup(failure({ code: "PROJECTION_WRITE_FAILED", message: "Projection write failed.", retryable: true }));
     await expect(consumer.processBatch({ limit: 10 })).resolves.toMatchObject({
-      ok: false, error: { code: "PERSISTENCE_TRANSACTION_FAILED" }
+      ok: false, error: { code: "PROJECTION_WRITE_FAILED" }
     });
     expect(apply).toHaveBeenCalledTimes(1);
     expect(transaction).toHaveBeenCalledTimes(1);
@@ -91,6 +91,51 @@ describe("durable event-history consumer", () => {
       ok: false, error: { code: "EVENT_HISTORY_CONSUMER_CHECKPOINT_INVALID" }
     });
     expect(replay).not.toHaveBeenCalled();
+  });
+
+
+  it("rejects a replay page that does not advance its checkpoint", async () => {
+    const { consumer, transaction, replay } = setup();
+    replay.mockResolvedValueOnce(success({
+      records: events.map((event, index) => ({ event, sequence: String(index + 1), recordedAt: event.occurredAt })),
+      nextCursor: null, checkpointCursor: null, retainedFrom: "2026-01-01T00:00:00.000Z", hasMore: false
+    }));
+    await expect(consumer.processBatch({ limit: 10 })).resolves.toMatchObject({
+      ok: false, error: { code: "EVENT_HISTORY_CONSUMER_PAGE_INVALID" }
+    });
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it("rejects non-monotonic event positions before projection writes", async () => {
+    const { consumer, transaction, replay } = setup();
+    replay.mockResolvedValueOnce(success({
+      records: [
+        { event: events[0], sequence: "2", recordedAt: events[0].occurredAt },
+        { event: events[1], sequence: "1", recordedAt: events[1].occurredAt }
+      ],
+      nextCursor: null, checkpointCursor: "opaque-page-cursor", retainedFrom: "2026-01-01T00:00:00.000Z", hasMore: false
+    }));
+    await expect(consumer.processBatch({ limit: 10 })).resolves.toMatchObject({
+      ok: false, error: { code: "EVENT_HISTORY_CONSUMER_PAGE_INVALID" }
+    });
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it("preserves checkpoint compare-and-set conflicts after transaction rollback", async () => {
+    const { consumer, query } = setup();
+    query.mockResolvedValueOnce([]);
+    await expect(consumer.processBatch({ limit: 10 })).resolves.toMatchObject({
+      ok: false, error: { code: "EVENT_CONSUMER_CHECKPOINT_CONFLICT", retryable: true }
+    });
+  });
+
+  it("sanitizes unexpected projection exceptions and rolls back the page", async () => {
+    const { consumer, apply, query } = setup();
+    apply.mockRejectedValueOnce(new Error("sensitive database detail"));
+    await expect(consumer.processBatch({ limit: 10 })).resolves.toMatchObject({
+      ok: false, error: { code: "EVENT_HISTORY_PROJECTION_FAILED", retryable: true }
+    });
+    expect(query).not.toHaveBeenCalled();
   });
 
 });

@@ -317,3 +317,11 @@ This file deliberately does not contain future product feature tickets. Once the
 - Validate the loaded checkpoint identity and revision invariants, and reject malformed/inconsistent replay pages before opening a projection transaction.
 - Preserve structured projection and checkpoint errors across transaction rollback rather than masking them with the persistence adapter's generic transaction error.
 - Convert unexpected projection exceptions to a stable sanitized retryable application error; add regression tests for error preservation, invalid replay pages and mismatched checkpoint identities.
+
+
+### Event-history replay integrity and CI correction
+
+- Corrected the stale projection-failure assertion: the consumer now returns the original structured projection error while the persistence transaction rolls back.
+- Validate replay page metadata, event identity uniqueness, strictly increasing sequence positions, timestamps, cursor bounds and continuation/checkpoint agreement before opening a projection transaction.
+- Reject non-advancing checkpoints and malformed empty/terminal pages to prevent replay loops and silent range loss.
+- Added regression coverage for checkpoint CAS conflicts, unexpected projection exceptions, non-monotonic event positions and non-advancing page cursors.

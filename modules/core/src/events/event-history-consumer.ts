@@ -1,6 +1,7 @@
 import { failure, success } from "../contracts/result.js";
 import type { ApplicationError, Result } from "../contracts/result.js";
 import type { DomainEvent } from "../contracts/events.js";
+import type { EventHistoryPage } from "../ports/event-history.js";
 import type { EventConsumerCheckpointPort } from "../ports/event-consumer-checkpoint.js";
 import type { EventHistoryPort } from "../ports/event-history.js";
 import type { PersistencePort, PersistenceSession } from "../ports/persistence.js";
@@ -38,6 +39,41 @@ const INVALID_CHECKPOINT: ApplicationError = {
   message: "The consumer checkpoint does not match the requested consumer or has an invalid revision.",
   retryable: false
 };
+function isValidReplayPage(page: EventHistoryPage, limit: number, currentCursor: string | null): boolean {
+  if (!page || !Array.isArray(page.records) || page.records.length > limit ||
+    typeof page.hasMore !== "boolean" ||
+    typeof page.retainedFrom !== "string" || !Number.isFinite(Date.parse(page.retainedFrom)) ||
+    (page.nextCursor !== null && (typeof page.nextCursor !== "string" || page.nextCursor.length === 0 || page.nextCursor.length > 4_096)) ||
+    (page.checkpointCursor !== null && (typeof page.checkpointCursor !== "string" || page.checkpointCursor.length === 0 || page.checkpointCursor.length > 4_096))) {
+    return false;
+  }
+  if (page.records.length === 0) {
+    return !page.hasMore && page.nextCursor === null && page.checkpointCursor === null;
+  }
+  if (page.checkpointCursor === null || page.checkpointCursor === currentCursor) return false;
+  if (page.hasMore ? page.nextCursor !== page.checkpointCursor : page.nextCursor !== null) return false;
+
+  let previousSequence: string | null = null;
+  const eventIds = new Set<string>();
+  for (const record of page.records) {
+    const event = record?.event;
+    if (!record || typeof record.sequence !== "string" || !/^[1-9]\d*$/.test(record.sequence) ||
+      typeof record.recordedAt !== "string" || !Number.isFinite(Date.parse(record.recordedAt)) ||
+      !event || typeof event.id !== "string" || event.id.length === 0 ||
+      typeof event.type !== "string" || event.type.length === 0 ||
+      !Number.isSafeInteger(event.version) || event.version < 1 ||
+      typeof event.occurredAt !== "string" || !Number.isFinite(Date.parse(event.occurredAt)) ||
+      typeof event.correlationId !== "string" || event.correlationId.length === 0 ||
+      eventIds.has(event.id)) return false;
+    if (previousSequence !== null &&
+      (record.sequence.length < previousSequence.length ||
+        (record.sequence.length === previousSequence.length && record.sequence <= previousSequence))) return false;
+    previousSequence = record.sequence;
+    eventIds.add(event.id);
+  }
+  return true;
+}
+
 const PROJECTION_FAILED: ApplicationError = {
   code: "EVENT_HISTORY_PROJECTION_FAILED",
   message: "The event projection could not be applied; the replay page was rolled back.",
@@ -67,13 +103,8 @@ export function createEventHistoryConsumer(options: EventHistoryConsumerOptions)
 
       const page = await options.history.replay({ after: loaded.value.cursor, limit: input.limit });
       if (!page.ok) return failure(page.error);
+      if (!isValidReplayPage(page.value, input.limit, loaded.value.cursor)) return failure(INVALID_PAGE);
       const records = page.value.records;
-      if (!Array.isArray(records) || records.length > input.limit ||
-        (records.length === 0 && page.value.hasMore) ||
-        (records.length > 0 && (typeof page.value.checkpointCursor !== "string" ||
-          page.value.checkpointCursor.length === 0)) ||
-        (page.value.hasMore && (typeof page.value.nextCursor !== "string" ||
-          page.value.nextCursor.length === 0))) return failure(INVALID_PAGE);
 
       if (records.length === 0) {
         return success({
