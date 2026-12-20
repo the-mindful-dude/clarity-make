@@ -4,6 +4,7 @@ import type {
   WorkspaceAuthorizationPort,
   WorkspaceMembershipPort,
   WorkspaceMembershipRepositoryPort,
+  WorkspaceMembershipMutationOutcome,
   WorkspaceRole
 } from "./contracts.js";
 
@@ -47,7 +48,7 @@ export function createWorkspaceMembershipService(
         allowedRoles
       });
       if (!changed.ok) return failure(changed.error);
-      return changed.value ? success(undefined) : failure(NOT_FOUND_OR_CHANGED);
+      return membershipOutcome(changed.value);
     },
 
     async remove(input): Promise<Result<void>> {
@@ -68,11 +69,21 @@ export function createWorkspaceMembershipService(
         allowedRoles
       });
       if (!removed.ok) return failure(removed.error);
-      return removed.value ? success(undefined) : failure(NOT_FOUND_OR_CHANGED);
+      return membershipOutcome(removed.value);
     }
   };
 }
 
 export function isWorkspaceRole(value: unknown): value is WorkspaceRole {
   return value === "admin" || value === "editor" || value === "viewer";
+}
+
+function membershipOutcome(outcome: WorkspaceMembershipMutationOutcome): Result<void> {
+  if (outcome === "changed") return success(undefined);
+  if (outcome === "last-admin") return failure({
+    code: "WORKSPACE_LAST_ADMIN_REQUIRED",
+    message: "A Workspace must retain at least one Workspace Admin.",
+    retryable: false
+  });
+  return failure(NOT_FOUND_OR_CHANGED);
 }
