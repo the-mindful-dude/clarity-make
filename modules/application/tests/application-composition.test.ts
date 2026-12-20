@@ -598,7 +598,7 @@ describe("application module composition", () => {
   it("uses the PostgreSQL project adapter by default and scopes workflow rows to persisted Workspace access", async () => {
     const workspaceId = "11111111-1111-4111-8111-111111111111";
     const projectId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-    const actor: ActorContext = { actorId: "actor-1", correlationId: "request-default-projects" };
+    const actor: ActorContext = { actorId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", correlationId: "request-default-projects" };
     const authentication: AuthenticationPort = {
       authenticate: vi.fn(async () => success(actor))
     };
