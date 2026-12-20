@@ -28,6 +28,15 @@ async function requireEditor(session: PersistenceSession, workspaceId: string, a
   });
   return rows.length === 1;
 }
+async function requireWorkspaceAdmin(session: PersistenceSession, workspaceId: string, actorId: string): Promise<boolean> {
+  const rows = await session.query({
+    text: `SELECT "role" FROM "workspace_memberships"
+      WHERE "workspace_id" = $1::uuid AND "user_id" = $2::uuid AND "role" = 'admin'
+      FOR SHARE`,
+    values: [workspaceId, actorId]
+  });
+  return rows.length === 1;
+}
 async function runMutation(persistence: PersistencePort, work: (session: PersistenceSession) => Promise<Result<ProjectMutationResult>>): Promise<Result<ProjectMutationResult>> {
   const result = await persistence.transaction(work);
   if (!result.ok) return failure({ code: "PROJECT_PERSISTENCE_UNAVAILABLE", message: "The project change could not be completed.", retryable: result.error.retryable });
@@ -88,7 +97,10 @@ export function createPostgresProjectCommandAdapter(persistence: PersistencePort
         });
         const current = existing[0];
         if (!current || !UUID.test(String(current.workspace_id))) return failure(NOT_FOUND);
-        if (!await requireEditor(session, current.workspace_id, actor.actorId)) return failure(NOT_FOUND);
+        const authorized = input.status === "archived"
+          ? await requireWorkspaceAdmin(session, current.workspace_id, actor.actorId)
+          : await requireEditor(session, current.workspace_id, actor.actorId);
+        if (!authorized) return failure(input.status === "archived" ? FORBIDDEN : NOT_FOUND);
         const allowed: Record<ProjectLifecycleStatus, readonly ProjectLifecycleStatus[]> = {
           draft: ["active", "archived"], active: ["draft", "archived"], archived: ["draft"]
         };
