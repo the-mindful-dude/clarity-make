@@ -1,3 +1,4 @@
+export { createDefaultApiApplication } from "./composition/createDefaultApiApplication.js";
 export { createApiApplication } from "./composition/createApiApplication.js";
 export type {
   AcceptOrganizationInvitationOperation,

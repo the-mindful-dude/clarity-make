@@ -17,17 +17,10 @@ import deploymentRoutes from "./routes/deployment.route";
 import executionRoute from "./routes/execution.route";
 import workspaceRoute from "./routes/workspace.route";
 import { createOrganizationRouter } from "./routes/organization.route.js";
-import { createApiApplication } from "@repo/application/api";
-import { createPostgresPersistenceAdapter, createSupabaseAuthenticationAdapter } from "@repo/core/server";
-import { createPostgresWorkspaceAccessAdapter } from "@repo/workspace/server";
+import { createDefaultApiApplication } from "@repo/application/api";
 
-// Compose the application once per process; routes delegate all domain work to it.
-const persistence = createPostgresPersistenceAdapter();
-const apiApplication = await createApiApplication({
-    authentication: createSupabaseAuthenticationAdapter(),
-    workspaceAccess: createPostgresWorkspaceAccessAdapter(persistence),
-    persistence
-});
+// Compose the application once per process; infrastructure remains behind the application boundary.
+const apiApplication = await createDefaultApiApplication();
 
 const app = express();
 

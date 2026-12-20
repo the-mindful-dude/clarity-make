@@ -31,9 +31,7 @@
     "nanoid": "^5.1.6",
     "zod": "^4.3.6",
     "@neuron/nodes": "workspace:*",
-    "@repo/application": "workspace:*",
-    "@repo/core": "workspace:*",
-    "@repo/workspace": "workspace:*"
+    "@repo/application": "workspace:*"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",

@@ -543,3 +543,10 @@ This file deliberately does not contain future product feature tickets. Once the
 
 - Added HTTP-level route tests for missing bearer credentials, verified bearer forwarding, strict invitation payload rejection and membership role-change delegation.
 - Kept persisted-row decoding failures mapped to server errors rather than misclassifying them as invalid client requests.
+
+
+### Application-boundary correction for API composition
+
+- Moved production infrastructure selection into `@repo/application/api` through `createDefaultApiApplication`.
+- Removed direct core/workspace infrastructure imports and dependencies from the Express API app; it now imports only the application API facade for domain composition.
+- Kept PostgreSQL persistence, Supabase token verification and Workspace access adapter wiring behind the application composition boundary.

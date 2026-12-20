@@ -54,3 +54,8 @@ The API application now exposes authenticated Organization discovery and directo
 ## Organization HTTP integration
 
 The API application is composed once during API process startup and exposed through the Organization router at `/api/v1/organizations`. The router delegates discovery, directory reads, membership role changes/removals, ownership transfer, invitation issue/revoke and verified-email invitation acceptance to this facade. It accepts bearer credentials only; actor IDs and authorization roles are never accepted as trusted identity inputs. Request payloads are strict-schema validated before invoking application operations.
+
+
+## Production API composition
+
+`createDefaultApiApplication` is the production server composition entry point. It creates the PostgreSQL persistence adapter, Supabase token verifier and PostgreSQL Workspace access adapter inside the application module, then delegates to `createApiApplication`. HTTP applications should import this factory from `@repo/application/api` and must not compose domain or infrastructure adapters directly.
