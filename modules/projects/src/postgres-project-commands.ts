@@ -204,11 +204,11 @@ export function createPostgresProjectCommandAdapter(
 
         if (input.name !== undefined) {
           values.push(input.name.trim());
-          assignments.push(`"name" = $\${values.length}`);
+          assignments.push(`"name" = $${values.length}`);
         }
         if (input.description !== undefined) {
           values.push(normalizeDescription(input.description));
-          assignments.push(`"description" = $\${values.length}`);
+          assignments.push(`"description" = $${values.length}`);
         }
 
         values.push(current.workspace_id);
@@ -217,9 +217,9 @@ export function createPostgresProjectCommandAdapter(
         assignments.push('"updated_at" = now()');
 
         const rows = await session.query<ProjectRow>({
-          text: `UPDATE "workflows" SET \${assignments.join(", ")}
-            WHERE "id" = $1::uuid AND "workspace_id" = $\${workspaceParameter}::uuid
-              AND "updated_at" = $\${values.length}::timestamptz
+          text: `UPDATE "workflows" SET ${assignments.join(", ")}
+            WHERE "id" = $1::uuid AND "workspace_id" = $${workspaceParameter}::uuid
+              AND "updated_at" = $${values.length}::timestamptz
             RETURNING "id", "name", "workspace_id", "status", "updated_at"::text AS "updated_at"`,
           values
         });
