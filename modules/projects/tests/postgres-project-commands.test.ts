@@ -61,8 +61,8 @@ describe("PostgreSQL project command adapter", () => {
     expect(port.transaction).not.toHaveBeenCalled();
   });
 
-  it("does not write when the actor has no editor-capable Workspace membership", async () => {
-    const { port, query } = persistence();
+  it("fails closed when no matching Organization and Workspace membership row exists", async () => {
+    const { port, query, statements } = persistence();
     query.mockResolvedValueOnce([] as never);
     const adapter = createPostgresProjectCommandAdapter(port);
     await expect(adapter.create(actor, { workspaceId, name: "Denied" })).resolves.toMatchObject({
