@@ -358,3 +358,10 @@ This file deliberately does not contain future product feature tickets. Once the
 
 
 - Closed a snapshot lifecycle race: capture now reads the current snapshot revision inside its locked transaction, and restore loads the snapshot only after acquiring the shared per-consumer advisory lock. This prevents stale pre-lock reads from overwriting or restoring state that changed while waiting for another lifecycle operation.
+
+
+### Durable projection rebuild coordination
+
+- Added a PostgreSQL-backed rebuild lifecycle record per event consumer with atomic lease acquisition/reclamation, database-generated fencing tokens, bounded lease renewal, durable replay cursor and batch/event counters, and fenced terminal completion/failure transitions.
+- Persisted only aggregate operational state and a sanitized error code; projection payloads, tenant data and event bodies are not copied into rebuild metadata.
+- Added database constraints and adapter regression coverage for lease ownership, expiry, fencing, progress accounting, terminal transitions and malformed state. A full application runner still needs to compose this lease with snapshot restoration and bounded event replay; expired in-flight rebuilds can be safely re-acquired but automatic resume policy remains to be implemented.

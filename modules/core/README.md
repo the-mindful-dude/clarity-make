@@ -74,3 +74,8 @@ Retention pruning removes only a contiguous prefix of the event sequence. It ser
 
 
 - Snapshot reads used by capture and recovery are performed only after the per-consumer advisory lock is held and within the lifecycle transaction. This prevents a restore from applying a snapshot that was read before waiting behind a concurrent capture, and avoids stale snapshot revisions during capture.
+
+
+## Durable projection rebuild coordination
+
+The rebuild lease port persists one rebuild lifecycle record per consumer. PostgreSQL acquisition is atomic and permits a new generation only when the previous generation is terminal or its lease has expired. Every lease has a database-generated fencing token; renew, progress, completion and failure updates require that token and an unexpired lease. Progress counters, last committed replay cursor, sanitized failure code and revision are durable for operational inspection. This primitive coordinates rebuild workers but does not itself schedule them or replace projection-specific reset/replay handlers.
