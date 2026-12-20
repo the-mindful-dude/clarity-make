@@ -75,6 +75,19 @@ describe("resumable event consumer rebuild worker",()=>{
     const h=harness({cursor:"committed-cursor",revision:8,pages:[{processed:0,hasMore:false,checkpointCursor:"other-cursor",checkpointRevision:8}]});
     await expect(h.worker.run()).resolves.toMatchObject({ok:false,error:{code:"EVENT_CONSUMER_REBUILD_CHECKPOINT_INCONSISTENT"}});
   });
+  it("rejects malformed page metadata instead of treating it as end-of-history",async()=>{
+    const h=harness();
+    h.processBatch.mockResolvedValueOnce(success({processed:1,hasMore:undefined,checkpointCursor:"next",checkpointRevision:2} as never));
+    await expect(h.worker.run()).resolves.toMatchObject({ok:false,error:{code:"EVENT_CONSUMER_REBUILD_CHECKPOINT_INCONSISTENT"}});
+    expect(h.complete).not.toHaveBeenCalled();
+    expect(h.fail).toHaveBeenCalledWith(expect.objectContaining({errorCode:"EVENT_CONSUMER_REBUILD_CHECKPOINT_INCONSISTENT"}));
+  });
+  it("rejects replay batches larger than the requested page bound",async()=>{
+    const h=harness();
+    h.processBatch.mockResolvedValueOnce(success({processed:101,hasMore:false,checkpointCursor:"next",checkpointRevision:2}));
+    await expect(h.worker.run()).resolves.toMatchObject({ok:false,error:{code:"EVENT_CONSUMER_REBUILD_CHECKPOINT_INCONSISTENT"}});
+    expect(h.recordProgress).not.toHaveBeenCalled();
+  });
   it("fails the rebuild with a sanitized application error when replay fails",async()=>{
     const h=harness();
     h.processBatch.mockResolvedValueOnce(failure({code:"PROJECTION_REPLAY_FAILED",message:"Projection failed.",retryable:true}));
