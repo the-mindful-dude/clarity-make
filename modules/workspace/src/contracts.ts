@@ -140,6 +140,8 @@ export const workspaceInvitationPort =
   createPortToken<WorkspaceInvitationPort>("workspace.invitations");
 
 
+export type WorkspaceMembershipMutationOutcome = "changed" | "last-admin" | "not-found-or-changed";
+
 export interface WorkspaceMembershipRepositoryPort {
   changeRole(input: {
     readonly workspaceId: string;
@@ -149,7 +151,7 @@ export interface WorkspaceMembershipRepositoryPort {
     readonly expectedRole: WorkspaceRole;
     readonly nextRole: WorkspaceRole;
     readonly allowedRoles: readonly WorkspaceRole[];
-  }): Promise<Result<boolean>>;
+  }): Promise<Result<WorkspaceMembershipMutationOutcome>>;
   remove(input: {
     readonly workspaceId: string;
     readonly organizationId: string;
@@ -157,7 +159,7 @@ export interface WorkspaceMembershipRepositoryPort {
     readonly actorId: string;
     readonly expectedRole: WorkspaceRole;
     readonly allowedRoles: readonly WorkspaceRole[];
-  }): Promise<Result<boolean>>;
+  }): Promise<Result<WorkspaceMembershipMutationOutcome>>;
 }
 
 export interface WorkspaceMembershipPort {
