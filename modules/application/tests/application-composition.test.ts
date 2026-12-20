@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { success } from "@repo/core/client";
 import type { ActorContext, PersistencePort, PersistenceSession, SqlStatement } from "@repo/core/client";
 import type { AuthenticationPort } from "@repo/authentication/client";
-import type { ProjectAccessPort, ProjectSummary } from "@repo/projects/client";
+import type { ProjectAccessPort, ProjectCommandPort, ProjectSummary } from "@repo/projects/client";
 import type { WorkspaceAccessPort, WorkspaceAuthorizationContext } from "@repo/workspace/client";
 import { createApiApplication } from "../src/api.js";
 
@@ -625,6 +625,45 @@ describe("application module composition", () => {
       text: expect.stringContaining('WHERE "workspace_id" = ANY($1::uuid[])'),
       values: [[workspaceId]]
     }));
+  });
+
+
+  it("routes authenticated project lifecycle commands through the Projects module", async () => {
+    const actor: ActorContext = { actorId: "actor-commands", correlationId: "request-project-commands" };
+    const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
+    const projectCommands: ProjectCommandPort = {
+      create: vi.fn(async () => success({ id: "project-1", name: "Created", workspaceId: "workspace-1", status: "draft" })),
+      update: vi.fn(async () => success({ id: "project-1", name: "Renamed", workspaceId: "workspace-1", status: "draft" })),
+      transition: vi.fn(async () => success({ id: "project-1", name: "Renamed", workspaceId: "workspace-1", status: "active" }))
+    };
+    const { persistence } = createPersistence();
+    const application = await createApiApplication({
+      authentication, projectAccess, projectCommands, workspaceAccess: createWorkspaceAccess(), persistence
+    });
+    const authenticationInput = {
+      credentials: { subject: actor.actorId },
+      context: { correlationId: actor.correlationId }
+    };
+    await expect(application.createProject({
+      authentication: authenticationInput, workspaceId: "workspace-1", name: "Created"
+    })).resolves.toEqual(success({
+      id: "project-1", name: "Created", workspaceId: "workspace-1", status: "draft"
+    }));
+    await expect(application.updateProject({
+      authentication: authenticationInput, projectId: "project-1", description: null
+    })).resolves.toEqual(success({
+      id: "project-1", name: "Renamed", workspaceId: "workspace-1", status: "draft"
+    }));
+    await expect(application.transitionProject({
+      authentication: authenticationInput, projectId: "project-1", status: "active"
+    })).resolves.toEqual(success({
+      id: "project-1", name: "Renamed", workspaceId: "workspace-1", status: "active"
+    }));
+    expect(projectCommands.create).toHaveBeenCalledWith(actor, { workspaceId: "workspace-1", name: "Created" });
+    expect(projectCommands.update).toHaveBeenCalledWith(actor, { projectId: "project-1", description: null });
+    expect(projectCommands.transition).toHaveBeenCalledWith(actor, { projectId: "project-1", status: "active" });
+    expect(authentication.authenticate).toHaveBeenCalledTimes(3);
   });
 
 });
