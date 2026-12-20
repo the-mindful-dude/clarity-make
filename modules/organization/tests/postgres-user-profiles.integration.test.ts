@@ -13,6 +13,7 @@ describeWithDatabase("PostgreSQL Organization user profile projection", () => {
     ? createPostgresPersistenceAdapter(client)
     : undefined;
   const userId = randomUUID();
+  const deletionUserId = randomUUID();
 
   async function query<T extends Record<string, unknown> = Record<string, unknown>>(
     text: string,
@@ -25,18 +26,21 @@ describeWithDatabase("PostgreSQL Organization user profile projection", () => {
 
   beforeAll(async () => {
     await query(
-      'INSERT INTO "auth"."users" ("id", "email", "email_confirmed_at", "raw_user_meta_data") VALUES ($1, $2, NULL, $3::jsonb)',
-      [userId, "Member@Example.com", JSON.stringify({
-        full_name: "Initial Member",
-        avatar_url: "https://cdn.example.com/initial.png"
-      })]
+      'INSERT INTO "auth"."users" ("id", "email", "email_confirmed_at", "raw_user_meta_data") VALUES ($1, $2, NULL, $3::jsonb), ($4, $5, NULL, $6::jsonb)',
+      [
+        userId, "Member@Example.com", JSON.stringify({
+          full_name: "Initial Member",
+          avatar_url: "https://cdn.example.com/initial.png"
+        }),
+        deletionUserId, "delete@example.com", JSON.stringify({ full_name: "Delete Me" })
+      ]
     );
   });
 
   afterAll(async () => {
     try {
       if (persistence) {
-        await query('DELETE FROM "auth"."users" WHERE "id" = $1', [userId]);
+        await query('DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])', [[userId, deletionUserId]]);
       }
     } finally {
       if (client) await client.end({ timeout: 5 });
@@ -86,8 +90,8 @@ describeWithDatabase("PostgreSQL Organization user profile projection", () => {
   });
 
   it("removes the profile projection when the provider identity is deleted", async () => {
-    await query('DELETE FROM "auth"."users" WHERE "id" = $1', [userId]);
-    const profiles = await query('SELECT "user_id" FROM "organization_user_profiles" WHERE "user_id" = $1', [userId]);
+    await query('DELETE FROM "auth"."users" WHERE "id" = $1', [deletionUserId]);
+    const profiles = await query('SELECT "user_id" FROM "organization_user_profiles" WHERE "user_id" = $1', [deletionUserId]);
     expect(profiles).toEqual([]);
   });
 });
