@@ -111,7 +111,7 @@ export function createPostgresEventHistoryAdapter(persistence: PersistencePort):
       const result = await persistence.query<EventHistoryRow>({
         text: `SELECT
             "retention"."retained_from" AS "retained_from",
-            ($1::bigint IS NOT NULL AND $1::bigint < "retention"."retained_from_sequence") AS "cursor_expired",
+            ($1::bigint IS NOT NULL AND $1::bigint < ("retention"."retained_from_sequence" - 1)) AS "cursor_expired",
             "page"."event_id", "page"."event_type", "page"."event_version",
             "page"."occurred_at", "page"."correlation_id", "page"."payload",
             to_char("page"."recorded_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "recorded_at_cursor",

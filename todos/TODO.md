@@ -351,3 +351,5 @@ This file deliberately does not contain future product feature tickets. Once the
 - Added snapshot capture callbacks that read projection state inside the same transaction after locking and revalidating the committed checkpoint. Capture also holds the retention watermark stable while validating the replay cursor, and snapshot writes are fenced by snapshot revision.
 - Added recovery orchestration that rejects missing/unsupported/expired snapshots, holds the retention watermark stable during cursor validation, restores projection state and repositions the durable checkpoint in the same transaction. Restore failures and checkpoint conflicts roll back the operation.
 - Application owners must supply projection-specific state capture and replacement restore logic. Snapshot schema upgrades remain explicit and old snapshot data is never silently coerced.
+
+- Corrected the retention boundary comparison so a consumer checkpoint immediately preceding the first retained event remains resumable. A cursor is expired only when it precedes `retained_from_sequence - 1`; this is required for valid snapshots taken just before retention advances.

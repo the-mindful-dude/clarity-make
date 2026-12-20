@@ -70,6 +70,8 @@ describe("PostgreSQL event history adapter", () => {
     expect(query.mock.calls[0]?.[0]?.text).toContain('FROM "event_log"');
     expect(query.mock.calls[0]?.[0]?.text).toContain('ORDER BY "recorded_sequence" ASC');
     expect(query.mock.calls[0]?.[0]?.text).toContain("AT TIME ZONE 'UTC'");
+    // A cursor immediately before the first retained event is still resumable.
+    expect(query.mock.calls[0]?.[0]?.text).toContain('"retained_from_sequence" - 1');
   });
   it("decodes legacy JSON-string object payloads in immutable history", async () => {
     const { history, setRows } = setup();

@@ -65,3 +65,6 @@ Retention pruning removes only a contiguous prefix of the event sequence. It ser
 - Added a server-side snapshot manager. Its capture callback reads projection state inside the snapshot transaction after the manager locks and revalidates the committed checkpoint. The retention watermark is held with a shared row lock while the cursor is checked and the snapshot is captured.
 - Recovery rejects missing snapshots, unsupported schema versions and snapshots whose cursor has expired from event history. The retention watermark remains locked during cursor validation and restore, preventing concurrent pruning from invalidating the snapshot mid-recovery. Projection restoration and checkpoint repositioning execute in one database transaction; a failed restore or stale checkpoint rolls back both.
 - Snapshot state is application-defined. Deployments must provide deterministic serialization and a restore callback that replaces the projection rather than merging stale state. Version migrations must be explicit; the manager does not reinterpret old payloads.
+
+
+- Replay treats a cursor at `retained_from_sequence - 1` as resumable: that cursor has already incorporated every pruned event and can safely continue from the first retained sequence. Only cursors strictly earlier than that position are expired.

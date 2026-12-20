@@ -70,6 +70,10 @@ describe("PostgreSQL event consumer snapshot adapter", () => {
       consumerId: "project-projection-v1", schemaVersion: 1, cursor: "cursor",
       state: { payload: "x".repeat(1_048_577) }, expectedRevision: 0
     })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_EVENT_CONSUMER_SNAPSHOT" } });
+    await expect(snapshots.save({
+      consumerId: "project-projection-v1", schemaVersion: 1, cursor: "cursor",
+      state: { payload: "é".repeat(600_000) }, expectedRevision: 0
+    })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_EVENT_CONSUMER_SNAPSHOT" } });
     expect(query).not.toHaveBeenCalled();
   });
 
@@ -93,7 +97,7 @@ describe("PostgreSQL event consumer snapshot adapter", () => {
 function managerSetup(
   mode: "save" | "restore" = "save",
   restoreResult = success(undefined),
-  historyResult = success({
+  historyResult: Awaited<ReturnType<EventHistoryPort["replay"]>> = success({
     records: [], hasMore: false, nextCursor: null, checkpointCursor: null, retainedFrom: "2026-01-01T00:00:00.000Z"
   })
 ) {

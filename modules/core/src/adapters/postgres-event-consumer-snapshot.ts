@@ -17,7 +17,7 @@ function validConsumerId(value: string): boolean {
 function encodeState(value: unknown): string | null {
   try {
     const encoded = JSON.stringify(value);
-    if (encoded === undefined || encoded.length > 1_048_576) return null;
+    if (encoded === undefined || new TextEncoder().encode(encoded).byteLength > 1_048_576) return null;
     JSON.parse(encoded);
     return encoded;
   } catch { return null; }
