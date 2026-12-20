@@ -102,7 +102,7 @@ describe("PostgreSQL Workspace membership repository", () => {
       actorId: "admin-1",
       expectedRole: "viewer",
       allowedRoles: ["editor", "viewer"]
-    })).resolves.toEqual(success(true));
+    })).resolves.toEqual(success("changed"));
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('DELETE FROM "workspace_memberships"');
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"role" = ANY($5::text[])');
     expect(transactionQuery.mock.calls[0]?.[0]?.values).toEqual([
@@ -129,7 +129,7 @@ describe("PostgreSQL Workspace membership repository", () => {
       actorId: "workspace-admin-2",
       expectedRole: "admin",
       allowedRoles: ["editor", "viewer"]
-    })).resolves.toEqual(success(false));
+    })).resolves.toEqual(success("not-found-or-changed"));
     expect(transactionQuery).not.toHaveBeenCalled();
   });
 
