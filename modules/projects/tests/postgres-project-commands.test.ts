@@ -172,6 +172,38 @@ describe("PostgreSQL project command adapter", () => {
   });
 
 
+  it("normalizes whitespace-only descriptions to null on creation", async () => {
+    const { port, statements } = persistence([{ id: projectId, name: "Project", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20 12:00:00+00" }]);
+    const adapter = createPostgresProjectCommandAdapter(port);
+    await expect(adapter.create(actor, { workspaceId, name: "Project", description: "   " })).resolves.toMatchObject({
+      ok: true, value: { id: projectId }
+    });
+    expect(statements[1]?.values).toEqual([actor.actorId, workspaceId, "Project", null]);
+  });
+
+  it("normalizes whitespace-only descriptions to null on metadata updates", async () => {
+    const { port, statements, query } = persistence();
+    query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
+      statements.push(statement);
+      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "draft" }] as readonly T[];
+      if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
+      return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20 12:00:00+00" }] as readonly T[];
+    });
+    const adapter = createPostgresProjectCommandAdapter(port);
+    await adapter.update(actor, { projectId, expectedUpdatedAt: "2026-12-20 12:00:00+00", description: "   " });
+    const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
+    expect(update?.values[1]).toBeNull();
+  });
+
+  it("rejects parseable but non-database timestamp tokens before opening a transaction", async () => {
+    const { port, query } = persistence();
+    const adapter = createPostgresProjectCommandAdapter(port);
+    await expect(adapter.update(actor, { projectId, expectedUpdatedAt: "2026-12-20", name: "Invalid token" })).resolves.toMatchObject({
+      ok: false, error: { code: "PROJECT_INPUT_INVALID" }
+    });
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("keeps archived projects immutable until an authorized lifecycle restore", async () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
