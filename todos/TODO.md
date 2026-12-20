@@ -469,3 +469,10 @@ This file deliberately does not contain future product feature tickets. Once the
 - Each mutation obtains the description from its own SQL `RETURNING` clause; no follow-up read can race a subsequent edit and return a description from a different project version.
 - Receipt decoding rejects malformed persisted description values. Regression coverage verifies create/update/transition SQL returns the field and the application forwards complete receipts.
 - No migration, API/UI redesign, or theme change is required.
+
+
+### Live Workspace authorization on project lists
+
+- Project list SQL now joins `workspace_memberships` and filters by the authenticated actor, requiring an active admin/editor/viewer membership at the same statement snapshot.
+- The bounded Workspace ID list remains a narrowing filter only; stale IDs are no longer sufficient authorization evidence after membership revocation.
+- Regression coverage asserts the actor binding, membership join, role allowlist and empty result behavior. No schema migration or UI/theme change.
