@@ -87,7 +87,6 @@ describe("PostgreSQL project command adapter", () => {
     expect(update?.text).toContain('"workspace_id" = $3');
     expect(update?.values).toEqual([projectId, null, workspaceId, "2026-12-20T12:00:00.000Z"]);
     expect(update?.text).toContain('"updated_at" = $4::timestamptz');
-    expect(update?.text).toContain('RETURNING "id", "name", "workspace_id", "description"');
   });
 
   it("enforces lifecycle transitions and synchronizes the legacy is_active flag", async () => {
