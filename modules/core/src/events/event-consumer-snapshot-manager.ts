@@ -63,6 +63,7 @@ export function createEventConsumerSnapshotManager(options: EventConsumerSnapsho
           !checkpoint.value.cursor.length) {
         return failure({ code: "EVENT_CONSUMER_SNAPSHOT_CHECKPOINT_REQUIRED", message: "A snapshot can only be captured after the consumer has committed a replay checkpoint.", retryable: false });
       }
+      const checkpointCursor = checkpoint.value.cursor;
       let operationError: ApplicationError | null = null;
       const tx = await options.persistence.transaction(async session => {
         await session.query({ text: 'INSERT INTO "event_consumer_checkpoints" ("consumer_id", "cursor", "revision", "updated_at") VALUES ($1, NULL, 0, clock_timestamp()) ON CONFLICT ("consumer_id") DO NOTHING', values: [options.consumerId] });
@@ -84,7 +85,7 @@ export function createEventConsumerSnapshotManager(options: EventConsumerSnapsho
           operationError = { code: "EVENT_HISTORY_RETENTION_STATE_MISSING", message: "The event-history retention state is unavailable.", retryable: false };
           throw new Error(operationError.code);
         }
-        const cursorCheck = await options.history.replay({ after: checkpoint.value.cursor, limit: 1 });
+        const cursorCheck = await options.history.replay({ after: checkpointCursor, limit: 1 });
         if (!cursorCheck.ok) { operationError = cursorCheck.error; throw new Error(cursorCheck.error.code); }
         let captured: Result<unknown>;
         try { captured = await capture(session); }
@@ -92,7 +93,7 @@ export function createEventConsumerSnapshotManager(options: EventConsumerSnapsho
         if (!captured.ok) { operationError = captured.error; throw new Error(captured.error.code); }
         const snapshots = createPostgresEventConsumerSnapshotTransactionAdapter(session);
         const saved = await snapshots.save({
-          consumerId: options.consumerId, schemaVersion, cursor: checkpoint.value.cursor,
+          consumerId: options.consumerId, schemaVersion, cursor: checkpointCursor,
           state: captured.value, expectedRevision: existing.value?.revision ?? 0
         });
         if (!saved.ok) { operationError = saved.error; throw new Error(saved.error.code); }
