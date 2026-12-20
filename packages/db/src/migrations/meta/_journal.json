@@ -99,6 +99,13 @@
       "when": 1797782402000,
       "tag": "0013_organization_directory_cursor_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797782403000,
+      "tag": "0014_organization_user_profile_projection",
+      "breakpoints": true
     }
   ]
 }
