@@ -80,7 +80,7 @@ describe("application module composition", () => {
       }))
     };
     const projectAccess: ProjectAccessPort = {
-      listAccessibleProjects: vi.fn(async () => success([]))
+      listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft", createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" }))
     };
     const { persistence } = createPersistence();
     const application = await createApiApplication({
@@ -664,6 +664,23 @@ describe("application module composition", () => {
     expect(projectCommands.update).toHaveBeenCalledWith(actor, { projectId: "project-1", expectedUpdatedAt: "2026-12-20T12:00:00.000Z", description: null });
     expect(projectCommands.transition).toHaveBeenCalledWith(actor, { projectId: "project-1", status: "active", expectedUpdatedAt: "2026-12-20T12:00:00.000Z" });
     expect(authentication.authenticate).toHaveBeenCalledTimes(3);
+  });
+
+
+  it("loads project details only through the authenticated project access port", async () => {
+    const actor: ActorContext = { actorId: "detail-reader", correlationId: "request-project-detail" };
+    const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
+    const detail = { id: "project-1", name: "Project", workspaceId: "workspace-1", description: "Persisted description", status: "active" as const, createdAt: "2026-12-20T10:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" };
+    const projectAccess: ProjectAccessPort = {
+      listAccessibleProjects: vi.fn(async () => success([])),
+      getAccessibleProject: vi.fn(async () => success(detail))
+    };
+    const { persistence } = createPersistence();
+    const application = await createApiApplication({ authentication, projectAccess, workspaceAccess: createWorkspaceAccess(), persistence });
+    const authenticationInput = { credentials: { subject: actor.actorId }, context: { correlationId: actor.correlationId } };
+    await expect(application.getProject({ authentication: authenticationInput, projectId: "project-1" })).resolves.toEqual(success(detail));
+    expect(projectAccess.getAccessibleProject).toHaveBeenCalledWith(actor, "project-1");
+    expect(authentication.authenticate).toHaveBeenCalledTimes(1);
   });
 
 });
