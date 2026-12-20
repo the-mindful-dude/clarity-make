@@ -1,0 +1,93 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDatabaseClient } from "@neuron/db/server";
+import { createPostgresPersistenceAdapter } from "@repo/core/server";
+import type { PersistencePort } from "@repo/core/client";
+
+const databaseUrl = process.env.DATABASE_URL;
+const describeWithDatabase = databaseUrl ? describe : describe.skip;
+
+describeWithDatabase("PostgreSQL Organization user profile projection", () => {
+  const client = databaseUrl ? createDatabaseClient(databaseUrl) : undefined;
+  const persistence: PersistencePort | undefined = client
+    ? createPostgresPersistenceAdapter(client)
+    : undefined;
+  const userId = randomUUID();
+
+  async function query<T extends Record<string, unknown> = Record<string, unknown>>(
+    text: string,
+    values: readonly unknown[] = []
+  ): Promise<readonly T[]> {
+    const result = await persistence!.query<T>({ text, values });
+    if (!result.ok) throw new Error(result.error.message);
+    return result.value;
+  }
+
+  beforeAll(async () => {
+    await query(
+      'INSERT INTO "auth"."users" ("id", "email", "email_confirmed_at", "raw_user_meta_data") VALUES ($1, $2, NULL, $3::jsonb)',
+      [userId, "Member@Example.com", JSON.stringify({
+        full_name: "Initial Member",
+        avatar_url: "https://cdn.example.com/initial.png"
+      })]
+    );
+  });
+
+  afterAll(async () => {
+    try {
+      if (persistence) {
+        await query('DELETE FROM "auth"."users" WHERE "id" = $1', [userId]);
+      }
+    } finally {
+      if (client) await client.end({ timeout: 5 });
+    }
+  });
+
+  it("synchronizes profile changes and never marks an unverified email as verified", async () => {
+    const initial = await query<{
+      email: string | null;
+      email_verified: boolean;
+      display_name: string | null;
+      avatar_url: string | null;
+    }>(
+      'SELECT "email", "email_verified", "display_name", "avatar_url" FROM "organization_user_profiles" WHERE "user_id" = $1',
+      [userId]
+    );
+    expect(initial).toEqual([{
+      email: "member@example.com",
+      email_verified: false,
+      display_name: "Initial Member",
+      avatar_url: "https://cdn.example.com/initial.png"
+    }]);
+
+    await query(
+      'UPDATE "auth"."users" SET "email_confirmed_at" = now(), "raw_user_meta_data" = $2::jsonb WHERE "id" = $1',
+      [userId, JSON.stringify({
+        full_name: "Updated Member",
+        avatar_url: "https://cdn.example.com/updated.png"
+      })]
+    );
+
+    const updated = await query<{
+      email: string | null;
+      email_verified: boolean;
+      display_name: string | null;
+      avatar_url: string | null;
+    }>(
+      'SELECT "email", "email_verified", "display_name", "avatar_url" FROM "organization_user_profiles" WHERE "user_id" = $1',
+      [userId]
+    );
+    expect(updated).toEqual([{
+      email: "member@example.com",
+      email_verified: true,
+      display_name: "Updated Member",
+      avatar_url: "https://cdn.example.com/updated.png"
+    }]);
+  });
+
+  it("removes the profile projection when the provider identity is deleted", async () => {
+    await query('DELETE FROM "auth"."users" WHERE "id" = $1', [userId]);
+    const profiles = await query('SELECT "user_id" FROM "organization_user_profiles" WHERE "user_id" = $1', [userId]);
+    expect(profiles).toEqual([]);
+  });
+});
