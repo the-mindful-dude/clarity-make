@@ -119,7 +119,7 @@ function managerSetup(
       }
       if (statement.text.includes('FROM "event_log_retention_state"')) return [{ id: 1 } as T];
       if (statement.text.includes('FROM "event_consumer_snapshots"')) {
-        return (mode === "restore" ? [{ ...snapshotRow, state: { projects: ["p1"] }, revision: 3 }] : []) as T[];
+        return (mode === "restore" ? [{ ...snapshotRow, state: { projects: ["p1"] }, revision: 3 }] : []) as unknown as T[];
       }
       if (statement.text.includes('INSERT INTO "event_consumer_snapshots"')) {
         return [{ ...snapshotRow, cursor: "cursor-10", revision: 1 } as T];
@@ -156,6 +156,7 @@ describe("event consumer snapshot lifecycle", () => {
     expect(capture).toHaveBeenCalledTimes(1);
     expect(statements[4]?.text).toContain('FROM "event_consumer_snapshots"');
     expect(statements[5]?.text).toContain('INSERT INTO "event_consumer_snapshots"');
+    expect(snapshots.load).not.toHaveBeenCalled();
   });
 
   it("restores projection state and rewinds checkpoint in the same transaction", async () => {
@@ -164,6 +165,7 @@ describe("event consumer snapshot lifecycle", () => {
       snapshotRevision: 3, checkpointRevision: 5, cursor: "cursor-10"
     }));
     expect(restore).toHaveBeenCalledWith(expect.anything(), { projects: ["p1"] }, 1);
+    expect(snapshots.load).not.toHaveBeenCalled();
     expect(transaction).toHaveBeenCalledTimes(1);
     expect(statements[0]?.text).toContain("pg_advisory_xact_lock");
     expect(statements.some(statement => statement.text.includes("FOR UPDATE"))).toBe(true);
