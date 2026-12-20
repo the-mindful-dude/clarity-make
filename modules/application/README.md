@@ -39,3 +39,8 @@ The server-only application maintenance facade exposes `createPostgresEventOutbo
 ## Event-history retention maintenance
 
 The server-only maintenance facade exposes `createPostgresEventHistoryRetentionMaintenance`. Deployment code supplies an explicit cutoff and invokes `run`; the worker drains bounded PostgreSQL prune batches up to a configurable per-invocation budget. It stops on completion, zero progress (including rows temporarily skipped by concurrent pruning), or the batch budget, and reports whether the cutoff is fully processed. Cutoff policy, scheduling, monitoring and alerting remain deployment-owned. Retention pruning invalidates consumer cursors older than the persisted watermark; consumers must recover from an independently managed projection snapshot before pruning data they still require.
+
+
+## Resumable projection rebuild maintenance
+
+The server-only maintenance facade exposes `createPostgresEventConsumerRebuildWorker`. It composes PostgreSQL checkpoint, snapshot, history and rebuild-lease adapters with the core bounded worker. The application supplies projection replacement and event application callbacks; both execute inside the transaction that advances the checkpoint. Replay transactions verify the active lease token and database-clock expiry before projection writes. Deployments own invocation cadence, process supervision, schema-version rollout and alert routing. An aggregate-only health reader reports lifecycle counts, expired leases, work ages and replay counters without exposing consumer identifiers, cursors or fencing tokens.

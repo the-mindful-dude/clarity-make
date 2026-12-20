@@ -368,3 +368,11 @@ This file deliberately does not contain future product feature tickets. Once the
 
 
 - Added bounded projection rebuild orchestration: new consumers restore a compatible snapshot, interrupted consumers resume from the durable checkpoint, replay transactions are fenced by the active lease token, and lease progress is reconciled after crashes. Scheduling cadence, alert thresholds and deployment supervision remain deployment-owned.
+
+
+### Application-level projection rebuild operations
+
+- Corrected lease validation placement: snapshot capture remains independent of rebuild leases, while snapshot restoration validates the active token inside its transaction.
+- Added an application composition factory wiring PostgreSQL history, checkpoint, snapshot and rebuild-lease adapters into the resumable worker. Projection-specific snapshot replacement and event application remain injected transaction callbacks.
+- Added aggregate-only rebuild health metrics for lifecycle counts, expired leases, oldest running/failed ages and total replay progress. The query does not select consumer IDs, replay cursors or lease tokens.
+- Deployment retains responsibility for scheduling, authenticated health exposure, alert thresholds and explicit snapshot schema migration policy.

@@ -19,3 +19,6 @@ export type {
   EventHistoryRetentionMaintenance,
   EventHistoryRetentionResult
 } from "./maintenance/event-history-retention.js";
+
+export { createPostgresEventConsumerRebuildWorker, createPostgresEventConsumerRebuildHealthReaderForApplication } from "./maintenance/projection-rebuild.js";
+export type { PostgresEventConsumerRebuildOptions } from "./maintenance/projection-rebuild.js";
