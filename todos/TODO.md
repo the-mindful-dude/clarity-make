@@ -566,3 +566,13 @@ This file deliberately does not contain future product feature tickets. Once the
 - The invitation cursor index is partial on `status = 'pending'`, keeping accepted, expired and revoked records out of the directory access path.
 - Updated the Drizzle schema and migration snapshot/journal together with the SQL migration so generated schema metadata and deployed database state remain aligned.
 - No UI/theme changes; Organization UI remains on hold pending a supported identity projection and end-to-end deployment verification.
+
+ 
+### Organization identity projection
+
+- Added `organization_user_profiles` as a provider-synchronized read model, populated and maintained by an `auth.users` trigger.
+- Profile lifecycle covers identity creation, email confirmation, metadata changes, and provider identity deletion.
+- Organization directory pages now batch-load display name/avatar data; verified email is selected only for Owners/Admins and is never returned to ordinary Members.
+- Enabled RLS on the profile projection without browser/client policies; access remains behind the trusted API persistence layer.
+- Added application privacy tests and PostgreSQL integration coverage for synchronization, verification state, metadata updates, and deletion.
+- Existing UI/theme unchanged. Profile-backed UI remains on hold pending full CI and deployment validation.
