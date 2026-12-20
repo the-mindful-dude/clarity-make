@@ -31,7 +31,7 @@ describe("PostgreSQL project access adapter", () => {
       text: expect.stringContaining('WHERE "workspace_id" = ANY($1::uuid[])'),
       values: [[workspaceA, workspaceB]]
     });
-    expect(query.mock.calls[0]?.[0]?.text).toContain('ORDER BY "updated_at" DESC, "id" ASC');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('ORDER BY "workflows"."updated_at" DESC, "workflows"."id" ASC');
     expect(query.mock.calls[0]?.[0]?.text).toContain('"updated_at"::text AS "updated_at"');
   });
 
