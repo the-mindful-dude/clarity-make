@@ -31,6 +31,8 @@ function requireAuthentication(req: Request, res: Response) {
 
 function statusForError(code: string): number {
   if (code.startsWith("AUTH_")) return 401;
+  // Persisted-row decoding failures are server/data-integrity faults, not bad client input.
+  if (code.includes("_ROW_INVALID")) return 500;
   if (code.includes("FORBIDDEN") || code.includes("ACCESS_DENIED")) return 403;
   if (code.includes("NOT_FOUND")) return 404;
   if (code.includes("CONFLICT") || code.includes("LAST_") || code.includes("ALREADY_")) return 409;

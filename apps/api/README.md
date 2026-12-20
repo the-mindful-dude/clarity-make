@@ -12,3 +12,16 @@ Express API runtime for Clarity Make. The process composes the provider-neutral 
 The authenticated Organization transport is mounted at `/api/v1/organizations`. It exposes Organization discovery and directory reads, membership role changes/removals, ownership transfer, invitation issue/revoke and verified-email invitation acceptance. Actor identity is derived from a Supabase-verified bearer token inside the application authentication port. Request bodies cannot supply actor IDs or authorization roles.
 
 The API runtime reuses one PostgreSQL persistence adapter and one composed application instance for the lifetime of the process. Organization routes do not perform direct SQL.
+
+### HTTP operations
+
+- `GET /api/v1/organizations` — list Organizations for the authenticated actor.
+- `GET /api/v1/organizations/:organizationId` — load the scoped member directory and, for Owners/Admins, pending invitations.
+- `POST /api/v1/organizations/:organizationId/members/:userId/role` — compare-and-change a member role.
+- `DELETE /api/v1/organizations/:organizationId/members/:userId` — remove a member using the expected current role.
+- `POST /api/v1/organizations/:organizationId/ownership` — transfer ownership.
+- `POST /api/v1/organizations/:organizationId/invitations` and `DELETE /api/v1/organizations/:organizationId/invitations/:invitationId` — issue and revoke invitations.
+- `POST /api/v1/organizations/invitations/accept` — accept an invitation using provider-verified email identity.
+
+All routes require a bearer access token. Mutation payloads are strict and reject extra identity or authorization fields. Application errors are translated to stable HTTP status classes; persisted-row integrity failures remain server errors.
+

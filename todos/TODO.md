@@ -537,3 +537,9 @@ This file deliberately does not contain future product feature tickets. Once the
 - Added authenticated Organization HTTP routes for discovery, directory reads, member role changes/removals, ownership transfer, invitation issue/revoke and verified-email invitation acceptance.
 - Added strict request schemas and centralized application-error to HTTP-status mapping. Actor IDs and roles are never accepted as trusted request identity.
 - Kept the existing dashboard UI/theme unchanged; Organization UI remains pending API deployment verification and an identity/profile projection.
+
+
+### Organization HTTP transport contract coverage
+
+- Added HTTP-level route tests for missing bearer credentials, verified bearer forwarding, strict invitation payload rejection and membership role-change delegation.
+- Kept persisted-row decoding failures mapped to server errors rather than misclassifying them as invalid client requests.
