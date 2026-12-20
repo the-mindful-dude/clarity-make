@@ -66,10 +66,16 @@ export function createPostgresProjectAccessAdapter(
         text: `SELECT workflow."id", workflow."name", workflow."workspace_id",
             workflow."updated_at"::text AS "updated_at"
           FROM "workflows" AS workflow
+          INNER JOIN "workspaces" AS workspace
+            ON workspace."id" = workflow."workspace_id"
           INNER JOIN "workspace_memberships" AS membership
             ON membership."workspace_id" = workflow."workspace_id"
+            AND membership."organization_id" = workspace."organization_id"
             AND membership."user_id" = $2::uuid
             AND membership."role" IN ('admin', 'editor', 'viewer')
+          INNER JOIN "organization_memberships" AS organization_membership
+            ON organization_membership."organization_id" = workspace."organization_id"
+            AND organization_membership."user_id" = $2::uuid
           WHERE workflow."workspace_id" = ANY($1::uuid[])
           ORDER BY workflow."updated_at" DESC, workflow."id" ASC`,
         values: [workspaceIds, actor.actorId]
@@ -95,9 +101,15 @@ export function createPostgresProjectAccessAdapter(
             workflow."created_at"::text AS "created_at",
             workflow."updated_at"::text AS "updated_at"
           FROM "workflows" AS workflow
+          INNER JOIN "workspaces" AS workspace
+            ON workspace."id" = workflow."workspace_id"
           INNER JOIN "workspace_memberships" AS membership
             ON membership."workspace_id" = workflow."workspace_id"
+            AND membership."organization_id" = workspace."organization_id"
             AND membership."user_id" = $2::uuid
+          INNER JOIN "organization_memberships" AS organization_membership
+            ON organization_membership."organization_id" = workspace."organization_id"
+            AND organization_membership."user_id" = $2::uuid
           WHERE workflow."id" = $1::uuid
             AND membership."role" IN ('admin', 'editor', 'viewer')
           LIMIT 1`,
