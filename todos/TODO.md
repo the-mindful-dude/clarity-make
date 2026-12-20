@@ -452,3 +452,12 @@ This file deliberately does not contain future product feature tickets. Once the
 - Normalize descriptions at the persistence boundary: whitespace-only values become SQL `NULL`, while explicit `null` still clears the field and omitted update fields remain untouched.
 - Added regression coverage for malformed actor IDs, date-only version tokens, and description normalization on create and update.
 - No schema migration or UI/theme change.
+
+
+### Project command adapter integrity and input validation
+
+- Reconstructed the PostgreSQL project command adapter as a single valid module, removing an accidental trailing duplicate fragment and restoring the parameterized description assignment.
+- Validate create descriptions before normalization so unsupported runtime values cannot be silently converted into SQL `NULL`.
+- Retained Workspace membership locking, archived-project immutability, explicit lifecycle transitions, and optimistic concurrency predicates.
+- Added regression coverage proving malformed description values fail before a transaction begins.
+- No schema migration or UI/theme change.
