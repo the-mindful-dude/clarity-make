@@ -96,9 +96,9 @@ async function requireEditor(
   actorId: string
 ): Promise<boolean> {
   const rows = await session.query({
-    text: \`SELECT "role" FROM "workspace_memberships"
+    text: `SELECT "role" FROM "workspace_memberships"
       WHERE "workspace_id" = $1::uuid AND "user_id" = $2::uuid
-        AND "role" IN ('admin', 'editor') FOR SHARE\`,
+        AND "role" IN ('admin', 'editor') FOR SHARE`,
     values: [workspaceId, actorId]
   });
   return rows.length === 1;
@@ -110,9 +110,9 @@ async function requireWorkspaceAdmin(
   actorId: string
 ): Promise<boolean> {
   const rows = await session.query({
-    text: \`SELECT "role" FROM "workspace_memberships"
+    text: `SELECT "role" FROM "workspace_memberships"
       WHERE "workspace_id" = $1::uuid AND "user_id" = $2::uuid AND "role" = 'admin'
-      FOR SHARE\`,
+      FOR SHARE`,
     values: [workspaceId, actorId]
   });
   return rows.length === 1;
@@ -154,9 +154,9 @@ export function createPostgresProjectCommandAdapter(
         }
 
         const rows = await session.query<ProjectRow>({
-          text: \`INSERT INTO "workflows" ("user_id", "workspace_id", "name", "description", "status", "is_active", "runs")
+          text: `INSERT INTO "workflows" ("user_id", "workspace_id", "name", "description", "status", "is_active", "runs")
             VALUES ($1::uuid, $2::uuid, $3, $4, 'draft', false, 0)
-            RETURNING "id", "name", "workspace_id", "status", "updated_at"::text AS "updated_at"\`,
+            RETURNING "id", "name", "workspace_id", "status", "updated_at"::text AS "updated_at"`,
           values: [actor.actorId, input.workspaceId, name, description]
         });
 
@@ -182,8 +182,8 @@ export function createPostgresProjectCommandAdapter(
 
       return runMutation(persistence, async session => {
         const existing = await session.query<ProjectRow>({
-          text: \`SELECT "id", "name", "workspace_id", "status"
-            FROM "workflows" WHERE "id" = $1::uuid FOR UPDATE\`,
+          text: `SELECT "id", "name", "workspace_id", "status"
+            FROM "workflows" WHERE "id" = $1::uuid FOR UPDATE`,
           values: [input.projectId]
         });
         const current = existing[0];
@@ -204,11 +204,11 @@ export function createPostgresProjectCommandAdapter(
 
         if (input.name !== undefined) {
           values.push(input.name.trim());
-          assignments.push(\`"name" = $\${values.length}\`);
+          assignments.push(`"name" = $\${values.length}`);
         }
         if (input.description !== undefined) {
           values.push(normalizeDescription(input.description));
-          assignments.push(\`"description" = $\${values.length}\`);
+          assignments.push(`"description" = $\${values.length}`);
         }
 
         values.push(current.workspace_id);
@@ -217,10 +217,10 @@ export function createPostgresProjectCommandAdapter(
         assignments.push('"updated_at" = now()');
 
         const rows = await session.query<ProjectRow>({
-          text: \`UPDATE "workflows" SET \${assignments.join(", ")}
+          text: `UPDATE "workflows" SET \${assignments.join(", ")}
             WHERE "id" = $1::uuid AND "workspace_id" = $\${workspaceParameter}::uuid
               AND "updated_at" = $\${values.length}::timestamptz
-            RETURNING "id", "name", "workspace_id", "status", "updated_at"::text AS "updated_at"\`,
+            RETURNING "id", "name", "workspace_id", "status", "updated_at"::text AS "updated_at"`,
           values
         });
 
@@ -239,8 +239,8 @@ export function createPostgresProjectCommandAdapter(
 
       return runMutation(persistence, async session => {
         const existing = await session.query<ProjectRow>({
-          text: \`SELECT "id", "name", "workspace_id", "status"
-            FROM "workflows" WHERE "id" = $1::uuid FOR UPDATE\`,
+          text: `SELECT "id", "name", "workspace_id", "status"
+            FROM "workflows" WHERE "id" = $1::uuid FOR UPDATE`,
           values: [input.projectId]
         });
         const current = existing[0];
@@ -263,11 +263,11 @@ export function createPostgresProjectCommandAdapter(
         ) return failure(TRANSITION_INVALID);
 
         const rows = await session.query<ProjectRow>({
-          text: \`UPDATE "workflows"
+          text: `UPDATE "workflows"
             SET "status" = $2::workflow_status, "is_active" = ($2 = 'active'), "updated_at" = now()
             WHERE "id" = $1::uuid AND "workspace_id" = $3::uuid
               AND "updated_at" = $4::timestamptz
-            RETURNING "id", "name", "workspace_id", "status", "updated_at"::text AS "updated_at"\`,
+            RETURNING "id", "name", "workspace_id", "status", "updated_at"::text AS "updated_at"`,
           values: [input.projectId, input.status, current.workspace_id, input.expectedUpdatedAt]
         });
 
