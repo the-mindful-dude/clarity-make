@@ -606,7 +606,7 @@ describe("application module composition", () => {
     vi.mocked(workspaceAccess.listAccessibleWorkspaceIds).mockResolvedValue(success([workspaceId]));
     const { persistence, query } = createPersistence(statement => {
       if (statement.text.includes('FROM "workflows"')) {
-        return [{ id: projectId, name: "Scoped workflow", workspace_id: workspaceId }];
+        return [{ id: projectId, name: "Scoped workflow", workspace_id: workspaceId, updated_at: "2026-12-20 12:00:00+00" }];
       }
       return [];
     });
@@ -618,7 +618,7 @@ describe("application module composition", () => {
       credentials: { subject: "actor-1" },
       context: { correlationId: "request-default-projects" }
     })).resolves.toEqual(success([
-      { id: projectId, name: "Scoped workflow", workspaceId }
+      { id: projectId, name: "Scoped workflow", workspaceId, updatedAt: "2026-12-20 12:00:00+00" }
     ]));
 
     expect(query).toHaveBeenCalledWith(expect.objectContaining({
