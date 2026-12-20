@@ -10,7 +10,7 @@ Owns project-facing contracts, Workspace-scoped project reads, and transactional
 
 ## Contract and dependencies
 
-The `ProjectAccessPort` returns accessible project summaries for a trusted `ActorContext`. The `ProjectCommandPort` creates projects, updates metadata, and transitions lifecycle state. The PostgreSQL adapter reads the existing `workflows` table, returns workflow IDs/names/Workspace IDs plus the exact database timestamp used as the project mutation version, and uses a parameterized `ANY($1::uuid[])` scope predicate. It validates actor/scope inputs and decoded rows, bounds scope size, rejects duplicate or malformed Workspace IDs, and sanitizes persistence failures. It does not treat workflow creator ownership as a replacement for Workspace membership. The module may observe the core actor-context-established event through the core event bus; it does not import authentication. It depends only on `@repo/core`.
+The `ProjectAccessPort` returns accessible project summaries and authenticated project details for a trusted `ActorContext`. The `ProjectCommandPort` creates projects, updates metadata, and transitions lifecycle state. The PostgreSQL adapter reads the existing `workflows` table, returns workflow IDs/names/Workspace IDs plus the exact database timestamp used as the project mutation version, and uses a parameterized `ANY($1::uuid[])` scope predicate. It validates actor/scope inputs and decoded rows, bounds scope size, rejects duplicate or malformed Workspace IDs, and sanitizes persistence failures. It does not treat workflow creator ownership as a replacement for Workspace membership. The module may observe the core actor-context-established event through the core event bus; it does not import authentication. It depends only on `@repo/core`.
 
 ## Project lifecycle writes
 
@@ -21,11 +21,11 @@ The `ProjectAccessPort` returns accessible project summaries for a trusted `Acto
 - Lifecycle transitions are explicit: draft → active/archived, active → draft/archived, and archived → draft. Archiving is treated as `delete-project` and therefore requires Workspace Admin; other lifecycle changes require Workspace Admin or Editor. The legacy `is_active` flag is synchronized with lifecycle status.
 - Persistence failures and unauthorized/missing project cases return stable sanitized errors. No schema change is required because the existing workflow columns already support these operations.
 
-The application facade exposes authenticated `createProject`, `updateProject`, and `transitionProject` operations. Repository-level membership checks remain authoritative even if callers bypass higher-level UI authorization.
+The application facade exposes authenticated `getProject`, `createProject`, `updateProject`, and `transitionProject` operations. Project detail reads return persisted description, lifecycle status, creation timestamp and concurrency timestamp; the SQL joins Workspace memberships directly and returns the same not-found result for absent and inaccessible projects. Repository-level membership checks remain authoritative even if callers bypass higher-level UI authorization.
 
 ## Tests
 
-Adapter contract tests cover Workspace scope enforcement, malformed scope/rows, lifecycle authorization, optimistic concurrency conflicts and sanitized persistence failures under `modules/projects/tests/`. Application integration coverage verifies the default PostgreSQL adapter is wired into composition and receives only persisted Workspace IDs.
+Adapter contract tests cover Workspace scope enforcement, authenticated project detail reads, malformed scope/rows, lifecycle authorization, optimistic concurrency conflicts and sanitized persistence failures under `modules/projects/tests/`. Application integration coverage verifies the default PostgreSQL adapter is wired into composition and receives only persisted Workspace IDs.
 
 ## Workspace access boundary
 
