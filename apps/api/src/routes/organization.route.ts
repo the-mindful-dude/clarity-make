@@ -93,13 +93,13 @@ export function createOrganizationRouter(application: ApiApplication): Router {
     if (!authentication) return;
     const query = z.object({
       limit: z.coerce.number().int().min(1).max(100).optional(),
-      memberOffset: z.coerce.number().int().min(0).max(1_000_000).optional(),
-      invitationOffset: z.coerce.number().int().min(0).max(1_000_000).optional()
+      memberCursor: z.string().min(1).max(512).regex(/^[A-Za-z0-9_-]+$/).optional(),
+      invitationCursor: z.string().min(1).max(512).regex(/^[A-Za-z0-9_-]+$/).optional()
     }).strict().safeParse(req.query);
     if (!query.success) {
       return res.status(400).json({ error: {
         code: "INVALID_ORGANIZATION_DIRECTORY_PAGE",
-        message: "Directory limit must be 1–100 and offsets must be between 0 and 1,000,000.",
+        message: "Directory limit must be 1–100 and cursors must be valid bounded tokens.",
         retryable: false
       } });
     }

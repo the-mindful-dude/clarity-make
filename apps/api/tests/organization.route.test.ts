@@ -26,20 +26,20 @@ async function withOrganizationApi(
 describe("Organization HTTP transport", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("forwards bounded directory pagination parameters to the application", async () => {
+  it("forwards independent keyset cursors to the application", async () => {
     const getOrganizationDirectory = vi.fn(async () => ({
       ok: true as const,
-      value: { members: [], pendingInvitations: [], membersNextOffset: null, invitationsNextOffset: null }
+      value: { members: [], pendingInvitations: [], membersNextCursor: null, invitationsNextCursor: null }
     }));
     const application = { getOrganizationDirectory } as unknown as ApiApplication;
     await withOrganizationApi(application, async baseUrl => {
-      const response = await fetch(`${baseUrl}/org-1?limit=25&memberOffset=50&invitationOffset=75`, {
+      const response = await fetch(`${baseUrl}/org-1?limit=25&memberCursor=eyJjcmVhdGVkQXQiOiIyMDI2LTEyLTAxVDAwOjAwOjAwLjAwMFoiLCJpZCI6IjExMTExMTExLTExMTEtNDExMS04MTExLTExMTExMTExMTExMSJ9&invitationCursor=eyJjcmVhdGVkQXQiOiIyMDI2LTEyLTAxVDAwOjAwOjAwLjAwMFoiLCJpZCI6IjIyMjIyMjIyLTIyMjItNDIyMi04MjIyLTIyMjIyMjIyMjIyMiJ9`, {
         headers: { authorization: "Bearer verified-access-token" }
       });
       expect(response.status).toBe(200);
     });
     expect(getOrganizationDirectory).toHaveBeenCalledWith(expect.objectContaining({
-      organizationId: "org-1", limit: 25, memberOffset: 50, invitationOffset: 75
+      organizationId: "org-1", limit: 25, memberCursor: "eyJjcmVhdGVkQXQiOiIyMDI2LTEyLTAxVDAwOjAwOjAwLjAwMFoiLCJpZCI6IjExMTExMTExLTExMTEtNDExMS04MTExLTExMTExMTExMTExMSJ9", invitationCursor: "eyJjcmVhdGVkQXQiOiIyMDI2LTEyLTAxVDAwOjAwOjAwLjAwMFoiLCJpZCI6IjIyMjIyMjIyLTIyMjItNDIyMi04MjIyLTIyMjIyMjIyMjIyMiJ9"
     }));
   });
 

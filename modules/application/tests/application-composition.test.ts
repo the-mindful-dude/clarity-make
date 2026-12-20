@@ -83,8 +83,8 @@ describe("application module composition", () => {
       }
       if (statement.text.includes('SELECT "user_id", "role", "created_at"')) {
         return [
-          { user_id: "member-1", role: "member", created_at: new Date("2026-12-01T00:00:00.000Z") },
-          { user_id: "member-2", role: "member", created_at: new Date("2026-12-02T00:00:00.000Z") }
+          { user_id: "11111111-1111-4111-8111-111111111111", role: "member", created_at: new Date("2026-12-01T00:00:00.000Z") },
+          { user_id: "22222222-2222-4222-8222-222222222222", role: "member", created_at: new Date("2026-12-02T00:00:00.000Z") }
         ];
       }
       return [];
@@ -98,15 +98,19 @@ describe("application module composition", () => {
       limit: 1
     })).resolves.toEqual(success({
       organization: { id: "org-1", name: "Acme", isPersonal: false, role: "member", updatedAt: "2026-12-20 12:00:00+00" },
-      members: [{ userId: "member-1", role: "member", joinedAt: "2026-12-01T00:00:00.000Z" }],
-      membersNextOffset: 1,
+      members: [{ userId: "11111111-1111-4111-8111-111111111111", role: "member", joinedAt: "2026-12-01T00:00:00.000Z" }],
+      membersNextCursor: expect.stringMatching(/^[A-Za-z0-9_-]+$/),
       pendingInvitations: [],
-      invitationsNextOffset: null
+      invitationsNextCursor: null
     }));
     expect(query).toHaveBeenCalledWith(expect.objectContaining({
-      text: expect.stringContaining('LIMIT $2 OFFSET $3'),
-      values: ["org-1", 2, 0]
+      text: expect.stringContaining('("created_at", "user_id") >'),
+      values: ["org-1", null, null, 2]
     }));
+    await expect(application.getOrganizationDirectory({
+      authentication: { credentials: {}, context: { correlationId: "invalid-directory-cursor" } },
+      organizationId: "org-1", memberCursor: "invalid-cursor"
+    })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
     expect(query.mock.calls.some(([statement]) => statement.text.includes('FROM "organization_invitations"'))).toBe(false);
   });
 
