@@ -10,3 +10,12 @@ export type {
 } from "./maintenance/invitation-expiry.js";
 
 export { createPostgresEventOutboxWorker } from "./maintenance/outbox.js";
+
+export {
+  createEventHistoryRetentionMaintenance,
+  createPostgresEventHistoryRetentionMaintenance
+} from "./maintenance/event-history-retention.js";
+export type {
+  EventHistoryRetentionMaintenance,
+  EventHistoryRetentionResult
+} from "./maintenance/event-history-retention.js";

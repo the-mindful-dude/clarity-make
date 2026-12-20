@@ -34,3 +34,8 @@ API composition and domain tests cover persisted-role authorization, membership 
 ## Durable event-outbox worker
 
 The server-only application maintenance facade exposes `createPostgresEventOutboxWorker`. It composes the PostgreSQL outbox adapter with the core bounded-concurrency dispatcher and an injected event transport and channel resolver. Deployment code explicitly invokes `dispatchBatch`; scheduler cadence, process supervision, transport credentials and authorization of channel routing remain deployment responsibilities. The PostgreSQL adapter renews the active lease with its fencing token immediately before publish. Delivery remains at-least-once, so downstream consumers must be idempotent.
+
+
+## Event-history retention maintenance
+
+The server-only maintenance facade exposes `createPostgresEventHistoryRetentionMaintenance`. Deployment code supplies an explicit cutoff and invokes `run`; the worker drains bounded PostgreSQL prune batches up to a configurable per-invocation budget. It stops on completion, zero progress (including rows temporarily skipped by concurrent pruning), or the batch budget, and reports whether the cutoff is fully processed. Cutoff policy, scheduling, monitoring and alerting remain deployment-owned. Retention pruning invalidates consumer cursors older than the persisted watermark; consumers must recover from an independently managed projection snapshot before pruning data they still require.

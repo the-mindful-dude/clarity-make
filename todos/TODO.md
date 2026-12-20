@@ -325,3 +325,12 @@ This file deliberately does not contain future product feature tickets. Once the
 - Validate replay page metadata, event identity uniqueness, strictly increasing sequence positions, timestamps, cursor bounds and continuation/checkpoint agreement before opening a projection transaction.
 - Reject non-advancing checkpoints and malformed empty/terminal pages to prevent replay loops and silent range loss.
 - Added regression coverage for checkpoint CAS conflicts, unexpected projection exceptions, non-monotonic event positions and non-advancing page cursors.
+
+
+### Bounded event-history retention worker
+
+- Added an application maintenance operation that drains PostgreSQL event-history pruning in bounded batches under one explicit cutoff.
+- Enforces batch-size and per-invocation work budgets, stops on completion or zero progress, and reports partial completion so concurrent `SKIP LOCKED` work cannot cause a busy loop.
+- Preserves structured adapter failures, validates adapter results, and sanitizes unexpected exceptions.
+- Exposed only through the server maintenance facade; scheduling, cutoff policy and operational alerting remain deployment-owned.
+- Projection snapshot/recovery coordination remains required before production retention can safely prune history needed by lagging consumers.
