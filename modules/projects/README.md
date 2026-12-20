@@ -49,3 +49,6 @@ Project create, metadata update, and lifecycle transition operations return the 
 ## Live Workspace authorization on project lists
 
 Project list reads bind the authenticated actor directly into the SQL query and join `workspace_memberships` at read time. Caller-supplied Workspace IDs remain a bounded scope filter, but are no longer treated as proof of current membership. This prevents a stale Workspace scope assembled earlier in the request from exposing projects after membership has been revoked. Admins, editors, and viewers retain read access; write authorization remains separately enforced by the command adapter.
+
+
+Project list reads treat an empty Workspace membership scope as a valid empty result and return before querying PostgreSQL. This supports newly onboarded actors and actors whose memberships have all been revoked without turning an ordinary no-access state into an adapter validation error.
