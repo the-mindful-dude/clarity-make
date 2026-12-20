@@ -868,4 +868,77 @@ describe("application module composition", () => {
     expect(memberQueries[1]?.[0].values).toEqual(["org-1", firstCreatedAt, firstId, 2]);
   });
 
+  it("returns provider-synchronized member profiles and verified email only to Organization administrators", async () => {
+    const memberId = "33333333-3333-4333-8333-333333333333";
+    const authInput = { credentials: { accessToken: "verified" }, context: { correlationId: "profile-directory" } };
+    const createForRole = async (role: "owner" | "member") => {
+      const authentication: AuthenticationPort = {
+        authenticate: vi.fn(async () => success({ actorId: "actor-1", correlationId: "profile-directory" }))
+      };
+      const { persistence, query } = createPersistence(statement => {
+        if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) {
+          return [{ role }];
+        }
+        if (statement.text.includes('FROM "organizations"') && statement.text.includes('LIMIT 1')) {
+          return [{ id: "org-1", name: "Acme", is_personal: false, updated_at: "2026-12-20 12:00:00+00" }];
+        }
+        if (statement.text.includes('SELECT "user_id", "role", "created_at"')) {
+          return [{ user_id: memberId, role: "member", created_at: "2026-12-01 00:00:00+00" }];
+        }
+        if (statement.text.includes('FROM "organization_user_profiles"')) {
+          return [{
+            user_id: memberId,
+            display_name: "Member Name",
+            avatar_url: "https://cdn.example.com/member.png",
+            ...(role === "owner" ? { email: "member@example.com" } : {})
+          }];
+        }
+        return [];
+      });
+      const application = await createApiApplication({
+        authentication, workspaceAccess: createWorkspaceAccess(), persistence
+      });
+      return {
+        result: await application.getOrganizationDirectory({
+          authentication: authInput, organizationId: "org-1", limit: 10
+        }),
+        query
+      };
+    };
+
+    const owner = await createForRole("owner");
+    expect(owner.result).toMatchObject({
+      ok: true,
+      value: {
+        members: [{
+          userId: memberId,
+          displayName: "Member Name",
+          avatarUrl: "https://cdn.example.com/member.png",
+          email: "member@example.com"
+        }]
+      }
+    });
+    const ownerProfileQuery = owner.query.mock.calls.find(([statement]) =>
+      statement.text.includes('FROM "organization_user_profiles"')
+    )?.[0].text ?? "";
+    expect(ownerProfileQuery).toContain('CASE WHEN "email_verified"');
+
+    const member = await createForRole("member");
+    expect(member.result).toMatchObject({
+      ok: true,
+      value: {
+        members: [{
+          userId: memberId,
+          displayName: "Member Name",
+          avatarUrl: "https://cdn.example.com/member.png"
+        }]
+      }
+    });
+    if (member.result.ok) expect(member.result.value.members[0]).not.toHaveProperty("email");
+    const memberProfileQuery = member.query.mock.calls.find(([statement]) =>
+      statement.text.includes('FROM "organization_user_profiles"')
+    )?.[0].text ?? "";
+    expect(memberProfileQuery).not.toContain('"email"');
+  });
+
 });
