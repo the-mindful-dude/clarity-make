@@ -633,9 +633,9 @@ describe("application module composition", () => {
     const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
     const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const projectCommands: ProjectCommandPort = {
-      create: vi.fn(async () => success({ id: "project-1", name: "Created", workspaceId: "workspace-1", status: "draft", updatedAt: "2026-12-20T12:00:00.000Z" })),
-      update: vi.fn(async () => success({ id: "project-1", name: "Renamed", workspaceId: "workspace-1", status: "draft", updatedAt: "2026-12-20T12:00:01.000Z" })),
-      transition: vi.fn(async () => success({ id: "project-1", name: "Renamed", workspaceId: "workspace-1", status: "active", updatedAt: "2026-12-20T12:00:01.000Z" }))
+      create: vi.fn(async () => success({ id: "project-1", name: "Created", workspaceId: "workspace-1", description: null, status: "draft", updatedAt: "2026-12-20T12:00:00.000Z" })),
+      update: vi.fn(async () => success({ id: "project-1", name: "Renamed", workspaceId: "workspace-1", description: null, status: "draft", updatedAt: "2026-12-20T12:00:01.000Z" })),
+      transition: vi.fn(async () => success({ id: "project-1", name: "Renamed", workspaceId: "workspace-1", description: null, status: "active", updatedAt: "2026-12-20T12:00:01.000Z" }))
     };
     const { persistence } = createPersistence();
     const application = await createApiApplication({
