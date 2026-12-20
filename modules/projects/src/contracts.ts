@@ -3,7 +3,7 @@ import type { ActorContext, Result } from "@repo/core/client";
 export interface ProjectSummary { readonly id: string; readonly name: string; readonly workspaceId: string; readonly updatedAt: string; }
 export interface ProjectDetail extends ProjectSummary { readonly description: string | null; readonly status: ProjectLifecycleStatus; readonly createdAt: string; }
 export type ProjectLifecycleStatus = "draft" | "active" | "archived";
-export interface ProjectMutationResult extends ProjectSummary { readonly status: ProjectLifecycleStatus; }
+export interface ProjectMutationResult extends ProjectSummary { readonly description: string | null; readonly status: ProjectLifecycleStatus; }
 export interface ProjectAccessPort {
   listAccessibleProjects(actor: ActorContext, workspaceIds: readonly string[]): Promise<Result<readonly ProjectSummary[]>>;
   getAccessibleProject(actor: ActorContext, projectId: string): Promise<Result<ProjectDetail>>;
