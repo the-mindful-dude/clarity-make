@@ -86,7 +86,7 @@ describe("PostgreSQL project access adapter", () => {
   it("returns an empty project page without querying when the actor has no Workspace memberships", async () => {
     const { port, query } = persistence();
     const adapter = createPostgresProjectAccessAdapter(port);
-    await expect(adapter.listAccessibleProjects(actor, [])).resolves.toEqual(success([]));
+    await expect(adapter.listAccessibleProjects(actor, [])).resolves.toEqual(success({ items: [], nextCursor: null }));
     expect(query).not.toHaveBeenCalled();
   });
 
