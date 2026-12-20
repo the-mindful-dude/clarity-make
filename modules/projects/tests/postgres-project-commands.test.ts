@@ -62,14 +62,14 @@ describe("PostgreSQL project command adapter", () => {
   });
 
   it("fails closed when no matching Organization and Workspace membership row exists", async () => {
-    const { port, query, statements } = persistence();
+    const { port, query } = persistence();
     query.mockResolvedValueOnce([] as never);
     const adapter = createPostgresProjectCommandAdapter(port);
     await expect(adapter.create(actor, { workspaceId, name: "Denied" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_WORKSPACE_FORBIDDEN" }
     });
     expect(query).toHaveBeenCalledTimes(1);
-    expect(statements[0]?.text).toContain('INNER JOIN "organization_memberships" AS organization_membership');
+    expect(query.mock.calls[0]?.[0].text).toContain('INNER JOIN "organization_memberships" AS organization_membership');
   });
 
   it("updates only supplied metadata and preserves explicit null descriptions", async () => {

@@ -82,7 +82,10 @@ describe("application module composition", () => {
         return [{ id: "org-1", name: "Acme", is_personal: false, updated_at: "2026-12-20 12:00:00+00" }];
       }
       if (statement.text.includes('SELECT "user_id", "role", "created_at"')) {
-        return [{ user_id: "member-1", role: "member", created_at: new Date("2026-12-01T00:00:00.000Z") }];
+        return [
+          { user_id: "member-1", role: "member", created_at: new Date("2026-12-01T00:00:00.000Z") },
+          { user_id: "member-2", role: "member", created_at: new Date("2026-12-02T00:00:00.000Z") }
+        ];
       }
       return [];
     });
@@ -91,11 +94,18 @@ describe("application module composition", () => {
     });
     await expect(application.getOrganizationDirectory({
       authentication: { credentials: {}, context: { correlationId: "org-directory" } },
-      organizationId: "org-1"
+      organizationId: "org-1",
+      limit: 1
     })).resolves.toEqual(success({
       organization: { id: "org-1", name: "Acme", isPersonal: false, role: "member", updatedAt: "2026-12-20 12:00:00+00" },
       members: [{ userId: "member-1", role: "member", joinedAt: "2026-12-01T00:00:00.000Z" }],
-      pendingInvitations: []
+      membersNextOffset: 1,
+      pendingInvitations: [],
+      invitationsNextOffset: null
+    }));
+    expect(query).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('LIMIT $2 OFFSET $3'),
+      values: ["org-1", 2, 0]
     }));
     expect(query.mock.calls.some(([statement]) => statement.text.includes('FROM "organization_invitations"'))).toBe(false);
   });

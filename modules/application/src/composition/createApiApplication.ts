@@ -67,12 +67,18 @@ export interface OrganizationInvitationSummary {
 export interface OrganizationDirectory {
   readonly organization: OrganizationSummary;
   readonly members: readonly OrganizationMemberSummary[];
+  readonly membersNextOffset: number | null;
   /** Pending invitations are visible only to Organization Owners and Admins. */
   readonly pendingInvitations: readonly OrganizationInvitationSummary[];
+  readonly invitationsNextOffset: number | null;
 }
 export interface GetOrganizationDirectoryOperation {
   readonly authentication: AuthenticationInput;
   readonly organizationId: string;
+  /** Bounded page size shared by the member and invitation collections. */
+  readonly limit?: number;
+  readonly memberOffset?: number;
+  readonly invitationOffset?: number;
 }
 
 export interface UpdateOrganizationMetadataOperation {
@@ -355,6 +361,18 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       // Directory reads require a confirmed persisted membership role. The shared
       // context also represents null-role states used by pre-membership flows.
       if (!resolved.value.role) return failure(ORGANIZATION_ACCESS_DENIED);
+      const limit = input.limit ?? 50;
+      const memberOffset = input.memberOffset ?? 0;
+      const invitationOffset = input.invitationOffset ?? 0;
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
+        !Number.isSafeInteger(memberOffset) || memberOffset < 0 || memberOffset > 1_000_000 ||
+        !Number.isSafeInteger(invitationOffset) || invitationOffset < 0 || invitationOffset > 1_000_000) {
+        return failure({
+          code: "INVALID_ORGANIZATION_DIRECTORY_PAGE",
+          message: "Organization directory pages require a limit from 1 to 100 and offsets from 0 to 1,000,000.",
+          retryable: false
+        });
+      }
       const organizationResult = await options.persistence.query<{
         id: string; name: string; is_personal: boolean; updated_at: string;
       }>({
@@ -381,12 +399,15 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
           FROM "organization_memberships"
           WHERE "organization_id" = $1
           ORDER BY CASE "role" WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END,
-            "created_at" ASC, "user_id" ASC`,
-        values: [input.organizationId]
+            "created_at" ASC, "user_id" ASC
+          LIMIT $2 OFFSET $3`,
+        values: [input.organizationId, limit + 1, memberOffset]
       });
       if (!membersResult.ok) return membersResult;
+      const hasMoreMembers = membersResult.value.length > limit;
+      const membersNextOffset = hasMoreMembers ? memberOffset + limit : null;
       const members: OrganizationMemberSummary[] = [];
-      for (const row of membersResult.value) {
+      for (const row of membersResult.value.slice(0, limit)) {
         const joinedAt = new Date(row.created_at).getTime();
         if (typeof row.user_id !== "string" ||
           (row.role !== "owner" && row.role !== "admin" && row.role !== "member") ||
@@ -401,6 +422,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       }
 
       const pendingInvitations: OrganizationInvitationSummary[] = [];
+      let invitationsNextOffset: number | null = null;
       if (resolved.value.role === "owner" || resolved.value.role === "admin") {
         const invitationsResult = await options.persistence.query<{
           id: string; normalized_email: string; role: string; created_at: Date | string; expires_at: Date | string;
@@ -408,11 +430,14 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
           text: `SELECT "id", "normalized_email", "role", "created_at", "expires_at"
             FROM "organization_invitations"
             WHERE "organization_id" = $1 AND "status" = 'pending'
-            ORDER BY "created_at" DESC, "id" ASC`,
-          values: [input.organizationId]
+            ORDER BY "created_at" DESC, "id" ASC
+            LIMIT $2 OFFSET $3`,
+          values: [input.organizationId, limit + 1, invitationOffset]
         });
         if (!invitationsResult.ok) return invitationsResult;
-        for (const row of invitationsResult.value) {
+        const hasMoreInvitations = invitationsResult.value.length > limit;
+        invitationsNextOffset = hasMoreInvitations ? invitationOffset + limit : null;
+        for (const row of invitationsResult.value.slice(0, limit)) {
           const createdAt = new Date(row.created_at).getTime();
           const expiresAt = new Date(row.expires_at).getTime();
           if (typeof row.id !== "string" || typeof row.normalized_email !== "string" ||
@@ -438,7 +463,9 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         value: {
           organization: { id: organization.id, name: organization.name, isPersonal: organization.is_personal, role: resolved.value.role, updatedAt: organization.updated_at },
           members,
-          pendingInvitations
+          membersNextOffset,
+          pendingInvitations,
+          invitationsNextOffset
         }
       };
     },

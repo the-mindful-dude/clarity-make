@@ -91,9 +91,22 @@ export function createOrganizationRouter(application: ApiApplication): Router {
   router.get("/:organizationId", async (req, res) => {
     const authentication = requireAuthentication(req, res);
     if (!authentication) return;
+    const query = z.object({
+      limit: z.coerce.number().int().min(1).max(100).optional(),
+      memberOffset: z.coerce.number().int().min(0).max(1_000_000).optional(),
+      invitationOffset: z.coerce.number().int().min(0).max(1_000_000).optional()
+    }).strict().safeParse(req.query);
+    if (!query.success) {
+      return res.status(400).json({ error: {
+        code: "INVALID_ORGANIZATION_DIRECTORY_PAGE",
+        message: "Directory limit must be 1–100 and offsets must be between 0 and 1,000,000.",
+        retryable: false
+      } });
+    }
     return sendResult(res, await application.getOrganizationDirectory({
       authentication,
-      organizationId: req.params.organizationId
+      organizationId: req.params.organizationId,
+      ...query.data
     }));
   });
 

@@ -48,7 +48,7 @@ The server-only maintenance facade exposes `createPostgresEventConsumerRebuildWo
 
 ## Organization read operations
 
-The API application now exposes authenticated Organization discovery and directory reads. Organization discovery is scoped by the authenticated actor's persisted membership. Directory reads return the Organization name, personal-Organization flag, member IDs/roles/join timestamps, and pending invitation metadata for Owners/Admins only. Ordinary Members receive the member directory but never pending invitation email addresses. The underlying auth schema stores only user IDs, so human-readable member names and email addresses are not fabricated; those require a deliberate profile/identity projection.
+The API application now exposes authenticated Organization discovery and directory reads. Organization discovery is scoped by the authenticated actor's persisted membership. Directory reads return the Organization name, personal-Organization flag, member IDs/roles/join timestamps, and pending invitation metadata for Owners/Admins only. Ordinary Members receive the member directory but never pending invitation email addresses. Member and invitation collections use independent offset pagination (default 50, maximum 100 per page); responses expose the next offset only when another page exists. Offsets are bounded to 1,000,000 to prevent unbounded scans. The two collections can be paged independently without exposing invitation data to ordinary Members. The underlying auth schema stores only user IDs, so human-readable member names and email addresses are not fabricated; those require a deliberate profile/identity projection.
 
 
 ## Organization HTTP integration

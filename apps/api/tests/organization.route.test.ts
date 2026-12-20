@@ -26,6 +26,38 @@ async function withOrganizationApi(
 describe("Organization HTTP transport", () => {
   afterEach(() => vi.restoreAllMocks());
 
+  it("forwards bounded directory pagination parameters to the application", async () => {
+    const getOrganizationDirectory = vi.fn(async () => ({
+      ok: true as const,
+      value: { members: [], pendingInvitations: [], membersNextOffset: null, invitationsNextOffset: null }
+    }));
+    const application = { getOrganizationDirectory } as unknown as ApiApplication;
+    await withOrganizationApi(application, async baseUrl => {
+      const response = await fetch(`${baseUrl}/org-1?limit=25&memberOffset=50&invitationOffset=75`, {
+        headers: { authorization: "Bearer verified-access-token" }
+      });
+      expect(response.status).toBe(200);
+    });
+    expect(getOrganizationDirectory).toHaveBeenCalledWith(expect.objectContaining({
+      organizationId: "org-1", limit: 25, memberOffset: 50, invitationOffset: 75
+    }));
+  });
+
+  it("rejects invalid directory pagination before invoking the application", async () => {
+    const getOrganizationDirectory = vi.fn();
+    const application = { getOrganizationDirectory } as unknown as ApiApplication;
+    await withOrganizationApi(application, async baseUrl => {
+      const response = await fetch(`${baseUrl}/org-1?limit=1000`, {
+        headers: { authorization: "Bearer verified-access-token" }
+      });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" }
+      });
+    });
+    expect(getOrganizationDirectory).not.toHaveBeenCalled();
+  });
+
   it("rejects requests without bearer credentials before invoking the application", async () => {
     const listOrganizations = vi.fn();
     const application = { listOrganizations } as unknown as ApiApplication;
