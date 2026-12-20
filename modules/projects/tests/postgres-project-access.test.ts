@@ -20,18 +20,19 @@ function persistence(rows: readonly Record<string, unknown>[] = []) {
 describe("PostgreSQL project access adapter", () => {
   it("lists workflow-backed projects only within the supplied Workspace membership scope", async () => {
     const { port, query } = persistence([
-      { id: projectId, name: "Workflow project", workspace_id: workspaceA }
+      { id: projectId, name: "Workflow project", workspace_id: workspaceA, updated_at: "2026-12-20 12:00:00+00" }
     ]);
     const adapter = createPostgresProjectAccessAdapter(port);
 
     await expect(adapter.listAccessibleProjects(actor, [workspaceA, workspaceB])).resolves.toEqual(
-      success([{ id: projectId, name: "Workflow project", workspaceId: workspaceA }])
+      success([{ id: projectId, name: "Workflow project", workspaceId: workspaceA, updatedAt: "2026-12-20 12:00:00+00" }])
     );
     expect(query).toHaveBeenCalledWith({
       text: expect.stringContaining('WHERE "workspace_id" = ANY($1::uuid[])'),
       values: [[workspaceA, workspaceB]]
     });
     expect(query.mock.calls[0]?.[0]?.text).toContain('ORDER BY "updated_at" DESC, "id" ASC');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('"updated_at"::text AS "updated_at"');
   });
 
   it("rejects empty, duplicate, oversized or malformed Workspace scopes before querying", async () => {
@@ -53,7 +54,7 @@ describe("PostgreSQL project access adapter", () => {
 
   it("fails closed when persisted project rows contain malformed identifiers or names", async () => {
     const { port } = persistence([
-      { id: projectId, name: " ", workspace_id: workspaceA }
+      { id: projectId, name: " ", workspace_id: workspaceA, updated_at: "2026-12-20 12:00:00+00" }
     ]);
     const adapter = createPostgresProjectAccessAdapter(port);
 
