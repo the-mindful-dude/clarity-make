@@ -43,3 +43,8 @@ A bounded `expirePending({ limit })` maintenance operation uses PostgreSQL `cloc
 ## Testing
 
 Pure policy tests cover all role/action boundaries, Organization-admin-without-Workspace-membership denial, and invitation role assignment. Persistence adapter tests verify that Workspace access queries join both Organization and Workspace membership, reject malformed persisted Workspace identifiers, and propagate database failures rather than converting them into missing access. Application-composition tests verify that Workspace Editors cannot issue invitations and that denied invitation operations do not reach persistence.
+
+
+## Workspace administrator continuity
+
+Membership changes that demote or remove a Workspace Admin lock the parent Workspace row before checking the target membership and remaining administrators. The repository refuses the mutation when it would leave the Workspace with no Workspace Admin. The parent-row lock serializes concurrent administrator demotions/removals, so two administrators cannot each observe the other as the remaining administrator and both remove their own role. Promote a replacement administrator before removing or demoting the current final administrator. Organization Owner/Admin membership remains a separate administrative capability and does not substitute for an explicit Workspace Admin when enforcing this Workspace-role invariant.
