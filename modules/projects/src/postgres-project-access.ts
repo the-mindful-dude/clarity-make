@@ -63,11 +63,16 @@ export function createPostgresProjectAccessAdapter(
     async listAccessibleProjects(actor, workspaceIds) {
       if (!validScope(actor, workspaceIds)) return failure(INVALID_SCOPE);
       const result = await persistence.query<ProjectRow>({
-        text: `SELECT "id", "name", "workspace_id", "updated_at"::text AS "updated_at"
-          FROM "workflows"
-          WHERE "workspace_id" = ANY($1::uuid[])
-          ORDER BY "workflows"."updated_at" DESC, "workflows"."id" ASC`,
-        values: [workspaceIds]
+        text: `SELECT workflow."id", workflow."name", workflow."workspace_id",
+            workflow."updated_at"::text AS "updated_at"
+          FROM "workflows" AS workflow
+          INNER JOIN "workspace_memberships" AS membership
+            ON membership."workspace_id" = workflow."workspace_id"
+            AND membership."user_id" = $2::uuid
+            AND membership."role" IN ('admin', 'editor', 'viewer')
+          WHERE workflow."workspace_id" = ANY($1::uuid[])
+          ORDER BY workflow."updated_at" DESC, workflow."id" ASC`,
+        values: [workspaceIds, actor.actorId]
       });
       if (!result.ok) {
         return failure({
