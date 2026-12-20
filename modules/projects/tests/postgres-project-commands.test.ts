@@ -171,4 +171,22 @@ describe("PostgreSQL project command adapter", () => {
     expect(update?.values[3]).toBe("2026-12-20T12:00:00.000Z");
   });
 
+
+  it("keeps archived projects immutable until an authorized lifecycle restore", async () => {
+    const { port, statements, query } = persistence();
+    query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
+      statements.push(statement);
+      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Archived", workspace_id: workspaceId, status: "archived", updated_at: "2026-12-20 12:00:00+00" }] as readonly T[];
+      if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "admin" }] as readonly T[];
+      return [] as readonly T[];
+    });
+    const adapter = createPostgresProjectCommandAdapter(port);
+    await expect(adapter.update(actor, {
+      projectId, expectedUpdatedAt: "2026-12-20T12:00:00.000Z", name: "Changed after archive"
+    })).resolves.toMatchObject({
+      ok: false, error: { code: "PROJECT_ARCHIVED", retryable: false }
+    });
+    expect(statements.some(statement => statement.text.includes('UPDATE "workflows"'))).toBe(false);
+  });
+
 });
