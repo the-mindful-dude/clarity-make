@@ -105,4 +105,21 @@ describe("PostgreSQL project command adapter", () => {
       error: { code: "PROJECT_PERSISTENCE_UNAVAILABLE", message: "The project change could not be completed.", retryable: true }
     });
   });
+
+  it("requires Workspace Admin authorization to archive a project", async () => {
+    const { port, statements, query } = persistence();
+    query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
+      statements.push(statement);
+      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "active" }] as readonly T[];
+      if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
+      return [] as readonly T[];
+    });
+    const adapter = createPostgresProjectCommandAdapter(port);
+    await expect(adapter.transition(actor, { projectId, status: "archived" })).resolves.toMatchObject({
+      ok: false, error: { code: "PROJECT_WORKSPACE_FORBIDDEN" }
+    });
+    expect(statements.some(statement => statement.text.includes('UPDATE "workflows"'))).toBe(false);
+    expect(statements.find(statement => statement.text.includes('FROM "workspace_memberships"'))?.text).toContain("'admin'");
+  });
+
 });
