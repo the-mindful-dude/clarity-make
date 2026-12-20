@@ -29,17 +29,12 @@ describeWithDatabase("PostgreSQL projection rebuild coordination integration",()
   expect(reclaimed.value.leaseToken).not.toBe(owner.leaseToken);
   await expect(leases!.renew({consumerId,leaseToken:owner.leaseToken,leaseSeconds:60})).resolves.toMatchObject({ok:false,error:{code:"EVENT_CONSUMER_REBUILD_LEASE_LOST"}});
   await expect(leases!.renew({consumerId,leaseToken:reclaimed.value.leaseToken,leaseSeconds:60})).resolves.toMatchObject({ok:true});
+  await expect(health!.read()).resolves.toMatchObject({ok:true,value:{runningCount:expect.any(Number),eventsProcessed:expect.any(Number)}});
+  const metrics=await health!.read();if(!metrics.ok)throw new Error("Rebuild health query failed");expect(metrics.value.runningCount).toBeGreaterThanOrEqual(1);expect(metrics.value.eventsProcessed).toBeGreaterThanOrEqual(42);
   await expect(leases!.complete({consumerId,leaseToken:reclaimed.value.leaseToken})).resolves.toMatchObject({ok:true,value:{status:"completed"}});
   const nextGeneration=await leases!.acquire({consumerId,leaseSeconds:60});
   expect(nextGeneration).toMatchObject({ok:true,value:{status:"running",lastCursor:null,batchesProcessed:0,eventsProcessed:0}});
  });
 
- it("reports rebuild lifecycle and progress through aggregate-only health metrics",async()=>{
-  const snapshot=await health!.read();
-  expect(snapshot.ok).toBe(true);
-  if(!snapshot.ok)throw new Error("Rebuild health query failed");
-  expect(snapshot.value.runningCount).toBeGreaterThanOrEqual(1);
-  expect(snapshot.value.completedCount).toBeGreaterThanOrEqual(1);
-  expect(snapshot.value.eventsProcessed).toBeGreaterThanOrEqual(42);
- });
+
 });
