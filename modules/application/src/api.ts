@@ -15,6 +15,7 @@ export type {
   CreateWorkspaceInvitationOperation,
   RevokeWorkspaceInvitationOperation,
   AcceptWorkspaceInvitationOperation,
+  GetProjectOperation,
   CreateProjectOperation,
   UpdateProjectOperation,
   TransitionProjectOperation
