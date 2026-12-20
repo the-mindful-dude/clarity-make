@@ -64,7 +64,7 @@ export function createPostgresProjectAccessAdapter(
         text: `SELECT "id", "name", "workspace_id", "updated_at"::text AS "updated_at"
           FROM "workflows"
           WHERE "workspace_id" = ANY($1::uuid[])
-          ORDER BY "updated_at" DESC, "id" ASC`,
+          ORDER BY "workflows"."updated_at" DESC, "workflows"."id" ASC`,
         values: [workspaceIds]
       });
       if (!result.ok) {
