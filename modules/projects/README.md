@@ -24,7 +24,7 @@ The `ProjectAccessPort` returns accessible project summaries and authenticated p
 - Project read and write adapters validate actor identifiers as UUIDs before issuing SQL, keeping the persistence boundary aligned with the UUID-backed membership schema.
 - Persistence failures and unauthorized/missing project cases return stable sanitized errors. No schema change is required because the existing workflow columns already support these operations.
 
-The application facade exposes authenticated `getProject`, `createProject`, `updateProject`, and `transitionProject` operations. Project detail reads return persisted description, lifecycle status, creation timestamp and concurrency timestamp; the SQL joins Workspace memberships directly and returns the same not-found result for absent and inaccessible projects. Repository-level membership checks remain authoritative even if callers bypass higher-level UI authorization.
+The application facade exposes authenticated `getProject`, `createProject`, `updateProject`, and `transitionProject` operations. Project detail reads return persisted description, lifecycle status, creation timestamp and concurrency timestamp; the SQL joins the persisted Workspace and both membership tables, requiring current Organization and Workspace membership, and returns the same not-found result for absent and inaccessible projects. Repository-level membership checks remain authoritative even if callers bypass higher-level UI authorization.
 
 ## Tests
 
