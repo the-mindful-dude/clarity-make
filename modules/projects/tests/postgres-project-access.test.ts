@@ -93,4 +93,33 @@ describe("PostgreSQL project access adapter", () => {
     }
   });
 
+
+  it("loads project detail only for persisted Workspace members and returns persisted configuration fields", async () => {
+    const detail = {
+      id: projectId, name: "Workflow project", workspace_id: workspaceA,
+      description: "Saved configuration", status: "active",
+      created_at: "2026-12-19 10:00:00+00", updated_at: "2026-12-20 12:00:00+00"
+    };
+    const query = vi.fn(async (_statement: SqlStatement) => success([detail]));
+    const adapter = createPostgresProjectAccessAdapter({ query, transaction: vi.fn() } as unknown as PersistencePort);
+    await expect(adapter.getAccessibleProject({ actorId: projectId, correlationId: "detail" }, projectId)).resolves.toEqual(success({
+      id: projectId, name: "Workflow project", workspaceId: workspaceA,
+      description: "Saved configuration", status: "active",
+      createdAt: "2026-12-19 10:00:00+00", updatedAt: "2026-12-20 12:00:00+00"
+    }));
+    expect(query).toHaveBeenCalledWith(expect.objectContaining({
+      values: [projectId, projectId],
+      text: expect.stringContaining('INNER JOIN "workspace_memberships"')
+    }));
+    expect(query.mock.calls[0]?.[0]?.text).toContain("membership.\"role\" IN ('admin', 'editor', 'viewer')");
+  });
+
+  it("does not distinguish missing projects from projects outside the actor's Workspace memberships", async () => {
+    const query = vi.fn(async (_statement: SqlStatement) => success([]));
+    const adapter = createPostgresProjectAccessAdapter({ query, transaction: vi.fn() } as unknown as PersistencePort);
+    await expect(adapter.getAccessibleProject({ actorId: projectId, correlationId: "detail" }, projectId)).resolves.toMatchObject({
+      ok: false, error: { code: "PROJECT_NOT_FOUND_OR_FORBIDDEN" }
+    });
+  });
+
 });
