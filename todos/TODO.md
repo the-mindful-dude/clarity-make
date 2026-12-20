@@ -461,3 +461,11 @@ This file deliberately does not contain future product feature tickets. Once the
 - Retained Workspace membership locking, archived-project immutability, explicit lifecycle transitions, and optimistic concurrency predicates.
 - Added regression coverage proving malformed description values fail before a transaction begins.
 - No schema migration or UI/theme change.
+
+
+### Complete Project mutation receipts
+
+- Project create, metadata update, and lifecycle transition receipts now include the persisted `description` value alongside identity, Workspace, lifecycle status, and the exact concurrency timestamp.
+- Each mutation obtains the description from its own SQL `RETURNING` clause; no follow-up read can race a subsequent edit and return a description from a different project version.
+- Receipt decoding rejects malformed persisted description values. Regression coverage verifies create/update/transition SQL returns the field and the application forwards complete receipts.
+- No migration, API/UI redesign, or theme change is required.
