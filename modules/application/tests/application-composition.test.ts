@@ -40,6 +40,67 @@ function createWorkspaceAccess(): WorkspaceAccessPort {
 }
 
 describe("application module composition", () => {
+
+  it("lists only Organizations joined by the authenticated actor and decodes persisted roles", async () => {
+    const authentication: AuthenticationPort = {
+      authenticate: vi.fn(async () => success({ actorId: "member-1", correlationId: "org-list" }))
+    };
+    const { persistence, query } = createPersistence(statement => {
+      if (statement.text.includes('FROM "organization_memberships"') &&
+        statement.text.includes('INNER JOIN "organizations"')) {
+        return [
+          { id: "org-1", name: "Acme", is_personal: false, role: "admin" },
+          { id: "org-2", name: "Personal", is_personal: true, role: "owner" }
+        ];
+      }
+      return [];
+    });
+    const application = await createApiApplication({
+      authentication, workspaceAccess: createWorkspaceAccess(), persistence
+    });
+    await expect(application.listOrganizations({
+      credentials: { accessToken: "verified" }, context: { correlationId: "org-list" }
+    })).resolves.toEqual(success([
+      { id: "org-1", name: "Acme", isPersonal: false, role: "admin" },
+      { id: "org-2", name: "Personal", isPersonal: true, role: "owner" }
+    ]));
+    expect(query).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('WHERE "organization_memberships"."user_id" = $1'),
+      values: ["member-1"]
+    }));
+  });
+
+  it("loads the Organization member directory for members but restricts pending invitation visibility to administrators", async () => {
+    const authentication: AuthenticationPort = {
+      authenticate: vi.fn(async () => success({ actorId: "member-1", correlationId: "org-directory" }))
+    };
+    const { persistence, query } = createPersistence(statement => {
+      if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) {
+        return [{ role: "member" }];
+      }
+      if (statement.text.includes('FROM "organizations"') && statement.text.includes('LIMIT 1')) {
+        return [{ id: "org-1", name: "Acme", is_personal: false }];
+      }
+      if (statement.text.includes('SELECT "user_id", "role", "created_at"')) {
+        return [{ user_id: "member-1", role: "member", created_at: new Date("2026-12-01T00:00:00.000Z") }];
+      }
+      return [];
+    });
+    const application = await createApiApplication({
+      authentication, workspaceAccess: createWorkspaceAccess(), persistence
+    });
+    await expect(application.getOrganizationDirectory({
+      authentication: { credentials: {}, context: { correlationId: "org-directory" } },
+      organizationId: "org-1"
+    })).resolves.toEqual(success({
+      organization: { id: "org-1", name: "Acme", is_personal: false, role: "member" },
+      members: [{ userId: "member-1", role: "member", joinedAt: "2026-12-01T00:00:00.000Z" }],
+      pendingInvitations: []
+    }));
+    expect(query.mock.calls.some(([statement]) => statement.text.includes('FROM "organization_invitations"'))).toBe(false);
+  });
+
+
   it("registers independent modules and bridges actor context through a core event", async () => {
     const actor: ActorContext = {
       actorId: "actor-1", organizationId: "org-1",

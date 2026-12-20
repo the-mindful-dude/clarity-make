@@ -520,3 +520,11 @@ This file deliberately does not contain future product feature tickets. Once the
 - Preserved and passed the existing Workspace description into the edit form, including support for clearing it.
 - Corrected the remaining PostgreSQL Workspace integration assertion to expect the typed `changed` mutation outcome.
 - No new navigation style, theme tokens, visual language, schema migration or new UI framework was introduced.
+
+
+### Organization read-model and UI integration status
+
+- Added authenticated application read operations for listing Organizations and loading a scoped Organization directory.
+- Organization discovery is joined to persisted membership; directory queries are tenant-scoped and return persisted roles and timestamps.
+- Pending invitation details (including invitation email) are queried only for persisted Organization Owners/Admins. Members can read the member directory without seeing invitation data.
+- The web transport, Organization settings/navigation UI, human-readable member identity projection, Organization metadata mutation, and Workspace directory integration remain on hold pending explicit API transport and identity/profile decisions. Existing Organization mutation services (membership changes, invitations, ownership transfer) are already available in application composition but are not yet exposed through HTTP/UI.

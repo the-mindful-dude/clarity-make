@@ -40,6 +40,36 @@ import {
   workspaceMembershipPort
 } from "@repo/workspace/client";
 
+
+export interface OrganizationSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly isPersonal: boolean;
+  readonly role: OrganizationRole;
+}
+export interface OrganizationMemberSummary {
+  readonly userId: string;
+  readonly role: OrganizationRole;
+  readonly joinedAt: string;
+}
+export interface OrganizationInvitationSummary {
+  readonly id: string;
+  readonly email: string;
+  readonly role: OrganizationInvitationRole;
+  readonly createdAt: string;
+  readonly expiresAt: string;
+}
+export interface OrganizationDirectory {
+  readonly organization: OrganizationSummary;
+  readonly members: readonly OrganizationMemberSummary[];
+  /** Pending invitations are visible only to Organization Owners and Admins. */
+  readonly pendingInvitations: readonly OrganizationInvitationSummary[];
+}
+export interface GetOrganizationDirectoryOperation {
+  readonly authentication: AuthenticationInput;
+  readonly organizationId: string;
+}
+
 export interface OrganizationMembershipOperation {
   readonly authentication: AuthenticationInput;
   readonly organizationId: string;
@@ -137,6 +167,8 @@ export interface CreateApiApplicationOptions {
 }
 
 export interface ApiApplication {
+  listOrganizations(input: AuthenticationInput): Promise<Result<readonly OrganizationSummary[]>>;
+  getOrganizationDirectory(input: GetOrganizationDirectoryOperation): Promise<Result<OrganizationDirectory>>;
   authenticateAndListProjects(input: AuthenticationInput): Promise<Result<readonly ProjectSummary[]>>;
   getProject(input: GetProjectOperation): Promise<Result<ProjectDetail>>;
   createProject(input: CreateProjectOperation): Promise<Result<ProjectMutationResult>>;
@@ -269,6 +301,128 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   }
 
   return {
+    async listOrganizations(input) {
+      const authenticated = await authentication.authenticate(input);
+      if (!authenticated.ok) return authenticated;
+      const result = await options.persistence.query<{
+        id: string; name: string; is_personal: boolean; role: string;
+      }>({
+        text: `SELECT "organizations"."id", "organizations"."name",
+            "organizations"."is_personal", "organization_memberships"."role"
+          FROM "organization_memberships"
+          INNER JOIN "organizations"
+            ON "organizations"."id" = "organization_memberships"."organization_id"
+          WHERE "organization_memberships"."user_id" = $1
+          ORDER BY "organizations"."is_personal" DESC, "organizations"."name" ASC, "organizations"."id" ASC`,
+        values: [authenticated.value.actorId]
+      });
+      if (!result.ok) return result;
+      const organizations: OrganizationSummary[] = [];
+      for (const row of result.value) {
+        if (typeof row.id !== "string" || typeof row.name !== "string" ||
+          typeof row.is_personal !== "boolean" ||
+          (row.role !== "owner" && row.role !== "admin" && row.role !== "member")) {
+          return failure({
+            code: "ORGANIZATION_DIRECTORY_ROW_INVALID",
+            message: "An Organization membership record could not be decoded.",
+            retryable: false
+          });
+        }
+        organizations.push({ id: row.id, name: row.name, isPersonal: row.is_personal, role: row.role });
+      }
+      return { ok: true as const, value: organizations };
+    },
+
+    async getOrganizationDirectory(input) {
+      const resolved = await resolveOrganizationActor(input);
+      if (!resolved.ok) return resolved;
+      const organizationResult = await options.persistence.query<{
+        id: string; name: string; is_personal: boolean;
+      }>({
+        text: `SELECT "id", "name", "is_personal"
+          FROM "organizations" WHERE "id" = $1 LIMIT 1`,
+        values: [input.organizationId]
+      });
+      if (!organizationResult.ok) return organizationResult;
+      const organization = organizationResult.value[0];
+      if (!organization || typeof organization.id !== "string" ||
+        typeof organization.name !== "string" || typeof organization.is_personal !== "boolean") {
+        return failure({
+          code: "ORGANIZATION_NOT_FOUND",
+          message: "The requested Organization could not be found.",
+          retryable: false
+        });
+      }
+
+      const membersResult = await options.persistence.query<{
+        user_id: string; role: string; created_at: Date | string;
+      }>({
+        text: `SELECT "user_id", "role", "created_at"
+          FROM "organization_memberships"
+          WHERE "organization_id" = $1
+          ORDER BY CASE "role" WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END,
+            "created_at" ASC, "user_id" ASC`,
+        values: [input.organizationId]
+      });
+      if (!membersResult.ok) return membersResult;
+      const members: OrganizationMemberSummary[] = [];
+      for (const row of membersResult.value) {
+        const joinedAt = new Date(row.created_at).getTime();
+        if (typeof row.user_id !== "string" ||
+          (row.role !== "owner" && row.role !== "admin" && row.role !== "member") ||
+          !Number.isFinite(joinedAt)) {
+          return failure({
+            code: "ORGANIZATION_DIRECTORY_ROW_INVALID",
+            message: "An Organization member record could not be decoded.",
+            retryable: false
+          });
+        }
+        members.push({ userId: row.user_id, role: row.role, joinedAt: new Date(joinedAt).toISOString() });
+      }
+
+      const pendingInvitations: OrganizationInvitationSummary[] = [];
+      if (resolved.value.role === "owner" || resolved.value.role === "admin") {
+        const invitationsResult = await options.persistence.query<{
+          id: string; normalized_email: string; role: string; created_at: Date | string; expires_at: Date | string;
+        }>({
+          text: `SELECT "id", "normalized_email", "role", "created_at", "expires_at"
+            FROM "organization_invitations"
+            WHERE "organization_id" = $1 AND "status" = 'pending'
+            ORDER BY "created_at" DESC, "id" ASC`,
+          values: [input.organizationId]
+        });
+        if (!invitationsResult.ok) return invitationsResult;
+        for (const row of invitationsResult.value) {
+          const createdAt = new Date(row.created_at).getTime();
+          const expiresAt = new Date(row.expires_at).getTime();
+          if (typeof row.id !== "string" || typeof row.normalized_email !== "string" ||
+            (row.role !== "admin" && row.role !== "member") ||
+            !Number.isFinite(createdAt) || !Number.isFinite(expiresAt)) {
+            return failure({
+              code: "ORGANIZATION_DIRECTORY_ROW_INVALID",
+              message: "A pending Organization invitation could not be decoded.",
+              retryable: false
+            });
+          }
+          pendingInvitations.push({
+            id: row.id,
+            email: row.normalized_email,
+            role: row.role,
+            createdAt: new Date(createdAt).toISOString(),
+            expiresAt: new Date(expiresAt).toISOString()
+          });
+        }
+      }
+      return {
+        ok: true as const,
+        value: {
+          organization: { ...organization, role: resolved.value.role },
+          members,
+          pendingInvitations
+        }
+      };
+    },
+
     async authenticateAndListProjects(input) {
       const authenticated = await authentication.authenticate(input);
       if (!authenticated.ok) return { ok: false, error: authenticated.error };

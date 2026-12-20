@@ -44,3 +44,8 @@ The server-only maintenance facade exposes `createPostgresEventHistoryRetentionM
 ## Resumable projection rebuild maintenance
 
 The server-only maintenance facade exposes `createPostgresEventConsumerRebuildWorker`. It composes PostgreSQL checkpoint, snapshot, history and rebuild-lease adapters with the core bounded worker. The application supplies projection replacement and event application callbacks; both execute inside the transaction that advances the checkpoint. Replay transactions verify the active lease token and database-clock expiry before projection writes. Deployments own invocation cadence, process supervision, schema-version rollout and alert routing. An aggregate-only health reader reports lifecycle counts, expired leases, work ages and replay counters without exposing consumer identifiers, cursors or fencing tokens.
+
+
+## Organization read operations
+
+The API application now exposes authenticated Organization discovery and directory reads. Organization discovery is scoped by the authenticated actor's persisted membership. Directory reads return the Organization name, personal-Organization flag, member IDs/roles/join timestamps, and pending invitation metadata for Owners/Admins only. Ordinary Members receive the member directory but never pending invitation email addresses. The underlying auth schema stores only user IDs, so human-readable member names and email addresses are not fabricated; those require a deliberate profile/identity projection.
