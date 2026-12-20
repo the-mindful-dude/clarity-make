@@ -27,8 +27,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 function validScope(actor: ActorContext, workspaceIds: readonly string[]): boolean {
   return typeof actor?.actorId === "string" &&
-    actor.actorId.trim().length > 0 &&
-    actor.actorId.length <= 200 &&
+    UUID.test(actor.actorId) &&
     Array.isArray(workspaceIds) &&
     workspaceIds.length > 0 &&
     workspaceIds.length <= 500 &&
