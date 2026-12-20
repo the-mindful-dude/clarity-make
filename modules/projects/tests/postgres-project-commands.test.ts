@@ -34,6 +34,19 @@ describe("PostgreSQL project command adapter", () => {
     expect(statements[1]?.text).toContain("'draft', false, 0");
   });
 
+  it("rejects invalid description types before opening a create transaction", async () => {
+    const { port } = persistence();
+    const adapter = createPostgresProjectCommandAdapter(port);
+    await expect(adapter.create(actor, {
+      workspaceId,
+      name: "Invalid description",
+      description: 42
+    } as unknown as Parameters<typeof adapter.create>[1])).resolves.toMatchObject({
+      ok: false, error: { code: "PROJECT_INPUT_INVALID" }
+    });
+    expect(port.transaction).not.toHaveBeenCalled();
+  });
+
   it("does not write when the actor has no editor-capable Workspace membership", async () => {
     const { port, query } = persistence();
     query.mockResolvedValueOnce([] as never);
