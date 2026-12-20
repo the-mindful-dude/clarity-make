@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { failure, success } from "../src/contracts/result.js";
+import type { Result } from "../src/contracts/result.js";
 import type { EventConsumerCheckpointPort } from "../src/ports/event-consumer-checkpoint.js";
 import type { EventConsumerRebuild, EventConsumerRebuildLeasePort } from "../src/ports/event-consumer-rebuild-lease.js";
 import { createEventConsumerRebuildWorker } from "../src/events/event-consumer-rebuild-worker.js";
@@ -30,7 +31,7 @@ function harness(input: { cursor?: string | null; revision?: number; pages?: { p
     return success({cursor:"snapshot-cursor"});
   });
   const pages = [...(input.pages??[{processed:2,hasMore:false,checkpointCursor:"replay-cursor",checkpointRevision:2}])];
-  const processBatch = vi.fn(async () => success(pages.shift() ?? {processed:0,hasMore:false,checkpointCursor:checkpoint.cursor,checkpointRevision:checkpoint.revision}));
+  const processBatch = vi.fn(async ():Promise<Result<{processed:number;hasMore:boolean;checkpointCursor:string|null;checkpointRevision:number}>> => success(pages.shift() ?? {processed:0,hasMore:false,checkpointCursor:checkpoint.cursor,checkpointRevision:checkpoint.revision}));
   const createConsumer = vi.fn((_token:string) => ({processBatch}));
   const worker = createEventConsumerRebuildWorker({
     consumerId:"project-projection-v1",leases,checkpoints,restoreSnapshot,createConsumer,
