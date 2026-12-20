@@ -1,0 +1,108 @@
+import { describe, expect, it, vi } from "vitest";
+import { failure, success } from "@repo/core/client";
+import type { ActorContext, PersistencePort, PersistenceSession, SqlStatement } from "@repo/core/client";
+import { createPostgresProjectCommandAdapter } from "../src/postgres-project-commands.js";
+
+const actor: ActorContext = { actorId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", correlationId: "project-command-test" };
+const workspaceId = "11111111-1111-4111-8111-111111111111";
+const projectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+
+function persistence(rows: readonly Record<string, unknown>[] = []) {
+  const statements: SqlStatement[] = [];
+  const query = vi.fn(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
+    statements.push(statement);
+    if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
+    return rows as readonly T[];
+  });
+  const session: PersistenceSession = { query };
+  const transaction = vi.fn(async <T>(work: (session: PersistenceSession) => Promise<T>) => success(await work(session)));
+  const port = { query: vi.fn(), transaction } as unknown as PersistencePort;
+  return { port, statements, query };
+}
+
+describe("PostgreSQL project command adapter", () => {
+  it("creates a draft project only after locking an editor membership in the target Workspace", async () => {
+    const { port, statements, query } = persistence([{ id: projectId, name: "New project", workspace_id: workspaceId, status: "draft" }]);
+    const adapter = createPostgresProjectCommandAdapter(port);
+    await expect(adapter.create(actor, { workspaceId, name: "  New project  ", description: "A project" })).resolves.toEqual(success({
+      id: projectId, name: "New project", workspaceId, status: "draft"
+    }));
+    expect(query).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      text: expect.stringContaining("FOR SHARE"), values: [workspaceId, actor.actorId]
+    }));
+    expect(statements[1]?.values).toEqual([actor.actorId, workspaceId, "New project", "A project"]);
+    expect(statements[1]?.text).toContain("'draft', false, 0");
+  });
+
+  it("does not write when the actor has no editor-capable Workspace membership", async () => {
+    const { port, query } = persistence();
+    query.mockResolvedValueOnce([] as never);
+    const adapter = createPostgresProjectCommandAdapter(port);
+    await expect(adapter.create(actor, { workspaceId, name: "Denied" })).resolves.toMatchObject({
+      ok: false, error: { code: "PROJECT_WORKSPACE_FORBIDDEN" }
+    });
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it("updates only supplied metadata and preserves explicit null descriptions", async () => {
+    const { port, statements, query } = persistence();
+    query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
+      statements.push(statement);
+      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Old", workspace_id: workspaceId, status: "draft" }] as readonly T[];
+      if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "admin" }] as readonly T[];
+      return [{ id: projectId, name: "Renamed", workspace_id: workspaceId, status: "draft" }] as readonly T[];
+    });
+    const adapter = createPostgresProjectCommandAdapter(port);
+    await expect(adapter.update(actor, { projectId, description: null })).resolves.toEqual(success({
+      id: projectId, name: "Renamed", workspaceId, status: "draft"
+    }));
+    const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
+    expect(update?.text).toContain('"description" = $2');
+    expect(update?.text).toContain('"workspace_id" = $3');
+    expect(update?.values).toEqual([projectId, null, workspaceId]);
+  });
+
+  it("enforces lifecycle transitions and synchronizes the legacy is_active flag", async () => {
+    const { port, statements, query } = persistence();
+    query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
+      statements.push(statement);
+      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "draft" }] as readonly T[];
+      if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
+      return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "active" }] as readonly T[];
+    });
+    const adapter = createPostgresProjectCommandAdapter(port);
+    await expect(adapter.transition(actor, { projectId, status: "active" })).resolves.toEqual(success({
+      id: projectId, name: "Project", workspaceId, status: "active"
+    }));
+    const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
+    expect(update?.text).toContain('"is_active" = ($2 = \'active\')');
+    expect(update?.values).toEqual([projectId, "active", workspaceId]);
+  });
+
+  it("rejects invalid lifecycle transitions without issuing an update", async () => {
+    const { port, statements, query } = persistence();
+    query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
+      statements.push(statement);
+      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "archived" }] as readonly T[];
+      if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "admin" }] as readonly T[];
+      return [] as readonly T[];
+    });
+    const adapter = createPostgresProjectCommandAdapter(port);
+    await expect(adapter.transition(actor, { projectId, status: "active" })).resolves.toMatchObject({
+      ok: false, error: { code: "PROJECT_TRANSITION_INVALID" }
+    });
+    expect(statements.some(statement => statement.text.includes('UPDATE "workflows"'))).toBe(false);
+  });
+
+  it("sanitizes transaction failures", async () => {
+    const { port } = persistence();
+    vi.mocked(port.transaction).mockResolvedValueOnce(failure({
+      code: "DATABASE_SECRET", message: "sensitive connection details", retryable: true
+    }) as never);
+    const adapter = createPostgresProjectCommandAdapter(port);
+    await expect(adapter.create(actor, { workspaceId, name: "Project" })).resolves.toEqual({
+      ok: false,
+      error: { code: "PROJECT_PERSISTENCE_UNAVAILABLE", message: "The project change could not be completed.", retryable: true }
+    });
+  });
+});
