@@ -39,3 +39,8 @@ repositories must constrain their query to those Workspace IDs. The
 application facade also filters returned summaries against the same trusted
 Workspace ID set as a defense-in-depth boundary. Organization Owner/Admin
 status without Workspace membership is not sufficient to list Project content.
+
+
+## Mutation receipts
+
+Project create, metadata update, and lifecycle transition operations return the persisted description alongside the project identity, Workspace, lifecycle status, and exact database concurrency timestamp. The PostgreSQL statements return the description in the same write statement, so callers receive the committed normalized value (including `null` for cleared or whitespace-only descriptions) without issuing a follow-up read that could observe a later concurrent mutation. Malformed persisted description values fail closed during receipt decoding.
