@@ -66,6 +66,10 @@ export function createEventConsumerSnapshotManager(options: EventConsumerSnapsho
       const checkpointCursor = checkpoint.value.cursor;
       let operationError: ApplicationError | null = null;
       const tx = await options.persistence.transaction(async session => {
+        await session.query({
+          text: 'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+          values: [`event-consumer:${options.consumerId}`]
+        });
         await session.query({ text: 'INSERT INTO "event_consumer_checkpoints" ("consumer_id", "cursor", "revision", "updated_at") VALUES ($1, NULL, 0, clock_timestamp()) ON CONFLICT ("consumer_id") DO NOTHING', values: [options.consumerId] });
         const locked = await session.query<{ cursor: string | null; revision: number }>({
           text: 'SELECT "cursor", "revision" FROM "event_consumer_checkpoints" WHERE "consumer_id" = $1 FOR UPDATE',
@@ -113,6 +117,10 @@ export function createEventConsumerSnapshotManager(options: EventConsumerSnapsho
       });
       let operationError: ApplicationError | null = null;
       const tx = await options.persistence.transaction(async session => {
+        await session.query({
+          text: 'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+          values: [`event-consumer:${options.consumerId}`]
+        });
         await session.query({ text: 'INSERT INTO "event_consumer_checkpoints" ("consumer_id", "cursor", "revision", "updated_at") VALUES ($1, NULL, 0, clock_timestamp()) ON CONFLICT ("consumer_id") DO NOTHING', values: [options.consumerId] });
         const locked = await session.query<{ cursor: string | null; revision: number }>({
           text: 'SELECT "cursor", "revision" FROM "event_consumer_checkpoints" WHERE "consumer_id" = $1 FOR UPDATE',

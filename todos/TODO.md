@@ -353,3 +353,5 @@ This file deliberately does not contain future product feature tickets. Once the
 - Application owners must supply projection-specific state capture and replacement restore logic. Snapshot schema upgrades remain explicit and old snapshot data is never silently coerced.
 
 - Corrected the retention boundary comparison so a consumer checkpoint immediately preceding the first retained event remains resumable. A cursor is expired only when it precedes `retained_from_sequence - 1`; this is required for valid snapshots taken just before retention advances.
+
+- Serialized replay application, snapshot capture and snapshot restore with a shared transaction-scoped PostgreSQL advisory lock per consumer. This prevents concurrent rebuild/capture from interleaving with projection writes and checkpoint movement; separate consumers remain independent.

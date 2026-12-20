@@ -68,3 +68,6 @@ Retention pruning removes only a contiguous prefix of the event sequence. It ser
 
 
 - Replay treats a cursor at `retained_from_sequence - 1` as resumable: that cursor has already incorporated every pruned event and can safely continue from the first retained sequence. Only cursors strictly earlier than that position are expired.
+
+
+- Consumer batch processing, snapshot capture and snapshot restore acquire the same transaction-scoped PostgreSQL advisory lock keyed by consumer ID before touching projection state. This serializes lifecycle operations for one consumer while allowing unrelated consumers to progress independently.

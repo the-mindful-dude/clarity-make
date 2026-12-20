@@ -146,11 +146,12 @@ describe("event consumer snapshot lifecycle", () => {
       snapshotRevision: 1, checkpointRevision: 4, cursor: "cursor-10"
     }));
     expect(transaction).toHaveBeenCalledTimes(1);
-    expect(statements[0]?.text).toContain('INSERT INTO "event_consumer_checkpoints"');
-    expect(statements[1]?.text).toContain("FOR UPDATE");
-    expect(statements[2]?.text).toContain("FOR SHARE");
+    expect(statements[0]?.text).toContain("pg_advisory_xact_lock");
+    expect(statements[1]?.text).toContain('INSERT INTO "event_consumer_checkpoints"');
+    expect(statements[2]?.text).toContain("FOR UPDATE");
+    expect(statements[3]?.text).toContain("FOR SHARE");
     expect(capture).toHaveBeenCalledTimes(1);
-    expect(statements[3]?.text).toContain('INSERT INTO "event_consumer_snapshots"');
+    expect(statements[4]?.text).toContain('INSERT INTO "event_consumer_snapshots"');
   });
 
   it("restores projection state and rewinds checkpoint in the same transaction", async () => {
@@ -160,6 +161,7 @@ describe("event consumer snapshot lifecycle", () => {
     }));
     expect(restore).toHaveBeenCalledWith(expect.anything(), { projects: ["p1"] }, 1);
     expect(transaction).toHaveBeenCalledTimes(1);
+    expect(statements[0]?.text).toContain("pg_advisory_xact_lock");
     expect(statements.some(statement => statement.text.includes("FOR UPDATE"))).toBe(true);
     expect(statements.some(statement => statement.text.includes("FOR SHARE"))).toBe(true);
     expect(statements.some(statement => statement.text.includes('INSERT INTO "event_consumer_checkpoints"') && statement.text.includes("RETURNING"))).toBe(true);

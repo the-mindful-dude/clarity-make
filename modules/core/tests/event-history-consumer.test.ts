@@ -42,8 +42,9 @@ describe("durable event-history consumer", () => {
     expect(transaction).toHaveBeenCalledTimes(1);
     expect(apply).toHaveBeenCalledTimes(2);
     expect(apply.mock.calls.map(call => call[1]?.id)).toEqual(["event-1", "event-2"]);
-    expect(query).toHaveBeenCalledTimes(1);
-    expect(query.mock.calls[0]?.[0]?.values).toEqual(["project-projection-v1", 0, "opaque-page-cursor"]);
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[0]?.[0]?.text).toContain("pg_advisory_xact_lock");
+    expect(query.mock.calls[1]?.[0]?.values).toEqual(["project-projection-v1", 0, "opaque-page-cursor"]);
   });
 
   it("rolls back the page and does not advance the checkpoint when projection application fails", async () => {
@@ -53,7 +54,8 @@ describe("durable event-history consumer", () => {
     });
     expect(apply).toHaveBeenCalledTimes(1);
     expect(transaction).toHaveBeenCalledTimes(1);
-    expect(query).not.toHaveBeenCalled();
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0]?.[0]?.text).toContain("pg_advisory_xact_lock");
   });
 
   it("rejects invalid page sizes before loading state", async () => {
@@ -69,7 +71,8 @@ describe("durable event-history consumer", () => {
     const { consumer, query, apply } = setup(failure(projectionError));
     await expect(consumer.processBatch({ limit: 10 })).resolves.toEqual(failure(projectionError));
     expect(apply).toHaveBeenCalledTimes(1);
-    expect(query).not.toHaveBeenCalled();
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0]?.[0]?.text).toContain("pg_advisory_xact_lock");
   });
 
   it("rejects an inconsistent replay page before opening a transaction", async () => {
@@ -124,6 +127,7 @@ describe("durable event-history consumer", () => {
   it("preserves checkpoint compare-and-set conflicts after transaction rollback", async () => {
     const { consumer, query } = setup();
     query.mockResolvedValueOnce([]);
+    query.mockResolvedValueOnce([]);
     await expect(consumer.processBatch({ limit: 10 })).resolves.toMatchObject({
       ok: false, error: { code: "EVENT_CONSUMER_CHECKPOINT_CONFLICT", retryable: true }
     });
@@ -135,7 +139,8 @@ describe("durable event-history consumer", () => {
     await expect(consumer.processBatch({ limit: 10 })).resolves.toMatchObject({
       ok: false, error: { code: "EVENT_HISTORY_PROJECTION_FAILED", retryable: true }
     });
-    expect(query).not.toHaveBeenCalled();
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0]?.[0]?.text).toContain("pg_advisory_xact_lock");
   });
 
 });

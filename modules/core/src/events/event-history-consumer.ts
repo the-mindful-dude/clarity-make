@@ -117,6 +117,11 @@ export function createEventHistoryConsumer(options: EventHistoryConsumerOptions)
 
       let operationError: ApplicationError | null = null;
       const transaction = await options.persistence.transaction(async session => {
+        // Serialize projection application with snapshot capture/recovery for this consumer.
+        await session.query({
+          text: 'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+          values: [`event-consumer:${options.consumerId}`]
+        });
         for (const record of records) {
           let applied: Result<void>;
           try {
