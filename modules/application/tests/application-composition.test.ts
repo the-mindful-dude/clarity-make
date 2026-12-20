@@ -633,9 +633,9 @@ describe("application module composition", () => {
     const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
     const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])) };
     const projectCommands: ProjectCommandPort = {
-      create: vi.fn(async () => success({ id: "project-1", name: "Created", workspaceId: "workspace-1", status: "draft" })),
+      create: vi.fn(async () => success({ id: "project-1", name: "Created", workspaceId: "workspace-1", status: "draft", updatedAt: "2026-12-20T12:00:00.000Z" })),
       update: vi.fn(async () => success({ id: "project-1", name: "Renamed", workspaceId: "workspace-1", status: "draft" })),
-      transition: vi.fn(async () => success({ id: "project-1", name: "Renamed", workspaceId: "workspace-1", status: "active" }))
+      transition: vi.fn(async () => success({ id: "project-1", name: "Renamed", workspaceId: "workspace-1", status: "active", updatedAt: "2026-12-20T12:00:01.000Z" }))
     };
     const { persistence } = createPersistence();
     const application = await createApiApplication({
@@ -651,18 +651,18 @@ describe("application module composition", () => {
       id: "project-1", name: "Created", workspaceId: "workspace-1", status: "draft"
     }));
     await expect(application.updateProject({
-      authentication: authenticationInput, projectId: "project-1", description: null
+      authentication: authenticationInput, projectId: "project-1", expectedUpdatedAt: "2026-12-20T12:00:00.000Z", description: null
     })).resolves.toEqual(success({
-      id: "project-1", name: "Renamed", workspaceId: "workspace-1", status: "draft"
+      id: "project-1", name: "Renamed", workspaceId: "workspace-1", status: "draft", updatedAt: "2026-12-20T12:00:00.000Z"
     }));
     await expect(application.transitionProject({
-      authentication: authenticationInput, projectId: "project-1", status: "active"
+      authentication: authenticationInput, projectId: "project-1", status: "active", expectedUpdatedAt: "2026-12-20T12:00:00.000Z"
     })).resolves.toEqual(success({
-      id: "project-1", name: "Renamed", workspaceId: "workspace-1", status: "active"
+      id: "project-1", name: "Renamed", workspaceId: "workspace-1", status: "active", updatedAt: "2026-12-20T12:00:01.000Z"
     }));
     expect(projectCommands.create).toHaveBeenCalledWith(actor, { workspaceId: "workspace-1", name: "Created" });
-    expect(projectCommands.update).toHaveBeenCalledWith(actor, { projectId: "project-1", description: null });
-    expect(projectCommands.transition).toHaveBeenCalledWith(actor, { projectId: "project-1", status: "active" });
+    expect(projectCommands.update).toHaveBeenCalledWith(actor, { projectId: "project-1", expectedUpdatedAt: "2026-12-20T12:00:00.000Z", description: null });
+    expect(projectCommands.transition).toHaveBeenCalledWith(actor, { projectId: "project-1", status: "active", expectedUpdatedAt: "2026-12-20T12:00:00.000Z" });
     expect(authentication.authenticate).toHaveBeenCalledTimes(3);
   });
 
