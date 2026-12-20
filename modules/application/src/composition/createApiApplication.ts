@@ -112,6 +112,7 @@ export interface CreateProjectOperation {
 export interface UpdateProjectOperation {
   readonly authentication: AuthenticationInput;
   readonly projectId: string;
+  readonly expectedUpdatedAt: string;
   readonly name?: string;
   readonly description?: string | null;
 }
@@ -119,6 +120,7 @@ export interface TransitionProjectOperation {
   readonly authentication: AuthenticationInput;
   readonly projectId: string;
   readonly status: ProjectLifecycleStatus;
+  readonly expectedUpdatedAt: string;
 }
 
 export interface CreateApiApplicationOptions {
@@ -305,6 +307,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       if (!authenticated.ok) return authenticated;
       return projectCommands.update(authenticated.value, {
         projectId: input.projectId,
+        expectedUpdatedAt: input.expectedUpdatedAt,
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.description !== undefined ? { description: input.description } : {})
       });
@@ -313,7 +316,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
     async transitionProject(input) {
       const authenticated = await authentication.authenticate(input.authentication);
       if (!authenticated.ok) return authenticated;
-      return projectCommands.transition(authenticated.value, { projectId: input.projectId, status: input.status });
+      return projectCommands.transition(authenticated.value, { projectId: input.projectId, status: input.status, expectedUpdatedAt: input.expectedUpdatedAt });
     },
 
     async changeOrganizationMemberRole(input) {
