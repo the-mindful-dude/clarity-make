@@ -28,6 +28,25 @@ export const organizations = pgTable("organizations", {
   nameCheck: check("organizations_name_check", sql`length(btrim(${table.name})) > 0`)
 }));
 
+/**
+ * Provider-synchronized, non-secret identity projection used by Organization
+ * directories. Email is returned only to Organization Owners and Admins.
+ */
+export const organizationUserProfiles = pgTable("organization_user_profiles", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  email: varchar("email", { length: 320 }),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  displayName: varchar("display_name", { length: 160 }),
+  avatarUrl: text("avatar_url"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+}, (table) => ({
+  emailIdx: index("organization_user_profiles_email_idx").on(table.email),
+  verifiedEmailCheck: check(
+    "organization_user_profiles_verified_email_check",
+    sql`${table.emailVerified} = false OR ${table.email} IS NOT NULL`
+  )
+}));
+
 export const organizationMemberships = pgTable("organization_memberships", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
