@@ -30,6 +30,7 @@ export const WorkspaceActionsDropdown = ({
     const router = useRouter();
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [editOpen, setEditOpen] = useState(false);
+    const [editSession, setEditSession] = useState(0);
     const [isDeleting, setIsDeleting] = useState(false);
 
     const handleDelete = async () => {
@@ -69,7 +70,10 @@ export const WorkspaceActionsDropdown = ({
 
                 <DropdownMenuItem
                     className="flex min-h-9 gap-2 text-xs focus:bg-accent focus:text-accent-foreground"
-                    onSelect={() => setEditOpen(true)}
+                    onSelect={() => {
+                        setEditSession((session) => session + 1);
+                        setEditOpen(true);
+                    }}
                 >
                     <Pencil className="size-4 text-muted-foreground" />
                     <span>Edit workspace</span>
@@ -88,6 +92,7 @@ export const WorkspaceActionsDropdown = ({
         </DropdownMenu>
 
         <EditWorkspaceDialog
+            key={`${workspaceId}-${editSession}`}
             workspaceId={workspaceId}
             workspaceName={workspaceName}
             workspaceDescription={workspaceDescription}
