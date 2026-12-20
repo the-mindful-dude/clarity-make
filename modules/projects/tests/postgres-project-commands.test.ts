@@ -69,6 +69,7 @@ describe("PostgreSQL project command adapter", () => {
       ok: false, error: { code: "PROJECT_WORKSPACE_FORBIDDEN" }
     });
     expect(query).toHaveBeenCalledTimes(1);
+    expect(statements[0]?.text).toContain('INNER JOIN "organization_memberships" AS organization_membership');
   });
 
   it("updates only supplied metadata and preserves explicit null descriptions", async () => {
@@ -153,6 +154,7 @@ describe("PostgreSQL project command adapter", () => {
     });
     expect(statements.some(statement => statement.text.includes('UPDATE "workflows"'))).toBe(false);
     expect(statements.find(statement => statement.text.includes('FROM "workspace_memberships"'))?.text).toContain("'admin'");
+    expect(statements.find(statement => statement.text.includes('FROM "workspace_memberships"'))?.text).toContain('FOR SHARE OF membership, organization_membership');
   });
 
 
