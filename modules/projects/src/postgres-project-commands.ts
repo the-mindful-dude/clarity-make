@@ -8,6 +8,7 @@ interface ProjectRow extends Record<string, unknown> {
   workspace_id: string;
   status: string;
   updated_at: string;
+  description: string | null;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -72,7 +73,8 @@ function decode(row: ProjectRow): Result<ProjectMutationResult> {
     typeof row.name !== "string" || !row.name.trim() ||
     typeof row.workspace_id !== "string" || !UUID.test(row.workspace_id) ||
     typeof row.status !== "string" || !STATUSES.includes(row.status as ProjectLifecycleStatus) ||
-    typeof row.updated_at !== "string" || !validExpectedUpdatedAt(row.updated_at)
+    typeof row.updated_at !== "string" || !validExpectedUpdatedAt(row.updated_at) ||
+    (row.description !== null && typeof row.description !== "string")
   ) {
     return failure({
       code: "PROJECT_ROW_INVALID",
@@ -85,6 +87,7 @@ function decode(row: ProjectRow): Result<ProjectMutationResult> {
     id: row.id,
     name: row.name,
     workspaceId: row.workspace_id,
+    description: row.description,
     status: row.status as ProjectLifecycleStatus,
     updatedAt: row.updated_at
   });
@@ -156,7 +159,7 @@ export function createPostgresProjectCommandAdapter(
         const rows = await session.query<ProjectRow>({
           text: `INSERT INTO "workflows" ("user_id", "workspace_id", "name", "description", "status", "is_active", "runs")
             VALUES ($1::uuid, $2::uuid, $3, $4, 'draft', false, 0)
-            RETURNING "id", "name", "workspace_id", "status", "updated_at"::text AS "updated_at"`,
+            RETURNING "id", "name", "workspace_id", "description", "status", "updated_at"::text AS "updated_at"`,
           values: [actor.actorId, input.workspaceId, name, description]
         });
 
