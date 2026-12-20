@@ -22,7 +22,7 @@ function persistence(rows: readonly Record<string, unknown>[] = []) {
 
 describe("PostgreSQL project command adapter", () => {
   it("creates a draft project only after locking an editor membership in the target Workspace", async () => {
-    const { port, statements, query } = persistence([{ id: projectId, name: "New project", workspace_id: workspaceId, status: "draft" }]);
+    const { port, statements, query } = persistence([{ id: projectId, name: "New project", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20 12:00:00+00" }]);
     const adapter = createPostgresProjectCommandAdapter(port);
     await expect(adapter.create(actor, { workspaceId, name: "  New project  ", description: "A project" })).resolves.toEqual(success({
       id: projectId, name: "New project", workspaceId, status: "draft"
@@ -48,35 +48,37 @@ describe("PostgreSQL project command adapter", () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
-      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Old", workspace_id: workspaceId, status: "draft" }] as readonly T[];
+      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Old", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20 12:00:00+00" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "admin" }] as readonly T[];
-      return [{ id: projectId, name: "Renamed", workspace_id: workspaceId, status: "draft" }] as readonly T[];
+      return [{ id: projectId, name: "Renamed", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20 12:00:00+00" }] as readonly T[];
     });
     const adapter = createPostgresProjectCommandAdapter(port);
-    await expect(adapter.update(actor, { projectId, description: null })).resolves.toEqual(success({
+    await expect(adapter.update(actor, { projectId, expectedUpdatedAt: "2026-12-20T12:00:00.000Z", description: null })).resolves.toEqual(success({
       id: projectId, name: "Renamed", workspaceId, status: "draft"
     }));
     const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
     expect(update?.text).toContain('"description" = $2');
     expect(update?.text).toContain('"workspace_id" = $3');
-    expect(update?.values).toEqual([projectId, null, workspaceId]);
+    expect(update?.values).toEqual([projectId, null, workspaceId, "2026-12-20T12:00:00.000Z"]);
+    expect(update?.text).toContain('"updated_at" = $4::timestamptz');
   });
 
   it("enforces lifecycle transitions and synchronizes the legacy is_active flag", async () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
-      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "draft" }] as readonly T[];
+      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20 12:00:00+00" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
-      return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "active" }] as readonly T[];
+      return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "active", updated_at: "2026-12-20 12:00:00+00" }] as readonly T[];
     });
     const adapter = createPostgresProjectCommandAdapter(port);
-    await expect(adapter.transition(actor, { projectId, status: "active" })).resolves.toEqual(success({
+    await expect(adapter.transition(actor, { projectId, status: "active", updated_at: "2026-12-20 12:00:00+00" })).resolves.toEqual(success({
       id: projectId, name: "Project", workspaceId, status: "active"
     }));
     const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
     expect(update?.text).toContain('"is_active" = ($2 = \'active\')');
-    expect(update?.values).toEqual([projectId, "active", workspaceId]);
+    expect(update?.values).toEqual([projectId, "active", workspaceId, "2026-12-20T12:00:00.000Z"]);
+    expect(update?.text).toContain('"updated_at" = $4::timestamptz');
   });
 
   it("rejects invalid lifecycle transitions without issuing an update", async () => {
@@ -88,7 +90,7 @@ describe("PostgreSQL project command adapter", () => {
       return [] as readonly T[];
     });
     const adapter = createPostgresProjectCommandAdapter(port);
-    await expect(adapter.transition(actor, { projectId, status: "active" })).resolves.toMatchObject({
+    await expect(adapter.transition(actor, { projectId, status: "active", updated_at: "2026-12-20 12:00:00+00" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_TRANSITION_INVALID" }
     });
     expect(statements.some(statement => statement.text.includes('UPDATE "workflows"'))).toBe(false);
@@ -110,18 +112,45 @@ describe("PostgreSQL project command adapter", () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
-      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "active" }] as readonly T[];
+      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "active", updated_at: "2026-12-20 12:00:00+00" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) {
         return (statement.text.includes(`"role" = 'admin'`) ? [] : [{ role: "editor" }]) as readonly T[];
       }
       return [] as readonly T[];
     });
     const adapter = createPostgresProjectCommandAdapter(port);
-    await expect(adapter.transition(actor, { projectId, status: "archived" })).resolves.toMatchObject({
+    await expect(adapter.transition(actor, { projectId, status: "archived", expectedUpdatedAt: "2026-12-20T12:00:00.000Z" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_WORKSPACE_FORBIDDEN" }
     });
     expect(statements.some(statement => statement.text.includes('UPDATE "workflows"'))).toBe(false);
     expect(statements.find(statement => statement.text.includes('FROM "workspace_memberships"'))?.text).toContain("'admin'");
+  });
+
+
+  it("rejects stale metadata writes with a conflict instead of overwriting newer project state", async () => {
+    const { port, statements, query } = persistence();
+    query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
+      statements.push(statement);
+      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Newer name", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20 12:00:05+00" }] as readonly T[];
+      if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
+      return [] as readonly T[];
+    });
+    const adapter = createPostgresProjectCommandAdapter(port);
+    await expect(adapter.update(actor, { projectId, expectedUpdatedAt: "2026-12-20T12:00:00.000Z", name: "Stale name" })).resolves.toMatchObject({
+      ok: false, error: { code: "PROJECT_VERSION_CONFLICT", retryable: false }
+    });
+    const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
+    expect(update?.text).toContain('"updated_at" = $4::timestamptz');
+    expect(update?.values[3]).toBe("2026-12-20T12:00:00.000Z");
+  });
+
+  it("requires a parseable project version before lifecycle transitions", async () => {
+    const { port, query } = persistence();
+    const adapter = createPostgresProjectCommandAdapter(port);
+    await expect(adapter.transition(actor, { projectId, status: "active", expectedUpdatedAt: "not-a-date" })).resolves.toMatchObject({
+      ok: false, error: { code: "PROJECT_INPUT_INVALID" }
+    });
+    expect(query).not.toHaveBeenCalled();
   });
 
 });
