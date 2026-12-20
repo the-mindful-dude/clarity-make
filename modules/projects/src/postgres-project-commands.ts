@@ -99,9 +99,17 @@ async function requireEditor(
   actorId: string
 ): Promise<boolean> {
   const rows = await session.query({
-    text: `SELECT "role" FROM "workspace_memberships"
-      WHERE "workspace_id" = $1::uuid AND "user_id" = $2::uuid
-        AND "role" IN ('admin', 'editor') FOR SHARE`,
+    text: `SELECT membership."role" FROM "workspace_memberships" AS membership
+      INNER JOIN "workspaces" AS workspace
+        ON workspace."id" = membership."workspace_id"
+        AND workspace."organization_id" = membership."organization_id"
+      INNER JOIN "organization_memberships" AS organization_membership
+        ON organization_membership."organization_id" = workspace."organization_id"
+        AND organization_membership."user_id" = $2::uuid
+      WHERE membership."workspace_id" = $1::uuid
+        AND membership."user_id" = $2::uuid
+        AND membership."role" IN ('admin', 'editor')
+      FOR SHARE OF membership, organization_membership`,
     values: [workspaceId, actorId]
   });
   return rows.length === 1;
@@ -113,9 +121,17 @@ async function requireWorkspaceAdmin(
   actorId: string
 ): Promise<boolean> {
   const rows = await session.query({
-    text: `SELECT "role" FROM "workspace_memberships"
-      WHERE "workspace_id" = $1::uuid AND "user_id" = $2::uuid AND "role" = 'admin'
-      FOR SHARE`,
+    text: `SELECT membership."role" FROM "workspace_memberships" AS membership
+      INNER JOIN "workspaces" AS workspace
+        ON workspace."id" = membership."workspace_id"
+        AND workspace."organization_id" = membership."organization_id"
+      INNER JOIN "organization_memberships" AS organization_membership
+        ON organization_membership."organization_id" = workspace."organization_id"
+        AND organization_membership."user_id" = $2::uuid
+      WHERE membership."workspace_id" = $1::uuid
+        AND membership."user_id" = $2::uuid
+        AND membership."role" = 'admin'
+      FOR SHARE OF membership, organization_membership`,
     values: [workspaceId, actorId]
   });
   return rows.length === 1;
