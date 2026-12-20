@@ -10,3 +10,5 @@ export * from "./ports/event-history.js";
 export * from "./ports/secret-encryption.js";
 
 export * from "./ports/invitation-delivery.js";
+
+export * from "./ports/event-consumer-snapshot.js";

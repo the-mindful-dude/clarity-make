@@ -19,3 +19,6 @@ export * from "./events/invitation-delivery-dispatcher.js";
 
 export * from "./adapters/postgres-event-outbox-health.js";
 export * from "./events/event-history-consumer.js";
+
+export * from "./adapters/postgres-event-consumer-snapshot.js";
+export * from "./events/event-consumer-snapshot-manager.js";

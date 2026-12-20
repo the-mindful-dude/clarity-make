@@ -57,3 +57,11 @@ Replay pages are validated before projection writes: event identities must be un
 ### Contiguous event-history retention
 
 Retention pruning removes only a contiguous prefix of the event sequence. It serializes pruning through the retention-state row and waits for conflicting event-row locks rather than skipping locked rows. The replay sequence watermark advances atomically with each committed prune batch, not only after the entire cutoff is drained. This ensures a consumer cursor inside already-pruned history is rejected immediately, including while a multi-batch retention run is incomplete. A clock-regression guard stops pruning before the first sequence whose recorded timestamp is at or beyond the requested cutoff, preventing timestamp anomalies from creating sequence gaps.
+
+
+### Versioned projection snapshots and recovery
+
+- Added durable per-consumer snapshots with explicit schema versions, replay cursor, JSON state and independent compare-and-set revisions. Snapshot payloads are bounded to 1 MiB at the core adapter boundary.
+- Added a server-side snapshot manager. Its capture callback reads projection state inside the snapshot transaction after the manager locks and revalidates the committed checkpoint. The retention watermark is held with a shared row lock while the cursor is checked and the snapshot is captured.
+- Recovery rejects missing snapshots, unsupported schema versions and snapshots whose cursor has expired from event history. The retention watermark remains locked during cursor validation and restore, preventing concurrent pruning from invalidating the snapshot mid-recovery. Projection restoration and checkpoint repositioning execute in one database transaction; a failed restore or stale checkpoint rolls back both.
+- Snapshot state is application-defined. Deployments must provide deterministic serialization and a restore callback that replaces the projection rather than merging stale state. Version migrations must be explicit; the manager does not reinterpret old payloads.
