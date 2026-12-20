@@ -92,3 +92,7 @@ The rebuild lease port persists one rebuild lifecycle record per consumer. Postg
 ### Projection rebuild operational metrics and integration coverage
 
 The PostgreSQL rebuild health reader returns aggregate lifecycle counts, expired lease count, oldest running/failed ages and cumulative replay counters. It intentionally does not return consumer IDs, lease tokens or replay cursors. Database integration coverage verifies competing acquisitions serialize to one owner, expired lease recovery changes the fencing token while preserving committed cursor/counters, the old token is rejected, terminal completion starts a clean generation, and aggregate health observes the resulting lifecycle.
+
+### Rebuild worker input validation
+
+The bounded rebuild worker treats the committed checkpoint as the sole recovery authority and validates it both before replay and after an initial snapshot restore. Every replay result must include an explicit boolean continuation flag, a safe non-negative processed count no larger than the requested page size, a bounded cursor, and a valid checkpoint revision. Empty pages must preserve the exact current cursor and revision and cannot advertise more work; non-empty pages must advance both cursor and revision. Malformed adapter output fails the fenced rebuild rather than being interpreted as end-of-history, preventing premature completion or unaccounted progress.
