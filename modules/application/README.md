@@ -69,3 +69,8 @@ The API application supports Organization name changes for persisted Owners and 
 ## Organization directory pagination
 
 Organization member and pending-invitation collections are independently keyset-paginated with bounded page sizes and one-row lookahead. PostgreSQL cursor indexes match the exact ordering and tenant predicates: `(organization_id, created_at, user_id)` for members and a pending-only `(organization_id, created_at DESC, id)` index for invitations. Every page re-resolves the actor's persisted Organization membership; invitation reads remain restricted to Owners/Admins.
+
+ 
+## Organization member identity projection
+
+Directory member rows may include provider-synchronized display names and avatar URLs. The application returns email only to Organization Owners/Admins and only when the Supabase Auth email is confirmed. Missing profile fields remain absent rather than being inferred. Profile reads are batched for the current member page and use the persisted membership role already resolved for the request.
