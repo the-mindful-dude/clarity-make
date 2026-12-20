@@ -6,6 +6,7 @@ interface ProjectRow extends Record<string, unknown> {
   id: string;
   name: string;
   workspace_id: string;
+  updated_at: string;
 }
 
 const INVALID_SCOPE = {
@@ -38,9 +39,10 @@ function decode(rows: readonly ProjectRow[]): Result<readonly ProjectSummary[]> 
     if (
       typeof row.id !== "string" || !UUID.test(row.id) ||
       typeof row.name !== "string" || row.name.trim().length === 0 ||
-      typeof row.workspace_id !== "string" || !UUID.test(row.workspace_id)
+      typeof row.workspace_id !== "string" || !UUID.test(row.workspace_id) ||
+      typeof row.updated_at !== "string" || !Number.isFinite(Date.parse(row.updated_at))
     ) return failure(INVALID_ROW);
-    projects.push({ id: row.id, name: row.name, workspaceId: row.workspace_id });
+    projects.push({ id: row.id, name: row.name, workspaceId: row.workspace_id, updatedAt: row.updated_at });
   }
   return success(projects);
 }
@@ -59,7 +61,7 @@ export function createPostgresProjectAccessAdapter(
     async listAccessibleProjects(actor, workspaceIds) {
       if (!validScope(actor, workspaceIds)) return failure(INVALID_SCOPE);
       const result = await persistence.query<ProjectRow>({
-        text: `SELECT "id", "name", "workspace_id"
+        text: `SELECT "id", "name", "workspace_id", "updated_at"::text AS "updated_at"
           FROM "workflows"
           WHERE "workspace_id" = ANY($1::uuid[])
           ORDER BY "updated_at" DESC, "id" ASC`,
