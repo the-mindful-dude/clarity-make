@@ -365,3 +365,6 @@ This file deliberately does not contain future product feature tickets. Once the
 - Added a PostgreSQL-backed rebuild lifecycle record per event consumer with atomic lease acquisition/reclamation, database-generated fencing tokens, bounded lease renewal, durable replay cursor and batch/event counters, and fenced terminal completion/failure transitions.
 - Persisted only aggregate operational state and a sanitized error code; projection payloads, tenant data and event bodies are not copied into rebuild metadata.
 - Added database constraints and adapter regression coverage for lease ownership, expiry, fencing, progress accounting, terminal transitions and malformed state. A full application runner still needs to compose this lease with snapshot restoration and bounded event replay; expired in-flight rebuilds can be safely re-acquired but automatic resume policy remains to be implemented.
+
+
+- Added bounded projection rebuild orchestration: new consumers restore a compatible snapshot, interrupted consumers resume from the durable checkpoint, replay transactions are fenced by the active lease token, and lease progress is reconciled after crashes. Scheduling cadence, alert thresholds and deployment supervision remain deployment-owned.

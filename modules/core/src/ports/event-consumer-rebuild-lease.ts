@@ -12,6 +12,7 @@ export interface EventConsumerRebuildLeasePort {
  acquire(input:{consumerId:string;leaseSeconds:number}):Promise<Result<EventConsumerRebuild>>;
  renew(input:{consumerId:string;leaseToken:string;leaseSeconds:number}):Promise<Result<EventConsumerRebuild>>;
  recordProgress(input:{consumerId:string;leaseToken:string;cursor:string;batchesProcessed:number;eventsProcessed:number}):Promise<Result<EventConsumerRebuild>>;
+ release(input:{consumerId:string;leaseToken:string}):Promise<Result<EventConsumerRebuild>>;
  complete(input:{consumerId:string;leaseToken:string}):Promise<Result<EventConsumerRebuild>>;
  fail(input:{consumerId:string;leaseToken:string;errorCode:string}):Promise<Result<EventConsumerRebuild>>;
 }

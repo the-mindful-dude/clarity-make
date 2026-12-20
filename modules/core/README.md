@@ -79,3 +79,11 @@ Retention pruning removes only a contiguous prefix of the event sequence. It ser
 ## Durable projection rebuild coordination
 
 The rebuild lease port persists one rebuild lifecycle record per consumer. PostgreSQL acquisition is atomic and permits a new generation only when the previous generation is terminal or its lease has expired. Every lease has a database-generated fencing token; renew, progress, completion and failure updates require that token and an unexpired lease. Progress counters, last committed replay cursor, sanitized failure code and revision are durable for operational inspection. This primitive coordinates rebuild workers but does not itself schedule them or replace projection-specific reset/replay handlers.
+
+
+### Resumable projection rebuild worker
+
+- Added bounded rebuild orchestration that acquires a durable fenced lease, restores a snapshot only when no committed checkpoint exists, resumes from the durable checkpoint, renews ownership before each replay batch, records committed progress, and completes or explicitly yields the lease.
+- Replay transactions configured with the acquired lease token verify ownership and database-clock expiry under a shared row lock in the same transaction as projection writes and checkpoint advancement. A reclaimed worker cannot apply a stale batch.
+- The checkpoint is authoritative across crashes. If a replay page commits but the process stops before recording lease progress, the next invocation reconciles lease metadata from the committed checkpoint without restoring or replaying committed projection state.
+- Expired running leases preserve their cursor and counters when reclaimed; terminal rebuilds begin a fresh progress generation. Yielding expires the current lease immediately while preserving progress for the next bounded invocation.

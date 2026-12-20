@@ -14,6 +14,7 @@ export interface EventHistoryConsumerOptions {
   readonly persistence: PersistencePort;
   /** Applies one event's projection changes using the transaction shared with checkpoint advancement. */
   readonly apply: (session: PersistenceSession, event: DomainEvent) => Promise<Result<void>>;
+  readonly rebuildLeaseToken?: string;
 }
 
 export interface EventHistoryConsumerBatchInput { readonly limit: number; }
@@ -122,6 +123,16 @@ export function createEventHistoryConsumer(options: EventHistoryConsumerOptions)
           text: 'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
           values: [`event-consumer:${options.consumerId}`]
         });
+        if (options.rebuildLeaseToken !== undefined) {
+          const lease = await session.query<{ consumer_id: string }>({
+            text: 'SELECT "consumer_id" FROM "event_consumer_rebuilds" WHERE "consumer_id" = $1 AND "status" = \'running\' AND "lease_token" = $2 AND "lease_expires_at" > clock_timestamp() FOR SHARE',
+            values: [options.consumerId, options.rebuildLeaseToken]
+          });
+          if (lease.length !== 1) {
+            operationError = { code: "EVENT_CONSUMER_REBUILD_LEASE_LOST", message: "The rebuild lease was lost before the replay page could be applied.", retryable: true };
+            throw new Error(operationError.code);
+          }
+        }
         for (const record of records) {
           let applied: Result<void>;
           try {
