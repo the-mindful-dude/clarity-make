@@ -443,3 +443,12 @@ This file deliberately does not contain future product feature tickets. Once the
 - The check runs after the project row lock and Workspace membership lock, so it observes the same serialized project state used by the metadata update.
 - Added regression coverage asserting that even an authorized Workspace Admin cannot mutate archived metadata directly and that no UPDATE is issued.
 - No schema migration or UI/theme change.
+
+
+### Project persistence boundary validation
+
+- Tightened project read and write adapters to reject actor identifiers that do not match the UUID-backed membership schema before querying PostgreSQL.
+- Optimistic-concurrency tokens now require the timestamp representation emitted by PostgreSQL, preventing generic parseable date strings from being accepted as opaque project versions.
+- Normalize descriptions at the persistence boundary: whitespace-only values become SQL `NULL`, while explicit `null` still clears the field and omitted update fields remain untouched.
+- Added regression coverage for malformed actor IDs, date-only version tokens, and description normalization on create and update.
+- No schema migration or UI/theme change.
