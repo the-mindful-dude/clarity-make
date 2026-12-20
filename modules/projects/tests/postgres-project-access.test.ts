@@ -82,4 +82,15 @@ describe("PostgreSQL project access adapter", () => {
       }
     });
   });
+
+  it("fails closed when the project concurrency timestamp is missing or malformed", async () => {
+    for (const updatedAt of [undefined, "not-a-timestamp"]) {
+      const { port } = persistence([{ id: projectId, name: "Project", workspace_id: workspaceA, updated_at: updatedAt }]);
+      const adapter = createPostgresProjectAccessAdapter(port);
+      await expect(adapter.listAccessibleProjects(actor, [workspaceA])).resolves.toMatchObject({
+        ok: false, error: { code: "PROJECT_ACCESS_ROW_INVALID", retryable: false }
+      });
+    }
+  });
+
 });
