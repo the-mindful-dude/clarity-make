@@ -85,6 +85,15 @@ importers:
 
   apps/api:
     dependencies:
+      '@repo/application':
+        specifier: workspace:*
+        version: link:../../modules/application
+      '@repo/core':
+        specifier: workspace:*
+        version: link:../../modules/core
+      '@repo/workspace':
+        specifier: workspace:*
+        version: link:../../modules/workspace
       '@ai-sdk/google':
         specifier: ^3.0.23
         version: 3.0.63(zod@4.6.7)

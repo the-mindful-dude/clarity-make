@@ -336,6 +336,9 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
     async getOrganizationDirectory(input) {
       const resolved = await resolveOrganizationActor(input);
       if (!resolved.ok) return resolved;
+      // Directory reads require a confirmed persisted membership role. The shared
+      // context also represents null-role states used by pre-membership flows.
+      if (!resolved.value.role) return failure(ORGANIZATION_ACCESS_DENIED);
       const organizationResult = await options.persistence.query<{
         id: string; name: string; is_personal: boolean;
       }>({

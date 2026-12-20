@@ -49,3 +49,8 @@ The server-only maintenance facade exposes `createPostgresEventConsumerRebuildWo
 ## Organization read operations
 
 The API application now exposes authenticated Organization discovery and directory reads. Organization discovery is scoped by the authenticated actor's persisted membership. Directory reads return the Organization name, personal-Organization flag, member IDs/roles/join timestamps, and pending invitation metadata for Owners/Admins only. Ordinary Members receive the member directory but never pending invitation email addresses. The underlying auth schema stores only user IDs, so human-readable member names and email addresses are not fabricated; those require a deliberate profile/identity projection.
+
+
+## Organization HTTP integration
+
+The API application is composed once during API process startup and exposed through the Organization router at `/api/v1/organizations`. The router delegates discovery, directory reads, membership role changes/removals, ownership transfer, invitation issue/revoke and verified-email invitation acceptance to this facade. It accepts bearer credentials only; actor IDs and authorization roles are never accepted as trusted identity inputs. Request payloads are strict-schema validated before invoking application operations.

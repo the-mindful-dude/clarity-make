@@ -528,3 +528,12 @@ This file deliberately does not contain future product feature tickets. Once the
 - Organization discovery is joined to persisted membership; directory queries are tenant-scoped and return persisted roles and timestamps.
 - Pending invitation details (including invitation email) are queried only for persisted Organization Owners/Admins. Members can read the member directory without seeing invitation data.
 - The web transport, Organization settings/navigation UI, human-readable member identity projection, Organization metadata mutation, and Workspace directory integration remain on hold pending explicit API transport and identity/profile decisions. Existing Organization mutation services (membership changes, invitations, ownership transfer) are already available in application composition but are not yet exposed through HTTP/UI.
+
+
+### Organization API transport composition
+
+- Fixed the Organization directory role contract by rejecting authorization contexts without a confirmed persisted membership role before returning directory data.
+- Composed the provider-neutral API application once during Express startup using the Supabase token verifier, PostgreSQL persistence adapter and PostgreSQL Workspace access adapter.
+- Added authenticated Organization HTTP routes for discovery, directory reads, member role changes/removals, ownership transfer, invitation issue/revoke and verified-email invitation acceptance.
+- Added strict request schemas and centralized application-error to HTTP-status mapping. Actor IDs and roles are never accepted as trusted request identity.
+- Kept the existing dashboard UI/theme unchanged; Organization UI remains pending API deployment verification and an identity/profile projection.
