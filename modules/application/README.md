@@ -59,3 +59,8 @@ The API application is composed once during API process startup and exposed thro
 ## Production API composition
 
 `createDefaultApiApplication` is the production server composition entry point. It creates the PostgreSQL persistence adapter, Supabase token verifier and PostgreSQL Workspace access adapter inside the application module, then delegates to `createApiApplication`. HTTP applications should import this factory from `@repo/application/api` and must not compose domain or infrastructure adapters directly.
+
+
+## Organization settings mutation
+
+The API application supports Organization name changes for persisted Owners and Admins. The operation validates the name and optimistic-concurrency timestamp, checks the Organization settings authorization policy, updates the row and appends a versioned `organization.metadata-updated.v1` event in the same PostgreSQL transaction. Stale writes return a conflict and an audit enqueue failure rolls back the metadata change.

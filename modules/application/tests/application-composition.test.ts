@@ -101,6 +101,56 @@ describe("application module composition", () => {
   });
 
 
+  it("updates Organization metadata for Owners and appends the audit event in the same transaction", async () => {
+    const authentication: AuthenticationPort = {
+      authenticate: vi.fn(async () => success({ actorId: "owner-1", correlationId: "org-rename" }))
+    };
+    const { persistence, sessionQuery } = createPersistence(statement => {
+      if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) return [{ role: "owner" }];
+      return [];
+    });
+    sessionQuery.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
+      if (statement.text.includes('WITH "current" AS MATERIALIZED')) return [{
+        id: "org-1", name: "Renamed", previous_name: "Acme",
+        updated_at: new Date("2026-12-20T13:00:00.000Z")
+      }] as readonly T[];
+      if (statement.text.includes('WITH "event_clock"')) return [{ accepted: true, history_recorded: true }] as readonly T[];
+      return [];
+    });
+    const application = await createApiApplication({ authentication, workspaceAccess: createWorkspaceAccess(), persistence });
+    await expect(application.updateOrganizationMetadata({
+      authentication: { credentials: { accessToken: "verified" }, context: { correlationId: "org-rename" } },
+      organizationId: "org-1", name: "  Renamed  ",
+      expectedUpdatedAt: "2026-12-20T12:00:00.000Z"
+    })).resolves.toEqual(success({
+      id: "org-1", name: "Renamed", updatedAt: "2026-12-20T13:00:00.000Z"
+    }));
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('WITH "current" AS MATERIALIZED')
+    }));
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('WITH "event_clock"')
+    }));
+  });
+
+  it("rejects Organization metadata writes from ordinary Members before opening a transaction", async () => {
+    const authentication: AuthenticationPort = {
+      authenticate: vi.fn(async () => success({ actorId: "member-1", correlationId: "org-rename-denied" }))
+    };
+    const { persistence, query } = createPersistence(statement => {
+      if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) return [{ role: "member" }];
+      return [];
+    });
+    const application = await createApiApplication({ authentication, workspaceAccess: createWorkspaceAccess(), persistence });
+    await expect(application.updateOrganizationMetadata({
+      authentication: { credentials: {}, context: { correlationId: "org-rename-denied" } },
+      organizationId: "org-1", name: "Renamed",
+      expectedUpdatedAt: "2026-12-20T12:00:00.000Z"
+    })).resolves.toMatchObject({ ok: false, error: { code: "ORGANIZATION_FORBIDDEN" } });
+    expect(persistence.transaction).not.toHaveBeenCalled();
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
   it("registers independent modules and bridges actor context through a core event", async () => {
     const actor: ActorContext = {
       actorId: "actor-1", organizationId: "org-1",

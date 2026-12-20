@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ACTOR_CONTEXT_ESTABLISHED_EVENT, failure } from "@repo/core/client";
 import type { ActorContextEstablishedEvent, PersistencePort, Result } from "@repo/core/client";
 import { createModuleRuntime, createPostgresEventOutboxTransactionAdapter, createPostgresInvitationDeliveryIntentRepository } from "@repo/core/server";
@@ -19,6 +20,7 @@ import type {
 } from "@repo/organization/client";
 import {
   organizationAccessPort as organizationAccessToken,
+  organizationAuthorizationPort,
   organizationInvitationPort,
   organizationMembershipPort
 } from "@repo/organization/client";
@@ -68,6 +70,13 @@ export interface OrganizationDirectory {
 export interface GetOrganizationDirectoryOperation {
   readonly authentication: AuthenticationInput;
   readonly organizationId: string;
+}
+
+export interface UpdateOrganizationMetadataOperation {
+  readonly authentication: AuthenticationInput;
+  readonly organizationId: string;
+  readonly name: string;
+  readonly expectedUpdatedAt: string;
 }
 
 export interface OrganizationMembershipOperation {
@@ -169,6 +178,7 @@ export interface CreateApiApplicationOptions {
 export interface ApiApplication {
   listOrganizations(input: AuthenticationInput): Promise<Result<readonly OrganizationSummary[]>>;
   getOrganizationDirectory(input: GetOrganizationDirectoryOperation): Promise<Result<OrganizationDirectory>>;
+  updateOrganizationMetadata(input: UpdateOrganizationMetadataOperation): Promise<Result<{ readonly id: string; readonly name: string; readonly updatedAt: string }>>;
   authenticateAndListProjects(input: AuthenticationInput): Promise<Result<readonly ProjectSummary[]>>;
   getProject(input: GetProjectOperation): Promise<Result<ProjectDetail>>;
   createProject(input: CreateProjectOperation): Promise<Result<ProjectMutationResult>>;
@@ -265,6 +275,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   const projectCommands = runtime.ports.resolve(projectCommandPort);
   const workspaceAccess = runtime.ports.resolve(workspaceAccessPort);
   const organizationAccess = runtime.ports.resolve(organizationAccessToken);
+  const organizationAuthorization = runtime.ports.resolve(organizationAuthorizationPort);
   const organizationMembershipService = runtime.ports.resolve(organizationMembershipPort);
   const organizationInvitationService = runtime.ports.resolve(organizationInvitationPort);
   const workspaceMembershipService = runtime.ports.resolve(workspaceMembershipPort);
@@ -424,6 +435,83 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
           pendingInvitations
         }
       };
+    },
+
+    async updateOrganizationMetadata(input) {
+      const name = typeof input.name === "string" ? input.name.trim() : "";
+      if (name.length === 0 || name.length > 255 ||
+        typeof input.expectedUpdatedAt !== "string" ||
+        !Number.isFinite(Date.parse(input.expectedUpdatedAt))) {
+        return failure({
+          code: "INVALID_ORGANIZATION_METADATA",
+          message: "A non-empty Organization name and valid expected update timestamp are required.",
+          retryable: false
+        });
+      }
+      const resolved = await resolveOrganizationActor(input);
+      if (!resolved.ok) return resolved;
+      if (!organizationAuthorization.authorize({ context: resolved.value, action: "manage-settings" })) {
+        return failure({
+          code: "ORGANIZATION_FORBIDDEN",
+          message: "The authenticated actor cannot manage this Organization's settings.",
+          retryable: false
+        });
+      }
+      const transaction = await options.persistence.transaction(async session => {
+        const updated = await session.query<{
+          id: string; name: string; previous_name: string; updated_at: Date | string;
+        }>({
+          text: `WITH "current" AS MATERIALIZED (
+              SELECT "id", "name" FROM "organizations"
+              WHERE "id" = $1 FOR UPDATE
+            ),
+            "updated" AS (
+              UPDATE "organizations"
+              SET "name" = $2, "updated_at" = clock_timestamp()
+              WHERE "id" = $1
+                AND "updated_at" = $3::timestamptz
+                AND EXISTS (SELECT 1 FROM "current")
+              RETURNING "id", "name", "updated_at"
+            )
+            SELECT "updated"."id", "updated"."name", "updated"."updated_at",
+              "current"."name" AS "previous_name"
+            FROM "updated" INNER JOIN "current" USING ("id")`,
+          values: [input.organizationId, name, input.expectedUpdatedAt]
+        });
+        const row = updated[0];
+        if (!row) return null;
+        const updatedAt = row.updated_at instanceof Date ? row.updated_at : new Date(row.updated_at);
+        if (typeof row.id !== "string" || row.name !== name ||
+          typeof row.previous_name !== "string" || !Number.isFinite(updatedAt.getTime())) {
+          throw new Error("ORGANIZATION_METADATA_ROW_INVALID");
+        }
+        const audit = await createPostgresEventOutboxTransactionAdapter(session).enqueue({
+          id: randomUUID(),
+          type: "organization.metadata-updated.v1",
+          version: 1,
+          occurredAt: updatedAt.toISOString(),
+          correlationId: input.authentication.context.correlationId,
+          payload: {
+            organizationId: input.organizationId,
+            previousName: row.previous_name,
+            name,
+            actorId: resolved.value.actorId
+          }
+        });
+        if (!audit.ok) throw new Error(audit.error.code);
+        return { id: row.id, name: row.name, updatedAt: updatedAt.toISOString() };
+      });
+      if (!transaction.ok) return failure({
+        code: "ORGANIZATION_PERSISTENCE_UNAVAILABLE",
+        message: "The Organization settings could not be updated.",
+        retryable: transaction.error.retryable
+      });
+      if (!transaction.value) return failure({
+        code: "ORGANIZATION_CONFLICT",
+        message: "The Organization was changed by another request. Reload it before saving again.",
+        retryable: true
+      });
+      return { ok: true as const, value: transaction.value };
     },
 
     async authenticateAndListProjects(input) {

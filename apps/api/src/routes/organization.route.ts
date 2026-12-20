@@ -69,6 +69,25 @@ export function createOrganizationRouter(application: ApiApplication): Router {
     return sendResult(res, await application.listOrganizations(authentication));
   });
 
+  router.patch("/:organizationId", async (req, res) => {
+    const authentication = requireAuthentication(req, res);
+    if (!authentication) return;
+    const body = z.object({
+      name: z.string().trim().min(1).max(255),
+      expectedUpdatedAt: z.string().datetime({ offset: true })
+    }).strict().safeParse(req.body);
+    if (!body.success) {
+      return res.status(400).json({ error: {
+        code: "INVALID_ORGANIZATION_METADATA",
+        message: "A valid Organization name and expectedUpdatedAt timestamp are required.",
+        retryable: false
+      } });
+    }
+    return sendResult(res, await application.updateOrganizationMetadata({
+      authentication, organizationId: req.params.organizationId, ...body.data
+    }));
+  });
+
   router.get("/:organizationId", async (req, res) => {
     const authentication = requireAuthentication(req, res);
     if (!authentication) return;

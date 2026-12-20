@@ -7,6 +7,7 @@ export type {
   OrganizationMemberSummary,
   OrganizationInvitationSummary,
   OrganizationDirectory,
+  UpdateOrganizationMetadataOperation,
   ApiApplication,
   ChangeOrganizationMemberRoleOperation,
   CreateApiApplicationOptions,

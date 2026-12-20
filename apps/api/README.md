@@ -17,6 +17,7 @@ The API runtime reuses one PostgreSQL persistence adapter and one composed appli
 
 - `GET /api/v1/organizations` — list Organizations for the authenticated actor.
 - `GET /api/v1/organizations/:organizationId` — load the scoped member directory and, for Owners/Admins, pending invitations.
+- `PATCH /api/v1/organizations/:organizationId` — rename an Organization using an optimistic-concurrency timestamp; Owners/Admins only.
 - `POST /api/v1/organizations/:organizationId/members/:userId/role` — compare-and-change a member role.
 - `DELETE /api/v1/organizations/:organizationId/members/:userId` — remove a member using the expected current role.
 - `POST /api/v1/organizations/:organizationId/ownership` — transfer ownership.

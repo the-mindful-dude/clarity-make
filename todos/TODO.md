@@ -550,3 +550,11 @@ This file deliberately does not contain future product feature tickets. Once the
 - Moved production infrastructure selection into `@repo/application/api` through `createDefaultApiApplication`.
 - Removed direct core/workspace infrastructure imports and dependencies from the Express API app; it now imports only the application API facade for domain composition.
 - Kept PostgreSQL persistence, Supabase token verification and Workspace access adapter wiring behind the application composition boundary.
+
+
+### Organization settings mutation
+
+- Added an Owner/Admin-authorized Organization rename operation with strict input validation and optimistic concurrency using the persisted `updated_at` value.
+- Organization metadata updates and the versioned `organization.metadata-updated.v1` event are committed in the same PostgreSQL transaction; failed audit enqueue rolls back the rename.
+- Exposed the operation through `PATCH /api/v1/organizations/:organizationId` and documented the HTTP contract.
+- Added application tests for successful audited rename and Member denial before transaction start.
