@@ -32,6 +32,7 @@ describe("PostgreSQL project command adapter", () => {
     }));
     expect(statements[1]?.values).toEqual([actor.actorId, workspaceId, "New project", "A project"]);
     expect(statements[1]?.text).toContain("'draft', false, 0");
+    expect(statements[1]?.text).toContain('RETURNING "id", "name", "workspace_id", "description"');
   });
 
   it("rejects invalid description types before opening a create transaction", async () => {
@@ -188,12 +189,13 @@ describe("PostgreSQL project command adapter", () => {
 
 
   it("normalizes whitespace-only descriptions to null on creation", async () => {
-    const { port, statements } = persistence([{ id: projectId, name: "Project", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20 12:00:00+00" }]);
+    const { port, statements } = persistence([{ id: projectId, name: "Project", workspace_id: workspaceId, description: null, status: "draft", updated_at: "2026-12-20 12:00:00+00" }]);
     const adapter = createPostgresProjectCommandAdapter(port);
     await expect(adapter.create(actor, { workspaceId, name: "Project", description: "   " })).resolves.toMatchObject({
       ok: true, value: { id: projectId }
     });
     expect(statements[1]?.values).toEqual([actor.actorId, workspaceId, "Project", null]);
+    expect(statements[1]?.text).toContain('RETURNING "id", "name", "workspace_id", "description"');
   });
 
   it("normalizes whitespace-only descriptions to null on metadata updates", async () => {
