@@ -67,16 +67,6 @@ export function createEventConsumerSnapshotManager(options: EventConsumerSnapsho
           text: 'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
           values: [`event-consumer:${options.consumerId}`]
         });
-        if (input.rebuildLeaseToken !== undefined) {
-          const lease = await session.query<{ consumer_id: string }>({
-            text: 'SELECT "consumer_id" FROM "event_consumer_rebuilds" WHERE "consumer_id" = $1 AND "status" = \'running\' AND "lease_token" = $2 AND "lease_expires_at" > clock_timestamp() FOR SHARE',
-            values: [options.consumerId, input.rebuildLeaseToken]
-          });
-          if (lease.length !== 1) {
-            operationError = { code: "EVENT_CONSUMER_REBUILD_LEASE_LOST", message: "The rebuild lease was lost before snapshot restoration.", retryable: true };
-            throw new Error(operationError.code);
-          }
-        }
         await session.query({ text: 'INSERT INTO "event_consumer_checkpoints" ("consumer_id", "cursor", "revision", "updated_at") VALUES ($1, NULL, 0, clock_timestamp()) ON CONFLICT ("consumer_id") DO NOTHING', values: [options.consumerId] });
         const locked = await session.query<{ cursor: string | null; revision: number }>({
           text: 'SELECT "cursor", "revision" FROM "event_consumer_checkpoints" WHERE "consumer_id" = $1 FOR UPDATE',
@@ -126,6 +116,16 @@ export function createEventConsumerSnapshotManager(options: EventConsumerSnapsho
           text: 'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
           values: [`event-consumer:${options.consumerId}`]
         });
+        if (input.rebuildLeaseToken !== undefined) {
+          const lease = await session.query<{ consumer_id: string }>({
+            text: 'SELECT "consumer_id" FROM "event_consumer_rebuilds" WHERE "consumer_id" = $1 AND "status" = \'running\' AND "lease_token" = $2 AND "lease_expires_at" > clock_timestamp() FOR SHARE',
+            values: [options.consumerId, input.rebuildLeaseToken]
+          });
+          if (lease.length !== 1) {
+            operationError = { code: "EVENT_CONSUMER_REBUILD_LEASE_LOST", message: "The rebuild lease was lost before snapshot restoration.", retryable: true };
+            throw new Error(operationError.code);
+          }
+        }
         await session.query({ text: 'INSERT INTO "event_consumer_checkpoints" ("consumer_id", "cursor", "revision", "updated_at") VALUES ($1, NULL, 0, clock_timestamp()) ON CONFLICT ("consumer_id") DO NOTHING', values: [options.consumerId] });
         const locked = await session.query<{ cursor: string | null; revision: number }>({
           text: 'SELECT "cursor", "revision" FROM "event_consumer_checkpoints" WHERE "consumer_id" = $1 FOR UPDATE',
