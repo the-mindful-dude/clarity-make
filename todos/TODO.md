@@ -426,3 +426,12 @@ This file deliberately does not contain future product feature tickets. Once the
 - Stale writes return the stable `PROJECT_VERSION_CONFLICT` result; invalid/missing version tokens and malformed persisted timestamps are rejected.
 - Application operations forward the expected version, and adapter/application tests cover version propagation, SQL predicates, and stale-write conflicts for both metadata and lifecycle changes.
 - Reuses the existing timestamp column; no schema migration or UI/theme change is needed.
+
+
+### Authenticated project detail reads
+
+- Added a Projects access-port operation and PostgreSQL implementation that returns persisted project description, lifecycle status, creation timestamp and update-version token.
+- Detail retrieval joins `workflows` to `workspace_memberships` in the same SQL statement and accepts all persisted Workspace roles (Admin, Editor, Viewer); missing and unauthorized projects share one response to avoid existence disclosure.
+- Added the authenticated application `getProject` operation and public API type export.
+- Added adapter coverage for returned configuration fields and membership SQL, inaccessible-project behavior, and application coverage for authentication and port delegation.
+- Uses existing workflow and membership columns; no migration or UI/theme change.
