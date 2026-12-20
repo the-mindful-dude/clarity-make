@@ -13,3 +13,5 @@ export * from "./ports/invitation-delivery.js";
 
 export * from "./ports/event-consumer-snapshot.js";
 export * from "./ports/event-consumer-rebuild-lease.js";
+
+export * from "./ports/event-consumer-rebuild-health.js";
