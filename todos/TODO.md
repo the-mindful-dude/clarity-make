@@ -379,3 +379,11 @@ This file deliberately does not contain future product feature tickets. Once the
 
 
 - Added PostgreSQL-backed rebuild coordination integration coverage for concurrent lease acquisition, expired lease reclamation, fencing-token rotation, progress preservation, terminal generation reset and aggregate health reporting.
+
+### Projection rebuild worker contract hardening
+
+- Validate the acquired lease identity, running state and fencing token before using it.
+- Revalidate checkpoint identity, revision and cursor shape after snapshot restoration; do not allow malformed restored checkpoint state to enter replay.
+- Reject malformed replay summaries, including missing continuation metadata, unsafe counts, pages larger than the requested bound, oversized cursors and non-advancing checkpoint revisions.
+- An empty replay page must exactly match the current durable checkpoint and report no further work. Invalid adapter output fails the rebuild under the active fencing token instead of being treated as successful completion.
+- Regression tests cover malformed continuation metadata and page-size violations. CI is the execution gate for the repository-level build, type, lint, migration and test suites.
