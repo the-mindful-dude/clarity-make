@@ -16,6 +16,8 @@ interface MembershipRow extends Record<string, unknown> {
   role: "admin" | "editor" | "viewer";
 }
 
+interface WorkspaceRow extends Record<string, unknown> { id: string; }
+
 type TransactionalOutboxFactory = (
   session: PersistenceSession
 ) => Pick<EventOutboxPort, "enqueue">;
@@ -67,6 +69,10 @@ export function createPostgresWorkspaceMembershipRepository(
         !input.allowedRoles.includes(input.nextRole) ||
         input.expectedRole === input.nextRole) return success(false);
       const transaction = await persistence.transaction(async (session) => {
+        if (input.expectedRole === "admin") {
+          const outcome = await protectLastAdmin(session, input.workspaceId, input.organizationId, input.userId);
+          if (outcome !== "continue") return outcome;
+        }
         const changed = await session.query<MembershipRow>({
           text: `UPDATE "workspace_memberships"
             SET "role" = $5
@@ -87,7 +93,7 @@ export function createPostgresWorkspaceMembershipRepository(
           ]
         });
         const row = changed[0];
-        if (!row) return false;
+        if (!row) return "not-found-or-changed";
         const correlationId = randomUUID();
         await enqueueAuditEvent(session, roleChangedEvent(correlationId, {
           workspaceId: input.workspaceId,
@@ -97,7 +103,7 @@ export function createPostgresWorkspaceMembershipRepository(
           role: row.role,
           actorId: input.actorId
         }), outboxForSession);
-        return true;
+        return "changed" as const;
       });
       return transaction.ok ? success(transaction.value) : failure(transaction.error);
     },
@@ -105,6 +111,10 @@ export function createPostgresWorkspaceMembershipRepository(
     async remove(input) {
       if (!input.allowedRoles.includes(input.expectedRole)) return success(false);
       const transaction = await persistence.transaction(async (session) => {
+        if (input.expectedRole === "admin") {
+          const outcome = await protectLastAdmin(session, input.workspaceId, input.organizationId, input.userId);
+          if (outcome !== "continue") return outcome;
+        }
         const removed = await session.query<MembershipRow>({
           text: `DELETE FROM "workspace_memberships"
             WHERE "workspace_id" = $1
@@ -122,7 +132,7 @@ export function createPostgresWorkspaceMembershipRepository(
           ]
         });
         const row = removed[0];
-        if (!row) return false;
+        if (!row) return "not-found-or-changed";
         await enqueueAuditEvent(session, removedEvent(randomUUID(), {
           workspaceId: input.workspaceId,
           organizationId: input.organizationId,
@@ -130,9 +140,39 @@ export function createPostgresWorkspaceMembershipRepository(
           previousRole: row.role,
           actorId: input.actorId
         }), outboxForSession);
-        return true;
+        return "changed" as const;
       });
       return transaction.ok ? success(transaction.value) : failure(transaction.error);
     }
   };
+}
+
+async function protectLastAdmin(
+  session: PersistenceSession,
+  workspaceId: string,
+  organizationId: string,
+  userId: string
+): Promise<"continue" | "last-admin" | "not-found-or-changed"> {
+  const workspace = await session.query<WorkspaceRow>({
+    text: `SELECT "id" FROM "workspaces"
+      WHERE "id" = $1 AND "organization_id" = $2
+      FOR UPDATE`,
+    values: [workspaceId, organizationId]
+  });
+  if (workspace.length !== 1) return "not-found-or-changed";
+  const target = await session.query<MembershipRow>({
+    text: `SELECT "user_id", "role" FROM "workspace_memberships"
+      WHERE "workspace_id" = $1 AND "organization_id" = $2 AND "user_id" = $3
+      LIMIT 1`,
+    values: [workspaceId, organizationId, userId]
+  });
+  if (target[0]?.role !== "admin") return "not-found-or-changed";
+  const otherAdmins = await session.query<MembershipRow>({
+    text: `SELECT "user_id", "role" FROM "workspace_memberships"
+      WHERE "workspace_id" = $1 AND "organization_id" = $2
+        AND "role" = 'admin' AND "user_id" <> $3
+      LIMIT 1`,
+    values: [workspaceId, organizationId, userId]
+  });
+  return otherAdmins.length === 0 ? "last-admin" : "continue";
 }
