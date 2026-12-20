@@ -334,3 +334,12 @@ This file deliberately does not contain future product feature tickets. Once the
 - Preserves structured adapter failures, validates adapter results, and sanitizes unexpected exceptions.
 - Exposed only through the server maintenance facade; scheduling, cutoff policy and operational alerting remain deployment-owned.
 - Projection snapshot/recovery coordination remains required before production retention can safely prune history needed by lagging consumers.
+
+
+### Event-history retention watermark correctness
+
+- Fixed a replay safety gap in multi-batch retention: the previous SQL could skip locked earlier rows, delete later sequence positions and defer watermark advancement until the cutoff was fully drained. A cursor in the deleted interval could then replay successfully across a missing range.
+- Pruning now serializes on the retention-state row, locks and deletes only a contiguous sequence prefix, and waits on conflicting event-row locks rather than using SKIP LOCKED.
+- The persisted sequence watermark advances in the same transaction as every deletion batch, so replay rejects cursors below the new retained boundary immediately.
+- Added a clock-regression guard: pruning stops before the first sequence whose recorded timestamp is at or beyond the cutoff, preserving contiguous sequence semantics even if timestamps are not strictly monotonic.
+- Expanded adapter regression assertions for prefix locking and per-batch watermark advancement.

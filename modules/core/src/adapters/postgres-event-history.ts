@@ -189,13 +189,24 @@ export function createPostgresEventHistoryAdapter(persistence: PersistencePort):
         });
         if (locked.length !== 1) throw new Error("Event-history retention state is missing");
         return session.query<EventHistoryPruneRow>({
-          text: `WITH "candidates" AS (
-              SELECT "event_id" FROM "event_log"
-              WHERE "recorded_at" < $1::timestamptz
+          text: `WITH "boundary" AS (
+              -- Retention may only remove a contiguous sequence prefix. If the
+              -- database clock moved backwards for a later append, stop before
+              -- the first record at/after the cutoff rather than creating a gap.
+              SELECT min("recorded_sequence") AS "first_not_eligible"
+              FROM "event_log"
+              WHERE "recorded_at" >= $1::timestamptz
+            ),
+            "candidates" AS (
+              SELECT "history"."event_id"
+              FROM "event_log" AS "history" CROSS JOIN "boundary"
+              WHERE "history"."recorded_at" < $1::timestamptz
+                AND ("boundary"."first_not_eligible" IS NULL OR
+                  "history"."recorded_sequence" < "boundary"."first_not_eligible")
                 AND $1::timestamptz <= clock_timestamp()
-              ORDER BY "recorded_sequence" ASC
+              ORDER BY "history"."recorded_sequence" ASC
               LIMIT $2
-              FOR UPDATE SKIP LOCKED
+              FOR UPDATE OF "history"
             ),
             "deleted" AS (
               DELETE FROM "event_log" AS "history"
@@ -206,42 +217,28 @@ export function createPostgresEventHistoryAdapter(persistence: PersistencePort):
             "remaining" AS (
               SELECT
                 EXISTS (
-                  SELECT 1 FROM "event_log" AS "history"
+                  SELECT 1 FROM "event_log" AS "history" CROSS JOIN "boundary"
                   WHERE "history"."recorded_at" < $1::timestamptz
-                    AND NOT EXISTS (
-                      SELECT 1 FROM "deleted"
-                      WHERE "deleted"."event_id" = "history"."event_id"
-                    )
-                ) AS "has_older",
+                    AND ("boundary"."first_not_eligible" IS NULL OR
+                      "history"."recorded_sequence" < "boundary"."first_not_eligible")
+                ) AS "has_eligible",
                 COALESCE(
-                  (
-                    SELECT min("history"."recorded_sequence")
-                    FROM "event_log" AS "history"
-                    WHERE NOT EXISTS (
-                      SELECT 1 FROM "deleted"
-                      WHERE "deleted"."event_id" = "history"."event_id"
-                    )
-                  ),
-                  (
-                    SELECT "state"."last_recorded_sequence" + 1
-                    FROM "event_log_retention_state" AS "state"
-                    WHERE "state"."id" = 1
-                  )
-                ) AS "first_retained_sequence"
+                  (SELECT min("history"."recorded_sequence") FROM "event_log" AS "history"),
+                  (SELECT "state"."last_recorded_sequence" + 1
+                    FROM "event_log_retention_state" AS "state" WHERE "state"."id" = 1)
+                ) AS "first_retained_sequence",
+                COALESCE(
+                  (SELECT min("history"."recorded_at") FROM "event_log" AS "history"),
+                  $1::timestamptz
+                ) AS "first_retained_at"
             ),
             "advanced" AS (
               UPDATE "event_log_retention_state" AS "state"
               SET
-                "retained_from" = CASE
-                  WHEN NOT "remaining"."has_older" AND $1::timestamptz <= clock_timestamp()
-                  THEN GREATEST("state"."retained_from", $1::timestamptz)
-                  ELSE "state"."retained_from"
-                END,
-                "retained_from_sequence" = CASE
-                  WHEN NOT "remaining"."has_older" AND $1::timestamptz <= clock_timestamp()
-                  THEN "remaining"."first_retained_sequence"
-                  ELSE "state"."retained_from_sequence"
-                END,
+                "retained_from" = GREATEST("state"."retained_from", "remaining"."first_retained_at"),
+                "retained_from_sequence" = GREATEST(
+                  "state"."retained_from_sequence", "remaining"."first_retained_sequence"
+                ),
                 "updated_at" = clock_timestamp()
               FROM "remaining"
               WHERE "state"."id" = 1
@@ -250,7 +247,7 @@ export function createPostgresEventHistoryAdapter(persistence: PersistencePort):
             SELECT
               (SELECT count(*) FROM "deleted")::integer AS "pruned_count",
               "advanced"."retained_from",
-              (NOT "remaining"."has_older" AND $1::timestamptz <= clock_timestamp()) AS "complete",
+              (NOT "remaining"."has_eligible" AND $1::timestamptz <= clock_timestamp()) AS "complete",
               ($1::timestamptz <= clock_timestamp()) AS "cutoff_valid"
             FROM "advanced" CROSS JOIN "remaining"`,
           values: [input.before, input.limit]

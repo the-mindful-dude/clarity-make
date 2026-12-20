@@ -122,7 +122,10 @@ describe("PostgreSQL event history adapter", () => {
     expect(transaction).toHaveBeenCalledTimes(1);
     expect(transactionStatements).toHaveLength(2);
     expect(transactionStatements[0]?.text).toContain("FOR UPDATE");
-    expect(transactionStatements[1]?.text).toContain("FOR UPDATE SKIP LOCKED");
+    expect(transactionStatements[1]?.text).toContain("FOR UPDATE OF \"history\"");
+    expect(transactionStatements[1]?.text).not.toContain("SKIP LOCKED");
+    expect(transactionStatements[1]?.text).toContain('"retained_from_sequence" = GREATEST');
+    expect(transactionStatements[1]?.text).toContain('"first_not_eligible"');
     expect(transactionStatements[1]?.text).toContain('FROM "deleted"');
   });
   it("rejects invalid retention cutoffs and bounds before opening a transaction", async () => {
@@ -139,4 +142,15 @@ describe("PostgreSQL event history adapter", () => {
     });
     expect(transaction).not.toHaveBeenCalled();
   });
+
+  it("advances the replay watermark on every contiguous prune batch", async () => {
+    const { history, transactionStatements } = setup();
+    await history.pruneBefore({ before: "2026-12-12T00:00:00.000Z", limit: 1 });
+    const pruneSql = transactionStatements[1]?.text ?? "";
+    expect(pruneSql).toContain('"retained_from_sequence" = GREATEST');
+    expect(pruneSql).toContain('min("history"."recorded_sequence")');
+    expect(pruneSql).toContain('FOR UPDATE OF "history"');
+    expect(pruneSql).not.toContain("SKIP LOCKED");
+  });
+
 });

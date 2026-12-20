@@ -52,3 +52,8 @@ The replay consumer validates checkpoint identity/revision and page shape before
 
 
 Replay pages are validated before projection writes: event identities must be unique, sequence positions strictly increase, event metadata and timestamps must decode, and page cursors must advance consistently. A continuation cursor must match the page checkpoint cursor; a terminal page must not advertise a continuation. Empty pages cannot claim more work. These checks prevent malformed adapters from causing duplicate application, checkpoint stalls or skipped replay ranges.
+
+
+### Contiguous event-history retention
+
+Retention pruning removes only a contiguous prefix of the event sequence. It serializes pruning through the retention-state row and waits for conflicting event-row locks rather than skipping locked rows. The replay sequence watermark advances atomically with each committed prune batch, not only after the entire cutoff is drained. This ensures a consumer cursor inside already-pruned history is rejected immediately, including while a multi-batch retention run is incomplete. A clock-regression guard stops pruning before the first sequence whose recorded timestamp is at or beyond the requested cutoff, preventing timestamp anomalies from creating sequence gaps.
