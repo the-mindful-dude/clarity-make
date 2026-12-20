@@ -17,7 +17,7 @@ The `ProjectAccessPort` returns accessible project summaries for a trusted `Acto
 - Creation requires a persisted Workspace Admin or Editor membership, creates a draft project, and stores the authenticated actor as the legacy workflow creator.
 - Metadata updates and lifecycle transitions lock the workflow row and hold the matching Workspace membership row with `FOR SHARE` through transaction completion. This prevents membership removal from racing an authorized write.
 - Project writes do not authorize from `workflows.user_id`; the legacy creator column is retained for compatibility only.
-- Lifecycle transitions are explicit: draft → active/archived, active → draft/archived, and archived → draft. The legacy `is_active` flag is synchronized with lifecycle status.
+- Lifecycle transitions are explicit: draft → active/archived, active → draft/archived, and archived → draft. Archiving is treated as `delete-project` and therefore requires Workspace Admin; other lifecycle changes require Workspace Admin or Editor. The legacy `is_active` flag is synchronized with lifecycle status.
 - Persistence failures and unauthorized/missing project cases return stable sanitized errors. No schema change is required because the existing workflow columns already support these operations.
 
 The application facade exposes authenticated `createProject`, `updateProject`, and `transitionProject` operations. Repository-level membership checks remain authoritative even if callers bypass higher-level UI authorization.
