@@ -118,6 +118,7 @@ function managerSetup(
         return [{ cursor: checkpoint.cursor, revision: checkpoint.revision } as T];
       }
       if (statement.text.includes('FROM "event_log_retention_state"')) return [{ id: 1 } as T];
+      if (statement.text.includes('FROM "event_consumer_rebuilds"')) return [{ consumer_id: "project-projection-v1" } as T];
       if (statement.text.includes('FROM "event_consumer_snapshots"')) {
         return (mode === "restore" ? [{ ...snapshotRow, state: { projects: ["p1"] }, revision: 3 }] : []) as unknown as T[];
       }
@@ -173,6 +174,17 @@ describe("event consumer snapshot lifecycle", () => {
     expect(statements.some(statement => statement.text.includes('INSERT INTO "event_consumer_checkpoints"') && statement.text.includes("RETURNING"))).toBe(true);
   });
 
+  it("fences snapshot restoration with the active rebuild lease in the same transaction", async () => {
+    const { manager, statements, restore } = managerSetup("restore");
+    await expect(manager.restore({ schemaVersion: 1, rebuildLeaseToken: "fence-1" })).resolves.toEqual(success({
+      snapshotRevision: 3, checkpointRevision: 5, cursor: "cursor-10"
+    }));
+    expect(statements[1]?.text).toContain('FROM "event_consumer_rebuilds"');
+    expect(statements[1]?.text).toContain('"lease_token" = $2');
+    expect(statements[1]?.text).toContain('"lease_expires_at" > clock_timestamp()');
+    expect(statements[1]?.text).toContain("FOR SHARE");
+    expect(restore).toHaveBeenCalledTimes(1);
+  });
   it("rolls back without moving the checkpoint when projection restore fails", async () => {
     const restoreError = { code: "PROJECTION_RESTORE_FAILED", message: "Could not restore.", retryable: false };
     const { manager, restore, statements } = managerSetup("restore", failure(restoreError));
