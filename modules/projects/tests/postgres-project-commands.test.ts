@@ -153,4 +153,22 @@ describe("PostgreSQL project command adapter", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+
+  it("rejects stale lifecycle transitions with the same version-conflict contract", async () => {
+    const { port, statements, query } = persistence();
+    query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
+      statements.push(statement);
+      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20 12:00:05+00" }] as readonly T[];
+      if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
+      return [] as readonly T[];
+    });
+    const adapter = createPostgresProjectCommandAdapter(port);
+    await expect(adapter.transition(actor, { projectId, status: "active", expectedUpdatedAt: "2026-12-20T12:00:00.000Z" })).resolves.toMatchObject({
+      ok: false, error: { code: "PROJECT_VERSION_CONFLICT", retryable: false }
+    });
+    const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
+    expect(update?.text).toContain('AND "updated_at" = $4::timestamptz');
+    expect(update?.values[3]).toBe("2026-12-20T12:00:00.000Z");
+  });
+
 });
