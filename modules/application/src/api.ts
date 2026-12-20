@@ -18,9 +18,7 @@ export type {
   GetProjectOperation,
   CreateProjectOperation,
   UpdateProjectOperation,
-  TransitionProjectOperation,
-  ProjectPage,
-  ProjectPageRequest
+  TransitionProjectOperation
 } from "./composition/createApiApplication.js";
 
 export { createInvitationExpiryMaintenance, createPostgresInvitationExpiryMaintenance } from "./maintenance.js";

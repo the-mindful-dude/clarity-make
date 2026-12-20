@@ -19,3 +19,8 @@ The module migration is in progress. Do not introduce new direct dependencies wh
 Use the semantic tokens and theme rules in `docs/architecture/TARGET_ARCHITECTURE.md. Every changed component must work in light and dark themes. Keep styles consistent with the existing Clarity components and avoid raw colors or one-off design systems.
 
 Run the root workspace commands documented in the repository README. Use focused web tests during development and include the full required checks before integration.
+
+
+## Workspace presentation and metadata editing
+
+The Workspace overview and detail routes are existing parts of the dashboard, not a separate UI system. Workspace actions reuse the established dropdown, dialog, form-field, semantic-token and toast patterns. Metadata editing is exposed from each Workspace's existing action menu and persists through the authenticated Workspace update endpoint; the local Workspace projection is updated only after the server confirms the change. Keep Workspace membership and invitation management in the same dashboard shell and reuse these patterns when those application endpoints are exposed to the web transport.

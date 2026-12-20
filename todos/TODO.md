@@ -510,3 +510,13 @@ This file deliberately does not contain future product feature tickets. Once the
 - Updated Workspace membership integration assertions to the repository's typed mutation outcomes (`changed` and `not-found-or-changed`).
 - Corrected the project command authorization test so its mocked transaction query records the statement while returning an empty membership result.
 - Updated the default project-access composition test for actor-bound membership SQL and the bounded page contract.
+
+
+### Workspace UI continuity and metadata editing
+
+- Confirmed the Workspace overview and detail views already exist within the current dashboard navigation and component system; the recent backend work had not yet wired its newer domain/application APIs into those screens.
+- Added an Edit Workspace action to the existing Workspace action menu, using the established DialogWrapper, Input, Textarea, Label, Button, semantic theme tokens and toast behavior.
+- Added authenticated metadata update handling to WorkspaceProvider. It validates duplicate names, persists through the existing PATCH client, and updates local state only after a successful server response.
+- Preserved and passed the existing Workspace description into the edit form, including support for clearing it.
+- Corrected the remaining PostgreSQL Workspace integration assertion to expect the typed `changed` mutation outcome.
+- No new navigation style, theme tokens, visual language, schema migration or new UI framework was introduced.

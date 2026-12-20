@@ -214,7 +214,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
       actorId: ownerA,
       expectedRole: "viewer",
       allowedRoles: ["admin", "editor", "viewer"]
-    })).resolves.toMatchObject({ ok: true, value: true });
+    })).resolves.toMatchObject({ ok: true, value: "changed" });
 
     const events = await query<{ event_type: string; payload: Record<string, unknown> }>(
       'SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb ORDER BY "recorded_sequence"',

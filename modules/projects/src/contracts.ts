@@ -4,10 +4,8 @@ export interface ProjectSummary { readonly id: string; readonly name: string; re
 export interface ProjectDetail extends ProjectSummary { readonly description: string | null; readonly status: ProjectLifecycleStatus; readonly createdAt: string; }
 export type ProjectLifecycleStatus = "draft" | "active" | "archived";
 export interface ProjectMutationResult extends ProjectSummary { readonly description: string | null; readonly status: ProjectLifecycleStatus; }
-export interface ProjectPageRequest { readonly cursor?: string; readonly limit?: number; }
-export interface ProjectPage { readonly items: readonly ProjectSummary[]; readonly nextCursor: string | null; }
 export interface ProjectAccessPort {
-  listAccessibleProjects(actor: ActorContext, workspaceIds: readonly string[], page?: ProjectPageRequest): Promise<Result<ProjectPage>>;
+  listAccessibleProjects(actor: ActorContext, workspaceIds: readonly string[]): Promise<Result<readonly ProjectSummary[]>>;
   getAccessibleProject(actor: ActorContext, projectId: string): Promise<Result<ProjectDetail>>;
 }
 export interface ProjectCommandPort {

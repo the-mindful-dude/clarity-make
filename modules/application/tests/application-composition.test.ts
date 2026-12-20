@@ -46,15 +46,15 @@ describe("application module composition", () => {
       workspaceId: "workspace-1", correlationId: "request-1"
     };
     const projects: readonly ProjectSummary[] = [
-      { id: "project-1", name: "First project", workspaceId: "workspace-1", updatedAt: "2026-12-20T12:00:00.000Z" },
-      { id: "project-2", name: "Private project", workspaceId: "workspace-2", updatedAt: "2026-12-20T12:00:00.000Z" }
+      { id: "project-1", name: "First project", workspaceId: "workspace-1" },
+      { id: "project-2", name: "Private project", workspaceId: "workspace-2" }
     ];
     const observedActors: ActorContext[] = [];
     const authentication: AuthenticationPort = {
       authenticate: vi.fn(async () => success(actor))
     };
     const projectAccess: ProjectAccessPort = {
-      listAccessibleProjects: vi.fn(async () => success({ items: projects, nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" }))
+      listAccessibleProjects: vi.fn(async () => success(projects)), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" }))
     };
     const { persistence } = createPersistence();
     const application = await createApiApplication({
@@ -66,26 +66,10 @@ describe("application module composition", () => {
       context: { correlationId: "request-1" }
     });
 
-    expect(result).toEqual(success({ items: [projects[0]], nextCursor: null }));
+    expect(result).toEqual(success([projects[0]]));
     expect(authentication.authenticate).toHaveBeenCalledTimes(1);
-    expect(projectAccess.listAccessibleProjects).toHaveBeenCalledWith(actor, ["workspace-1"], undefined);
+    expect(projectAccess.listAccessibleProjects).toHaveBeenCalledWith(actor, ["workspace-1"]);
     expect(observedActors).toEqual([actor]);
-  });
-
-
-  it("forwards a project page cursor and limit through authenticated application composition", async () => {
-    const actor: ActorContext = { actorId: "page-reader", correlationId: "request-project-page" };
-    const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
-    const nextPage = { items: [{ id: "project-3", name: "Third", workspaceId: "workspace-1", updatedAt: "2026-12-20T10:00:00.000Z" }], nextCursor: "cursor-next" };
-    const projectAccess: ProjectAccessPort = {
-      listAccessibleProjects: vi.fn(async () => success(nextPage)),
-      getAccessibleProject: vi.fn(async () => success({ id: "project-3", name: "Third", workspaceId: "workspace-1", updatedAt: "2026-12-20T10:00:00.000Z", description: null, status: "draft" as const, createdAt: "2026-12-20T09:00:00.000Z" }))
-    };
-    const { persistence } = createPersistence();
-    const application = await createApiApplication({ authentication, projectAccess, workspaceAccess: createWorkspaceAccess(), persistence });
-    const authInput = { credentials: {}, context: { correlationId: actor.correlationId } };
-    await expect(application.authenticateAndListProjects(authInput, { cursor: "cursor-prev", limit: 25 })).resolves.toEqual(success(nextPage));
-    expect(projectAccess.listAccessibleProjects).toHaveBeenCalledWith(actor, ["workspace-1"], { cursor: "cursor-prev", limit: 25 });
   });
 
   it("does not query projects when authentication fails", async () => {
@@ -96,7 +80,7 @@ describe("application module composition", () => {
       }))
     };
     const projectAccess: ProjectAccessPort = {
-      listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft", createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" }))
+      listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft", createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" }))
     };
     const { persistence } = createPersistence();
     const application = await createApiApplication({
@@ -116,7 +100,7 @@ describe("application module composition", () => {
   it("derives the Organization role from persisted membership before changing a member role", async () => {
     const actor: ActorContext = { actorId: "owner-1", correlationId: "request-3" };
     const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
-    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const { persistence, query, sessionQuery } = createPersistence(statement => {
       if (statement.text.includes("SELECT \"role\"")) return [{ role: "owner" }];
       if (statement.text.includes("UPDATE \"organization_memberships\"")) {
@@ -148,7 +132,7 @@ describe("application module composition", () => {
     const authentication: AuthenticationPort = {
       authenticate: vi.fn(async () => success({ actorId: "outsider", correlationId: "request-4" }))
     };
-    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const { persistence, query } = createPersistence();
     const application = await createApiApplication({
       authentication, projectAccess, workspaceAccess: createWorkspaceAccess(), persistence
@@ -169,7 +153,7 @@ describe("application module composition", () => {
   it("issues Organization invitations only after resolving the authenticated persisted role", async () => {
     const actor: ActorContext = { actorId: "owner-1", correlationId: "request-5" };
     const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
-    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const { persistence, query, sessionQuery } = createPersistence(statement => {
       if (statement.text.includes('SELECT "role"')) return [{ role: "owner" }];
       if (statement.text.includes('INSERT INTO "organization_invitations"')) return [{ id: "invitation-1" }];
@@ -212,7 +196,7 @@ describe("application module composition", () => {
       emailVerified: true
     };
     const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
-    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const { persistence, sessionQuery } = createPersistence(statement => {
       if (statement.text.includes('FROM "organization_invitations"') && statement.text.includes("FOR UPDATE")) {
         return [{
@@ -259,7 +243,7 @@ describe("application module composition", () => {
       emailVerified: false
     };
     const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
-    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const { persistence, sessionQuery } = createPersistence();
     const application = await createApiApplication({
       authentication, projectAccess, workspaceAccess: createWorkspaceAccess(), persistence
@@ -284,7 +268,7 @@ describe("application module composition", () => {
       role: "admin"
     };
     const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
-    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const workspaceAccess = createWorkspaceAccess();
     vi.mocked(workspaceAccess.getWorkspaceAuthorizationContext).mockResolvedValue(success(context));
     const { persistence, sessionQuery } = createPersistence(statement => {
@@ -315,7 +299,7 @@ describe("application module composition", () => {
   it("rejects a Workspace membership mutation paired with a different Organization through application composition", async () => {
     const actor: ActorContext = { actorId: "workspace-admin", correlationId: "request-8b" };
     const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
-    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const workspaceAccess = createWorkspaceAccess();
     vi.mocked(workspaceAccess.getWorkspaceAuthorizationContext).mockResolvedValue(success({
       organizationMember: true,
@@ -351,7 +335,7 @@ describe("application module composition", () => {
     const authentication: AuthenticationPort = {
       authenticate: vi.fn(async () => success({ actorId: "outsider", correlationId: "request-9" }))
     };
-    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const workspaceAccess = createWorkspaceAccess();
     vi.mocked(workspaceAccess.getWorkspaceAuthorizationContext).mockResolvedValue(success({
       organizationMember: true,
@@ -377,7 +361,7 @@ describe("application module composition", () => {
   it("issues Workspace invitations from a persisted Organization administrator context", async () => {
     const actor: ActorContext = { actorId: "organization-admin", correlationId: "request-10" };
     const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
-    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const workspaceAccess = createWorkspaceAccess();
     vi.mocked(workspaceAccess.getWorkspaceAuthorizationContext).mockResolvedValue(success({
       organizationMember: true,
@@ -424,7 +408,7 @@ describe("application module composition", () => {
       emailVerified: true
     };
     const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
-    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const workspaceAccess = createWorkspaceAccess();
     const { persistence, sessionQuery } = createPersistence(statement => {
       if (statement.text.includes('FROM "workspace_invitations"') && statement.text.includes("FOR UPDATE")) {
@@ -473,7 +457,7 @@ describe("application module composition", () => {
         emailVerified: false
       }))
     };
-    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const { persistence, sessionQuery } = createPersistence();
     const application = await createApiApplication({
       authentication, projectAccess, workspaceAccess: createWorkspaceAccess(), persistence
@@ -494,7 +478,7 @@ describe("application module composition", () => {
     const authentication: AuthenticationPort = {
       authenticate: vi.fn(async () => success({ actorId: "organization-admin", correlationId: "request-13" }))
     };
-    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const workspaceAccess = createWorkspaceAccess();
     vi.mocked(workspaceAccess.getWorkspaceAuthorizationContext).mockResolvedValue(success({
       organizationMember: true,
@@ -525,7 +509,7 @@ describe("application module composition", () => {
     const authentication: AuthenticationPort = {
       authenticate: vi.fn(async () => success({ actorId: "organization-admin", correlationId: "request-14" }))
     };
-    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const workspaceAccess = createWorkspaceAccess();
     vi.mocked(workspaceAccess.getWorkspaceAuthorizationContext).mockResolvedValue(success({
       organizationMember: true,
@@ -555,7 +539,7 @@ describe("application module composition", () => {
     const authentication: AuthenticationPort = {
       authenticate: vi.fn(async () => success({ actorId: "organization-member", correlationId: "request-15" }))
     };
-    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const { persistence, query, sessionQuery } = createPersistence(statement => {
       if (statement.text.includes('SELECT "role"')) return [{ role: "member" }];
       return [];
@@ -582,7 +566,7 @@ describe("application module composition", () => {
     const authentication: AuthenticationPort = {
       authenticate: vi.fn(async () => success({ actorId: "workspace-editor", correlationId: "request-16" }))
     };
-    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const workspaceAccess = createWorkspaceAccess();
     vi.mocked(workspaceAccess.getWorkspaceAuthorizationContext).mockResolvedValue(success({
       organizationMember: true,
@@ -633,14 +617,13 @@ describe("application module composition", () => {
     await expect(application.authenticateAndListProjects({
       credentials: { subject: "actor-1" },
       context: { correlationId: "request-default-projects" }
-    })).resolves.toEqual(success({
-      items: [{ id: projectId, name: "Scoped workflow", workspaceId, updatedAt: "2026-12-20 12:00:00+00" }],
-      nextCursor: null
-    }));
+    })).resolves.toEqual(success([
+      { id: projectId, name: "Scoped workflow", workspaceId, updatedAt: "2026-12-20 12:00:00+00" }
+    ]));
 
     expect(query).toHaveBeenCalledWith(expect.objectContaining({
-      text: expect.stringContaining('WHERE workflow."workspace_id" = ANY($1::uuid[])'),
-      values: [[workspaceId], actor.actorId, null, null, 51]
+      text: expect.stringContaining('WHERE "workspace_id" = ANY($1::uuid[])'),
+      values: [[workspaceId]]
     }));
   });
 
@@ -648,7 +631,7 @@ describe("application module composition", () => {
   it("routes authenticated project lifecycle commands through the Projects module", async () => {
     const actor: ActorContext = { actorId: "actor-commands", correlationId: "request-project-commands" };
     const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
-    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
+    const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const projectCommands: ProjectCommandPort = {
       create: vi.fn(async () => success({ id: "project-1", name: "Created", workspaceId: "workspace-1", description: null, status: "draft", updatedAt: "2026-12-20T12:00:00.000Z" })),
       update: vi.fn(async () => success({ id: "project-1", name: "Renamed", workspaceId: "workspace-1", description: null, status: "draft", updatedAt: "2026-12-20T12:00:01.000Z" })),
@@ -689,7 +672,7 @@ describe("application module composition", () => {
     const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
     const detail = { id: "project-1", name: "Project", workspaceId: "workspace-1", description: "Persisted description", status: "active" as const, createdAt: "2026-12-20T10:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" };
     const projectAccess: ProjectAccessPort = {
-      listAccessibleProjects: vi.fn(async () => success({ items: [], nextCursor: null })),
+      listAccessibleProjects: vi.fn(async () => success([])),
       getAccessibleProject: vi.fn(async () => success(detail))
     };
     const { persistence } = createPersistence();

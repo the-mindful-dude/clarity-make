@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { MoreVertical, Trash2, ExternalLink } from 'lucide-react';
+import { MoreVertical, Trash2, ExternalLink, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useWorkspaces } from '@/hooks/workspace/useWorkspace';
 import { useRouter } from 'next/navigation';
+import { EditWorkspaceDialog } from './EditWorkspaceDialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import {
     DropdownMenu,
@@ -17,15 +18,18 @@ import {
 interface WorkspaceActionsDropdownProps {
     workspaceId: string;
     workspaceName: string;
+    workspaceDescription?: string;
 }
 
 export const WorkspaceActionsDropdown = ({
                                              workspaceId,
-                                             workspaceName
+                                             workspaceName,
+                                             workspaceDescription
                                          }: WorkspaceActionsDropdownProps) => {
     const { deleteWorkspace } = useWorkspaces();
     const router = useRouter();
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const [editOpen, setEditOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
 
     const handleDelete = async () => {
@@ -63,6 +67,14 @@ export const WorkspaceActionsDropdown = ({
                 </DropdownMenuItem>
 
 
+                <DropdownMenuItem
+                    className="flex min-h-9 gap-2 text-xs focus:bg-accent focus:text-accent-foreground"
+                    onSelect={() => setEditOpen(true)}
+                >
+                    <Pencil className="size-4 text-muted-foreground" />
+                    <span>Edit workspace</span>
+                </DropdownMenuItem>
+
                 <DropdownMenuSeparator className="bg-border" />
 
                 <DropdownMenuItem
@@ -74,6 +86,14 @@ export const WorkspaceActionsDropdown = ({
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
+
+        <EditWorkspaceDialog
+            workspaceId={workspaceId}
+            workspaceName={workspaceName}
+            workspaceDescription={workspaceDescription}
+            open={editOpen}
+            onOpenChange={setEditOpen}
+        />
 
         <AlertDialog open={confirmOpen} onOpenChange={(open) => !isDeleting && setConfirmOpen(open)}>
             <AlertDialogContent>

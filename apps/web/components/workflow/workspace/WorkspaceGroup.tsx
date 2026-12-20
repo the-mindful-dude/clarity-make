@@ -8,11 +8,12 @@ import { WorkspaceActionsDropdown } from '@/components/workflow/workspace/Worksp
 interface WorkspaceGroupProps {
     id: string;
     title: string;
+    description?: string;
     count: number;
     children: React.ReactNode;
 }
 
-export const WorkspaceGroup = ({ id, title, count, children }: WorkspaceGroupProps) => {
+export const WorkspaceGroup = ({ id, title, description, count, children }: WorkspaceGroupProps) => {
     const { isOver, setNodeRef } = useDroppable({ id });
 
     return (
@@ -37,7 +38,7 @@ export const WorkspaceGroup = ({ id, title, count, children }: WorkspaceGroupPro
                     <Folder className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true" />
                     <h2 className="truncate text-sm font-semibold text-foreground">{title}</h2>
                 </div>
-                <WorkspaceActionsDropdown workspaceId={id} workspaceName={title} />
+                <WorkspaceActionsDropdown workspaceId={id} workspaceName={title} workspaceDescription={description} />
             </div>
         </section>
     );
