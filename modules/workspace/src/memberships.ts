@@ -82,7 +82,7 @@ function membershipOutcome(outcome: WorkspaceMembershipMutationOutcome): Result<
   if (outcome === "changed") return success(undefined);
   if (outcome === "last-admin") return failure({
     code: "WORKSPACE_LAST_ADMIN_REQUIRED",
-    message: "A Workspace must retain at least one Workspace Admin.",
+    message: "A Workspace-scoped membership change cannot remove or demote its final explicit Workspace Admin.",
     retryable: false
   });
   return failure(NOT_FOUND_OR_CHANGED);
