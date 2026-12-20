@@ -27,7 +27,7 @@ import {
   createPostgresWorkspaceInvitationRepository,
   createPostgresWorkspaceMembershipRepository
 } from "@repo/workspace/server";
-import type { ProjectAccessPort, ProjectCommandPort, ProjectLifecycleStatus, ProjectMutationResult, ProjectSummary } from "@repo/projects/client";
+import type { ProjectAccessPort, ProjectCommandPort, ProjectDetail, ProjectLifecycleStatus, ProjectMutationResult, ProjectSummary } from "@repo/projects/client";
 import { projectAccessPort, projectCommandPort } from "@repo/projects/client";
 import type {
   WorkspaceAccessPort,
@@ -138,7 +138,7 @@ export interface CreateApiApplicationOptions {
 
 export interface ApiApplication {
   authenticateAndListProjects(input: AuthenticationInput): Promise<Result<readonly ProjectSummary[]>>;
-  getProject(input: GetProjectOperation): Promise<Result<import("@repo/projects/client").ProjectDetail>>;
+  getProject(input: GetProjectOperation): Promise<Result<ProjectDetail>>;
   createProject(input: CreateProjectOperation): Promise<Result<ProjectMutationResult>>;
   updateProject(input: UpdateProjectOperation): Promise<Result<ProjectMutationResult>>;
   transitionProject(input: TransitionProjectOperation): Promise<Result<ProjectMutationResult>>;
