@@ -270,7 +270,7 @@ export function createPostgresProjectCommandAdapter(
             SET "status" = $2::workflow_status, "is_active" = ($2 = 'active'), "updated_at" = now()
             WHERE "id" = $1::uuid AND "workspace_id" = $3::uuid
               AND "updated_at" = $4::timestamptz
-            RETURNING "id", "name", "workspace_id", "status", "updated_at"::text AS "updated_at"`,
+            RETURNING "id", "name", "workspace_id", "description", "status", "updated_at"::text AS "updated_at"`,
           values: [input.projectId, input.status, current.workspace_id, input.expectedUpdatedAt]
         });
 
