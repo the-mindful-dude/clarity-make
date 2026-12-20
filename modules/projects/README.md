@@ -52,3 +52,8 @@ Project list reads bind the authenticated actor directly into the SQL query and 
 
 
 Project list reads treat an empty Workspace membership scope as a valid empty result and return before querying PostgreSQL. This supports newly onboarded actors and actors whose memberships have all been revoked without turning an ordinary no-access state into an adapter validation error.
+
+
+## Organization membership revocation safety
+
+Project list and detail queries now require both a live Workspace membership and a live Organization membership, joined through the Workspace's persisted Organization ID. Project creation, metadata updates, and lifecycle transitions enforce the same dual-membership requirement inside their write transaction and hold both membership rows with `FOR SHARE` until commit. This prevents a stale Workspace membership row from preserving project access after Organization membership removal, and serializes project writes against concurrent removal or role changes in either membership table. No schema migration or UI/theme change is required.
