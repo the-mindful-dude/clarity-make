@@ -118,6 +118,9 @@ function managerSetup(
         return [{ cursor: checkpoint.cursor, revision: checkpoint.revision } as T];
       }
       if (statement.text.includes('FROM "event_log_retention_state"')) return [{ id: 1 } as T];
+      if (statement.text.includes('FROM "event_consumer_snapshots"')) {
+        return (mode === "restore" ? [{ ...snapshotRow, state: { projects: ["p1"] }, revision: 3 }] : []) as T[];
+      }
       if (statement.text.includes('INSERT INTO "event_consumer_snapshots"')) {
         return [{ ...snapshotRow, cursor: "cursor-10", revision: 1 } as T];
       }
@@ -151,7 +154,8 @@ describe("event consumer snapshot lifecycle", () => {
     expect(statements[2]?.text).toContain("FOR UPDATE");
     expect(statements[3]?.text).toContain("FOR SHARE");
     expect(capture).toHaveBeenCalledTimes(1);
-    expect(statements[4]?.text).toContain('INSERT INTO "event_consumer_snapshots"');
+    expect(statements[4]?.text).toContain('FROM "event_consumer_snapshots"');
+    expect(statements[5]?.text).toContain('INSERT INTO "event_consumer_snapshots"');
   });
 
   it("restores projection state and rewinds checkpoint in the same transaction", async () => {
@@ -175,12 +179,14 @@ describe("event consumer snapshot lifecycle", () => {
     expect(statements.some(statement => statement.text.includes("RETURNING"))).toBe(false);
   });
 
-  it("rejects unsupported snapshot versions before opening a transaction", async () => {
-    const { manager, transaction } = managerSetup("restore");
+  it("rejects unsupported snapshot versions after reading the locked snapshot", async () => {
+    const { manager, transaction, restore, statements } = managerSetup("restore");
     await expect(manager.restore({ schemaVersion: 2 })).resolves.toMatchObject({
       ok: false, error: { code: "EVENT_CONSUMER_SNAPSHOT_VERSION_UNSUPPORTED" }
     });
-    expect(transaction).not.toHaveBeenCalled();
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(statements.some(statement => statement.text.includes('FROM "event_consumer_snapshots"'))).toBe(true);
+    expect(restore).not.toHaveBeenCalled();
   });
   it("does not persist a snapshot when capture fails", async () => {
     const captureError = { code: "PROJECTION_CAPTURE_FAILED", message: "Could not capture.", retryable: true };

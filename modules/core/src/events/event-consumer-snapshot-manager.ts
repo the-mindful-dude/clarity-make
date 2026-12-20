@@ -53,11 +53,8 @@ export function createEventConsumerSnapshotManager(options: EventConsumerSnapsho
       capture: (session: PersistenceSession) => Promise<Result<unknown>>
     ): Promise<Result<EventConsumerSnapshotOperation>> {
       if (!validOptions(options.consumerId, schemaVersion)) return failure(INVALID);
-      const [checkpoint, existing] = await Promise.all([
-        options.checkpoints.load(options.consumerId), options.snapshots.load(options.consumerId)
-      ]);
+      const checkpoint = await options.checkpoints.load(options.consumerId);
       if (!checkpoint.ok) return failure(checkpoint.error);
-      if (!existing.ok) return failure(existing.error);
       if (checkpoint.value.consumerId !== options.consumerId || !Number.isSafeInteger(checkpoint.value.revision) ||
           checkpoint.value.revision < 1 || typeof checkpoint.value.cursor !== "string" ||
           !checkpoint.value.cursor.length) {
@@ -95,7 +92,12 @@ export function createEventConsumerSnapshotManager(options: EventConsumerSnapsho
         try { captured = await capture(session); }
         catch { captured = failure({ code: "EVENT_CONSUMER_SNAPSHOT_CAPTURE_FAILED", message: "The projection snapshot could not be captured.", retryable: true }); }
         if (!captured.ok) { operationError = captured.error; throw new Error(captured.error.code); }
+        // Read the current snapshot after acquiring the consumer lock. A read
+        // performed before the transaction can become stale while waiting for
+        // another capture/restore operation to release that lock.
         const snapshots = createPostgresEventConsumerSnapshotTransactionAdapter(session);
+        const existing = await snapshots.load(options.consumerId);
+        if (!existing.ok) { operationError = existing.error; throw new Error(existing.error.code); }
         const saved = await snapshots.save({
           consumerId: options.consumerId, schemaVersion, cursor: checkpointCursor,
           state: captured.value, expectedRevision: existing.value?.revision ?? 0
@@ -108,13 +110,6 @@ export function createEventConsumerSnapshotManager(options: EventConsumerSnapsho
 
     async restore(input: RestoreEventConsumerSnapshotInput): Promise<Result<EventConsumerSnapshotOperation>> {
       if (!validOptions(options.consumerId, input.schemaVersion)) return failure(INVALID);
-      const loaded = await options.snapshots.load(options.consumerId);
-      if (!loaded.ok) return failure(loaded.error);
-      const snapshot = loaded.value;
-      if (!snapshot) return failure({ code: "EVENT_CONSUMER_SNAPSHOT_NOT_FOUND", message: "No durable snapshot exists for this consumer.", retryable: false });
-      if (snapshot.schemaVersion !== input.schemaVersion) return failure({
-        code: "EVENT_CONSUMER_SNAPSHOT_VERSION_UNSUPPORTED", message: "The stored projection snapshot requires an explicit version migration before it can be restored.", retryable: false
-      });
       let operationError: ApplicationError | null = null;
       const tx = await options.persistence.transaction(async session => {
         await session.query({
@@ -129,6 +124,21 @@ export function createEventConsumerSnapshotManager(options: EventConsumerSnapsho
         const current = locked[0];
         if (!current || !Number.isSafeInteger(Number(current.revision)) || Number(current.revision) < 0) {
           operationError = CHECKPOINT_CHANGED; throw new Error(CHECKPOINT_CHANGED.code);
+        }
+        // Resolve the snapshot only after acquiring the same consumer lock used
+        // by capture and replay. This prevents restoring a stale snapshot that
+        // was read while another lifecycle operation was still in progress.
+        const snapshots = createPostgresEventConsumerSnapshotTransactionAdapter(session);
+        const loaded = await snapshots.load(options.consumerId);
+        if (!loaded.ok) { operationError = loaded.error; throw new Error(loaded.error.code); }
+        const snapshot = loaded.value;
+        if (!snapshot) {
+          operationError = { code: "EVENT_CONSUMER_SNAPSHOT_NOT_FOUND", message: "No durable snapshot exists for this consumer.", retryable: false };
+          throw new Error(operationError.code);
+        }
+        if (snapshot.schemaVersion !== input.schemaVersion) {
+          operationError = { code: "EVENT_CONSUMER_SNAPSHOT_VERSION_UNSUPPORTED", message: "The stored projection snapshot requires an explicit version migration before it can be restored.", retryable: false };
+          throw new Error(operationError.code);
         }
         // Lock the retention watermark before validating the cursor. A concurrent
         // retention worker cannot invalidate the snapshot between validation and restore.
