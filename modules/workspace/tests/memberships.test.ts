@@ -16,8 +16,8 @@ const organizationAdmin = {
 
 function setup() {
   const repository: WorkspaceMembershipRepositoryPort = {
-    changeRole: vi.fn(async () => success(true)),
-    remove: vi.fn(async () => success(true))
+    changeRole: vi.fn(async () => success("changed")),
+    remove: vi.fn(async () => success("changed"))
   };
   const authorization: WorkspaceAuthorizationPort = {
     authorize: vi.fn(() => true),
@@ -113,6 +113,7 @@ describe("Workspace membership service", () => {
 
   it("prevents removing the final Workspace Admin", async () => {
     const { service, repository } = setup();
+    vi.mocked(repository.remove).mockResolvedValue(success("last-admin"));
     await expect(service.remove({
       workspaceId: "workspace-1", organizationId: "organization-1",
       context: organizationAdmin, actorId: "organization-admin-1",
@@ -120,7 +121,6 @@ describe("Workspace membership service", () => {
     })).resolves.toMatchObject({
       ok: false, error: { code: "WORKSPACE_LAST_ADMIN_REQUIRED", retryable: false }
     });
-    vi.mocked(repository.remove).mockResolvedValue(success("last-admin" as never));
   });
 
   it("allows a Workspace Admin to remove an Editor but not another Admin", async () => {
@@ -149,7 +149,7 @@ describe("Workspace membership service", () => {
 
   it("rejects stale membership role changes", async () => {
     const { service, repository } = setup();
-    vi.mocked(repository.changeRole).mockResolvedValue(success(false));
+    vi.mocked(repository.changeRole).mockResolvedValue(success("not-found-or-changed"));
     await expect(service.changeRole({
       workspaceId: "workspace-1",
       organizationId: "organization-1",
