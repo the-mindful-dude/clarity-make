@@ -86,7 +86,8 @@ describe("resumable event consumer rebuild worker",()=>{
     const h=harness();
     h.processBatch.mockResolvedValueOnce(success({processed:101,hasMore:false,checkpointCursor:"next",checkpointRevision:2}));
     await expect(h.worker.run()).resolves.toMatchObject({ok:false,error:{code:"EVENT_CONSUMER_REBUILD_CHECKPOINT_INCONSISTENT"}});
-    expect(h.recordProgress).not.toHaveBeenCalled();
+    expect(h.recordProgress).toHaveBeenCalledWith(expect.objectContaining({cursor:"snapshot-cursor",batchesProcessed:0,eventsProcessed:0}));
+    expect(h.recordProgress).toHaveBeenCalledTimes(1);
   });
   it("fails the rebuild with a sanitized application error when replay fails",async()=>{
     const h=harness();
