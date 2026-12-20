@@ -26,5 +26,4 @@ export * from "./adapters/postgres-event-consumer-rebuild-lease.js";
 
 export * from "./events/event-consumer-rebuild-worker.js";
 
-export * from "./ports/event-consumer-rebuild-health.js";
 export * from "./adapters/postgres-event-consumer-rebuild-health.js";
