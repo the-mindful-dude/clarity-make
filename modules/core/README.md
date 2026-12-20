@@ -71,3 +71,6 @@ Retention pruning removes only a contiguous prefix of the event sequence. It ser
 
 
 - Consumer batch processing, snapshot capture and snapshot restore acquire the same transaction-scoped PostgreSQL advisory lock keyed by consumer ID before touching projection state. This serializes lifecycle operations for one consumer while allowing unrelated consumers to progress independently.
+
+
+- Snapshot reads used by capture and recovery are performed only after the per-consumer advisory lock is held and within the lifecycle transaction. This prevents a restore from applying a snapshot that was read before waiting behind a concurrent capture, and avoids stale snapshot revisions during capture.
