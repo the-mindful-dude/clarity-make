@@ -35,6 +35,17 @@ describe("PostgreSQL project command adapter", () => {
     expect(statements[1]?.text).toContain('RETURNING "id", "name", "workspace_id", "description"');
   });
 
+  it("fails closed when PostgreSQL returns a malformed persisted description", async () => {
+    const { port } = persistence([{
+      id: projectId, name: "Malformed", workspace_id: workspaceId,
+      description: 17, status: "draft", updated_at: "2026-12-20 12:00:00+00"
+    }]);
+    const adapter = createPostgresProjectCommandAdapter(port);
+    await expect(adapter.create(actor, { workspaceId, name: "Malformed" })).resolves.toMatchObject({
+      ok: false, error: { code: "PROJECT_ROW_INVALID", retryable: false }
+    });
+  });
+
   it("rejects invalid description types before opening a create transaction", async () => {
     const { port } = persistence();
     const adapter = createPostgresProjectCommandAdapter(port);
@@ -95,6 +106,7 @@ describe("PostgreSQL project command adapter", () => {
     expect(update?.text).toContain('"is_active" = ($2 = \'active\')');
     expect(update?.values).toEqual([projectId, "active", workspaceId, "2026-12-20T12:00:00.000Z"]);
     expect(update?.text).toContain('"updated_at" = $4::timestamptz');
+    expect(update?.text).toContain('RETURNING "id", "name", "workspace_id", "description"');
   });
 
   it("rejects invalid lifecycle transitions without issuing an update", async () => {
