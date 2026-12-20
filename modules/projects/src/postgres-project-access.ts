@@ -29,7 +29,6 @@ function validScope(actor: ActorContext, workspaceIds: readonly string[]): boole
   return typeof actor?.actorId === "string" &&
     UUID.test(actor.actorId) &&
     Array.isArray(workspaceIds) &&
-    workspaceIds.length > 0 &&
     workspaceIds.length <= 500 &&
     workspaceIds.every(id => typeof id === "string" && UUID.test(id)) &&
     new Set(workspaceIds).size === workspaceIds.length;
@@ -62,6 +61,7 @@ export function createPostgresProjectAccessAdapter(
   return {
     async listAccessibleProjects(actor, workspaceIds) {
       if (!validScope(actor, workspaceIds)) return failure(INVALID_SCOPE);
+      if (workspaceIds.length === 0) return success([]);
       const result = await persistence.query<ProjectRow>({
         text: `SELECT workflow."id", workflow."name", workflow."workspace_id",
             workflow."updated_at"::text AS "updated_at"
