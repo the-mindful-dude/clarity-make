@@ -13,7 +13,8 @@ const PROJECT_ARCHIVED = { code: "PROJECT_ARCHIVED", message: "Archived projects
 function validActor(actor: ActorContext): boolean { return typeof actor?.actorId === "string" && UUID.test(actor.actorId); }
 function validName(name: unknown): name is string { return typeof name === "string" && name.trim().length > 0 && name.trim().length <= 160; }
 function validDescription(value: unknown): boolean { return value === null || (typeof value === "string" && value.length <= 10000); }
-function validExpectedUpdatedAt(value: unknown): value is string { return typeof value === "string" && value.length <= 64 && Number.isFinite(Date.parse(value)); }
+function normalizeDescription(value: string | null | undefined): string | null { return typeof value === "string" ? (value.trim() || null) : null; }
+function validExpectedUpdatedAt(value: unknown): value is string { return typeof value === "string" && value.length <= 64 && /^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:[+-]\\d{2}(?::?\\d{2})?|Z)$/.test(value) && Number.isFinite(Date.parse(value)); }
 function decode(row: ProjectRow): Result<ProjectMutationResult> {
   if (typeof row.id !== "string" || !UUID.test(row.id) || typeof row.name !== "string" || !row.name.trim() ||
       typeof row.workspace_id !== "string" || !UUID.test(row.workspace_id) ||
@@ -51,7 +52,7 @@ export function createPostgresProjectCommandAdapter(persistence: PersistencePort
   return {
     async create(actor, input) {
       const name = typeof input?.name === "string" ? input.name.trim() : "";
-      const description = input?.description === undefined ? null : input.description;
+      const description = normalizeDescription(input?.description);
       if (!validActor(actor) || !UUID.test(input?.workspaceId ?? "") || !validName(name) || !validDescription(description)) return failure(INVALID_INPUT);
       return runMutation(persistence, async session => {
         if (!await requireEditor(session, input.workspaceId, actor.actorId)) return failure(FORBIDDEN);
@@ -82,7 +83,7 @@ export function createPostgresProjectCommandAdapter(persistence: PersistencePort
         const assignments: string[] = [];
         const values: unknown[] = [input.projectId];
         if (input.name !== undefined) { values.push(input.name.trim()); assignments.push(`"name" = $${values.length}`); }
-        if (input.description !== undefined) { values.push(input.description); assignments.push(`"description" = $${values.length}`); }
+        if (input.description !== undefined) { values.push(normalizeDescription(input.description)); assignments.push(`"description" = ${values.length}`); }
         values.push(current.workspace_id);
         const workspaceParameter = values.length;
         values.push(input.expectedUpdatedAt);
