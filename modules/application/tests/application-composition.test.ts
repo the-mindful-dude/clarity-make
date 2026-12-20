@@ -594,4 +594,37 @@ describe("application module composition", () => {
     expect(sessionQuery).not.toHaveBeenCalled();
   });
 
+
+  it("uses the PostgreSQL project adapter by default and scopes workflow rows to persisted Workspace access", async () => {
+    const workspaceId = "11111111-1111-4111-8111-111111111111";
+    const projectId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const actor: ActorContext = { actorId: "actor-1", correlationId: "request-default-projects" };
+    const authentication: AuthenticationPort = {
+      authenticate: vi.fn(async () => success(actor))
+    };
+    const workspaceAccess = createWorkspaceAccess();
+    vi.mocked(workspaceAccess.listAccessibleWorkspaceIds).mockResolvedValue(success([workspaceId]));
+    const { persistence, query } = createPersistence(statement => {
+      if (statement.text.includes('FROM "workflows"')) {
+        return [{ id: projectId, name: "Scoped workflow", workspace_id: workspaceId }];
+      }
+      return [];
+    });
+    const application = await createApiApplication({
+      authentication, workspaceAccess, persistence
+    });
+
+    await expect(application.authenticateAndListProjects({
+      credentials: { subject: "actor-1" },
+      context: { correlationId: "request-default-projects" }
+    })).resolves.toEqual(success([
+      { id: projectId, name: "Scoped workflow", workspaceId }
+    ]));
+
+    expect(query).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('WHERE "workspace_id" = ANY($1::uuid[])'),
+      values: [[workspaceId]]
+    }));
+  });
+
 });
