@@ -93,7 +93,7 @@ describe("application module composition", () => {
       authentication: { credentials: {}, context: { correlationId: "org-directory" } },
       organizationId: "org-1"
     })).resolves.toEqual(success({
-      organization: { id: "org-1", name: "Acme", is_personal: false, role: "member" },
+      organization: { id: "org-1", name: "Acme", isPersonal: false, role: "member" },
       members: [{ userId: "member-1", role: "member", joinedAt: "2026-12-01T00:00:00.000Z" }],
       pendingInvitations: []
     }));

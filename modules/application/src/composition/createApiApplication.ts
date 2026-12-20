@@ -416,7 +416,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       return {
         ok: true as const,
         value: {
-          organization: { ...organization, role: resolved.value.role },
+          organization: { id: organization.id, name: organization.name, isPersonal: organization.is_personal, role: resolved.value.role },
           members,
           pendingInvitations
         }
