@@ -5,7 +5,7 @@ import type { SecretEncryptionPort } from "@repo/core/client";
 import { createAuthenticationModule } from "@repo/authentication/server";
 import type { AuthenticationInput, AuthenticationPort } from "@repo/authentication/client";
 import { authenticationPort } from "@repo/authentication/client";
-import { createProjectsModule } from "@repo/projects/server";
+import { createPostgresProjectAccessAdapter, createProjectsModule } from "@repo/projects/server";
 import {
   createOrganizationModule,
   createPostgresOrganizationAccessAdapter,
@@ -105,7 +105,7 @@ export interface AcceptWorkspaceInvitationOperation {
 
 export interface CreateApiApplicationOptions {
   readonly authentication: AuthenticationPort;
-  readonly projectAccess: ProjectAccessPort;
+  readonly projectAccess?: ProjectAccessPort;
   readonly workspaceAccess: WorkspaceAccessPort;
   readonly persistence: PersistencePort;
   /** When configured, invitation tokens are encrypted into durable delivery intents and omitted from API receipts. */
@@ -154,7 +154,7 @@ const VERIFIED_EMAIL_REQUIRED = {
 export async function createApiApplication(options: CreateApiApplicationOptions): Promise<ApiApplication> {
   const runtime = createModuleRuntime();
   const projectsOptions = {
-    projectAccess: options.projectAccess,
+    projectAccess: options.projectAccess ?? createPostgresProjectAccessAdapter(options.persistence),
     ...(options.onActorContextEstablished
       ? { onActorContextEstablished: options.onActorContextEstablished }
       : {})
