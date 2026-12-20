@@ -48,11 +48,18 @@ describe("PostgreSQL project access adapter", () => {
     }));
   });
 
+  it("returns an empty project list without querying when the actor has no Workspace memberships", async () => {
+    const { port, query } = persistence();
+    const adapter = createPostgresProjectAccessAdapter(port);
+    await expect(adapter.listAccessibleProjects(actor, [])).resolves.toEqual(success([]));
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("rejects empty, duplicate, oversized or malformed Workspace scopes before querying", async () => {
     const { port, query } = persistence();
     const adapter = createPostgresProjectAccessAdapter(port);
 
-    for (const scope of [[], [workspaceA, workspaceA], ["not-a-uuid"], Array.from({ length: 501 }, () => workspaceA)]) {
+    for (const scope of [[workspaceA, workspaceA], ["not-a-uuid"], Array.from({ length: 501 }, () => workspaceA)]) {
       await expect(adapter.listAccessibleProjects(actor, scope)).resolves.toMatchObject({
         ok: false,
         error: { code: "PROJECT_ACCESS_SCOPE_INVALID" }
