@@ -406,3 +406,5 @@ This file deliberately does not contain future product feature tickets. Once the
 - Wired authenticated project create/update/transition operations through application composition while retaining injectable ports for alternate deployments and tests.
 - Added command-adapter coverage for membership authorization, metadata updates, null description semantics, lifecycle transitions, invalid transitions, and sanitized transaction failures, plus application composition coverage.
 - Existing UI/theme remains unchanged; no migration was required.
+
+- Authorization refinement: project archival maps to the Workspace `delete-project` action and is restricted to Workspace Admins; draft/active editing and restoration remain available to Workspace Admins and Editors.
