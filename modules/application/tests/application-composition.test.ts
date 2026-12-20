@@ -49,8 +49,8 @@ describe("application module composition", () => {
       if (statement.text.includes('FROM "organization_memberships"') &&
         statement.text.includes('INNER JOIN "organizations"')) {
         return [
-          { id: "org-1", name: "Acme", is_personal: false, role: "admin" },
-          { id: "org-2", name: "Personal", is_personal: true, role: "owner" }
+          { id: "org-1", name: "Acme", is_personal: false, role: "admin", updated_at: "2026-12-20 12:00:00+00" },
+          { id: "org-2", name: "Personal", is_personal: true, role: "owner", updated_at: "2026-12-20 12:00:00+00" }
         ];
       }
       return [];
@@ -61,8 +61,8 @@ describe("application module composition", () => {
     await expect(application.listOrganizations({
       credentials: { accessToken: "verified" }, context: { correlationId: "org-list" }
     })).resolves.toEqual(success([
-      { id: "org-1", name: "Acme", isPersonal: false, role: "admin" },
-      { id: "org-2", name: "Personal", isPersonal: true, role: "owner" }
+      { id: "org-1", name: "Acme", isPersonal: false, role: "admin", updatedAt: "2026-12-20 12:00:00+00" },
+      { id: "org-2", name: "Personal", isPersonal: true, role: "owner", updatedAt: "2026-12-20 12:00:00+00" }
     ]));
     expect(query).toHaveBeenCalledWith(expect.objectContaining({
       text: expect.stringContaining('WHERE "organization_memberships"."user_id" = $1'),
@@ -79,7 +79,7 @@ describe("application module composition", () => {
         return [{ role: "member" }];
       }
       if (statement.text.includes('FROM "organizations"') && statement.text.includes('LIMIT 1')) {
-        return [{ id: "org-1", name: "Acme", is_personal: false }];
+        return [{ id: "org-1", name: "Acme", is_personal: false, updated_at: "2026-12-20 12:00:00+00" }];
       }
       if (statement.text.includes('SELECT "user_id", "role", "created_at"')) {
         return [{ user_id: "member-1", role: "member", created_at: new Date("2026-12-01T00:00:00.000Z") }];
@@ -93,7 +93,7 @@ describe("application module composition", () => {
       authentication: { credentials: {}, context: { correlationId: "org-directory" } },
       organizationId: "org-1"
     })).resolves.toEqual(success({
-      organization: { id: "org-1", name: "Acme", isPersonal: false, role: "member" },
+      organization: { id: "org-1", name: "Acme", isPersonal: false, role: "member", updatedAt: "2026-12-20 12:00:00+00" },
       members: [{ userId: "member-1", role: "member", joinedAt: "2026-12-01T00:00:00.000Z" }],
       pendingInvitations: []
     }));

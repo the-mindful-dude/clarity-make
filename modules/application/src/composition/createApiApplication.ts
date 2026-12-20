@@ -49,6 +49,8 @@ export interface OrganizationSummary {
   readonly name: string;
   readonly isPersonal: boolean;
   readonly role: OrganizationRole;
+  /** Exact persisted PostgreSQL timestamp token used for optimistic concurrency. */
+  readonly updatedAt: string;
 }
 export interface OrganizationMemberSummary {
   readonly userId: string;
@@ -317,10 +319,11 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       const authenticated = await authentication.authenticate(input);
       if (!authenticated.ok) return authenticated;
       const result = await options.persistence.query<{
-        id: string; name: string; is_personal: boolean; role: string;
+        id: string; name: string; is_personal: boolean; role: string; updated_at: string;
       }>({
         text: `SELECT "organizations"."id", "organizations"."name",
-            "organizations"."is_personal", "organization_memberships"."role"
+            "organizations"."is_personal", "organization_memberships"."role",
+            "organizations"."updated_at"::text AS "updated_at"
           FROM "organization_memberships"
           INNER JOIN "organizations"
             ON "organizations"."id" = "organization_memberships"."organization_id"
@@ -332,7 +335,8 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       const organizations: OrganizationSummary[] = [];
       for (const row of result.value) {
         if (typeof row.id !== "string" || typeof row.name !== "string" ||
-          typeof row.is_personal !== "boolean" ||
+          typeof row.is_personal !== "boolean" || typeof row.updated_at !== "string" ||
+          !Number.isFinite(Date.parse(row.updated_at)) ||
           (row.role !== "owner" && row.role !== "admin" && row.role !== "member")) {
           return failure({
             code: "ORGANIZATION_DIRECTORY_ROW_INVALID",
@@ -340,7 +344,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
             retryable: false
           });
         }
-        organizations.push({ id: row.id, name: row.name, isPersonal: row.is_personal, role: row.role });
+        organizations.push({ id: row.id, name: row.name, isPersonal: row.is_personal, role: row.role, updatedAt: row.updated_at });
       }
       return { ok: true as const, value: organizations };
     },
@@ -352,16 +356,17 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       // context also represents null-role states used by pre-membership flows.
       if (!resolved.value.role) return failure(ORGANIZATION_ACCESS_DENIED);
       const organizationResult = await options.persistence.query<{
-        id: string; name: string; is_personal: boolean;
+        id: string; name: string; is_personal: boolean; updated_at: string;
       }>({
-        text: `SELECT "id", "name", "is_personal"
+        text: `SELECT "id", "name", "is_personal", "updated_at"::text AS "updated_at"
           FROM "organizations" WHERE "id" = $1 LIMIT 1`,
         values: [input.organizationId]
       });
       if (!organizationResult.ok) return organizationResult;
       const organization = organizationResult.value[0];
       if (!organization || typeof organization.id !== "string" ||
-        typeof organization.name !== "string" || typeof organization.is_personal !== "boolean") {
+        typeof organization.name !== "string" || typeof organization.is_personal !== "boolean" ||
+        typeof organization.updated_at !== "string" || !Number.isFinite(Date.parse(organization.updated_at))) {
         return failure({
           code: "ORGANIZATION_NOT_FOUND",
           message: "The requested Organization could not be found.",
@@ -431,7 +436,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       return {
         ok: true as const,
         value: {
-          organization: { id: organization.id, name: organization.name, isPersonal: organization.is_personal, role: resolved.value.role },
+          organization: { id: organization.id, name: organization.name, isPersonal: organization.is_personal, role: resolved.value.role, updatedAt: organization.updated_at },
           members,
           pendingInvitations
         }
