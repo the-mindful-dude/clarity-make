@@ -10,7 +10,7 @@ Owns project-facing contracts, Workspace-scoped project reads, and transactional
 
 ## Contract and dependencies
 
-The `ProjectAccessPort` returns accessible project summaries for a trusted `ActorContext`. The `ProjectCommandPort` creates projects, updates metadata, and transitions lifecycle state. The PostgreSQL adapter reads the existing `workflows` table, returns workflow IDs/names/workspace IDs, and uses a parameterized `ANY($1::uuid[])` scope predicate. It validates actor/scope inputs and decoded rows, bounds scope size, rejects duplicate or malformed Workspace IDs, and sanitizes persistence failures. It does not treat workflow creator ownership as a replacement for Workspace membership. The module may observe the core actor-context-established event through the core event bus; it does not import authentication. It depends only on `@repo/core`.
+The `ProjectAccessPort` returns accessible project summaries for a trusted `ActorContext`. The `ProjectCommandPort` creates projects, updates metadata, and transitions lifecycle state. The PostgreSQL adapter reads the existing `workflows` table, returns workflow IDs/names/Workspace IDs plus the exact database timestamp used as the project mutation version, and uses a parameterized `ANY($1::uuid[])` scope predicate. It validates actor/scope inputs and decoded rows, bounds scope size, rejects duplicate or malformed Workspace IDs, and sanitizes persistence failures. It does not treat workflow creator ownership as a replacement for Workspace membership. The module may observe the core actor-context-established event through the core event bus; it does not import authentication. It depends only on `@repo/core`.
 
 ## Project lifecycle writes
 
@@ -29,7 +29,7 @@ Adapter contract tests cover Workspace scope enforcement, malformed scope/rows, 
 
 ## Workspace access boundary
 
-Project summaries include their `workspaceId`. The application composition root
+Project summaries include their `workspaceId` and opaque `updatedAt` concurrency token. The application composition root
 resolves allowed Workspace IDs from the authenticated actor's persisted
 Workspace memberships and supplies that scope to `ProjectAccessPort`. Project
 repositories must constrain their query to those Workspace IDs. The
