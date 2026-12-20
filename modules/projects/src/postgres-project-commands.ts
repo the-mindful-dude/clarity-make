@@ -14,7 +14,7 @@ function validActor(actor: ActorContext): boolean { return typeof actor?.actorId
 function validName(name: unknown): name is string { return typeof name === "string" && name.trim().length > 0 && name.trim().length <= 160; }
 function validDescription(value: unknown): boolean { return value === null || (typeof value === "string" && value.length <= 10000); }
 function normalizeDescription(value: string | null | undefined): string | null { return typeof value === "string" ? (value.trim() || null) : null; }
-function validExpectedUpdatedAt(value: unknown): value is string { return typeof value === "string" && value.length <= 64 && /^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:[+-]\\d{2}(?::?\\d{2})?|Z)$/.test(value) && Number.isFinite(Date.parse(value)); }
+function validExpectedUpdatedAt(value: unknown): value is string { return typeof value === "string" && value.length <= 64 && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:[+-]\d{2}(?::?\d{2})?|Z)$/.test(value) && Number.isFinite(Date.parse(value)); }
 function decode(row: ProjectRow): Result<ProjectMutationResult> {
   if (typeof row.id !== "string" || !UUID.test(row.id) || typeof row.name !== "string" || !row.name.trim() ||
       typeof row.workspace_id !== "string" || !UUID.test(row.workspace_id) ||
