@@ -2,7 +2,7 @@ import { createPortToken } from "@repo/core/client";
 import type { ActorContext, Result } from "@repo/core/client";
 export interface ProjectSummary { readonly id: string; readonly name: string; readonly workspaceId: string; readonly updatedAt: string; }
 export type ProjectLifecycleStatus = "draft" | "active" | "archived";
-export interface ProjectMutationResult extends ProjectSummary { readonly status: ProjectLifecycleStatus; readonly updatedAt: string; }
+export interface ProjectMutationResult extends ProjectSummary { readonly status: ProjectLifecycleStatus; }
 export interface ProjectAccessPort {
   listAccessibleProjects(actor: ActorContext, workspaceIds: readonly string[]): Promise<Result<readonly ProjectSummary[]>>;
 }
