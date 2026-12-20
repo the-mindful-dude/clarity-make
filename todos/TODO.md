@@ -476,3 +476,8 @@ This file deliberately does not contain future product feature tickets. Once the
 - Project list SQL now joins `workspace_memberships` and filters by the authenticated actor, requiring an active admin/editor/viewer membership at the same statement snapshot.
 - The bounded Workspace ID list remains a narrowing filter only; stale IDs are no longer sufficient authorization evidence after membership revocation.
 - Regression coverage asserts the actor binding, membership join, role allowlist and empty result behavior. No schema migration or UI/theme change.
+
+
+### Empty Workspace project scope
+
+- Project listing now returns `success([])` without querying PostgreSQL when an authenticated actor has no Workspace memberships. Empty access is an ordinary authorization outcome, not malformed input; non-empty scopes remain UUID-validated, unique and capped at 500.
