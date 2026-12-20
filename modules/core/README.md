@@ -87,3 +87,8 @@ The rebuild lease port persists one rebuild lifecycle record per consumer. Postg
 - Replay transactions configured with the acquired lease token verify ownership and database-clock expiry under a shared row lock in the same transaction as projection writes and checkpoint advancement. A reclaimed worker cannot apply a stale batch.
 - The checkpoint is authoritative across crashes. If a replay page commits but the process stops before recording lease progress, the next invocation reconciles lease metadata from the committed checkpoint without restoring or replaying committed projection state.
 - Expired running leases preserve their cursor and counters when reclaimed; terminal rebuilds begin a fresh progress generation. Yielding expires the current lease immediately while preserving progress for the next bounded invocation.
+
+
+### Projection rebuild operational metrics and integration coverage
+
+The PostgreSQL rebuild health reader returns aggregate lifecycle counts, expired lease count, oldest running/failed ages and cumulative replay counters. It intentionally does not return consumer IDs, lease tokens or replay cursors. Database integration coverage verifies competing acquisitions serialize to one owner, expired lease recovery changes the fencing token while preserving committed cursor/counters, the old token is rejected, terminal completion starts a clean generation, and aggregate health observes the resulting lifecycle.
