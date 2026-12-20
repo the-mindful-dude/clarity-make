@@ -481,3 +481,10 @@ This file deliberately does not contain future product feature tickets. Once the
 ### Empty Workspace project scope
 
 - Project listing now returns `success([])` without querying PostgreSQL when an authenticated actor has no Workspace memberships. Empty access is an ordinary authorization outcome, not malformed input; non-empty scopes remain UUID-validated, unique and capped at 500.
+
+
+### Project access revocation consistency
+
+- Require a current Organization membership as well as a current Workspace membership for project list and detail reads; derive the Organization through the persisted Workspace row rather than caller input.
+- Enforce the same dual-membership check for project creation, metadata updates and lifecycle transitions inside each transaction, locking both membership rows with `FOR SHARE` so concurrent revocation serializes against the write.
+- Add adapter regression coverage for the Organization join and lock contract. No schema migration or UI/theme change.
