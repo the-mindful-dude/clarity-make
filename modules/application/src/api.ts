@@ -14,7 +14,10 @@ export type {
   RemoveWorkspaceMemberOperation,
   CreateWorkspaceInvitationOperation,
   RevokeWorkspaceInvitationOperation,
-  AcceptWorkspaceInvitationOperation
+  AcceptWorkspaceInvitationOperation,
+  CreateProjectOperation,
+  UpdateProjectOperation,
+  TransitionProjectOperation
 } from "./composition/createApiApplication.js";
 
 export { createInvitationExpiryMaintenance, createPostgresInvitationExpiryMaintenance } from "./maintenance.js";
