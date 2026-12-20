@@ -396,3 +396,13 @@ This file deliberately does not contain future product feature tickets. Once the
 - Wired the adapter as the default `createApiApplication` project-access implementation while preserving explicit adapter injection for tests and alternate deployments.
 - Added adapter tests for scope enforcement, invalid rows and error sanitization, plus application composition coverage for default wiring.
 - No UI/theme changes and no database migration were required; this uses the existing `workflows.workspace_id` foreign-key scope.
+
+
+### Workspace-authorized Project lifecycle persistence
+
+- Added a Projects-owned PostgreSQL command adapter using the existing `workflows` table; no speculative schema fields or migration were introduced.
+- Project creation, metadata updates, and lifecycle transitions require a persisted Workspace Admin/Editor membership at the repository boundary. The membership row is held with `FOR SHARE` for the mutation transaction so concurrent membership removal cannot race the write.
+- Added explicit lifecycle transition rules and synchronized the legacy `is_active` column with `workflow_status`.
+- Wired authenticated project create/update/transition operations through application composition while retaining injectable ports for alternate deployments and tests.
+- Added command-adapter coverage for membership authorization, metadata updates, null description semantics, lifecycle transitions, invalid transitions, and sanitized transaction failures, plus application composition coverage.
+- Existing UI/theme remains unchanged; no migration was required.
