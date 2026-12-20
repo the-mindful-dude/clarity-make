@@ -28,7 +28,7 @@ describe("PostgreSQL project access adapter", () => {
       success([{ id: projectId, name: "Workflow project", workspaceId: workspaceA, updatedAt: "2026-12-20 12:00:00+00" }])
     );
     expect(query).toHaveBeenCalledWith({
-      text: expect.stringContaining('WHERE "workspace_id" = ANY($1::uuid[])'),
+      text: expect.stringContaining('WHERE workflow."workspace_id" = ANY($1::uuid[])'),
       values: [[workspaceA, workspaceB], actor.actorId]
     });
     expect(query.mock.calls[0]?.[0]?.text).toContain('ORDER BY workflow."updated_at" DESC, workflow."id" ASC');
