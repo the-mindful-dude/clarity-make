@@ -50,3 +50,8 @@ Organization name changes emit the versioned `organization.metadata-updated.v1` 
 ## Directory pagination indexes
 
 Organization member pages use keyset ordering on `(created_at ASC, user_id ASC)` and are backed by `organization_memberships_directory_cursor_idx`. Pending invitation pages use `(created_at DESC, id ASC)` and are backed by the partial `organization_invitations_pending_directory_cursor_idx`, which contains only pending rows. These indexes match the application query predicates and tie-breakers; invitation rows outside the pending lifecycle do not add write or storage overhead to the directory index.
+
+ 
+## Provider-synchronized member profiles
+
+Migration `0014_organization_user_profile_projection` maintains a least-privilege profile projection from Supabase `auth.users`. A database trigger synchronizes email verification state and user metadata display name/avatar fields on identity creation or update, and removes the projection when the provider identity is deleted. Organization directory reads expose display names and avatar URLs to members; verified email is restricted to Owners/Admins. The profile table has row-level security enabled without client-facing policies, so the projection is consumed only through the trusted server-side persistence boundary.
