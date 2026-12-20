@@ -5,7 +5,7 @@ import type { SecretEncryptionPort } from "@repo/core/client";
 import { createAuthenticationModule } from "@repo/authentication/server";
 import type { AuthenticationInput, AuthenticationPort } from "@repo/authentication/client";
 import { authenticationPort } from "@repo/authentication/client";
-import { createPostgresProjectAccessAdapter, createProjectsModule } from "@repo/projects/server";
+import { createPostgresProjectAccessAdapter, createPostgresProjectCommandAdapter, createProjectsModule } from "@repo/projects/server";
 import {
   createOrganizationModule,
   createPostgresOrganizationAccessAdapter,
@@ -27,8 +27,8 @@ import {
   createPostgresWorkspaceInvitationRepository,
   createPostgresWorkspaceMembershipRepository
 } from "@repo/workspace/server";
-import type { ProjectAccessPort, ProjectSummary } from "@repo/projects/client";
-import { projectAccessPort } from "@repo/projects/client";
+import type { ProjectAccessPort, ProjectCommandPort, ProjectLifecycleStatus, ProjectMutationResult, ProjectSummary } from "@repo/projects/client";
+import { projectAccessPort, projectCommandPort } from "@repo/projects/client";
 import type {
   WorkspaceAccessPort,
   WorkspaceInvitationReceipt,
@@ -103,9 +103,28 @@ export interface AcceptWorkspaceInvitationOperation {
   readonly token: string;
 }
 
+export interface CreateProjectOperation {
+  readonly authentication: AuthenticationInput;
+  readonly workspaceId: string;
+  readonly name: string;
+  readonly description?: string | null;
+}
+export interface UpdateProjectOperation {
+  readonly authentication: AuthenticationInput;
+  readonly projectId: string;
+  readonly name?: string;
+  readonly description?: string | null;
+}
+export interface TransitionProjectOperation {
+  readonly authentication: AuthenticationInput;
+  readonly projectId: string;
+  readonly status: ProjectLifecycleStatus;
+}
+
 export interface CreateApiApplicationOptions {
   readonly authentication: AuthenticationPort;
   readonly projectAccess?: ProjectAccessPort;
+  readonly projectCommands?: ProjectCommandPort;
   readonly workspaceAccess: WorkspaceAccessPort;
   readonly persistence: PersistencePort;
   /** When configured, invitation tokens are encrypted into durable delivery intents and omitted from API receipts. */
@@ -115,6 +134,9 @@ export interface CreateApiApplicationOptions {
 
 export interface ApiApplication {
   authenticateAndListProjects(input: AuthenticationInput): Promise<Result<readonly ProjectSummary[]>>;
+  createProject(input: CreateProjectOperation): Promise<Result<ProjectMutationResult>>;
+  updateProject(input: UpdateProjectOperation): Promise<Result<ProjectMutationResult>>;
+  transitionProject(input: TransitionProjectOperation): Promise<Result<ProjectMutationResult>>;
   changeOrganizationMemberRole(input: ChangeOrganizationMemberRoleOperation): Promise<Result<void>>;
   removeOrganizationMember(input: RemoveOrganizationMemberOperation): Promise<Result<void>>;
   transferOrganizationOwnership(input: TransferOrganizationOwnershipOperation): Promise<Result<void>>;
@@ -155,6 +177,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   const runtime = createModuleRuntime();
   const projectsOptions = {
     projectAccess: options.projectAccess ?? createPostgresProjectAccessAdapter(options.persistence),
+    projectCommands: options.projectCommands ?? createPostgresProjectCommandAdapter(options.persistence),
     ...(options.onActorContextEstablished
       ? { onActorContextEstablished: options.onActorContextEstablished }
       : {})
@@ -202,6 +225,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
 
   const authentication = runtime.ports.resolve(authenticationPort);
   const projects = runtime.ports.resolve(projectAccessPort);
+  const projectCommands = runtime.ports.resolve(projectCommandPort);
   const workspaceAccess = runtime.ports.resolve(workspaceAccessPort);
   const organizationAccess = runtime.ports.resolve(organizationAccessToken);
   const organizationMembershipService = runtime.ports.resolve(organizationMembershipPort);
@@ -265,6 +289,31 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         ok: true,
         value: projectResult.value.filter(project => permittedWorkspaceIds.has(project.workspaceId))
       };
+    },
+
+    async createProject(input) {
+      const authenticated = await authentication.authenticate(input.authentication);
+      if (!authenticated.ok) return authenticated;
+      return projectCommands.create(authenticated.value, {
+        workspaceId: input.workspaceId, name: input.name,
+        ...(input.description !== undefined ? { description: input.description } : {})
+      });
+    },
+
+    async updateProject(input) {
+      const authenticated = await authentication.authenticate(input.authentication);
+      if (!authenticated.ok) return authenticated;
+      return projectCommands.update(authenticated.value, {
+        projectId: input.projectId,
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.description !== undefined ? { description: input.description } : {})
+      });
+    },
+
+    async transitionProject(input) {
+      const authenticated = await authentication.authenticate(input.authentication);
+      if (!authenticated.ok) return authenticated;
+      return projectCommands.transition(authenticated.value, { projectId: input.projectId, status: input.status });
     },
 
     async changeOrganizationMemberRole(input) {
