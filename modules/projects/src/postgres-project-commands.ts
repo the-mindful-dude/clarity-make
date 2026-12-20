@@ -223,7 +223,7 @@ export function createPostgresProjectCommandAdapter(
           text: `UPDATE "workflows" SET ${assignments.join(", ")}
             WHERE "id" = $1::uuid AND "workspace_id" = $${workspaceParameter}::uuid
               AND "updated_at" = $${values.length}::timestamptz
-            RETURNING "id", "name", "workspace_id", "status", "updated_at"::text AS "updated_at"`,
+            RETURNING "id", "name", "workspace_id", "description", "status", "updated_at"::text AS "updated_at"`,
           values
         });
 
