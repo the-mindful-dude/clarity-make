@@ -3,7 +3,7 @@ import { failure, success } from "@repo/core/client";
 import type { PersistencePort, SqlStatement } from "@repo/core/client";
 import { createPostgresProjectAccessAdapter } from "../src/postgres-project-access.js";
 
-const actor = { actorId: "actor-1", correlationId: "request-1" };
+const actor = { actorId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", correlationId: "request-1" };
 const workspaceA = "11111111-1111-4111-8111-111111111111";
 const workspaceB = "22222222-2222-4222-8222-222222222222";
 const projectId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -45,7 +45,7 @@ describe("PostgreSQL project access adapter", () => {
         error: { code: "PROJECT_ACCESS_SCOPE_INVALID" }
       });
     }
-    await expect(adapter.listAccessibleProjects({ ...actor, actorId: " " }, [workspaceA])).resolves.toMatchObject({
+    await expect(adapter.listAccessibleProjects({ ...actor, actorId: "not-a-uuid" }, [workspaceA])).resolves.toMatchObject({
       ok: false,
       error: { code: "PROJECT_ACCESS_SCOPE_INVALID" }
     });
