@@ -41,3 +41,7 @@ The database-backed integration suite verifies pending-invitation replacement fo
 ## PostgreSQL membership audit lifecycle
 
 The PostgreSQL membership integration suite verifies transactional audit history for role changes, removals, and ownership transfers. Ownership transfer emits a dedicated event containing the previous Owner, new Owner, and authenticated actor; ordinary membership changes emit role-change or removal events.
+
+## Organization metadata audit event
+
+Organization name changes emit the versioned `organization.metadata-updated.v1` event in the same PostgreSQL transaction as the compare-and-swap metadata update. The payload records Organization ID, previous and new names, and the authenticated actor ID; it contains no invitation credentials or email addresses.

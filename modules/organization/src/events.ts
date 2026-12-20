@@ -72,3 +72,13 @@ export type OrganizationOwnershipTransferredEvent = DomainEvent<
   typeof ORGANIZATION_OWNERSHIP_TRANSFERRED_EVENT,
   OrganizationOwnershipTransferredPayload
 >;
+
+export const ORGANIZATION_METADATA_UPDATED_EVENT =
+  "organization.metadata-updated.v1" as const;
+
+export interface OrganizationMetadataUpdatedPayload {
+  readonly organizationId: string;
+  readonly previousName: string;
+  readonly name: string;
+  readonly actorId: string;
+}

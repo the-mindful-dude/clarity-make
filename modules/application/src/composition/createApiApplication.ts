@@ -22,7 +22,8 @@ import {
   organizationAccessPort as organizationAccessToken,
   organizationAuthorizationPort,
   organizationInvitationPort,
-  organizationMembershipPort
+  organizationMembershipPort,
+  ORGANIZATION_METADATA_UPDATED_EVENT
 } from "@repo/organization/client";
 import {
   createWorkspaceModule,
@@ -487,7 +488,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         }
         const audit = await createPostgresEventOutboxTransactionAdapter(session).enqueue({
           id: randomUUID(),
-          type: "organization.metadata-updated.v1",
+          type: ORGANIZATION_METADATA_UPDATED_EVENT,
           version: 1,
           occurredAt: updatedAt.toISOString(),
           correlationId: input.authentication.context.correlationId,
