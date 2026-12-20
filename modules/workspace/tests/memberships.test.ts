@@ -111,6 +111,18 @@ describe("Workspace membership service", () => {
     }));
   });
 
+  it("prevents removing the final Workspace Admin", async () => {
+    const { service, repository } = setup();
+    await expect(service.remove({
+      workspaceId: "workspace-1", organizationId: "organization-1",
+      context: organizationAdmin, actorId: "organization-admin-1",
+      userId: "only-admin", targetRole: "admin"
+    })).resolves.toMatchObject({
+      ok: false, error: { code: "WORKSPACE_LAST_ADMIN_REQUIRED", retryable: false }
+    });
+    vi.mocked(repository.remove).mockResolvedValue(success("last-admin" as never));
+  });
+
   it("allows a Workspace Admin to remove an Editor but not another Admin", async () => {
     const { service, repository } = setup();
     await expect(service.remove({
