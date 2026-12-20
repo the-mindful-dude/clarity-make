@@ -648,12 +648,12 @@ describe("application module composition", () => {
     await expect(application.createProject({
       authentication: authenticationInput, workspaceId: "workspace-1", name: "Created"
     })).resolves.toEqual(success({
-      id: "project-1", name: "Created", workspaceId: "workspace-1", status: "draft", updatedAt: "2026-12-20T12:00:00.000Z"
+      id: "project-1", name: "Created", workspaceId: "workspace-1", description: null, status: "draft", updatedAt: "2026-12-20T12:00:00.000Z"
     }));
     await expect(application.updateProject({
       authentication: authenticationInput, projectId: "project-1", expectedUpdatedAt: "2026-12-20T12:00:00.000Z", description: null
     })).resolves.toEqual(success({
-      id: "project-1", name: "Renamed", workspaceId: "workspace-1", status: "draft", updatedAt: "2026-12-20T12:00:01.000Z"
+      id: "project-1", name: "Renamed", workspaceId: "workspace-1", description: null, status: "draft", updatedAt: "2026-12-20T12:00:01.000Z"
     }));
     await expect(application.transitionProject({
       authentication: authenticationInput, projectId: "project-1", status: "active", expectedUpdatedAt: "2026-12-20T12:00:00.000Z"
