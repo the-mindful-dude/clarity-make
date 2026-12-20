@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,12 +28,6 @@ export const EditWorkspaceDialog = ({
     const [description, setDescription] = useState(workspaceDescription ?? '');
     const [isSaving, setIsSaving] = useState(false);
     const { updateWorkspace } = useWorkspaces();
-
-    useEffect(() => {
-        if (!open) return;
-        setName(workspaceName);
-        setDescription(workspaceDescription ?? '');
-    }, [open, workspaceName, workspaceDescription]);
 
     const handleSave = async () => {
         const normalizedName = name.trim();
