@@ -67,7 +67,7 @@ export function createPostgresWorkspaceMembershipRepository(
     async changeRole(input) {
       if (!input.allowedRoles.includes(input.expectedRole) ||
         !input.allowedRoles.includes(input.nextRole) ||
-        input.expectedRole === input.nextRole) return success(false);
+        input.expectedRole === input.nextRole) return success("not-found-or-changed");
       const transaction = await persistence.transaction(async (session) => {
         if (input.expectedRole === "admin") {
           const outcome = await protectLastAdmin(session, input.workspaceId, input.organizationId, input.userId);
@@ -109,7 +109,7 @@ export function createPostgresWorkspaceMembershipRepository(
     },
 
     async remove(input) {
-      if (!input.allowedRoles.includes(input.expectedRole)) return success(false);
+      if (!input.allowedRoles.includes(input.expectedRole)) return success("not-found-or-changed");
       const transaction = await persistence.transaction(async (session) => {
         if (input.expectedRole === "admin") {
           const outcome = await protectLastAdmin(session, input.workspaceId, input.organizationId, input.userId);
