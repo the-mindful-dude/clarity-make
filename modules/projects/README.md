@@ -44,3 +44,8 @@ status without Workspace membership is not sufficient to list Project content.
 ## Mutation receipts
 
 Project create, metadata update, and lifecycle transition operations return the persisted description alongside the project identity, Workspace, lifecycle status, and exact database concurrency timestamp. The PostgreSQL statements return the description in the same write statement, so callers receive the committed normalized value (including `null` for cleared or whitespace-only descriptions) without issuing a follow-up read that could observe a later concurrent mutation. Malformed persisted description values fail closed during receipt decoding.
+
+
+## Live Workspace authorization on project lists
+
+Project list reads bind the authenticated actor directly into the SQL query and join `workspace_memberships` at read time. Caller-supplied Workspace IDs remain a bounded scope filter, but are no longer treated as proof of current membership. This prevents a stale Workspace scope assembled earlier in the request from exposing projects after membership has been revoked. Admins, editors, and viewers retain read access; write authorization remains separately enforced by the command adapter.
