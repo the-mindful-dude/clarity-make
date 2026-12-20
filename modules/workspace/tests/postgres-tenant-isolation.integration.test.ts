@@ -187,7 +187,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
       expectedRole: "editor",
       nextRole: "viewer",
       allowedRoles: ["admin", "editor", "viewer"]
-    })).resolves.toMatchObject({ ok: true, value: false });
+    })).resolves.toMatchObject({ ok: true, value: "not-found-or-changed" });
 
     const rows = await query<{ role: string }>(
       'SELECT "role" FROM "workspace_memberships" WHERE "workspace_id" = $1 AND "user_id" = $2',
@@ -206,7 +206,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
       expectedRole: "editor",
       nextRole: "viewer",
       allowedRoles: ["admin", "editor", "viewer"]
-    })).resolves.toMatchObject({ ok: true, value: true });
+    })).resolves.toMatchObject({ ok: true, value: "changed" });
     await expect(memberships.remove({
       workspaceId: workspaceA,
       organizationId: organizationA,

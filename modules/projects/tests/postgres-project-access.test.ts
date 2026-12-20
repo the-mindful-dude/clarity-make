@@ -25,11 +25,11 @@ describe("PostgreSQL project access adapter", () => {
     const adapter = createPostgresProjectAccessAdapter(port);
 
     await expect(adapter.listAccessibleProjects(actor, [workspaceA, workspaceB])).resolves.toEqual(
-      success([{ id: projectId, name: "Workflow project", workspaceId: workspaceA, updatedAt: "2026-12-20 12:00:00+00" }])
+      success({ items: [{ id: projectId, name: "Workflow project", workspaceId: workspaceA, updatedAt: "2026-12-20 12:00:00+00" }], nextCursor: null })
     );
     expect(query).toHaveBeenCalledWith({
       text: expect.stringContaining('WHERE workflow."workspace_id" = ANY($1::uuid[])'),
-      values: [[workspaceA, workspaceB], actor.actorId]
+      values: [[workspaceA, workspaceB], actor.actorId, null, null, 51]
     });
     expect(query.mock.calls[0]?.[0]?.text).toContain('ORDER BY workflow."updated_at" DESC, workflow."id" ASC');
     expect(query.mock.calls[0]?.[0]?.text).toContain('INNER JOIN "workspaces" AS workspace');
@@ -40,26 +40,57 @@ describe("PostgreSQL project access adapter", () => {
     expect(query.mock.calls[0]?.[0]?.text).toContain('membership."user_id" = $2::uuid');
     expect(query.mock.calls[0]?.[0]?.text).toContain("membership.\"role\" IN ('admin', 'editor', 'viewer')");
     expect(query.mock.calls[0]?.[0]?.text).toContain('"updated_at"::text AS "updated_at"');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('workflow."updated_at" < $3::timestamptz');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('workflow."id" > $4::uuid');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('LIMIT $5::integer');
   });
 
   it("binds the authenticated actor to the live membership check, not only the caller-supplied Workspace scope", async () => {
     const { port, query } = persistence([]);
     const adapter = createPostgresProjectAccessAdapter(port);
-    await expect(adapter.listAccessibleProjects(actor, [workspaceA])).resolves.toEqual(success([]));
+    await expect(adapter.listAccessibleProjects(actor, [workspaceA])).resolves.toEqual(success({ items: [], nextCursor: null }));
     expect(query).toHaveBeenCalledWith(expect.objectContaining({
-      values: [[workspaceA], actor.actorId],
+      values: [[workspaceA], actor.actorId, null, null, 51],
       text: expect.stringContaining('membership."user_id" = $2::uuid')
     }));
   });
 
-  it("returns an empty project list without querying when the actor has no Workspace memberships", async () => {
+  it("uses a stable keyset cursor and returns the next page without OFFSET", async () => {
+    const rows = [
+      { id: projectId, name: "First", workspace_id: workspaceA, updated_at: "2026-12-20 12:00:00+00" },
+      { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", name: "Second", workspace_id: workspaceA, updated_at: "2026-12-20 12:00:00+00" },
+      { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", name: "Third", workspace_id: workspaceB, updated_at: "2026-12-19 12:00:00+00" }
+    ];
+    const query = vi.fn(async (statement: SqlStatement) => success(statement.values[2] ? [rows[2]!] : rows));
+    const adapter = createPostgresProjectAccessAdapter({ query, transaction: vi.fn() } as unknown as PersistencePort);
+    const first = await adapter.listAccessibleProjects(actor, [workspaceA, workspaceB], { limit: 2 });
+    expect(first).toMatchObject({ ok: true, value: { items: [{ id: projectId }, { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }] } });
+    if (!first.ok) throw new Error("First page unexpectedly failed");
+    expect(first.value.nextCursor).toEqual(expect.any(String));
+    const second = await adapter.listAccessibleProjects(actor, [workspaceA, workspaceB], { limit: 2, cursor: first.value.nextCursor ?? undefined });
+    expect(second).toMatchObject({ ok: true, value: { items: [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }], nextCursor: null } });
+    expect(query.mock.calls[1]?.[0]?.values).toEqual([[workspaceA, workspaceB], actor.actorId, "2026-12-20 12:00:00+00", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", 3]);
+  });
+
+  it("rejects malformed cursors and page sizes before querying", async () => {
+    const { port, query } = persistence();
+    const adapter = createPostgresProjectAccessAdapter(port);
+    for (const page of [{ cursor: "not-a-cursor" }, { limit: 0 }, { limit: 101 }, { limit: 1.5 }]) {
+      await expect(adapter.listAccessibleProjects(actor, [workspaceA], page)).resolves.toMatchObject({
+        ok: false, error: { code: "PROJECT_ACCESS_PAGE_INVALID", retryable: false }
+      });
+    }
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("returns an empty project page without querying when the actor has no Workspace memberships", async () => {
     const { port, query } = persistence();
     const adapter = createPostgresProjectAccessAdapter(port);
     await expect(adapter.listAccessibleProjects(actor, [])).resolves.toEqual(success([]));
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("rejects empty, duplicate, oversized or malformed Workspace scopes before querying", async () => {
+  it("rejects duplicate, oversized or malformed Workspace scopes before querying", async () => {
     const { port, query } = persistence();
     const adapter = createPostgresProjectAccessAdapter(port);
 

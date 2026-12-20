@@ -27,7 +27,7 @@ import {
   createPostgresWorkspaceInvitationRepository,
   createPostgresWorkspaceMembershipRepository
 } from "@repo/workspace/server";
-import type { ProjectAccessPort, ProjectCommandPort, ProjectDetail, ProjectLifecycleStatus, ProjectMutationResult, ProjectSummary } from "@repo/projects/client";
+import type { ProjectAccessPort, ProjectCommandPort, ProjectDetail, ProjectLifecycleStatus, ProjectMutationResult, ProjectPage, ProjectPageRequest } from "@repo/projects/client";
 import { projectAccessPort, projectCommandPort } from "@repo/projects/client";
 import type {
   WorkspaceAccessPort,
@@ -137,7 +137,7 @@ export interface CreateApiApplicationOptions {
 }
 
 export interface ApiApplication {
-  authenticateAndListProjects(input: AuthenticationInput): Promise<Result<readonly ProjectSummary[]>>;
+  authenticateAndListProjects(input: AuthenticationInput, page?: ProjectPageRequest): Promise<Result<ProjectPage>>;
   getProject(input: GetProjectOperation): Promise<Result<ProjectDetail>>;
   createProject(input: CreateProjectOperation): Promise<Result<ProjectMutationResult>>;
   updateProject(input: UpdateProjectOperation): Promise<Result<ProjectMutationResult>>;
@@ -269,7 +269,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   }
 
   return {
-    async authenticateAndListProjects(input) {
+    async authenticateAndListProjects(input, page) {
       const authenticated = await authentication.authenticate(input);
       if (!authenticated.ok) return { ok: false, error: authenticated.error };
 
@@ -285,14 +285,14 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
 
       const workspaceIds = await workspaceAccess.listAccessibleWorkspaceIds(authenticated.value.actorId);
       if (!workspaceIds.ok) return { ok: false, error: workspaceIds.error };
-      if (workspaceIds.value.length === 0) return { ok: true, value: [] };
+      if (workspaceIds.value.length === 0) return { ok: true, value: { items: [], nextCursor: null } };
 
-      const projectResult = await projects.listAccessibleProjects(authenticated.value, workspaceIds.value);
+      const projectResult = await projects.listAccessibleProjects(authenticated.value, workspaceIds.value, page);
       if (!projectResult.ok) return { ok: false, error: projectResult.error };
       const permittedWorkspaceIds = new Set(workspaceIds.value);
       return {
         ok: true,
-        value: projectResult.value.filter(project => permittedWorkspaceIds.has(project.workspaceId))
+        value: { items: projectResult.value.items.filter(project => permittedWorkspaceIds.has(project.workspaceId)), nextCursor: projectResult.value.nextCursor }
       };
     },
 
@@ -459,3 +459,5 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
     }
   };
 }
+
+export type { ProjectPage, ProjectPageRequest } from "@repo/projects/client";

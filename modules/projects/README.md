@@ -57,3 +57,8 @@ Project list reads treat an empty Workspace membership scope as a valid empty re
 ## Organization membership revocation safety
 
 Project list and detail queries now require both a live Workspace membership and a live Organization membership, joined through the Workspace's persisted Organization ID. Project creation, metadata updates, and lifecycle transitions enforce the same dual-membership requirement inside their write transaction and hold both membership rows with `FOR SHARE` until commit. This prevents a stale Workspace membership row from preserving project access after Organization membership removal, and serializes project writes against concurrent removal or role changes in either membership table. No schema migration or UI/theme change is required.
+
+
+## Bounded project listing
+
+Project list reads use keyset pagination ordered by `updated_at DESC, id ASC`. The default page size is 50 and the maximum is 100. The continuation cursor encodes the exact persisted timestamp and project UUID from the last returned row; it is validated and bound as query parameters, never interpolated into SQL. The query fetches one extra row to determine whether another page exists and uses a composite timestamp/UUID seek predicate rather than OFFSET. Each page re-evaluates current Workspace and Organization membership in PostgreSQL. Cursors are navigation state only and do not grant access. No schema migration or UI/theme change is required.

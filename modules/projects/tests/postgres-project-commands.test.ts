@@ -63,7 +63,7 @@ describe("PostgreSQL project command adapter", () => {
 
   it("fails closed when no matching Organization and Workspace membership row exists", async () => {
     const { port, query, statements } = persistence();
-    query.mockResolvedValueOnce([] as never);
+    query.mockImplementationOnce(async <T extends Record<string, unknown>>(statement: SqlStatement) => { statements.push(statement); return [] as readonly T[]; });
     const adapter = createPostgresProjectCommandAdapter(port);
     await expect(adapter.create(actor, { workspaceId, name: "Denied" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_WORKSPACE_FORBIDDEN" }

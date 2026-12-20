@@ -495,3 +495,18 @@ This file deliberately does not contain future product feature tickets. Once the
 - Serialize Workspace Admin demotions/removals on the parent Workspace row.
 - Refuse a Workspace-scoped role change or removal that would leave a Workspace without an explicit Workspace Admin; return `WORKSPACE_LAST_ADMIN_REQUIRED`. Organization-level membership revocation remains a separate cascade path.
 - Preserve compare-and-swap expected-role predicates and transactional audit outbox writes for successful membership changes.
+
+
+### Bounded keyset pagination for Projects
+
+- Replaced unbounded project listing with a page contract containing items and an opaque continuation cursor.
+- Added deterministic keyset ordering on `updated_at DESC, id ASC`, strict cursor decoding, a default page size of 50, a hard maximum of 100, and a one-row lookahead to determine continuation.
+- Bound cursor values and limits as SQL parameters; no OFFSET scan or client-controlled SQL fragment is used.
+- Recheck current Workspace and Organization memberships on every page, retaining the application facade's trusted Workspace-scope filtering.
+- Added adapter and application composition regression coverage for cursor continuation, stable timestamp tie-breaking, malformed cursor/page rejection, and empty scopes. No schema migration or UI/theme change.
+
+### CI regression corrections
+
+- Updated Workspace membership integration assertions to the repository's typed mutation outcomes (`changed` and `not-found-or-changed`).
+- Corrected the project command authorization test so its mocked transaction query records the statement while returning an empty membership result.
+- Updated the default project-access composition test for actor-bound membership SQL and the bounded page contract.
