@@ -408,3 +408,12 @@ This file deliberately does not contain future product feature tickets. Once the
 - Existing UI/theme remains unchanged; no migration was required.
 
 - Authorization refinement: project archival maps to the Workspace `delete-project` action and is restricted to Workspace Admins; draft/active editing and restoration remain available to Workspace Admins and Editors.
+
+
+### Optimistic concurrency for project mutations
+
+- Project mutation receipts expose the exact PostgreSQL `updated_at::text` value as an opaque `updatedAt` version token.
+- Metadata updates and lifecycle transitions require `expectedUpdatedAt`; their SQL writes use timestamp compare-and-swap predicates so stale editor tabs cannot silently overwrite newer changes.
+- Stale writes return the stable `PROJECT_VERSION_CONFLICT` result; invalid/missing version tokens are rejected before persistence.
+- Application operations forward the expected version, and adapter/application tests cover version propagation, SQL predicates, and stale-write conflicts for both metadata and lifecycle changes.
+- Reuses the existing timestamp column; no schema migration or UI/theme change is needed.
