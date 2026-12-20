@@ -45,7 +45,9 @@ export const organizationMemberships = pgTable("organization_memberships", {
     sql`${table.role} IN ('owner', 'admin', 'member')`
   ),
   organizationUserIdx: index("organization_memberships_user_organization_idx")
-    .on(table.userId, table.organizationId)
+    .on(table.userId, table.organizationId),
+  directoryCursorIdx: index("organization_memberships_directory_cursor_idx")
+    .on(table.organizationId, table.createdAt, table.userId)
 }));
 
 export const organizationInvitations = pgTable("organization_invitations", {
@@ -72,6 +74,9 @@ export const organizationInvitations = pgTable("organization_invitations", {
     .where(sql`${table.status} = 'pending'`),
   tokenHashUnique: uniqueIndex("organization_invitations_token_hash_unique").on(table.tokenHash),
   expiryIdx: index("organization_invitations_expires_at_idx").on(table.expiresAt),
+  pendingDirectoryCursorIdx: index("organization_invitations_pending_directory_cursor_idx")
+    .on(table.organizationId, table.createdAt.desc(), table.id)
+    .where(sql`${table.status} = 'pending'`),
   emailCheck: check(
     "organization_invitations_normalized_email_check",
     sql`${table.normalizedEmail} = lower(btrim(${table.normalizedEmail})) AND position(' ' in ${table.normalizedEmail}) = 0`

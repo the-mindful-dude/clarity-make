@@ -45,3 +45,8 @@ The PostgreSQL membership integration suite verifies transactional audit history
 ## Organization metadata audit event
 
 Organization name changes emit the versioned `organization.metadata-updated.v1` event in the same PostgreSQL transaction as the compare-and-swap metadata update. The payload records Organization ID, previous and new names, and the authenticated actor ID; it contains no invitation credentials or email addresses.
+
+ 
+## Directory pagination indexes
+
+Organization member pages use keyset ordering on `(created_at ASC, user_id ASC)` and are backed by `organization_memberships_directory_cursor_idx`. Pending invitation pages use `(created_at DESC, id ASC)` and are backed by the partial `organization_invitations_pending_directory_cursor_idx`, which contains only pending rows. These indexes match the application query predicates and tie-breakers; invitation rows outside the pending lifecycle do not add write or storage overhead to the directory index.

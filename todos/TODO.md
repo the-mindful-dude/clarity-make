@@ -558,3 +558,11 @@ This file deliberately does not contain future product feature tickets. Once the
 - Organization metadata updates and the versioned `organization.metadata-updated.v1` event are committed in the same PostgreSQL transaction; failed audit enqueue rolls back the rename.
 - Exposed the operation through `PATCH /api/v1/organizations/:organizationId` and documented the HTTP contract.
 - Added application tests for successful audited rename and Member denial before transaction start.
+
+ 
+### Organization directory query performance
+
+- Added composite cursor indexes matching member keyset ordering `(organization_id, created_at ASC, user_id ASC)` and pending-invitation ordering `(organization_id, created_at DESC, id ASC)`.
+- The invitation cursor index is partial on `status = 'pending'`, keeping accepted, expired and revoked records out of the directory access path.
+- Updated the Drizzle schema and migration snapshot/journal together with the SQL migration so generated schema metadata and deployed database state remain aligned.
+- No UI/theme changes; Organization UI remains on hold pending a supported identity projection and end-to-end deployment verification.

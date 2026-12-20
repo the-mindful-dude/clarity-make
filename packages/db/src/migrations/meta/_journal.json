@@ -92,6 +92,13 @@
       "when": 1797782401000,
       "tag": "0012_event_consumer_rebuild_leases",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797782402000,
+      "tag": "0013_organization_directory_cursor_indexes",
+      "breakpoints": true
     }
   ]
 }

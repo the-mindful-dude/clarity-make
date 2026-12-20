@@ -64,3 +64,8 @@ The API application is composed once during API process startup and exposed thro
 ## Organization settings mutation
 
 The API application supports Organization name changes for persisted Owners and Admins. The operation validates the name and optimistic-concurrency timestamp, checks the Organization settings authorization policy, updates the row and appends a versioned `organization.metadata-updated.v1` event in the same PostgreSQL transaction. Stale writes return a conflict and an audit enqueue failure rolls back the metadata change.
+
+ 
+## Organization directory pagination
+
+Organization member and pending-invitation collections are independently keyset-paginated with bounded page sizes and one-row lookahead. PostgreSQL cursor indexes match the exact ordering and tenant predicates: `(organization_id, created_at, user_id)` for members and a pending-only `(organization_id, created_at DESC, id)` index for invitations. Every page re-resolves the actor's persisted Organization membership; invitation reads remain restricted to Owners/Admins.
