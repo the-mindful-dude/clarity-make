@@ -86,8 +86,8 @@ export function createPostgresProjectCommandAdapter(persistence: PersistencePort
         assignments.push('"updated_at" = now()');
         const rows = await session.query<ProjectRow>({
           text: `UPDATE "workflows" SET ${assignments.join(", ")}
-            WHERE "id" = $1::uuid AND "workspace_id" = ${workspaceParameter}::uuid
-              AND "updated_at" = ${values.length}::timestamptz
+            WHERE "id" = $1::uuid AND "workspace_id" = $${workspaceParameter}::uuid
+              AND "updated_at" = $${values.length}::timestamptz
             RETURNING "id", "name", "workspace_id", "status", "updated_at"::text AS "updated_at"`,
           values
         });
