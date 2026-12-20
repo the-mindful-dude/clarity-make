@@ -387,3 +387,12 @@ This file deliberately does not contain future product feature tickets. Once the
 - Reject malformed replay summaries, including missing continuation metadata, unsafe counts, pages larger than the requested bound, oversized cursors and non-advancing checkpoint revisions.
 - An empty replay page must exactly match the current durable checkpoint and report no further work. Invalid adapter output fails the rebuild under the active fencing token instead of being treated as successful completion.
 - Regression tests cover malformed continuation metadata and page-size violations. CI is the execution gate for the repository-level build, type, lint, migration and test suites.
+
+### PostgreSQL-backed Projects access and application wiring
+
+- Added a Projects-owned PostgreSQL adapter over the existing `workflows` table, mapping persisted workflow identity/name/Workspace ownership into the Project access contract.
+- The query is constrained to the authenticated actor's persisted Workspace membership IDs supplied by application composition; it does not rely on workflow creator ownership as an authorization substitute.
+- Bound and validated Workspace UUID scopes (non-empty, unique, maximum 500), decoded database rows defensively, and sanitized persistence failures.
+- Wired the adapter as the default `createApiApplication` project-access implementation while preserving explicit adapter injection for tests and alternate deployments.
+- Added adapter tests for scope enforcement, invalid rows and error sanitization, plus application composition coverage for default wiring.
+- No UI/theme changes and no database migration were required; this uses the existing `workflows.workspace_id` foreign-key scope.
