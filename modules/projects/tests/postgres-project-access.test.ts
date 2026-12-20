@@ -32,7 +32,11 @@ describe("PostgreSQL project access adapter", () => {
       values: [[workspaceA, workspaceB], actor.actorId]
     });
     expect(query.mock.calls[0]?.[0]?.text).toContain('ORDER BY workflow."updated_at" DESC, workflow."id" ASC');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('INNER JOIN "workspaces" AS workspace');
     expect(query.mock.calls[0]?.[0]?.text).toContain('INNER JOIN "workspace_memberships" AS membership');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('membership."organization_id" = workspace."organization_id"');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('INNER JOIN "organization_memberships" AS organization_membership');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('organization_membership."user_id" = $2::uuid');
     expect(query.mock.calls[0]?.[0]?.text).toContain('membership."user_id" = $2::uuid');
     expect(query.mock.calls[0]?.[0]?.text).toContain("membership.\"role\" IN ('admin', 'editor', 'viewer')");
     expect(query.mock.calls[0]?.[0]?.text).toContain('"updated_at"::text AS "updated_at"');
