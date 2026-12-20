@@ -30,7 +30,7 @@ describe("PostgreSQL project command adapter", () => {
     expect(query).toHaveBeenNthCalledWith(1, expect.objectContaining({
       text: expect.stringContaining("FOR SHARE OF membership, organization_membership"), values: [workspaceId, actor.actorId]
     }));
-    expect(statements[0]?.text).toContain('INNER JOIN "organization_memberships" AS organization_membership');
+    expect(query.mock.calls[0]?.[0].text).toContain('INNER JOIN "organization_memberships" AS organization_membership');
     expect(statements[0]?.text).toContain('organization_membership."user_id" = $2::uuid');
     expect(statements[1]?.values).toEqual([actor.actorId, workspaceId, "New project", "A project"]);
     expect(statements[1]?.text).toContain("'draft', false, 0");
