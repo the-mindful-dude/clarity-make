@@ -16,7 +16,7 @@ function persistence(rows: readonly Record<string, unknown>[] = []) {
   });
   const session: PersistenceSession = { query };
   const transaction = vi.fn(async <T>(work: (session: PersistenceSession) => Promise<T>) => success(await work(session)));
-  const port = { query: vi.fn(), transaction } as unknown as PersistencePort;
+  const port = { query, transaction } as unknown as PersistencePort;
   return { port, statements, query };
 }
 

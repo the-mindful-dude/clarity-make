@@ -683,8 +683,8 @@ describe("application module composition", () => {
     ]));
 
     expect(query).toHaveBeenCalledWith(expect.objectContaining({
-      text: expect.stringContaining('WHERE "workspace_id" = ANY($1::uuid[])'),
-      values: [[workspaceId]]
+      text: expect.stringContaining('WHERE workflow."workspace_id" = ANY($1::uuid[])'),
+      values: [[workspaceId], actor.actorId]
     }));
   });
 

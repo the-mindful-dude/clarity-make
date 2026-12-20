@@ -21,7 +21,8 @@ describe('Workspace management UI integration', () => {
     const card = read('apps/web/components/workflow/workspace/WorkspaceCard.tsx');
     const dialog = read('apps/web/components/workflow/workspace/EditWorkspaceDialog.tsx');
 
-    expect(actions).toContain("onSelect={() => setEditOpen(true)}");
+    expect(actions).toContain("setEditSession((session) => session + 1)");
+    expect(actions).toContain("setEditOpen(true)");
     expect(actions).toContain('<EditWorkspaceDialog');
     expect(group).toContain('workspaceDescription={description}');
     expect(card).toContain('description={workspace.description}');
