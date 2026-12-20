@@ -417,3 +417,12 @@ This file deliberately does not contain future product feature tickets. Once the
 - Stale writes return the stable `PROJECT_VERSION_CONFLICT` result; invalid/missing version tokens are rejected before persistence.
 - Application operations forward the expected version, and adapter/application tests cover version propagation, SQL predicates, and stale-write conflicts for both metadata and lifecycle changes.
 - Reuses the existing timestamp column; no schema migration or UI/theme change is needed.
+
+
+### Optimistic concurrency for project mutations
+
+- Project list and mutation receipts expose the exact PostgreSQL `updated_at::text` value as an opaque `updatedAt` version token.
+- Metadata updates and lifecycle transitions require `expectedUpdatedAt`; their SQL writes use timestamp compare-and-swap predicates so stale editor tabs cannot silently overwrite newer changes.
+- Stale writes return the stable `PROJECT_VERSION_CONFLICT` result; invalid/missing version tokens and malformed persisted timestamps are rejected.
+- Application operations forward the expected version, and adapter/application tests cover version propagation, SQL predicates, and stale-write conflicts for both metadata and lifecycle changes.
+- Reuses the existing timestamp column; no schema migration or UI/theme change is needed.
