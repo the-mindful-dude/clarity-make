@@ -1,16 +1,26 @@
 # @repo/projects
 
-Owns project-facing contracts and PostgreSQL access to workflow-backed projects. The project read adapter is constrained by the authenticated actor's persisted Workspace membership scope; project-specific persistence, revisions and remaining use cases continue under FND-022/FND-023.
+Owns project-facing contracts, Workspace-scoped project reads, and transactional project lifecycle writes over the existing workflow-backed persistence model.
 
 ## Public entry points
 
 - `@repo/projects/client`: browser-safe project summary and access-port contracts.
-- `@repo/projects/server`: client contracts, module registration, event projection wiring and `createPostgresProjectAccessAdapter`.
+- `@repo/projects/server`: client contracts, module registration, `createPostgresProjectAccessAdapter`, and `createPostgresProjectCommandAdapter`.
 - `@repo/projects`: browser-safe common contracts.
 
 ## Contract and dependencies
 
-The `ProjectAccessPort` returns accessible project summaries for a trusted `ActorContext`. The PostgreSQL adapter reads the existing `workflows` table, returns workflow IDs/names/workspace IDs, and uses a parameterized `ANY($1::uuid[])` scope predicate. It validates actor/scope inputs and decoded rows, bounds scope size, rejects duplicate or malformed Workspace IDs, and sanitizes persistence failures. It does not treat workflow creator ownership as a replacement for Workspace membership. The module may observe the core actor-context-established event through the core event bus; it does not import authentication. It depends only on `@repo/core`.
+The `ProjectAccessPort` returns accessible project summaries for a trusted `ActorContext`. The `ProjectCommandPort` creates projects, updates metadata, and transitions lifecycle state. The PostgreSQL adapter reads the existing `workflows` table, returns workflow IDs/names/workspace IDs, and uses a parameterized `ANY($1::uuid[])` scope predicate. It validates actor/scope inputs and decoded rows, bounds scope size, rejects duplicate or malformed Workspace IDs, and sanitizes persistence failures. It does not treat workflow creator ownership as a replacement for Workspace membership. The module may observe the core actor-context-established event through the core event bus; it does not import authentication. It depends only on `@repo/core`.
+
+## Project lifecycle writes
+
+- Creation requires a persisted Workspace Admin or Editor membership, creates a draft project, and stores the authenticated actor as the legacy workflow creator.
+- Metadata updates and lifecycle transitions lock the workflow row and hold the matching Workspace membership row with `FOR SHARE` through transaction completion. This prevents membership removal from racing an authorized write.
+- Project writes do not authorize from `workflows.user_id`; the legacy creator column is retained for compatibility only.
+- Lifecycle transitions are explicit: draft → active/archived, active → draft/archived, and archived → draft. The legacy `is_active` flag is synchronized with lifecycle status.
+- Persistence failures and unauthorized/missing project cases return stable sanitized errors. No schema change is required because the existing workflow columns already support these operations.
+
+The application facade exposes authenticated `createProject`, `updateProject`, and `transitionProject` operations. Repository-level membership checks remain authoritative even if callers bypass higher-level UI authorization.
 
 ## Tests
 
