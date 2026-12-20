@@ -435,3 +435,11 @@ This file deliberately does not contain future product feature tickets. Once the
 - Added the authenticated application `getProject` operation and public API type export.
 - Added adapter coverage for returned configuration fields and membership SQL, inaccessible-project behavior, and application coverage for authentication and port delegation.
 - Uses existing workflow and membership columns; no migration or UI/theme change.
+
+
+### Lifecycle-aware project metadata protection
+
+- Project metadata updates now reject archived projects with the stable `PROJECT_ARCHIVED` result; an authorized restore transition is required before metadata can change.
+- The check runs after the project row lock and Workspace membership lock, so it observes the same serialized project state used by the metadata update.
+- Added regression coverage asserting that even an authorized Workspace Admin cannot mutate archived metadata directly and that no UPDATE is issued.
+- No schema migration or UI/theme change.
