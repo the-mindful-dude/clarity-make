@@ -66,6 +66,15 @@ describe("resumable event consumer rebuild worker",()=>{
     expect(h.release).toHaveBeenCalledTimes(1);
     expect(h.complete).not.toHaveBeenCalled();
   });
+  it("rejects a replay batch that reports events without advancing its durable checkpoint",async()=>{
+    const h=harness({cursor:"stable-cursor",revision:4,pages:[{processed:1,hasMore:false,checkpointCursor:"stable-cursor",checkpointRevision:5}]});
+    await expect(h.worker.run()).resolves.toMatchObject({ok:false,error:{code:"EVENT_CONSUMER_REBUILD_CHECKPOINT_INCONSISTENT"}});
+    expect(h.fail).toHaveBeenCalledWith(expect.objectContaining({errorCode:"EVENT_CONSUMER_REBUILD_CHECKPOINT_INCONSISTENT"}));
+  });
+  it("rejects an empty replay page that disagrees with the durable checkpoint",async()=>{
+    const h=harness({cursor:"committed-cursor",revision:8,pages:[{processed:0,hasMore:false,checkpointCursor:"other-cursor",checkpointRevision:8}]});
+    await expect(h.worker.run()).resolves.toMatchObject({ok:false,error:{code:"EVENT_CONSUMER_REBUILD_CHECKPOINT_INCONSISTENT"}});
+  });
   it("fails the rebuild with a sanitized application error when replay fails",async()=>{
     const h=harness();
     h.processBatch.mockResolvedValueOnce(failure({code:"PROJECTION_REPLAY_FAILED",message:"Projection failed.",retryable:true}));
