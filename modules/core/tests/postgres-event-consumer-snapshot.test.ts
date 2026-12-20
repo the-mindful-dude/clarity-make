@@ -48,7 +48,7 @@ describe("PostgreSQL event consumer snapshot adapter", () => {
 
   it("saves with revision fencing and JSONB serialization", async () => {
     const { snapshots, query, setRows } = adapterSetup();
-    setRows([{ ...snapshotRow, cursor: "cursor-20", revision: 2 }]);
+    setRows([{ ...snapshotRow, schema_version: 2, cursor: "cursor-20", revision: 2 }]);
     await expect(snapshots.save({
       consumerId: "project-projection-v1", schemaVersion: 2, cursor: "cursor-20",
       state: { projects: [{ id: "p2" }] }, expectedRevision: 1
@@ -143,7 +143,7 @@ function managerSetup(
 
 describe("event consumer snapshot lifecycle", () => {
   it("captures only against the exact committed checkpoint and writes inside its transaction", async () => {
-    const { manager, transaction, statements } = managerSetup();
+    const { manager, snapshots, transaction, statements } = managerSetup();
     const capture = vi.fn(async () => success({ projects: ["p1"] }));
     await expect(manager.save(2, capture)).resolves.toEqual(success({
       snapshotRevision: 1, checkpointRevision: 4, cursor: "cursor-10"
@@ -160,7 +160,7 @@ describe("event consumer snapshot lifecycle", () => {
   });
 
   it("restores projection state and rewinds checkpoint in the same transaction", async () => {
-    const { manager, restore, transaction, statements } = managerSetup("restore");
+    const { manager, snapshots, restore, transaction, statements } = managerSetup("restore");
     await expect(manager.restore({ schemaVersion: 1 })).resolves.toEqual(success({
       snapshotRevision: 3, checkpointRevision: 5, cursor: "cursor-10"
     }));
