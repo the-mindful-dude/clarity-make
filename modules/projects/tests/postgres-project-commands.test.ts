@@ -111,7 +111,9 @@ describe("PostgreSQL project command adapter", () => {
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
       if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "active" }] as readonly T[];
-      if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
+      if (statement.text.includes('FROM "workspace_memberships"')) {
+        return (statement.text.includes(`"role" = 'admin'`) ? [] : [{ role: "editor" }]) as readonly T[];
+      }
       return [] as readonly T[];
     });
     const adapter = createPostgresProjectCommandAdapter(port);
