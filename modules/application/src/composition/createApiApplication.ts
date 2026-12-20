@@ -103,6 +103,8 @@ export interface AcceptWorkspaceInvitationOperation {
   readonly token: string;
 }
 
+export interface GetProjectOperation { readonly authentication: AuthenticationInput; readonly projectId: string; }
+
 export interface CreateProjectOperation {
   readonly authentication: AuthenticationInput;
   readonly workspaceId: string;
@@ -136,6 +138,7 @@ export interface CreateApiApplicationOptions {
 
 export interface ApiApplication {
   authenticateAndListProjects(input: AuthenticationInput): Promise<Result<readonly ProjectSummary[]>>;
+  getProject(input: GetProjectOperation): Promise<Result<import("@repo/projects/client").ProjectDetail>>;
   createProject(input: CreateProjectOperation): Promise<Result<ProjectMutationResult>>;
   updateProject(input: UpdateProjectOperation): Promise<Result<ProjectMutationResult>>;
   transitionProject(input: TransitionProjectOperation): Promise<Result<ProjectMutationResult>>;
@@ -291,6 +294,12 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         ok: true,
         value: projectResult.value.filter(project => permittedWorkspaceIds.has(project.workspaceId))
       };
+    },
+
+    async getProject(input) {
+      const authenticated = await authentication.authenticate(input.authentication);
+      if (!authenticated.ok) return authenticated;
+      return projects.getAccessibleProject(authenticated.value, input.projectId);
     },
 
     async createProject(input) {
