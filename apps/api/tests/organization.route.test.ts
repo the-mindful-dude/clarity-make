@@ -90,6 +90,65 @@ describe("Organization HTTP transport", () => {
     expect(createOrganizationInvitation).not.toHaveBeenCalled();
   });
 
+  it("validates and delegates Organization metadata updates with the expected version", async () => {
+    const updateOrganizationMetadata = vi.fn(async () => ({
+      ok: true as const,
+      value: { id: "org-1", name: "Renamed", updatedAt: "2026-12-20T13:00:00.000Z" }
+    }));
+    const application = { updateOrganizationMetadata } as unknown as ApiApplication;
+
+    await withOrganizationApi(application, async baseUrl => {
+      const response = await fetch(`${baseUrl}/org-1`, {
+        method: "PATCH",
+        headers: {
+          authorization: "Bearer verified-access-token",
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({
+          name: "  Renamed  ",
+          expectedUpdatedAt: "2026-12-20T12:00:00.000Z"
+        })
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        data: { id: "org-1", name: "Renamed" }
+      });
+    });
+
+    expect(updateOrganizationMetadata).toHaveBeenCalledWith(expect.objectContaining({
+      organizationId: "org-1",
+      name: "Renamed",
+      expectedUpdatedAt: "2026-12-20T12:00:00.000Z"
+    }));
+  });
+
+  it("rejects malformed Organization metadata and extra privilege fields", async () => {
+    const updateOrganizationMetadata = vi.fn();
+    const application = { updateOrganizationMetadata } as unknown as ApiApplication;
+
+    await withOrganizationApi(application, async baseUrl => {
+      const response = await fetch(`${baseUrl}/org-1`, {
+        method: "PATCH",
+        headers: {
+          authorization: "Bearer verified-access-token",
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({
+          name: "Renamed",
+          expectedUpdatedAt: "not-a-timestamp",
+          actorId: "attacker-controlled",
+          role: "owner"
+        })
+      });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: "INVALID_ORGANIZATION_METADATA" }
+      });
+    });
+
+    expect(updateOrganizationMetadata).not.toHaveBeenCalled();
+  });
+
   it("delegates membership role changes and returns the application result", async () => {
     const changeOrganizationMemberRole = vi.fn(async () => ({
       ok: true as const,
