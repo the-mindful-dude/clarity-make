@@ -83,7 +83,50 @@ export function createPostgresProjectCommandAdapter(persistence: PersistencePort
         const assignments: string[] = [];
         const values: unknown[] = [input.projectId];
         if (input.name !== undefined) { values.push(input.name.trim()); assignments.push(`"name" = $${values.length}`); }
-        if (input.description !== undefined) { values.push(normalizeDescription(input.description)); assignments.push(`"description" = ${values.length}`); }
+        if (input.description !== undefined) { values.push(normalizeDescription(input.description)); assignments.push('"description" = 
+        values.push(current.workspace_id);
+        const workspaceParameter = values.length;
+        values.push(input.expectedUpdatedAt);
+        assignments.push('"updated_at" = now()');
+        const rows = await session.query<ProjectRow>({
+          text: `UPDATE "workflows" SET ${assignments.join(", ")}
+            WHERE "id" = $1::uuid AND "workspace_id" = $${workspaceParameter}::uuid
+              AND "updated_at" = $${values.length}::timestamptz
+            RETURNING "id", "name", "workspace_id", "status", "updated_at"::text AS "updated_at"`,
+          values
+        });
+        return rows[0] ? decode(rows[0]) : failure(VERSION_CONFLICT);
+      });
+    },
+    async transition(actor, input) {
+      if (!validActor(actor) || !UUID.test(input?.projectId ?? "") || !input || !STATUSES.includes(input.status) || !validExpectedUpdatedAt(input.expectedUpdatedAt)) return failure(INVALID_INPUT);
+      return runMutation(persistence, async session => {
+        const existing = await session.query<ProjectRow>({
+          text: `SELECT "id", "name", "workspace_id", "status" FROM "workflows" WHERE "id" = $1::uuid FOR UPDATE`,
+          values: [input.projectId]
+        });
+        const current = existing[0];
+        if (!current || !UUID.test(String(current.workspace_id))) return failure(NOT_FOUND);
+        const authorized = input.status === "archived"
+          ? await requireWorkspaceAdmin(session, current.workspace_id, actor.actorId)
+          : await requireEditor(session, current.workspace_id, actor.actorId);
+        if (!authorized) return failure(input.status === "archived" ? FORBIDDEN : NOT_FOUND);
+        const allowed: Record<ProjectLifecycleStatus, readonly ProjectLifecycleStatus[]> = {
+          draft: ["active", "archived"], active: ["draft", "archived"], archived: ["draft"]
+        };
+        if (!STATUSES.includes(current.status as ProjectLifecycleStatus) || !allowed[current.status as ProjectLifecycleStatus].includes(input.status)) return failure(TRANSITION_INVALID);
+        const rows = await session.query<ProjectRow>({
+          text: `UPDATE "workflows" SET "status" = $2::workflow_status, "is_active" = ($2 = 'active'), "updated_at" = now()
+            WHERE "id" = $1::uuid AND "workspace_id" = $3::uuid AND "updated_at" = $4::timestamptz
+            RETURNING "id", "name", "workspace_id", "status", "updated_at"::text AS "updated_at"`,
+          values: [input.projectId, input.status, current.workspace_id, input.expectedUpdatedAt]
+        });
+        return rows[0] ? decode(rows[0]) : failure(VERSION_CONFLICT);
+      });
+    }
+  };
+}
+ + values.length); }
         values.push(current.workspace_id);
         const workspaceParameter = values.length;
         values.push(input.expectedUpdatedAt);
