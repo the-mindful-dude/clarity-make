@@ -9,6 +9,7 @@ const FORBIDDEN = { code: "PROJECT_WORKSPACE_FORBIDDEN", message: "The authentic
 const NOT_FOUND = { code: "PROJECT_NOT_FOUND_OR_FORBIDDEN", message: "The project does not exist or is not accessible to the authenticated actor.", retryable: false } as const;
 const TRANSITION_INVALID = { code: "PROJECT_TRANSITION_INVALID", message: "The requested project lifecycle transition is not allowed.", retryable: false } as const;
 const VERSION_CONFLICT = { code: "PROJECT_VERSION_CONFLICT", message: "The project changed after it was loaded. Refresh it and retry the change.", retryable: false } as const;
+const PROJECT_ARCHIVED = { code: "PROJECT_ARCHIVED", message: "Archived projects are read-only. Restore the project before changing its metadata.", retryable: false } as const;
 function validActor(actor: ActorContext): boolean { return typeof actor?.actorId === "string" && UUID.test(actor.actorId); }
 function validName(name: unknown): name is string { return typeof name === "string" && name.trim().length > 0 && name.trim().length <= 160; }
 function validDescription(value: unknown): boolean { return value === null || (typeof value === "string" && value.length <= 10000); }
@@ -76,6 +77,8 @@ export function createPostgresProjectCommandAdapter(persistence: PersistencePort
         const current = existing[0];
         if (!current || !UUID.test(String(current.workspace_id))) return failure(NOT_FOUND);
         if (!await requireEditor(session, current.workspace_id, actor.actorId)) return failure(NOT_FOUND);
+        if (current.status === "archived") return failure(PROJECT_ARCHIVED);
+        if (current.status !== "draft" && current.status !== "active") return failure({ code: "PROJECT_ROW_INVALID", message: "The persisted project could not be decoded.", retryable: false });
         const assignments: string[] = [];
         const values: unknown[] = [input.projectId];
         if (input.name !== undefined) { values.push(input.name.trim()); assignments.push(`"name" = $${values.length}`); }
