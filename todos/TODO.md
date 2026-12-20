@@ -493,5 +493,5 @@ This file deliberately does not contain future product feature tickets. Once the
 ### Workspace administrator continuity
 
 - Serialize Workspace Admin demotions/removals on the parent Workspace row.
-- Refuse a role change or removal that would leave a Workspace without an explicit Workspace Admin; return a dedicated `WORKSPACE_LAST_ADMIN_REQUIRED` domain error.
+- Refuse a Workspace-scoped role change or removal that would leave a Workspace without an explicit Workspace Admin; return `WORKSPACE_LAST_ADMIN_REQUIRED`. Organization-level membership revocation remains a separate cascade path.
 - Preserve compare-and-swap expected-role predicates and transactional audit outbox writes for successful membership changes.
