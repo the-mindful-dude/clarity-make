@@ -56,6 +56,11 @@ export interface OrganizationMemberSummary {
   readonly userId: string;
   readonly role: OrganizationRole;
   readonly joinedAt: string;
+  /** Provider-synchronized profile fields; absent when the user has not supplied them. */
+  readonly displayName?: string;
+  readonly avatarUrl?: string;
+  /** Returned only to Organization Owners/Admins, and only after provider email verification. */
+  readonly email?: string;
 }
 export interface OrganizationInvitationSummary {
   readonly id: string;
@@ -419,6 +424,40 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       if (!membersResult.ok) return membersResult;
       const hasMoreMembers = membersResult.value.length > limit;
       const memberRows = membersResult.value.slice(0, limit);
+      const profilesByUserId = new Map<string, {
+        display_name: string | null;
+        avatar_url: string | null;
+        email?: string | null;
+      }>();
+      if (memberRows.length > 0) {
+        const canViewMemberEmails = resolved.value.role === "owner" || resolved.value.role === "admin";
+        const profileResult = await options.persistence.query<{
+          user_id: string;
+          display_name: string | null;
+          avatar_url: string | null;
+          email?: string | null;
+        }>({
+          text: `SELECT "user_id", "display_name", "avatar_url"
+              ${canViewMemberEmails ? ', CASE WHEN "email_verified" THEN "email" ELSE NULL END AS "email"' : ''}
+            FROM "organization_user_profiles"
+            WHERE "user_id" = ANY($1::uuid[])`,
+          values: [memberRows.map(row => row.user_id)]
+        });
+        if (!profileResult.ok) return profileResult;
+        for (const profile of profileResult.value) {
+          if (typeof profile.user_id !== "string" ||
+            (profile.display_name !== null && typeof profile.display_name !== "string") ||
+            (profile.avatar_url !== null && typeof profile.avatar_url !== "string") ||
+            (profile.email !== undefined && profile.email !== null && typeof profile.email !== "string")) {
+            return failure({
+              code: "ORGANIZATION_PROFILE_ROW_INVALID",
+              message: "An Organization member profile could not be decoded.",
+              retryable: false
+            });
+          }
+          profilesByUserId.set(profile.user_id, profile);
+        }
+      }
       const members: OrganizationMemberSummary[] = [];
       for (const row of memberRows) {
         const joinedAt = new Date(row.created_at).getTime();
@@ -426,7 +465,15 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
           (row.role !== "owner" && row.role !== "admin" && row.role !== "member") || !Number.isFinite(joinedAt)) {
           return failure({ code: "ORGANIZATION_DIRECTORY_ROW_INVALID", message: "An Organization member record could not be decoded.", retryable: false });
         }
-        members.push({ userId: row.user_id, role: row.role, joinedAt: new Date(joinedAt).toISOString() });
+        const profile = profilesByUserId.get(row.user_id);
+        members.push({
+          userId: row.user_id,
+          role: row.role,
+          joinedAt: new Date(joinedAt).toISOString(),
+          ...(profile?.display_name ? { displayName: profile.display_name } : {}),
+          ...(profile?.avatar_url ? { avatarUrl: profile.avatar_url } : {}),
+          ...(profile?.email ? { email: profile.email } : {})
+        });
       }
       const lastMember = memberRows.at(-1);
       const membersNextCursor = hasMoreMembers && lastMember
