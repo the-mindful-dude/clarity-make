@@ -488,3 +488,10 @@ This file deliberately does not contain future product feature tickets. Once the
 - Require a current Organization membership as well as a current Workspace membership for project list and detail reads; derive the Organization through the persisted Workspace row rather than caller input.
 - Enforce the same dual-membership check for project creation, metadata updates and lifecycle transitions inside each transaction, locking both membership rows with `FOR SHARE` so concurrent revocation serializes against the write.
 - Added adapter regression coverage for the Organization join and dual-row lock contract. No schema migration or UI/theme change.
+
+
+### Workspace administrator continuity
+
+- Serialize Workspace Admin demotions/removals on the parent Workspace row.
+- Refuse a role change or removal that would leave a Workspace without an explicit Workspace Admin; return a dedicated `WORKSPACE_LAST_ADMIN_REQUIRED` domain error.
+- Preserve compare-and-swap expected-role predicates and transactional audit outbox writes for successful membership changes.
