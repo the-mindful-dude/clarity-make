@@ -808,4 +808,64 @@ describe("application module composition", () => {
     expect(authentication.authenticate).toHaveBeenCalledTimes(1);
   });
 
+  it("continues Organization member pages with the exact composite keyset cursor", async () => {
+    const authentication: AuthenticationPort = {
+      authenticate: vi.fn(async () => success({ actorId: "member-1", correlationId: "org-directory-pages" }))
+    };
+    const firstId = "11111111-1111-4111-8111-111111111111";
+    const secondId = "22222222-2222-4222-8222-222222222222";
+    const firstCreatedAt = "2026-12-01 00:00:00+00";
+    let memberPage = 0;
+    const { persistence, query } = createPersistence(statement => {
+      if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) {
+        return [{ role: "member" }];
+      }
+      if (statement.text.includes('FROM "organizations"') && statement.text.includes('LIMIT 1')) {
+        return [{ id: "org-1", name: "Acme", is_personal: false, updated_at: "2026-12-20 12:00:00+00" }];
+      }
+      if (statement.text.includes('SELECT "user_id", "role", "created_at"')) {
+        memberPage += 1;
+        if (memberPage === 1) return [
+          { user_id: firstId, role: "member", created_at: firstCreatedAt },
+          { user_id: secondId, role: "member", created_at: "2026-12-02 00:00:00+00" }
+        ];
+        return [{ user_id: secondId, role: "member", created_at: "2026-12-02 00:00:00+00" }];
+      }
+      return [];
+    });
+    const application = await createApiApplication({
+      authentication, workspaceAccess: createWorkspaceAccess(), persistence
+    });
+    const authInput = {
+      credentials: { accessToken: "verified" },
+      context: { correlationId: "org-directory-pages" }
+    };
+    const first = await application.getOrganizationDirectory({
+      authentication: authInput, organizationId: "org-1", limit: 1
+    });
+    expect(first).toMatchObject({
+      ok: true,
+      value: {
+        members: [{ userId: firstId }],
+        membersNextCursor: expect.stringMatching(/^[A-Za-z0-9_-]+$/)
+      }
+    });
+    if (!first.ok) throw new Error("Expected first Organization directory page to succeed");
+    const second = await application.getOrganizationDirectory({
+      authentication: authInput,
+      organizationId: "org-1",
+      limit: 1,
+      memberCursor: first.value.membersNextCursor ?? undefined
+    });
+    expect(second).toMatchObject({
+      ok: true,
+      value: { members: [{ userId: secondId }], membersNextCursor: null }
+    });
+    const memberQueries = query.mock.calls.filter(([statement]) =>
+      statement.text.includes('SELECT "user_id", "role", "created_at"')
+    );
+    expect(memberQueries).toHaveLength(2);
+    expect(memberQueries[1]?.[0].values).toEqual(["org-1", firstCreatedAt, firstId, 2]);
+  });
+
 });
