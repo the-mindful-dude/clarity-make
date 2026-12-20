@@ -5,12 +5,16 @@ import { createPostgresWorkspaceMembershipRepository } from "../src/postgres-mem
 
 function setup(options: {
   readonly rows?: readonly Record<string, unknown>[];
+  readonly queryResults?: readonly (readonly Record<string, unknown>[])[];
   readonly outboxFails?: boolean;
 } = {}) {
   const query = vi.fn(async <T extends Record<string, unknown>>() => success([] as readonly T[]));
-  const transactionQuery = vi.fn(async <T extends Record<string, unknown>>(_statement: SqlStatement) =>
-    (options.rows ?? []) as readonly T[]
-  );
+  let queryIndex = 0;
+  const transactionQuery = vi.fn(async <T extends Record<string, unknown>>(_statement: SqlStatement) => {
+    const rows = options.queryResults?.[queryIndex] ?? options.rows ?? [];
+    queryIndex += 1;
+    return rows as readonly T[];
+  });
   const session: PersistenceSession = { query: transactionQuery };
   const transaction = vi.fn(async <T>(work: (session: PersistenceSession) => Promise<T>) => {
     try {
@@ -52,7 +56,7 @@ describe("PostgreSQL Workspace membership repository", () => {
       expectedRole: "viewer",
       nextRole: "editor",
       allowedRoles: ["editor", "viewer"]
-    })).resolves.toEqual(success(true));
+    })).resolves.toEqual(success("changed"));
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"workspace_id" = $1');
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"organization_id" = $2');
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"role" = ANY($6::text[])');
@@ -83,7 +87,7 @@ describe("PostgreSQL Workspace membership repository", () => {
       expectedRole: "editor",
       nextRole: "admin",
       allowedRoles: ["editor", "viewer"]
-    })).resolves.toEqual(success(false));
+    })).resolves.toEqual(success("not-found-or-changed"));
     expect(transactionQuery).not.toHaveBeenCalled();
   });
 
@@ -127,6 +131,49 @@ describe("PostgreSQL Workspace membership repository", () => {
       allowedRoles: ["editor", "viewer"]
     })).resolves.toEqual(success(false));
     expect(transactionQuery).not.toHaveBeenCalled();
+  });
+
+
+  it("serializes administrator demotion and refuses to demote the final Workspace Admin", async () => {
+    const { repository, transactionQuery, enqueue } = setup({
+      queryResults: [
+        [{ id: "workspace-1" }],
+        [{ user_id: "admin-1", role: "admin" }],
+        []
+      ]
+    });
+    await expect(repository.changeRole({
+      workspaceId: "workspace-1", organizationId: "organization-1",
+      userId: "admin-1", actorId: "org-admin",
+      expectedRole: "admin", nextRole: "editor",
+      allowedRoles: ["admin", "editor", "viewer"]
+    })).resolves.toEqual(success("last-admin"));
+    expect(transactionQuery).toHaveBeenCalledTimes(3);
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "workspaces"');
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("FOR UPDATE");
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('"role" = \'admin\'');
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it("allows removing an administrator when another administrator remains", async () => {
+    const { repository, transactionQuery, enqueue } = setup({
+      queryResults: [
+        [{ id: "workspace-1" }],
+        [{ user_id: "admin-1", role: "admin" }],
+        [{ user_id: "admin-2", role: "admin" }],
+        [{ user_id: "admin-1", role: "admin" }]
+      ]
+    });
+    await expect(repository.remove({
+      workspaceId: "workspace-1", organizationId: "organization-1",
+      userId: "admin-1", actorId: "org-admin",
+      expectedRole: "admin", allowedRoles: ["admin", "editor", "viewer"]
+    })).resolves.toEqual(success("changed"));
+    expect(transactionQuery).toHaveBeenCalledTimes(4);
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("FOR UPDATE");
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
+      type: "workspace.membership-removed.v1"
+    }));
   });
 
   it("rolls back a role change when its audit append fails", async () => {
