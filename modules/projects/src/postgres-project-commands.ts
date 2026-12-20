@@ -83,7 +83,7 @@ export function createPostgresProjectCommandAdapter(persistence: PersistencePort
         const assignments: string[] = [];
         const values: unknown[] = [input.projectId];
         if (input.name !== undefined) { values.push(input.name.trim()); assignments.push(`"name" = $${values.length}`); }
-        if (input.description !== undefined) { values.push(normalizeDescription(input.description)); assignments.push('"description" = 
+        if (input.description !== undefined) { values.push(normalizeDescription(input.description)); assignments.push('"description" = ' + String.fromCharCode(36) + values.length); }
         values.push(current.workspace_id);
         const workspaceParameter = values.length;
         values.push(input.expectedUpdatedAt);
