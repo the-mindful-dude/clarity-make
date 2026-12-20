@@ -658,7 +658,7 @@ describe("application module composition", () => {
     await expect(application.transitionProject({
       authentication: authenticationInput, projectId: "project-1", status: "active", expectedUpdatedAt: "2026-12-20T12:00:00.000Z"
     })).resolves.toEqual(success({
-      id: "project-1", name: "Renamed", workspaceId: "workspace-1", status: "active", updatedAt: "2026-12-20T12:00:01.000Z"
+      id: "project-1", name: "Renamed", workspaceId: "workspace-1", description: null, status: "active", updatedAt: "2026-12-20T12:00:01.000Z"
     }));
     expect(projectCommands.create).toHaveBeenCalledWith(actor, { workspaceId: "workspace-1", name: "Created" });
     expect(projectCommands.update).toHaveBeenCalledWith(actor, { projectId: "project-1", expectedUpdatedAt: "2026-12-20T12:00:00.000Z", description: null });
