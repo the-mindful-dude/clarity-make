@@ -29,10 +29,23 @@ describe("PostgreSQL project access adapter", () => {
     );
     expect(query).toHaveBeenCalledWith({
       text: expect.stringContaining('WHERE "workspace_id" = ANY($1::uuid[])'),
-      values: [[workspaceA, workspaceB]]
+      values: [[workspaceA, workspaceB], actor.actorId]
     });
-    expect(query.mock.calls[0]?.[0]?.text).toContain('ORDER BY "workflows"."updated_at" DESC, "workflows"."id" ASC');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('ORDER BY workflow."updated_at" DESC, workflow."id" ASC');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('INNER JOIN "workspace_memberships" AS membership');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('membership."user_id" = $2::uuid');
+    expect(query.mock.calls[0]?.[0]?.text).toContain("membership.\"role\" IN ('admin', 'editor', 'viewer')");
     expect(query.mock.calls[0]?.[0]?.text).toContain('"updated_at"::text AS "updated_at"');
+  });
+
+  it("binds the authenticated actor to the live membership check, not only the caller-supplied Workspace scope", async () => {
+    const { port, query } = persistence([]);
+    const adapter = createPostgresProjectAccessAdapter(port);
+    await expect(adapter.listAccessibleProjects(actor, [workspaceA])).resolves.toEqual(success([]));
+    expect(query).toHaveBeenCalledWith(expect.objectContaining({
+      values: [[workspaceA], actor.actorId],
+      text: expect.stringContaining('membership."user_id" = $2::uuid')
+    }));
   });
 
   it("rejects empty, duplicate, oversized or malformed Workspace scopes before querying", async () => {
