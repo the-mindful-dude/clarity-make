@@ -136,6 +136,8 @@ describe("PostgreSQL project access adapter", () => {
       text: expect.stringContaining('INNER JOIN "workspace_memberships"')
     }));
     expect(query.mock.calls[0]?.[0]?.text).toContain("membership.\"role\" IN ('admin', 'editor', 'viewer')");
+    expect(query.mock.calls[0]?.[0]?.text).toContain('INNER JOIN "organization_memberships" AS organization_membership');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('organization_membership."user_id" = $2::uuid');
   });
 
   it("does not distinguish missing projects from projects outside the actor's Workspace memberships", async () => {
