@@ -32,8 +32,64 @@ export function createPostgresInvitationDeliveryIntentRepository(persistence:Per
   },
   async claim(input){
    if(!Number.isSafeInteger(input.limit)||input.limit<1||input.limit>100||!Number.isSafeInteger(input.leaseDurationMs)||input.leaseDurationMs<1000||input.leaseDurationMs>900000||!Number.isSafeInteger(input.maxAttempts)||input.maxAttempts<1||input.maxAttempts>20)return failure({code:"INVALID_INVITATION_DELIVERY_CLAIM",message:"The delivery claim limit, lease duration or attempt ceiling is outside the supported range.",retryable:false});
-   const result=await persistence.query<DeliveryIntentRow>({text:`WITH "exhausted" AS (UPDATE "invitation_delivery_intents" SET "status"='failed',"encrypted_payload"='{}'::jsonb,"last_error_code"='INVITATION_DELIVERY_ATTEMPTS_EXHAUSTED',"lease_token"=NULL,"lease_expires_at"=NULL,"updated_at"=clock_timestamp() WHERE "expires_at">clock_timestamp() AND "attempts">=$3 AND ("status"='pending' OR ("status"='leased' AND "lease_expires_at"<=clock_timestamp())) RETURNING "id"), "expired" AS (UPDATE "invitation_delivery_intents" SET "status"='expired',"encrypted_payload"='{}'::jsonb,"lease_token"=NULL,"lease_expires_at"=NULL,"updated_at"=clock_timestamp() WHERE "status" IN ('pending','leased') AND "expires_at"<=clock_timestamp() RETURNING "id"), "rotation" AS (SELECT FLOOR(EXTRACT(EPOCH FROM clock_timestamp()) / 30)::bigint AS "bucket"), "ranked" AS (SELECT "intent"."id","intent"."tenant_id",ROW_NUMBER() OVER (PARTITION BY "intent"."tenant_id" ORDER BY "intent"."available_at","intent"."created_at","intent"."id") AS "tenant_position" FROM "invitation_delivery_intents" AS "intent" WHERE "intent"."expires_at">clock_timestamp() AND "intent"."available_at"<=clock_timestamp() AND "intent"."attempts"<$3 AND ("intent"."status"='pending' OR ("intent"."status"='leased' AND "intent"."lease_expires_at"<=clock_timestamp())) AND NOT EXISTS (SELECT 1 FROM "exhausted" WHERE "exhausted"."id"="intent"."id")), "candidates" AS (SELECT "intent"."id" FROM "invitation_delivery_intents" AS "intent" INNER JOIN "ranked" ON "ranked"."id"="intent"."id" CROSS JOIN "rotation" WHERE "intent"."expires_at">clock_timestamp() AND "intent"."available_at"<=clock_timestamp() AND "intent"."attempts"<$3 AND ("intent"."status"='pending' OR ("intent"."status"='leased' AND "intent"."lease_expires_at"<=clock_timestamp())) ORDER BY "ranked"."tenant_position",hashtextextended("ranked"."tenant_id"::text || ':' || "rotation"."bucket"::text,0),"ranked"."tenant_id","intent"."available_at","intent"."created_at","intent"."id" LIMIT $1 FOR UPDATE OF "intent" SKIP LOCKED) UPDATE "invitation_delivery_intents" AS "intent" SET "status"='leased',"attempts"="intent"."attempts"+1,"lease_token"=gen_random_uuid(),"lease_expires_at"=clock_timestamp()+($2*interval '1 millisecond'),"updated_at"=clock_timestamp() FROM "candidates" WHERE "intent"."id"="candidates"."id" RETURNING "intent"."id","intent"."tenant_id","intent"."resource_type","intent"."resource_id","intent"."expires_at","intent"."encrypted_payload","intent"."lease_token","intent"."attempts"`,values:[input.limit,input.leaseDurationMs,input.maxAttempts]});
-   if(!result.ok)return result;const mapped:InvitationDeliveryIntent[]=[];for(const row of result.value){const item=mapRow(row);if(!item.ok)return item;mapped.push(item.value);}return success(mapped);
+   const transaction=await persistence.transaction(async session=>{
+    await session.query({text:`INSERT INTO "invitation_delivery_tenant_fairness" ("tenant_id")
+      SELECT DISTINCT "tenant_id" FROM "invitation_delivery_intents"
+      WHERE "expires_at">clock_timestamp() AND "available_at"<=clock_timestamp() AND "attempts"<$1
+        AND ("status"='pending' OR ("status"='leased' AND "lease_expires_at"<=clock_timestamp()))
+      ON CONFLICT ("tenant_id") DO NOTHING`,values:[input.maxAttempts]});
+    return session.query<DeliveryIntentRow>({text:`WITH "exhausted" AS (
+      UPDATE "invitation_delivery_intents" SET "status"='failed',"encrypted_payload"='{}'::jsonb,"last_error_code"='INVITATION_DELIVERY_ATTEMPTS_EXHAUSTED',"lease_token"=NULL,"lease_expires_at"=NULL,"updated_at"=clock_timestamp()
+      WHERE "expires_at">clock_timestamp() AND "attempts">=$3 AND ("status"='pending' OR ("status"='leased' AND "lease_expires_at"<=clock_timestamp())) RETURNING "id"
+    ), "expired" AS (
+      UPDATE "invitation_delivery_intents" SET "status"='expired',"encrypted_payload"='{}'::jsonb,"lease_token"=NULL,"lease_expires_at"=NULL,"updated_at"=clock_timestamp()
+      WHERE "status" IN ('pending','leased') AND "expires_at"<=clock_timestamp() RETURNING "id"
+    ), "eligible_tenants" AS (
+      SELECT DISTINCT "tenant_id" FROM "invitation_delivery_intents"
+      WHERE "expires_at">clock_timestamp() AND "available_at"<=clock_timestamp() AND "attempts"<$3
+        AND ("status"='pending' OR ("status"='leased' AND "lease_expires_at"<=clock_timestamp()))
+    ), "locked_tenants" AS (
+      SELECT "scheduler"."tenant_id","scheduler"."last_claimed_at"
+      FROM "invitation_delivery_tenant_fairness" AS "scheduler"
+      INNER JOIN "eligible_tenants" AS "eligible" ON "eligible"."tenant_id"="scheduler"."tenant_id"
+      ORDER BY "scheduler"."last_claimed_at" ASC NULLS FIRST,"scheduler"."tenant_id" ASC
+      LIMIT $1 FOR UPDATE OF "scheduler" SKIP LOCKED
+    ), "fair_tenants" AS (
+      SELECT "tenant_id",ROW_NUMBER() OVER (ORDER BY "last_claimed_at" ASC NULLS FIRST,"tenant_id" ASC) AS "fair_order"
+      FROM "locked_tenants"
+    ), "ranked" AS (
+      SELECT "intent"."id","intent"."tenant_id","fair_tenants"."fair_order",
+        ROW_NUMBER() OVER (PARTITION BY "intent"."tenant_id" ORDER BY "intent"."available_at","intent"."created_at","intent"."id") AS "tenant_position"
+      FROM "invitation_delivery_intents" AS "intent"
+      INNER JOIN "fair_tenants" ON "fair_tenants"."tenant_id"="intent"."tenant_id"
+      WHERE "intent"."expires_at">clock_timestamp() AND "intent"."available_at"<=clock_timestamp() AND "intent"."attempts"<$3
+        AND ("intent"."status"='pending' OR ("intent"."status"='leased' AND "intent"."lease_expires_at"<=clock_timestamp()))
+    ), "candidates" AS (
+      SELECT "intent"."id","intent"."tenant_id" FROM "invitation_delivery_intents" AS "intent"
+      INNER JOIN "ranked" ON "ranked"."id"="intent"."id"
+      WHERE "intent"."expires_at">clock_timestamp() AND "intent"."available_at"<=clock_timestamp() AND "intent"."attempts"<$3
+        AND ("intent"."status"='pending' OR ("intent"."status"='leased' AND "intent"."lease_expires_at"<=clock_timestamp()))
+      ORDER BY "ranked"."tenant_position","ranked"."fair_order","intent"."available_at","intent"."created_at","intent"."id"
+      LIMIT $1 FOR UPDATE OF "intent" SKIP LOCKED
+    ), "leased" AS (
+      UPDATE "invitation_delivery_intents" AS "intent"
+      SET "status"='leased',"attempts"="intent"."attempts"+1,"lease_token"=gen_random_uuid(),
+        "lease_expires_at"=clock_timestamp()+($2*interval '1 millisecond'),"updated_at"=clock_timestamp()
+      FROM "candidates" WHERE "intent"."id"="candidates"."id"
+      RETURNING "intent"."id","intent"."tenant_id","intent"."resource_type","intent"."resource_id","intent"."expires_at","intent"."encrypted_payload","intent"."lease_token","intent"."attempts"
+    ), "advanced" AS (
+      UPDATE "invitation_delivery_tenant_fairness" AS "scheduler"
+      SET "last_claimed_at"=statement_timestamp(),"updated_at"=statement_timestamp()
+      FROM (SELECT DISTINCT "tenant_id" FROM "leased") AS "claimed"
+      WHERE "scheduler"."tenant_id"="claimed"."tenant_id" RETURNING "scheduler"."tenant_id"
+    )
+    SELECT "leased"."id","leased"."tenant_id","leased"."resource_type","leased"."resource_id","leased"."expires_at","leased"."encrypted_payload","leased"."lease_token","leased"."attempts"
+    FROM "leased" CROSS JOIN (SELECT COUNT(*) FROM "advanced") AS "scheduler_write"`,values:[input.limit,input.leaseDurationMs,input.maxAttempts]});
+   });
+   if(!transaction.ok)return transaction;
+   const mapped:InvitationDeliveryIntent[]=[];
+   for(const row of transaction.value){const item=mapRow(row);if(!item.ok)return item;mapped.push(item.value);}
+   return success(mapped);
   },
   async isLeaseActive(id,token){
    if(!validLease(id,token))return failure(INVALID_INPUT);

@@ -32,6 +32,10 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
         text: 'DELETE FROM "invitation_delivery_intents" WHERE "tenant_id" = ANY($1::uuid[])',
         values: [[tenantId, ...fairnessTenantIds]]
       });
+      await persistence.query({
+        text: 'DELETE FROM "invitation_delivery_tenant_fairness" WHERE "tenant_id" = ANY($1::uuid[])',
+        values: [fairnessTenantIds]
+      });
     }
     if (client) await client.end({ timeout: 5 });
   });
@@ -147,36 +151,45 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     await expect(repository!.markDelivered(intentId, second.value[0]!.leaseToken))
       .resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });
   });
-  it("interleaves claims across tenants instead of draining one tenant first", async () => {
+  it("persists round-robin tenant service order across successive single-item batches", async () => {
     const createdIds: string[] = [];
     for (const fairTenantId of fairnessTenantIds) {
       for (let index = 0; index < 3; index += 1) {
-        const resourceId = randomUUID();
         const created = await persistence!.transaction(session => repository!.create(session, {
-          tenantId: fairTenantId,
-          resourceType: "organization",
-          resourceId,
-          expiresAt: "2099-01-01T00:00:00.000Z",
-          envelope
+          tenantId: fairTenantId, resourceType: "organization", resourceId: randomUUID(),
+          expiresAt: "2099-01-01T00:00:00.000Z", envelope
         }));
         expect(created.ok).toBe(true);
         if (!created.ok || !created.value.ok) throw new Error("Fairness intent creation failed");
         createdIds.push(created.value.value.id);
       }
     }
-
-    // Make this fixture older than ordinary pending work, then request one
-    // round. A fair batch must choose one row from each tenant before any
-    // tenant receives a second slot.
     await persistence!.query({
       text: 'UPDATE "invitation_delivery_intents" SET "available_at" = TIMESTAMPTZ \'2000-01-01T00:00:00Z\' WHERE "id" = ANY($1::uuid[])',
       values: [createdIds]
     });
-    const claimed = await repository!.claim({ limit: 3, leaseDurationMs: 60_000, maxAttempts: 8 });
-    expect(claimed.ok).toBe(true);
-    if (!claimed.ok) throw new Error("Fairness claim failed");
-    expect(claimed.value).toHaveLength(3);
-    expect(new Set(claimed.value.map(intent => intent.tenantId))).toEqual(new Set(fairnessTenantIds));
+    const firstRound: string[] = [];
+    for (let turn = 0; turn < fairnessTenantIds.length; turn += 1) {
+      const claimed = await repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 });
+      expect(claimed.ok).toBe(true);
+      if (!claimed.ok) throw new Error("Fairness claim failed");
+      expect(claimed.value).toHaveLength(1);
+      firstRound.push(claimed.value[0]!.tenantId);
+    }
+    expect(new Set(firstRound)).toEqual(new Set(fairnessTenantIds));
+    const next = await repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 });
+    expect(next.ok).toBe(true);
+    if (!next.ok) throw new Error("Second fairness round failed");
+    expect(next.value).toHaveLength(1);
+    expect(next.value[0]!.tenantId).toBe(firstRound[0]);
+    const schedulerRows = await persistence!.query<{ tenant_id: string; last_claimed_at: Date | string | null }>({
+      text: 'SELECT "tenant_id", "last_claimed_at" FROM "invitation_delivery_tenant_fairness" WHERE "tenant_id" = ANY($1::uuid[])',
+      values: [fairnessTenantIds]
+    });
+    expect(schedulerRows.ok).toBe(true);
+    if (!schedulerRows.ok) throw new Error("Fairness scheduler lookup failed");
+    expect(schedulerRows.value).toHaveLength(fairnessTenantIds.length);
+    expect(schedulerRows.value.every(row => row.last_claimed_at !== null)).toBe(true);
   });
 
 });
