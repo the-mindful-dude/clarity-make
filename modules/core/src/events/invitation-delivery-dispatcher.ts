@@ -38,6 +38,8 @@ export interface InvitationDeliveryDispatcherOptions {
   readonly maxRetryDelayMs?: number;
   /** Maximum number of claimed intents processed concurrently. Defaults to 5. */
   readonly concurrency?: number;
+  /** Stable per-intent retry spread. Defaults to 20%; set to 0 to disable. */
+  readonly retryJitterRatio?: number;
 }
 
 function decodePayload(value: string): Result<InvitationDeliveryPayload> {
@@ -60,8 +62,20 @@ function decodePayload(value: string): Result<InvitationDeliveryPayload> {
   }
 }
 
-function retryDelay(attempt: number, base: number, maximum: number): number {
-  return Math.min(maximum, base * 2 ** Math.min(20, Math.max(0, attempt - 1)));
+function retryDelay(attempt: number, base: number, maximum: number, intentId: string, jitterRatio: number): number {
+  const exponential = Math.min(maximum, base * 2 ** Math.min(20, Math.max(0, attempt - 1)));
+  if (jitterRatio === 0) return exponential;
+
+  // FNV-1a gives a stable spread across intent IDs without runtime randomness.
+  // A retry after process restart therefore receives the same delay.
+  let hash = 0x811c9dc5;
+  for (const character of `${intentId}:${attempt}`) {
+    hash ^= character.charCodeAt(0);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  const unit = hash / 0xffffffff;
+  const factor = 1 - jitterRatio + unit * jitterRatio * 2;
+  return Math.min(maximum, Math.max(1, Math.round(exponential * factor)));
 }
 
 function addCounts(left: DeliveryCounts, right: DeliveryCounts): DeliveryCounts {
@@ -81,6 +95,7 @@ export function createInvitationDeliveryDispatcher(
   const base = options.baseRetryDelayMs ?? 5_000;
   const maxDelay = options.maxRetryDelayMs ?? 3_600_000;
   const concurrency = options.concurrency ?? 5;
+  const retryJitterRatio = options.retryJitterRatio ?? 0.2;
 
   async function processIntent(intent: InvitationDeliveryIntent): Promise<Result<DeliveryCounts>> {
     try {
@@ -165,7 +180,7 @@ export function createInvitationDeliveryDispatcher(
       const scheduled = await options.repository.reschedule(
         intent.id,
         intent.leaseToken,
-        retryDelay(intent.attempts, base, maxDelay),
+        retryDelay(intent.attempts, base, maxDelay, intent.id, retryJitterRatio),
         code
       );
       return scheduled.ok
@@ -189,7 +204,8 @@ export function createInvitationDeliveryDispatcher(
         !Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 20 ||
         !Number.isSafeInteger(base) || base < 1 || base > 86_400_000 ||
         !Number.isSafeInteger(maxDelay) || maxDelay < base || maxDelay > 86_400_000 ||
-        !Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > 20
+        !Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > 20 ||
+        !Number.isFinite(retryJitterRatio) || retryJitterRatio < 0 || retryJitterRatio > 0.5
       ) {
         return failure({
           code: "INVALID_INVITATION_DELIVERY_CONFIGURATION",
