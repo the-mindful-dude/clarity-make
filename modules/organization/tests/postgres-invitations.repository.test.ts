@@ -296,6 +296,38 @@ describe("PostgreSQL Organization invitation repository", () => {
     expect(enqueue).not.toHaveBeenCalled();
   });
 
+  it("limits an Admin to revoking Member invitations and rejects non-admin actors", async () => {
+    const { repository, transactionQuery, enqueue } = setup({
+      transactionQuery: (statement) => statement.text.includes('FROM "organizations"')
+        ? [{ id: "organization-1" }]
+        : statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR SHARE")
+          ? [{ role: "admin" }]
+          : statement.text.includes('UPDATE "organization_invitations"')
+            ? [{ id: "invitation-1", role: "member" }]
+            : []
+    });
+    await expect(repository.revokePending({
+      organizationId: "organization-1", invitationId: "invitation-1", revokedBy: "admin-1",
+      allowedRoles: ["admin", "member"]
+    })).resolves.toEqual(success(true));
+    expect(transactionQuery.mock.calls[2]?.[0]?.values).toEqual(["invitation-1", "organization-1", ["member"]]);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+
+    const denied = setup({
+      transactionQuery: (statement) => statement.text.includes('FROM "organizations"')
+        ? [{ id: "organization-1" }]
+        : statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR SHARE")
+          ? [{ role: "member" }]
+          : []
+    });
+    await expect(denied.repository.revokePending({
+      organizationId: "organization-1", invitationId: "invitation-1", revokedBy: "member-1",
+      allowedRoles: ["member"]
+    })).resolves.toMatchObject({ ok: false, error: { code: "ORGANIZATION_INVITATION_REVOKE_FORBIDDEN" } });
+    expect(denied.transactionQuery).toHaveBeenCalledTimes(2);
+    expect(denied.enqueue).not.toHaveBeenCalled();
+  });
+
   it("expires due invitations in a bounded, skip-locked batch and audits each transition in the same transaction", async () => {
     const { repository, transaction, transactionQuery, enqueue } = setup({
       transactionQuery: (statement) => statement.text.includes('UPDATE "organization_invitations" AS "invitation"')

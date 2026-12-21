@@ -357,6 +357,23 @@ export function createPostgresOrganizationInvitationRepository(
     async revokePending(input) {
       const transaction = await persistence.transaction(async (session) => {
         const correlationId = randomUUID();
+        const organizations = await session.query<{ id: string }>({
+          text: `SELECT "id" FROM "organizations" WHERE "id" = $1 FOR KEY SHARE`,
+          values: [input.organizationId]
+        });
+        if (organizations.length !== 1) return null;
+        const actorMembership = await session.query<{ role: string }>({
+          text: `SELECT "role" FROM "organization_memberships"
+            WHERE "organization_id" = $1 AND "user_id" = $2
+            FOR SHARE`,
+          values: [input.organizationId, input.revokedBy]
+        });
+        const actorRole = actorMembership[0]?.role;
+        const roleCeiling = actorRole === "owner"
+          ? ["admin", "member"] as const
+          : actorRole === "admin" ? ["member"] as const : [];
+        const allowedRoles = roleCeiling.filter(role => input.allowedRoles.includes(role));
+        if (allowedRoles.length === 0) return null;
         const revoked = await session.query<InvitationIdRow>({
           text: `UPDATE "organization_invitations"
             SET "status" = 'revoked', "revoked_at" = clock_timestamp()
