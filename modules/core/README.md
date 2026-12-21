@@ -108,3 +108,8 @@ Terminal invitation delivery states (delivered, failed, retry-exhausted and expi
 ### Invitation delivery retry scheduling
 
 Retryable delivery failures use bounded exponential backoff with a stable per-intent jitter factor (20% by default, configurable from 0% to 50%). The factor is derived from the intent ID and attempt number, so retries remain reproducible across process restarts while avoiding synchronized retry waves during provider outages. The configured maximum delay remains a hard ceiling.
+
+
+### Multi-tenant invitation delivery fairness
+
+PostgreSQL invitation claims interleave eligible intents by each tenant's position in its own queue. A tenant contributes its oldest eligible intent in the first round before any tenant contributes a second; subsequent rounds continue the same way. A short, database-clock rotation bucket hashes tenant IDs to vary which tenants lead when a worker batch is smaller than the number of active tenants. Row locking still uses `FOR UPDATE SKIP LOCKED`, and the existing attempt ceiling, expiry transitions and lease-token fencing remain in the atomic claim statement. This is batch-level queue fairness, not a strict global rate limit or a guarantee of equal provider throughput.
