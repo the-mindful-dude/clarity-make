@@ -378,6 +378,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     await expect(repository.revokePending({
       organizationId: organizationA,
       invitationId: invitation.id,
+      revokedBy: ownerA,
       allowedRoles: ["member", "admin"]
     })).resolves.toMatchObject({ ok: true, value: false });
 
