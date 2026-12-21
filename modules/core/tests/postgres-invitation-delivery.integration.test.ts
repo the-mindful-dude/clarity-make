@@ -116,10 +116,10 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
       values: [exhaustedIntentId]
     });
     await expect(repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 })).resolves.toEqual({ ok: true, value: [] });
-    const exhausted = await persistence!.query<{ status: string; last_error_code: string | null }>({ text: 'SELECT "status", "last_error_code" FROM "invitation_delivery_intents" WHERE "id" = $1', values: [exhaustedIntentId] });
+    const exhausted = await persistence!.query<{ status: string; last_error_code: string | null; encrypted_payload: unknown }>({ text: 'SELECT "status", "last_error_code", "encrypted_payload" FROM "invitation_delivery_intents" WHERE "id" = $1', values: [exhaustedIntentId] });
     expect(exhausted.ok).toBe(true);
     if (!exhausted.ok) throw new Error("Exhausted intent lookup failed");
-    expect(exhausted.value[0]).toEqual({ status: "failed", last_error_code: "INVITATION_DELIVERY_ATTEMPTS_EXHAUSTED" });
+    expect(exhausted.value[0]).toEqual({ status: "failed", last_error_code: "INVITATION_DELIVERY_ATTEMPTS_EXHAUSTED", encrypted_payload: {} });
     const exhaustedHealth = await healthReader!.read();
     expect(exhaustedHealth.ok).toBe(true);
     if (!exhaustedHealth.ok) throw new Error("Retry exhaustion health query failed");
