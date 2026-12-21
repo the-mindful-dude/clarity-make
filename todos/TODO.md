@@ -663,3 +663,11 @@ This file deliberately does not contain future product feature tickets. Once the
 - Added bounded deterministic per-intent jitter to exponential retry scheduling, reducing synchronized provider retry bursts without introducing nondeterministic worker behavior.
 - Keep the configured maximum retry delay as a hard cap and validate the jitter ratio before claiming work.
 - Added dispatcher coverage for stable spread, cap enforcement and invalid configuration.
+
+
+### Multi-tenant invitation delivery fairness
+
+- Changed PostgreSQL invitation claim ordering to interleave queue positions across tenants, with a database-clock rotation bucket to avoid a fixed tenant ordering when batches are smaller than the active tenant set.
+- Preserved atomic attempt exhaustion, expiry cleanup, row-level SKIP LOCKED claims and lease fencing.
+- Added PostgreSQL integration coverage that queues multiple intents for several tenants and verifies the first claim round contains one intent per tenant.
+- This is fair batch selection, not a per-tenant throughput quota; monitor production queue age and provider capacity before introducing explicit tenant quotas.
