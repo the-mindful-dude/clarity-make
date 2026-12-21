@@ -413,6 +413,16 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
           values: [input.organizationId]
         });
         if (workspaces.length > 0) return { kind: "has-workspaces" as const };
+        // Invitation rows restrict deletion of their inviter membership. Remove
+        // invitations first, then memberships, before deleting the parent row.
+        await session.query({
+          text: `DELETE FROM "organization_invitations" WHERE "organization_id" = $1`,
+          values: [input.organizationId]
+        });
+        await session.query({
+          text: `DELETE FROM "organization_memberships" WHERE "organization_id" = $1`,
+          values: [input.organizationId]
+        });
         const deleted = await session.query<{ id: string }>({
           text: `DELETE FROM "organizations" WHERE "id" = $1 AND "is_personal" = false RETURNING "id"`,
           values: [input.organizationId]

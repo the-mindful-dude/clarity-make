@@ -72,3 +72,8 @@ Migration `0014` normalizes any pre-existing text-backed `auth.users.raw_user_me
 The API application creates non-personal Organizations transactionally: the creator is persisted as the initial Owner and the creation event is appended to immutable event history/outbox in the same transaction. The create endpoint never accepts a caller-supplied actor or role.
 
 Deletion is Owner-only and rechecks persisted Owner membership after locking the Organization row. Personal Organizations cannot be deleted. Organizations with dependent Workspaces are blocked until their Workspace lifecycle is resolved. The Organization row lock serializes deletion against ownership transfer and conflicts with the foreign-key key-share lock acquired by concurrent Workspace creation. Successful deletion and its audit event commit atomically; an audit failure rolls back the deletion. Existing UI/theme is unchanged.
+
+ 
+### Safe Organization deletion ordering
+
+Deletion first locks the Organization, rechecks its current Owner, and rejects any remaining Workspace. Once no Workspace exists, the transaction explicitly deletes Organization invitations before memberships because invitation inviter references use restrictive foreign keys. It then deletes the Organization and appends the deletion event. Any persistence or audit failure rolls back the entire operation.

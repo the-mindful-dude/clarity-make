@@ -28,11 +28,11 @@ describeWithDatabase("PostgreSQL Organization user profile projection", () => {
     await query(
       'INSERT INTO "auth"."users" ("id", "email", "email_confirmed_at", "raw_user_meta_data") VALUES ($1, $2, NULL, $3::jsonb), ($4, $5, NULL, $6::jsonb)',
       [
-        userId, "Member@Example.com", JSON.stringify({
+        userId, "Member@Example.com", {
           full_name: "Initial Member",
           avatar_url: "https://cdn.example.com/initial.png"
-        }),
-        deletionUserId, "delete@example.com", JSON.stringify({ full_name: "Delete Me" })
+        },
+        deletionUserId, "delete@example.com", { full_name: "Delete Me" }
       ]
     );
   });
@@ -81,10 +81,10 @@ describeWithDatabase("PostgreSQL Organization user profile projection", () => {
 
     await query(
       'UPDATE "auth"."users" SET "email_confirmed_at" = now(), "raw_user_meta_data" = $2::jsonb WHERE "id" = $1',
-      [userId, JSON.stringify({
+      [userId, {
         full_name: "Updated Member",
         avatar_url: "https://cdn.example.com/updated.png"
-      })]
+      }]
     );
 
     const updated = await query<{
@@ -115,12 +115,12 @@ describeWithDatabase("PostgreSQL Organization user profile projection", () => {
     try {
       await query(
         'INSERT INTO "auth"."users" ("id", "email", "raw_user_meta_data") VALUES ($1, $2, $3::jsonb)',
-        [fallbackUserId, "fallback@example.com", JSON.stringify({
+        [fallbackUserId, "fallback@example.com", {
           full_name: "",
           name: "Fallback Name",
           avatar_url: "javascript:alert(1)",
           picture: "https://cdn.example.com/provider-picture.png"
-        })]
+        }]
       );
       const profiles = await query<{
         display_name: string | null;

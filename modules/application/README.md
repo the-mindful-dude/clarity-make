@@ -79,3 +79,8 @@ Directory member rows may include provider-synchronized display names and avatar
 ## Organization lifecycle operations
 
 The authenticated API facade creates non-personal Organizations with an atomic initial Owner membership and organization.created.v1 audit event. It also exposes Owner-only deletion with a persisted Owner recheck under a parent-row lock. Personal Organizations cannot be deleted, and deletion is blocked while any Workspace remains attached. Successful deletion and organization.deleted.v1 audit persistence share one transaction. These operations are server-side only; no UI/theme changes are included.
+
+ 
+### PostgreSQL lifecycle verification
+
+The application PostgreSQL integration suite exercises the complete Organization lifecycle through the real application facade and persistence adapter. It verifies initial Owner creation, durable creation/deletion events, rejection while a Workspace remains, and dependency-ordered cleanup of invitation and membership rows before parent deletion. The application deletes invitation records before memberships because invitation inviter references use restrictive foreign keys; both cleanup steps and the parent deletion remain inside the same transaction.
