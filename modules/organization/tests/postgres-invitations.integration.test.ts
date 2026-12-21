@@ -63,7 +63,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
   }
 
   beforeAll(async () => {
-    await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3), ($4), ($5), ($6)', [
+    await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3), ($4), ($5), ($6), ($7), ($8)', [
       ownerA, ownerB, inviteeA, inviteeB, inviteeC, existingMember, ownerC, inviteeD
     ]);
     await query(
@@ -86,7 +86,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
         });
         await persistence.query({
           text: 'DELETE FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[])',
-          values: [[organizationA, organizationB], "organizationId"]
+          values: [[organizationA, organizationB, organizationC], "organizationId"]
         });
         await persistence.query({
           text: 'DELETE FROM "organization_invitations" WHERE "organization_id" = ANY($1::uuid[])',
@@ -94,7 +94,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
         });
         await persistence.query({
           text: 'DELETE FROM "organizations" WHERE "id" = ANY($1::uuid[])',
-          values: [[organizationA, organizationB]]
+          values: [[organizationA, organizationB, organizationC]]
         });
         await persistence.query({
           text: 'DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])',
