@@ -649,3 +649,10 @@ This file deliberately does not contain future product feature tickets. Once the
 - Clear lease tokens and expiry timestamps during cancellation so previously claimed workers lose authority.
 - Extend application/PostgreSQL lifecycle coverage to verify deleted Organizations leave no active delivery intent and no retained encrypted invitation payload.
 - No UI/theme changes.
+
+### Invitation delivery terminal-state secret erasure
+
+- Erase encrypted recipient/token payloads atomically when an intent becomes delivered, permanently failed, retry-exhausted, or expired; clear the lease in the same transition.
+- Preserve ciphertext only for pending/leased work that remains eligible for another delivery attempt.
+- Extend PostgreSQL integration coverage to assert retry-exhausted intents retain no encrypted payload.
+- No UI/theme changes.
