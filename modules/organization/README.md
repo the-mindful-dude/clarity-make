@@ -77,3 +77,6 @@ Deletion is Owner-only and rechecks persisted Owner membership after locking the
 ### Safe Organization deletion ordering
 
 Deletion first locks the Organization, rechecks its current Owner, and rejects any remaining Workspace. Once no Workspace exists, the transaction explicitly deletes Organization invitations before memberships because invitation inviter references use restrictive foreign keys. It then deletes the Organization and appends the deletion event. Any persistence or audit failure rolls back the entire operation.
+
+
+Profile avatar projection validates each provider URL candidate independently. If `avatar_url` is blank or uses an unsupported scheme, a valid HTTP(S) `picture` value is used instead; unsafe candidates are never copied into the directory projection. Migration `0015` also repairs existing projection rows.

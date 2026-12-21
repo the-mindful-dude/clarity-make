@@ -609,3 +609,11 @@ This file deliberately does not contain future product feature tickets. Once the
 - Corrected the PostgreSQL profile integration fixtures to pass JSONB objects as objects through the postgres.js driver instead of pre-serializing them into JSON strings. The database trigger now receives the same JSON object shape used by provider-backed metadata.
 - Hardened Organization deletion ordering: reject remaining Workspaces, remove dependent invitations, remove memberships, then delete the Organization and append the audit event in one transaction.
 - Added real PostgreSQL application-facade integration coverage for Owner creation, Workspace dependency blocking, invitation/membership cleanup, and durable creation/deletion outbox events.
+
+
+### Organization profile avatar fallback correction
+
+- Added migration `0015_organization_profile_avatar_fallback` without rewriting migration `0014` or its historical snapshot.
+- Validate preferred `avatar_url` and secondary `picture` independently so unsafe preferred metadata cannot suppress a safe fallback.
+- Repair already-projected avatar values for existing auth identities.
+- Expanded PostgreSQL integration coverage for unsafe preferred URLs, unsafe secondary URLs, blank preferred values, valid secondary fallback, and update-trigger behavior.

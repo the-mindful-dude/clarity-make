@@ -110,31 +110,59 @@ describeWithDatabase("PostgreSQL Organization user profile projection", () => {
     expect(profiles).toEqual([]);
   });
 
-  it("uses supported provider metadata fallbacks and rejects unsafe avatar schemes", async () => {
+  it("falls back to a safe provider avatar when the preferred URL is unsafe", async () => {
     const fallbackUserId = randomUUID();
+    const unsafeUserId = randomUUID();
     try {
       await query(
-        'INSERT INTO "auth"."users" ("id", "email", "raw_user_meta_data") VALUES ($1, $2, $3::jsonb)',
-        [fallbackUserId, "fallback@example.com", {
-          full_name: "",
-          name: "Fallback Name",
-          avatar_url: "javascript:alert(1)",
-          picture: "https://cdn.example.com/provider-picture.png"
-        }]
+        'INSERT INTO "auth"."users" ("id", "email", "raw_user_meta_data") VALUES ($1, $2, $3::jsonb), ($4, $5, $6::jsonb)',
+        [
+          fallbackUserId, "fallback@example.com", {
+            full_name: "",
+            name: "Fallback Name",
+            avatar_url: "javascript:alert(1)",
+            picture: "https://cdn.example.com/provider-picture.png"
+          },
+          unsafeUserId, "unsafe@example.com", {
+            avatar_url: "data:image/svg+xml,<svg/>",
+            picture: "javascript:alert(2)"
+          }
+        ]
       );
       const profiles = await query<{
+        user_id: string;
         display_name: string | null;
         avatar_url: string | null;
       }>(
-        'SELECT "display_name", "avatar_url" FROM "organization_user_profiles" WHERE "user_id" = $1',
-        [fallbackUserId]
+        'SELECT "user_id", "display_name", "avatar_url" FROM "organization_user_profiles" WHERE "user_id" = ANY($1::uuid[])',
+        [[fallbackUserId, unsafeUserId]]
       );
-      expect(profiles).toEqual([{
+      const byUserId = new Map(profiles.map(profile => [profile.user_id, profile]));
+      expect(byUserId.get(fallbackUserId)).toEqual({
+        user_id: fallbackUserId,
         display_name: "Fallback Name",
         avatar_url: "https://cdn.example.com/provider-picture.png"
-      }]);
+      });
+      expect(byUserId.get(unsafeUserId)).toEqual({
+        user_id: unsafeUserId,
+        display_name: null,
+        avatar_url: null
+      });
+
+      await query(
+        'UPDATE "auth"."users" SET "raw_user_meta_data" = $2::jsonb WHERE "id" = $1',
+        [fallbackUserId, {
+          avatar_url: "   ",
+          picture: "https://cdn.example.com/trimmed-fallback.png"
+        }]
+      );
+      const updated = await query<{ avatar_url: string | null }>(
+        'SELECT "avatar_url" FROM "organization_user_profiles" WHERE "user_id" = $1',
+        [fallbackUserId]
+      );
+      expect(updated).toEqual([{ avatar_url: "https://cdn.example.com/trimmed-fallback.png" }]);
     } finally {
-      await query('DELETE FROM "auth"."users" WHERE "id" = $1', [fallbackUserId]);
+      await query('DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])', [[fallbackUserId, unsafeUserId]]);
     }
   });
 });
