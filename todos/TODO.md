@@ -585,3 +585,10 @@ This file deliberately does not contain future product feature tickets. Once the
 - Applied the same normalization to existing-user backfill and future identity-trigger updates so the projection does not diverge by lifecycle path.
 - Extended PostgreSQL integration coverage to verify the identity metadata fixture is persisted, fallback precedence works, and scriptable avatar schemes are rejected.
 - No UI/theme changes. The original CI regression remains subject to a fresh CI run after this correction.
+
+
+### Auth metadata storage compatibility correction
+
+- Root-caused the CI profile-projection regression: the legacy auth baseline had an existing text-backed `auth.users.raw_user_meta_data` column, so `ADD COLUMN IF NOT EXISTS ... jsonb` did not change its type. PostgreSQL therefore returned serialized JSON text to the trigger rather than a JSONB object, leaving extracted display fields null.
+- Updated migration `0014` to convert existing metadata values to JSONB before trigger creation and set a JSONB empty-object default. Existing JSONB Supabase columns remain compatible.
+- Added an integration assertion for the persisted PostgreSQL column type before validating provider metadata projection.

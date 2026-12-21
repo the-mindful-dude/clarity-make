@@ -48,6 +48,12 @@ describeWithDatabase("PostgreSQL Organization user profile projection", () => {
   });
 
   it("synchronizes profile changes and never marks an unverified email as verified", async () => {
+    const metadataType = await query<{ metadata_type: string }>(
+      'SELECT pg_typeof("raw_user_meta_data")::text AS "metadata_type" FROM "auth"."users" WHERE "id" = $1',
+      [userId]
+    );
+    expect(metadataType).toEqual([{ metadata_type: "jsonb" }]);
+
     const persistedIdentity = await query<{ raw_user_meta_data: Record<string, unknown> }>(
       'SELECT "raw_user_meta_data" FROM "auth"."users" WHERE "id" = $1',
       [userId]

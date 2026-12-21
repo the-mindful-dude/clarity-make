@@ -60,3 +60,8 @@ Migration `0014_organization_user_profile_projection` maintains a least-privileg
 ### Profile metadata normalization and URL safety
 
 The profile projection reads display metadata directly from the provider identity row, supports `full_name`, `name`, `display_name`, and `preferred_username` fallbacks, and treats empty preferred values as absent. Avatar metadata accepts only absolute HTTP(S) URLs from `avatar_url` or the provider `picture` field; other schemes are discarded before data reaches the directory read model.
+
+
+### Legacy provider metadata column compatibility
+
+Migration `0014` normalizes any pre-existing text-backed `auth.users.raw_user_meta_data` column to JSONB before installing the profile synchronization trigger. This preserves valid JSON payloads, gives missing values an empty-object default, and leaves already-JSONB Supabase installations semantically unchanged. The PostgreSQL integration suite asserts the resulting database type as well as the synchronized metadata values.

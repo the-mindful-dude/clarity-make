@@ -6,6 +6,14 @@ ALTER TABLE "auth"."users"
   ADD COLUMN IF NOT EXISTS "email_confirmed_at" timestamp with time zone,
   ADD COLUMN IF NOT EXISTS "raw_user_meta_data" jsonb DEFAULT '{}'::jsonb,
   ADD COLUMN IF NOT EXISTS "updated_at" timestamp with time zone DEFAULT now();
+
+-- Legacy auth baselines may already have this provider metadata column as text.
+-- Normalize it to JSONB before installing the projection trigger; current
+-- Supabase installations already using JSONB retain their data and semantics.
+ALTER TABLE "auth"."users"
+  ALTER COLUMN "raw_user_meta_data" TYPE jsonb
+    USING COALESCE(NULLIF("raw_user_meta_data"::text, ''), '{}')::jsonb,
+  ALTER COLUMN "raw_user_meta_data" SET DEFAULT '{}'::jsonb;
 --> statement-breakpoint
 CREATE TABLE "organization_user_profiles" (
   "user_id" uuid PRIMARY KEY NOT NULL,
