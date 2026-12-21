@@ -16,6 +16,7 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
   const healthReader = persistence ? createPostgresInvitationDeliveryHealthReader(persistence) : undefined;
   const tenantId = randomUUID();
   const fairnessTenantIds = Array.from({ length: 3 }, () => randomUUID());
+  const concurrentFairnessTenantIds = Array.from({ length: 3 }, () => randomUUID());
   const invitationId = randomUUID();
   const envelope: SecretCiphertextEnvelope = {
     formatVersion: 1,
@@ -30,11 +31,11 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     if (persistence) {
       await persistence.query({
         text: 'DELETE FROM "invitation_delivery_intents" WHERE "tenant_id" = ANY($1::uuid[])',
-        values: [[tenantId, ...fairnessTenantIds]]
+        values: [[tenantId, ...fairnessTenantIds, ...concurrentFairnessTenantIds]]
       });
       await persistence.query({
         text: 'DELETE FROM "invitation_delivery_tenant_fairness" WHERE "tenant_id" = ANY($1::uuid[])',
-        values: [fairnessTenantIds]
+        values: [[tenantId, ...fairnessTenantIds, ...concurrentFairnessTenantIds]]
       });
     }
     if (client) await client.end({ timeout: 5 });
@@ -190,6 +191,66 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     if (!schedulerRows.ok) throw new Error("Fairness scheduler lookup failed");
     expect(schedulerRows.value).toHaveLength(fairnessTenantIds.length);
     expect(schedulerRows.value.every(row => row.last_claimed_at !== null)).toBe(true);
+  });
+
+  it("prunes inactive scheduler rows and fairly serves concurrent workers", async () => {
+    const orphanTenantId = randomUUID();
+    await persistence!.query({
+      text: 'INSERT INTO "invitation_delivery_tenant_fairness" ("tenant_id") VALUES ($1)',
+      values: [orphanTenantId]
+    });
+
+    await persistence!.query({
+      text: 'UPDATE "invitation_delivery_intents" SET "status" = \'cancelled\', "encrypted_payload" = \'{}\'::jsonb, "lease_token" = NULL, "lease_expires_at" = NULL WHERE "tenant_id" = ANY($1::uuid[])',
+      values: [fairnessTenantIds]
+    });
+    const cleanup = await repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 });
+    expect(cleanup.ok).toBe(true);
+    const orphan = await persistence!.query<{ tenant_id: string }>({
+      text: 'SELECT "tenant_id" FROM "invitation_delivery_tenant_fairness" WHERE "tenant_id" = $1',
+      values: [orphanTenantId]
+    });
+    expect(orphan.ok).toBe(true);
+    if (!orphan.ok) throw new Error("Orphan scheduler lookup failed");
+    expect(orphan.value).toHaveLength(0);
+
+    for (const fairTenantId of concurrentFairnessTenantIds) {
+      for (let index = 0; index < 2; index += 1) {
+        const created = await persistence!.transaction(session => repository!.create(session, {
+          tenantId: fairTenantId,
+          resourceType: "organization",
+          resourceId: randomUUID(),
+          expiresAt: "2099-01-01T00:00:00.000Z",
+          envelope
+        }));
+        expect(created.ok).toBe(true);
+        if (!created.ok || !created.value.ok) throw new Error("Concurrent fairness intent creation failed");
+      }
+    }
+    await persistence!.query({
+      text: 'UPDATE "invitation_delivery_intents" SET "available_at" = TIMESTAMPTZ \'2000-01-01T00:00:00Z\' WHERE "tenant_id" = ANY($1::uuid[])',
+      values: [concurrentFairnessTenantIds]
+    });
+
+    const claims = await Promise.all(concurrentFairnessTenantIds.map(() =>
+      repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 })
+    ));
+    expect(claims.every(claim => claim.ok)).toBe(true);
+    const claimedTenants = claims.map(claim => {
+      if (!claim.ok) throw new Error("Concurrent delivery claim failed");
+      expect(claim.value).toHaveLength(1);
+      return claim.value[0]!.tenantId;
+    });
+    expect(new Set(claimedTenants)).toEqual(new Set(concurrentFairnessTenantIds));
+
+    const remaining = await persistence!.query<{ tenant_id: string; pending_count: number }>({
+      text: 'SELECT "tenant_id", COUNT(*)::int AS "pending_count" FROM "invitation_delivery_intents" WHERE "tenant_id" = ANY($1::uuid[]) AND "status" = \'pending\' GROUP BY "tenant_id"',
+      values: [concurrentFairnessTenantIds]
+    });
+    expect(remaining.ok).toBe(true);
+    if (!remaining.ok) throw new Error("Concurrent queue lookup failed");
+    expect(remaining.value).toHaveLength(concurrentFairnessTenantIds.length);
+    expect(remaining.value.every(row => row.pending_count === 1)).toBe(true);
   });
 
 });

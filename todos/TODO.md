@@ -681,3 +681,10 @@ This file deliberately does not contain future product feature tickets. Once the
 - Advance service timestamps only for tenants whose intents were actually leased, using one statement timestamp for the batch. Concurrent workers coordinate through scheduler-row locks and `SKIP LOCKED`.
 - Added PostgreSQL integration coverage proving three tenants rotate across successive batch-size-one claims and that scheduler state persists.
 - No UI/theme changes.
+
+
+### Invitation delivery scheduler lifecycle and concurrent workers
+
+- Prune persistent tenant fairness rows once a tenant has no pending or leased, unexpired delivery intents; retain rows for delayed retries and active leases so queue position is not reset.
+- Add PostgreSQL integration coverage for orphan scheduler cleanup and simultaneous batch-size-one workers serving distinct tenants while preserving each tenant's remaining queue.
+- Ensure integration teardown removes scheduler state for every fixture tenant, including the primary delivery lifecycle fixture.

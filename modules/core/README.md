@@ -127,3 +127,15 @@ This preserves round-robin progress across successive batch-size-one calls and
 coordinates concurrent workers without a process-local cursor. When a batch is
 larger than the active tenant count, later queue positions fill remaining slots.
 The scheduler stores no invitation payload or identity data.
+
+
+### Invitation delivery scheduler lifecycle and concurrency
+
+The claim transaction prunes tenant scheduler rows only after a tenant has no
+pending or leased, unexpired intents. Delayed retries and active leases retain
+their service position; terminal and expired queues do not leave permanent
+scheduler records behind. Cleanup runs before lazy seeding in the same
+transaction, so tenants with newly eligible work are re-created before claims.
+Concurrent batch-size-one workers coordinate on distinct scheduler rows through
+row-level locks and SKIP LOCKED; PostgreSQL integration coverage exercises
+simultaneous claims across multiple active tenants and orphan-row pruning.

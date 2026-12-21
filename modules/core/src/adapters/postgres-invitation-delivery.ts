@@ -33,6 +33,14 @@ export function createPostgresInvitationDeliveryIntentRepository(persistence:Per
   async claim(input){
    if(!Number.isSafeInteger(input.limit)||input.limit<1||input.limit>100||!Number.isSafeInteger(input.leaseDurationMs)||input.leaseDurationMs<1000||input.leaseDurationMs>900000||!Number.isSafeInteger(input.maxAttempts)||input.maxAttempts<1||input.maxAttempts>20)return failure({code:"INVALID_INVITATION_DELIVERY_CLAIM",message:"The delivery claim limit, lease duration or attempt ceiling is outside the supported range.",retryable:false});
    const transaction=await persistence.transaction(async session=>{
+    // Retain scheduler state for delayed retries and active leases; terminal queues need no service position.
+    await session.query({text:`DELETE FROM "invitation_delivery_tenant_fairness" AS "scheduler"
+      WHERE NOT EXISTS (
+        SELECT 1 FROM "invitation_delivery_intents" AS "intent"
+        WHERE "intent"."tenant_id" = "scheduler"."tenant_id"
+          AND "intent"."status" IN ('pending', 'leased')
+          AND "intent"."expires_at" > clock_timestamp()
+      )`});
     await session.query({text:`INSERT INTO "invitation_delivery_tenant_fairness" ("tenant_id")
       SELECT DISTINCT "tenant_id" FROM "invitation_delivery_intents"
       WHERE "expires_at">clock_timestamp() AND "available_at"<=clock_timestamp() AND "attempts"<$1
