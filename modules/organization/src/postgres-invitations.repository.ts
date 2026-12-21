@@ -217,14 +217,33 @@ export function createPostgresOrganizationInvitationRepository(
     async acceptPending(input) {
       const transaction = await persistence.transaction(async (session): Promise<OrganizationInvitationAcceptance> => {
         const correlationId = randomUUID();
+        // Discover the tenant without taking a child-row lock. Acquiring the
+        // parent lock first gives acceptance the same lock order as Organization
+        // deletion (Organization -> invitation -> membership), preventing a
+        // parent/child lock cycle when deletion races with invitation acceptance.
+        const candidate = await session.query<{ organization_id: string }>({
+          text: `SELECT "organization_id"
+            FROM "organization_invitations"
+            WHERE "token_hash" = $1`,
+          values: [input.tokenHash]
+        });
+        const organizationId = candidate[0]?.organization_id;
+        if (typeof organizationId !== "string") return { kind: "invalid" };
+
+        const organization = await session.query<{ id: string }>({
+          text: `SELECT "id" FROM "organizations" WHERE "id" = $1 FOR KEY SHARE`,
+          values: [organizationId]
+        });
+        if (organization.length !== 1) return { kind: "invalid" };
+
         const locked = await session.query<LockedInvitationRow>({
           text: `SELECT
               "id", "organization_id", "normalized_email", "role", "status",
               ("expires_at" > clock_timestamp()) AS "is_unexpired"
             FROM "organization_invitations"
-            WHERE "token_hash" = $1
+            WHERE "token_hash" = $1 AND "organization_id" = $2
             FOR UPDATE`,
-          values: [input.tokenHash]
+          values: [input.tokenHash, organizationId]
         });
         const invitation = locked[0];
         if (!invitation || invitation.status !== "pending" || invitation.normalized_email !== input.normalizedEmail) {

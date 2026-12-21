@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabaseClient } from "@neuron/db/server";
 import { createPostgresEventOutboxTransactionAdapter, createPostgresPersistenceAdapter, createPostgresInvitationDeliveryIntentRepository } from "@repo/core/server";
-import type { PersistencePort } from "@repo/core/client";
+import type { PersistencePort, PersistenceSession, SqlStatement } from "@repo/core/client";
 import { createPostgresOrganizationInvitationRepository } from "../src/postgres-invitations.repository.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -20,8 +20,11 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
   const inviteeB = randomUUID();
   const inviteeC = randomUUID();
   const existingMember = randomUUID();
+  const ownerC = randomUUID();
+  const inviteeD = randomUUID();
   const organizationA = randomUUID();
   const organizationB = randomUUID();
+  const organizationC = randomUUID();
 
   function tokenHash(): string {
     return randomUUID().replaceAll("-", "").padEnd(64, "0");
@@ -51,7 +54,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
       normalizedEmail: input.email,
       role: input.role ?? "member",
       tokenHash: hash,
-      invitedBy: input.organizationId === organizationB ? ownerB : ownerA,
+      invitedBy: input.organizationId === organizationB ? ownerB : input.organizationId === organizationC ? ownerC : ownerA,
       createdAt: input.createdAt ?? new Date(),
       expiresAt: input.expiresAt ?? new Date(Date.now() + 60_000)
     });
@@ -61,25 +64,25 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
 
   beforeAll(async () => {
     await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3), ($4), ($5), ($6)', [
-      ownerA, ownerB, inviteeA, inviteeB, inviteeC, existingMember
+      ownerA, ownerB, inviteeA, inviteeB, inviteeC, existingMember, ownerC, inviteeD
     ]);
     await query(
-      'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3), ($4, $5, $6)',
-      [organizationA, prefix + "-organization-a", ownerA, organizationB, prefix + "-organization-b", ownerB]
+      'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3), ($4, $5, $6), ($7, $8, $9)',
+      [organizationA, prefix + "-organization-a", ownerA, organizationB, prefix + "-organization-b", ownerB, organizationC, prefix + "-organization-c", ownerC]
     );
     await query(
-      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3), ($1, $4, $5), ($6, $7, $8)',
-      [organizationA, ownerA, "owner", existingMember, "member", organizationB, ownerB, "owner"]
+      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3), ($1, $4, $5), ($6, $7, $8), ($9, $10, $11)',
+      [organizationA, ownerA, "owner", existingMember, "member", organizationB, ownerB, "owner", organizationC, ownerC, "owner"]
     );
   });
 
   afterAll(async () => {
     try {
       if (persistence) {
-        await persistence.query({ text: 'DELETE FROM "invitation_delivery_intents" WHERE "tenant_id" = ANY($1::uuid[])', values: [[organizationA, organizationB]] });
+        await persistence.query({ text: 'DELETE FROM "invitation_delivery_intents" WHERE "tenant_id" = ANY($1::uuid[])', values: [[organizationA, organizationB, organizationC]] });
         await persistence.query({
           text: 'DELETE FROM "event_outbox" WHERE "id" IN (SELECT "event_id" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[]))',
-          values: [[organizationA, organizationB], "organizationId"]
+          values: [[organizationA, organizationB, organizationC], "organizationId"]
         });
         await persistence.query({
           text: 'DELETE FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[])',
@@ -87,7 +90,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
         });
         await persistence.query({
           text: 'DELETE FROM "organization_invitations" WHERE "organization_id" = ANY($1::uuid[])',
-          values: [[organizationA, organizationB]]
+          values: [[organizationA, organizationB, organizationC]]
         });
         await persistence.query({
           text: 'DELETE FROM "organizations" WHERE "id" = ANY($1::uuid[])',
@@ -95,7 +98,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
         });
         await persistence.query({
           text: 'DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])',
-          values: [[ownerA, ownerB, inviteeA, inviteeB, inviteeC, existingMember]]
+          values: [[ownerA, ownerB, inviteeA, inviteeB, inviteeC, existingMember, ownerC, inviteeD]]
         });
       }
     } finally {
@@ -169,6 +172,58 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
         payload: expect.objectContaining({ invitationId: second.id, reason: "issued", status: "pending" })
       })
     ]));
+  });
+
+  it("serializes invitation acceptance behind Organization deletion without a child-parent lock cycle", async () => {
+    const email = prefix + "-delete-race@example.com";
+    const invitation = await createInvitation({ organizationId: organizationC, email });
+    let signalLockAttempt!: () => void;
+    const lockAttempted = new Promise<void>(resolve => { signalLockAttempt = resolve; });
+    const guardedPersistence: PersistencePort = {
+      query: <T extends Record<string, unknown>>(statement: SqlStatement) => persistence!.query<T>(statement),
+      transaction: <T>(work: (session: PersistenceSession) => Promise<T>) =>
+        persistence!.transaction(session => work({
+          query: <Row extends Record<string, unknown>>(statement: SqlStatement) => {
+            if (statement.text.includes('FROM "organizations"') && statement.text.includes("FOR KEY SHARE")) {
+              signalLockAttempt();
+            }
+            return session.query<Row>(statement);
+          }
+        }))
+    };
+    const repository = createPostgresOrganizationInvitationRepository(
+      guardedPersistence,
+      createPostgresEventOutboxTransactionAdapter
+    );
+    let acceptance: ReturnType<typeof repository.acceptPending> | undefined;
+    const deletion = await persistence!.transaction(async session => {
+      await session.query({
+        text: 'SELECT "id" FROM "organizations" WHERE "id" = $1 FOR UPDATE',
+        values: [organizationC]
+      });
+      acceptance = repository.acceptPending({
+        tokenHash: invitation.hash,
+        normalizedEmail: email,
+        userId: inviteeD
+      });
+      await lockAttempted;
+      await session.query({
+        text: 'DELETE FROM "organization_invitations" WHERE "organization_id" = $1',
+        values: [organizationC]
+      });
+      await session.query({
+        text: 'DELETE FROM "organization_memberships" WHERE "organization_id" = $1',
+        values: [organizationC]
+      });
+      await session.query({
+        text: 'DELETE FROM "organizations" WHERE "id" = $1',
+        values: [organizationC]
+      });
+      return true;
+    });
+    expect(deletion).toMatchObject({ ok: true, value: true });
+    await expect(acceptance).resolves.toMatchObject({ ok: true, value: { kind: "invalid" } });
+    expect(await query('SELECT "id" FROM "organizations" WHERE "id" = $1', [organizationC])).toEqual([]);
   });
 
   it("accepts a matching, unexpired invitation and creates the invited Organization role atomically", async () => {

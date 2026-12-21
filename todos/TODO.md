@@ -617,3 +617,10 @@ This file deliberately does not contain future product feature tickets. Once the
 - Validate preferred `avatar_url` and secondary `picture` independently so unsafe preferred metadata cannot suppress a safe fallback.
 - Repair already-projected avatar values for existing auth identities.
 - Expanded PostgreSQL integration coverage for unsafe preferred URLs, unsafe secondary URLs, blank preferred values, valid secondary fallback, and update-trigger behavior.
+
+
+### Organization invitation/deletion lock ordering
+
+- Invitation acceptance now discovers its Organization without locking the invitation, locks the Organization row with `FOR KEY SHARE`, then locks and revalidates the invitation.
+- This matches the parent-before-child lock order used by Organization deletion and prevents a parent/child deadlock when an acceptance races deletion.
+- Added repository unit assertions for the lock sequence and a PostgreSQL integration test that holds the Organization deletion lock while acceptance attempts its parent lock, then confirms acceptance safely resolves as invalid after deletion commits.

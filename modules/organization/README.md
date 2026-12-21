@@ -80,3 +80,8 @@ Deletion first locks the Organization, rechecks its current Owner, and rejects a
 
 
 Profile avatar projection validates each provider URL candidate independently. If `avatar_url` is blank or uses an unsupported scheme, a valid HTTP(S) `picture` value is used instead; unsafe candidates are never copied into the directory projection. Migration `0015` also repairs existing projection rows.
+
+
+### Invitation acceptance and Organization deletion concurrency
+
+Invitation acceptance discovers the invitation's Organization, acquires a `FOR KEY SHARE` lock on that parent row, and only then locks the invitation. Organization deletion acquires a stronger parent lock before touching dependent invitations. This consistent parent-before-child lock order prevents a deadlock between acceptance's membership foreign-key check and deletion's invitation cleanup. The invitation is re-read under lock and constrained to the discovered Organization before any membership or audit mutation.

@@ -111,7 +111,11 @@ describe("PostgreSQL Organization invitation repository", () => {
   it("locks a pending invitation, creates membership and appends membership and acceptance events atomically", async () => {
     const { repository, transactionQuery, enqueue } = setup({
       transactionQuery: (statement) => {
-        if (statement.text.includes("SELECT")) return [{
+        if (statement.text.includes('FROM "organization_invitations"') && !statement.text.includes("FOR UPDATE")) {
+          return [{ organization_id: "organization-1" }];
+        }
+        if (statement.text.includes('FROM "organizations"')) return [{ id: "organization-1" }];
+        if (statement.text.includes('FROM "organization_invitations"') && statement.text.includes("FOR UPDATE")) return [{
           id: "invitation-1",
           organization_id: "organization-1",
           normalized_email: "person@example.com",
@@ -137,10 +141,15 @@ describe("PostgreSQL Organization invitation repository", () => {
       organizationId: "organization-1",
       role: "member"
     }));
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("FOR UPDATE");
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("clock_timestamp()");
-    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('ON CONFLICT ("organization_id", "user_id") DO NOTHING');
-    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('SET "status" = \'accepted\'');
+    expect(transactionQuery).toHaveBeenCalledTimes(5);
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organization_invitations"');
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).not.toContain("FOR UPDATE");
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "organizations"');
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain("FOR KEY SHARE");
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain("FOR UPDATE");
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain("clock_timestamp()");
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('ON CONFLICT ("organization_id", "user_id") DO NOTHING');
+    expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain('SET "status" = \'accepted\'');
     expect(enqueue).toHaveBeenCalledTimes(2);
     expect(enqueue.mock.calls[0]?.[0]).toMatchObject({
       type: "organization.membership-created.v1",
@@ -154,44 +163,56 @@ describe("PostgreSQL Organization invitation repository", () => {
 
   it("does not create membership or audit events when the invitation email does not match", async () => {
     const { repository, transactionQuery, enqueue } = setup({
-      transactionQuery: () => [{
-        id: "invitation-1",
-        organization_id: "organization-1",
-        normalized_email: "other@example.com",
-        role: "member",
-        status: "pending",
-        is_unexpired: true
-      }]
+      transactionQuery: (statement) => {
+        if (statement.text.includes('FROM "organization_invitations"') && !statement.text.includes("FOR UPDATE")) {
+          return [{ organization_id: "organization-1" }];
+        }
+        if (statement.text.includes('FROM "organizations"')) return [{ id: "organization-1" }];
+        if (statement.text.includes('FROM "organization_invitations"') && statement.text.includes("FOR UPDATE")) return [{
+          id: "invitation-1",
+          organization_id: "organization-1",
+          normalized_email: "other@example.com",
+          role: "member",
+          status: "pending",
+          is_unexpired: true
+        }];
+        return [];
+      }
     });
     await expect(repository.acceptPending({
       tokenHash: "b".repeat(64),
       normalizedEmail: "person@example.com",
       userId: "invitee-1"
     })).resolves.toEqual(success({ kind: "invalid" }));
-    expect(transactionQuery).toHaveBeenCalledTimes(1);
+    expect(transactionQuery).toHaveBeenCalledTimes(3);
     expect(enqueue).not.toHaveBeenCalled();
   });
 
   it("marks expired invitations expired and records the transition", async () => {
     const { repository, transactionQuery, enqueue } = setup({
-      transactionQuery: (statement) => statement.text.includes("SELECT")
-        ? [{
-            id: "invitation-1",
-            organization_id: "organization-1",
-            normalized_email: "person@example.com",
-            role: "member",
-            status: "pending",
-            is_unexpired: false
-          }]
-        : []
+      transactionQuery: (statement) => {
+        if (statement.text.includes('FROM "organization_invitations"') && !statement.text.includes("FOR UPDATE")) {
+          return [{ organization_id: "organization-1" }];
+        }
+        if (statement.text.includes('FROM "organizations"')) return [{ id: "organization-1" }];
+        if (statement.text.includes('FROM "organization_invitations"') && statement.text.includes("FOR UPDATE")) return [{
+          id: "invitation-1",
+          organization_id: "organization-1",
+          normalized_email: "person@example.com",
+          role: "member",
+          status: "pending",
+          is_unexpired: false
+        }];
+        return [];
+      }
     });
     await expect(repository.acceptPending({
       tokenHash: "b".repeat(64),
       normalizedEmail: "person@example.com",
       userId: "invitee-1"
     })).resolves.toEqual(success({ kind: "expired" }));
-    expect(transactionQuery).toHaveBeenCalledTimes(2);
-    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('SET "status" = \'expired\'');
+    expect(transactionQuery).toHaveBeenCalledTimes(4);
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('SET "status" = \'expired\'');
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "organization.invitation-state-changed.v1",
       payload: expect.objectContaining({ status: "expired", actorId: "invitee-1", reason: "expired" })
@@ -201,7 +222,11 @@ describe("PostgreSQL Organization invitation repository", () => {
   it("does not overwrite an existing Organization membership and audits the redundant invitation revocation", async () => {
     const { repository, transactionQuery, enqueue } = setup({
       transactionQuery: (statement) => {
-        if (statement.text.includes("SELECT")) return [{
+        if (statement.text.includes('FROM "organization_invitations"') && !statement.text.includes("FOR UPDATE")) {
+          return [{ organization_id: "organization-1" }];
+        }
+        if (statement.text.includes('FROM "organizations"')) return [{ id: "organization-1" }];
+        if (statement.text.includes('FROM "organization_invitations"') && statement.text.includes("FOR UPDATE")) return [{
           id: "invitation-1",
           organization_id: "organization-1",
           normalized_email: "person@example.com",
@@ -217,8 +242,8 @@ describe("PostgreSQL Organization invitation repository", () => {
       normalizedEmail: "person@example.com",
       userId: "invitee-1"
     })).resolves.toEqual(success({ kind: "already-member" }));
-    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain("ON CONFLICT");
-    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('SET "status" = \'revoked\'');
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain("ON CONFLICT");
+    expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain('SET "status" = \'revoked\'');
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "organization.invitation-state-changed.v1",
       payload: expect.objectContaining({ status: "revoked", reason: "already-member", actorId: "invitee-1" })
