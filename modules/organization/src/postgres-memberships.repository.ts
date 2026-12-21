@@ -91,6 +91,18 @@ export function createPostgresOrganizationMembershipRepository(
       const previousRole: "admin" | "member" = input.expectedRole;
       const nextRole: "admin" | "member" = input.nextRole;
       const transaction = await persistence.transaction(async (session) => {
+        const organizations = await session.query<{ id: string }>({
+          text: `SELECT "id" FROM "organizations" WHERE "id" = $1 FOR KEY SHARE`,
+          values: [input.organizationId]
+        });
+        if (organizations.length !== 1) return false;
+        const actorMembership = await session.query<{ role: string }>({
+          text: `SELECT "role" FROM "organization_memberships"
+            WHERE "organization_id" = $1 AND "user_id" = $2
+            FOR SHARE`,
+          values: [input.organizationId, input.actorId]
+        });
+        if (actorMembership[0]?.role !== "owner") return false;
         const changed = await session.query<MembershipRow>({
           text: `UPDATE "organization_memberships"
             SET "role" = $4
@@ -123,6 +135,19 @@ export function createPostgresOrganizationMembershipRepository(
     async remove(input) {
       if (input.expectedRole === "owner") return success(false);
       const transaction = await persistence.transaction(async (session) => {
+        const organizations = await session.query<{ id: string }>({
+          text: `SELECT "id" FROM "organizations" WHERE "id" = $1 FOR KEY SHARE`,
+          values: [input.organizationId]
+        });
+        if (organizations.length !== 1) return false;
+        const actorMembership = await session.query<{ role: string }>({
+          text: `SELECT "role" FROM "organization_memberships"
+            WHERE "organization_id" = $1 AND "user_id" = $2
+            FOR SHARE`,
+          values: [input.organizationId, input.actorId]
+        });
+        const actorRole = actorMembership[0]?.role;
+        if (actorRole !== "owner" && !(actorRole === "admin" && input.expectedRole === "member")) return false;
         const removed = await session.query<MembershipRow>({
           text: `DELETE FROM "organization_memberships"
             WHERE "organization_id" = $1

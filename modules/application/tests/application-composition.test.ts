@@ -366,6 +366,10 @@ describe("application module composition", () => {
     const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success(actor)) };
     const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const { persistence, sessionQuery } = createPersistence(statement => {
+      if (statement.text.includes('FROM "organization_invitations"') && !statement.text.includes("FOR UPDATE")) {
+        return [{ organization_id: "organization-1" }];
+      }
+      if (statement.text.includes('FROM "organizations"')) return [{ id: "organization-1" }];
       if (statement.text.includes('FROM "organization_invitations"') && statement.text.includes("FOR UPDATE")) {
         return [{
           id: "invitation-2",

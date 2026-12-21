@@ -88,6 +88,19 @@ export function createPostgresOrganizationInvitationRepository(
     async createOrReplacePending(input: OrganizationInvitationCreateInput) {
       const transaction = await persistence.transaction(async (session) => {
         const correlationId = randomUUID();
+        const organizations = await session.query<{ id: string }>({
+          text: `SELECT "id" FROM "organizations" WHERE "id" = $1 FOR KEY SHARE`,
+          values: [input.organizationId]
+        });
+        if (organizations.length !== 1) return null;
+        const actorMembership = await session.query<{ role: string }>({
+          text: `SELECT "role" FROM "organization_memberships"
+            WHERE "organization_id" = $1 AND "user_id" = $2
+            FOR SHARE`,
+          values: [input.organizationId, input.invitedBy]
+        });
+        const actorRole = actorMembership[0]?.role;
+        if (actorRole !== "owner" && !(actorRole === "admin" && input.role === "member")) return null;
         // Serialize replacements for this Organization/email pair before
         // relying on the partial unique index.
         await session.query({
@@ -156,7 +169,14 @@ export function createPostgresOrganizationInvitationRepository(
         }), outboxForSession);
         return { id: row.id };
       });
-      return transaction.ok ? success(transaction.value) : failure(transaction.error);
+      if (!transaction.ok) return failure(transaction.error);
+      return transaction.value
+        ? success(transaction.value)
+        : failure({
+            code: "ORGANIZATION_INVITATION_FORBIDDEN",
+            message: "The persisted Organization role cannot issue this invitation.",
+            retryable: false
+          });
     },
 
     async expirePending(input) {
@@ -345,7 +365,7 @@ export function createPostgresOrganizationInvitationRepository(
               AND "status" = 'pending'
               AND "role" = ANY($3::text[])
             RETURNING "id", "role"`,
-          values: [input.invitationId, input.organizationId, input.allowedRoles]
+          values: [input.invitationId, input.organizationId, allowedRoles]
         });
         const invitation = revoked[0];
         if (!invitation) return false;
@@ -363,7 +383,14 @@ export function createPostgresOrganizationInvitationRepository(
         }), outboxForSession);
         return true;
       });
-      return transaction.ok ? success(transaction.value) : failure(transaction.error);
+      if (!transaction.ok) return failure(transaction.error);
+      return transaction.value === null
+        ? failure({
+            code: "ORGANIZATION_INVITATION_REVOKE_FORBIDDEN",
+            message: "The persisted Organization role cannot revoke this invitation.",
+            retryable: false
+          })
+        : success(transaction.value);
     }
   };
 }

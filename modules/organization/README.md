@@ -85,3 +85,8 @@ Profile avatar projection validates each provider URL candidate independently. I
 ### Invitation acceptance and Organization deletion concurrency
 
 Invitation acceptance discovers the invitation's Organization, acquires a `FOR KEY SHARE` lock on that parent row, and only then locks the invitation. Organization deletion acquires a stronger parent lock before touching dependent invitations. This consistent parent-before-child lock order prevents a deadlock between acceptance's membership foreign-key check and deletion's invitation cleanup. The invitation is re-read under lock and constrained to the discovered Organization before any membership or audit mutation.
+
+
+### Transactional Organization mutation authorization
+
+Membership role changes and removals now acquire the Organization parent lock before locking the actor's persisted membership. Role changes require a currently persisted Owner; removals require a currently persisted Owner, or an Admin removing a Member. Invitation issue and revocation follow the same parent-before-child lock order and re-evaluate the actor's persisted role inside the mutation transaction. Invitation Admin grants remain Owner-only; Admins can issue and revoke Member invitations only. This prevents a role revoked between API authorization and persistence from being reused as stale authority, while serializing child-row mutations against Organization deletion.

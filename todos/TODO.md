@@ -624,3 +624,12 @@ This file deliberately does not contain future product feature tickets. Once the
 - Invitation acceptance now discovers its Organization without locking the invitation, locks the Organization row with `FOR KEY SHARE`, then locks and revalidates the invitation.
 - This matches the parent-before-child lock order used by Organization deletion and prevents a parent/child deadlock when an acceptance races deletion.
 - Added repository unit assertions for the lock sequence and a PostgreSQL integration test that holds the Organization deletion lock while acceptance attempts its parent lock, then confirms acceptance safely resolves as invalid after deletion commits.
+
+
+### Organization transactional authorization hardening
+
+- Revalidate the actor's persisted Organization membership inside membership and invitation mutation transactions; application-level role resolution is not sufficient authorization evidence for a later write.
+- Acquire the Organization parent lock before actor/target membership and invitation locks to serialize mutations against Organization deletion and preserve a consistent parent-before-child lock order.
+- Enforce Owner-only role changes and Admin invitation grants at the repository boundary; Admins may remove Members and manage Member invitations only.
+- Add repository and PostgreSQL regression coverage for stale/non-privileged actors, and correct the invitation acceptance application mock for the parent-lock lookup sequence.
+- No UI/theme changes.

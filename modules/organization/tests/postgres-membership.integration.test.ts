@@ -162,6 +162,24 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
     });
   });
 
+  it("rechecks the actor's persisted role before membership mutations", async () => {
+    const memberships = createPostgresOrganizationMembershipRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
+    await expect(memberships.remove({
+      organizationId: organizationB, userId: ownerB, actorId: memberB, expectedRole: "member"
+    })).resolves.toMatchObject({ ok: true, value: false });
+    await expect(memberships.changeRole({
+      organizationId: organizationB, userId: memberB, actorId: memberB,
+      expectedRole: "member", nextRole: "admin"
+    })).resolves.toMatchObject({ ok: true, value: false });
+    const rows = await query<{ user_id: string; role: string }>(
+      'SELECT "user_id", "role" FROM "organization_memberships" WHERE "organization_id" = $1 ORDER BY "user_id"',
+      [organizationB]
+    );
+    expect(rows).toEqual(expect.arrayContaining([
+      { user_id: ownerB, role: "owner" }, { user_id: memberB, role: "member" }
+    ]));
+  });
+
   it("does not change or remove memberships through a different Organization scope", async () => {
     const memberships = createPostgresOrganizationMembershipRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     await expect(memberships.changeRole({

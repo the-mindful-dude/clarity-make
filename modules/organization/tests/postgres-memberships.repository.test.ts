@@ -47,7 +47,13 @@ function setup(options: {
 describe("PostgreSQL Organization membership repository", () => {
   it("changes a role only when the expected current role still matches and appends an audit event", async () => {
     const { repository, transactionQuery, enqueue, outboxForSession, session } = setup({
-      transactionQuery: () => [{ user_id: "member-1", role: "admin" }]
+      transactionQuery: (statement) => statement.text.includes('FROM "organizations"')
+        ? [{ id: "organization-1" }]
+        : statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR SHARE")
+          ? [{ role: "owner" }]
+          : statement.text.includes("UPDATE \"organization_memberships\"")
+            ? [{ user_id: "member-1", role: "admin" }]
+            : []
     });
     await expect(repository.changeRole({
       organizationId: "organization-1",
@@ -56,9 +62,13 @@ describe("PostgreSQL Organization membership repository", () => {
       expectedRole: "member",
       nextRole: "admin"
     })).resolves.toEqual(success(true));
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"role" = $3');
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"role" <> \'owner\'');
-    expect(transactionQuery.mock.calls[0]?.[0]?.values).toEqual([
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("FOR KEY SHARE");
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain("FOR SHARE");
+    expect(transactionQuery.mock.calls[1]?.[0]?.values).toEqual(["organization-1", "owner-1"]);
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('"role" = $3');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('"role" <> \'owner\'');
+    expect(transactionQuery.mock.calls[2]?.[0]?.values).toEqual([
       "organization-1", "member-1", "member", "admin"
     ]);
     expect(outboxForSession).toHaveBeenCalledWith(session);
@@ -87,7 +97,13 @@ describe("PostgreSQL Organization membership repository", () => {
 
   it("removes a membership only if its persisted role matches and appends a removal event", async () => {
     const { repository, transactionQuery, enqueue } = setup({
-      transactionQuery: () => [{ user_id: "member-1", role: "member" }]
+      transactionQuery: (statement) => statement.text.includes('FROM "organizations"')
+        ? [{ id: "organization-1" }]
+        : statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR SHARE")
+          ? [{ role: "owner" }]
+          : statement.text.includes('DELETE FROM "organization_memberships"')
+            ? [{ user_id: "member-1", role: "member" }]
+            : []
     });
     await expect(repository.remove({
       organizationId: "organization-1",
@@ -95,8 +111,10 @@ describe("PostgreSQL Organization membership repository", () => {
       actorId: "owner-1",
       expectedRole: "member"
     })).resolves.toEqual(success(true));
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('DELETE FROM "organization_memberships"');
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"role" = $3');
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain("FOR SHARE");
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('DELETE FROM "organization_memberships"');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('"role" = $3');
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "organization.membership-removed.v1",
       payload: expect.objectContaining({
@@ -106,6 +124,22 @@ describe("PostgreSQL Organization membership repository", () => {
         actorId: "owner-1"
       })
     }));
+  });
+
+  it("rejects a stale non-Owner actor inside the transaction before changing another member", async () => {
+    const { repository, transactionQuery, enqueue } = setup({
+      transactionQuery: (statement) => statement.text.includes('FROM "organizations"')
+        ? [{ id: "organization-1" }]
+        : statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR SHARE")
+          ? [{ role: "admin" }]
+          : []
+    });
+    await expect(repository.changeRole({
+      organizationId: "organization-1", userId: "member-1", actorId: "former-owner",
+      expectedRole: "member", nextRole: "admin"
+    })).resolves.toEqual(success(false));
+    expect(transactionQuery).toHaveBeenCalledTimes(2);
+    expect(enqueue).not.toHaveBeenCalled();
   });
 
   it("serializes ownership transfer and audits the owner change in the same transaction", async () => {
@@ -169,7 +203,13 @@ describe("PostgreSQL Organization membership repository", () => {
   it("rolls back membership changes when the audit append fails", async () => {
     const { repository, enqueue } = setup({
       outboxFails: true,
-      transactionQuery: () => [{ user_id: "member-1", role: "admin" }]
+      transactionQuery: (statement) => statement.text.includes('FROM "organizations"')
+        ? [{ id: "organization-1" }]
+        : statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR SHARE")
+          ? [{ role: "owner" }]
+          : statement.text.includes("UPDATE \"organization_memberships\"")
+            ? [{ user_id: "member-1", role: "admin" }]
+            : []
     });
     await expect(repository.changeRole({
       organizationId: "organization-1",

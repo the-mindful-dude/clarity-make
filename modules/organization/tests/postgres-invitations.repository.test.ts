@@ -64,6 +64,8 @@ describe("PostgreSQL Organization invitation repository", () => {
   it("replaces a pending invitation, inserts only a token digest and appends both audit events in one transaction", async () => {
     const { repository, transaction, transactionQuery, enqueue, outboxForSession, session } = setup({
       transactionQuery: (statement) => {
+        if (statement.text.includes('FROM "organizations"')) return [{ id: "organization-1" }];
+        if (statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR SHARE")) return [{ role: "owner" }];
         if (statement.text.includes('UPDATE "organization_invitations"')) {
           return [{ id: "invitation-1", role: "member" }];
         }
@@ -77,15 +79,16 @@ describe("PostgreSQL Organization invitation repository", () => {
       success({ id: "invitation-2" })
     );
     expect(transaction).toHaveBeenCalledTimes(1);
-    expect(transactionQuery).toHaveBeenCalledTimes(3);
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("pg_advisory_xact_lock");
-    expect(transactionQuery.mock.calls[0]?.[0]?.values).toEqual([
-      "organization-1",
-      "person@example.com"
-    ]);
-    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('RETURNING "id", "role"');
-    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('INSERT INTO "organization_invitations"');
-    expect(transactionQuery.mock.calls[2]?.[0]?.values).toEqual([
+    expect(transactionQuery).toHaveBeenCalledTimes(5);
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("FOR KEY SHARE");
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain("FOR SHARE");
+    expect(transactionQuery.mock.calls[1]?.[0]?.values).toEqual(["organization-1", "owner-1"]);
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain("pg_advisory_xact_lock");
+    expect(transactionQuery.mock.calls[2]?.[0]?.values).toEqual(["organization-1", "person@example.com"]);
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('RETURNING "id", "role"');
+    expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain('INSERT INTO "organization_invitations"');
+    expect(transactionQuery.mock.calls[4]?.[0]?.values).toEqual([
       createInput.id,
       "organization-1",
       "person@example.com",
@@ -252,9 +255,13 @@ describe("PostgreSQL Organization invitation repository", () => {
 
   it("revokes only a pending invitation in the requested Organization and appends its audit event", async () => {
     const { repository, transactionQuery, enqueue } = setup({
-      transactionQuery: (statement) => statement.text.includes('UPDATE "organization_invitations"')
-        ? [{ id: "invitation-1", role: "member" }]
-        : []
+      transactionQuery: (statement) => statement.text.includes('FROM "organizations"')
+        ? [{ id: "organization-1" }]
+        : statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR SHARE")
+          ? [{ role: "owner" }]
+          : statement.text.includes('UPDATE "organization_invitations"')
+            ? [{ id: "invitation-1", role: "member" }]
+            : []
     });
     await expect(repository.revokePending({
       organizationId: "organization-1",
@@ -262,14 +269,31 @@ describe("PostgreSQL Organization invitation repository", () => {
       revokedBy: "owner-1",
       allowedRoles: ["member"]
     })).resolves.toEqual(success(true));
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"organization_id" = $2');
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"status" = \'pending\'');
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"role" = ANY($3::text[])');
-    expect(transactionQuery.mock.calls[0]?.[0]?.values).toEqual(["invitation-1", "organization-1", ["member"]]);
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("FOR KEY SHARE");
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain("FOR SHARE");
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('"organization_id" = $2');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('"status" = \'pending\'');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('"role" = ANY($3::text[])');
+    expect(transactionQuery.mock.calls[2]?.[0]?.values).toEqual(["invitation-1", "organization-1", ["member"]]);
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "organization.invitation-state-changed.v1",
       payload: expect.objectContaining({ status: "revoked", actorId: "owner-1", reason: "revoked" })
     }));
+  });
+
+  it("rejects invitation issuance when the persisted actor role cannot grant the requested role", async () => {
+    const { repository, transactionQuery, enqueue } = setup({
+      transactionQuery: (statement) => statement.text.includes('FROM "organizations"')
+        ? [{ id: "organization-1" }]
+        : statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR SHARE")
+          ? [{ role: "admin" }]
+          : []
+    });
+    await expect(repository.createOrReplacePending({ ...createInput, role: "admin" })).resolves.toMatchObject({
+      ok: false, error: { code: "ORGANIZATION_INVITATION_FORBIDDEN" }
+    });
+    expect(transactionQuery).toHaveBeenCalledTimes(2);
+    expect(enqueue).not.toHaveBeenCalled();
   });
 
   it("expires due invitations in a bounded, skip-locked batch and audits each transition in the same transaction", async () => {
@@ -333,9 +357,13 @@ describe("PostgreSQL Organization invitation repository", () => {
   it("fails the domain transaction when the durable audit append fails", async () => {
     const { repository, enqueue } = setup({
       outboxFails: true,
-      transactionQuery: (statement) => statement.text.includes('INSERT INTO "organization_invitations"')
-        ? [{ id: "invitation-2" }]
-        : []
+      transactionQuery: (statement) => statement.text.includes('FROM "organizations"')
+        ? [{ id: "organization-1" }]
+        : statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR SHARE")
+          ? [{ role: "owner" }]
+          : statement.text.includes('INSERT INTO "organization_invitations"')
+            ? [{ id: "invitation-2" }]
+            : []
     });
     await expect(repository.createOrReplacePending(createInput)).resolves.toMatchObject({
       ok: false,
