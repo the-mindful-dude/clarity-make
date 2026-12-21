@@ -656,3 +656,10 @@ This file deliberately does not contain future product feature tickets. Once the
 - Preserve ciphertext only for pending/leased work that remains eligible for another delivery attempt.
 - Extend PostgreSQL integration coverage to assert retry-exhausted intents retain no encrypted payload.
 - No UI/theme changes.
+
+
+### Invitation delivery retry resilience
+
+- Added bounded deterministic per-intent jitter to exponential retry scheduling, reducing synchronized provider retry bursts without introducing nondeterministic worker behavior.
+- Keep the configured maximum retry delay as a hard cap and validate the jitter ratio before claiming work.
+- Added dispatcher coverage for stable spread, cap enforcement and invalid configuration.
