@@ -633,3 +633,11 @@ This file deliberately does not contain future product feature tickets. Once the
 - Enforce Owner-only role changes and Admin invitation grants at the repository boundary; Admins may remove Members and manage Member invitations only.
 - Add repository and PostgreSQL regression coverage for stale/non-privileged actors, and correct the invitation acceptance application mock for the parent-lock lookup sequence.
 - No UI/theme changes.
+
+### Organization settings authorization race protection
+
+- Revalidate Owner/Admin authority inside the metadata mutation transaction after acquiring the Organization parent lock.
+- Lock the actor's persisted membership before the compare-and-swap update so concurrent role changes serialize against the rename.
+- Preserve the exact timestamp compare-and-swap and transactional metadata audit event.
+- Add an application regression where pre-transaction access reports Owner but the transaction observes Member; no metadata update or audit event is issued.
+- No UI/theme changes.

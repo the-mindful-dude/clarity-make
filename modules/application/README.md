@@ -84,3 +84,8 @@ The authenticated API facade creates non-personal Organizations with an atomic i
 ### PostgreSQL lifecycle verification
 
 The application PostgreSQL integration suite exercises the complete Organization lifecycle through the real application facade and persistence adapter. It verifies initial Owner creation, durable creation/deletion events, rejection while a Workspace remains, and dependency-ordered cleanup of invitation and membership rows before parent deletion. The application deletes invitation records before memberships because invitation inviter references use restrictive foreign keys; both cleanup steps and the parent deletion remain inside the same transaction.
+
+
+### Transactional Organization settings authorization
+
+Organization metadata updates lock the Organization row, then lock and revalidate the actor's persisted membership before writing. Only a currently persisted Owner or Admin can rename the Organization. The compare-and-swap timestamp and audit event remain in the same transaction; a stale access snapshot cannot authorize a rename after the actor's role has changed.

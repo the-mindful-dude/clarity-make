@@ -167,9 +167,10 @@ describe("application module composition", () => {
       return [];
     });
     sessionQuery.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
-      if (statement.text.includes('WITH "current" AS MATERIALIZED')) return [{
-        id: "org-1", name: "Renamed", previous_name: "Acme",
-        updated_at: new Date("2026-12-20T13:00:00.000Z")
+      if (statement.text.includes('FROM "organizations"')) return [{ id: "org-1", name: "Acme" }] as readonly T[];
+      if (statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR SHARE")) return [{ role: "owner" }] as readonly T[];
+      if (statement.text.includes('UPDATE "organizations"')) return [{
+        id: "org-1", name: "Renamed", updated_at: new Date("2026-12-20T13:00:00.000Z")
       }] as readonly T[];
       if (statement.text.includes('WITH "event_clock"')) return [{ accepted: true, history_recorded: true }] as readonly T[];
       return [];
@@ -182,12 +183,38 @@ describe("application module composition", () => {
     })).resolves.toEqual(success({
       id: "org-1", name: "Renamed", updatedAt: "2026-12-20T13:00:00.000Z"
     }));
-    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
-      text: expect.stringContaining('WITH "current" AS MATERIALIZED')
-    }));
+    expect(sessionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
+    expect(sessionQuery.mock.calls[0]?.[0]?.text).toContain("FOR UPDATE");
+    expect(sessionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "organization_memberships"');
+    expect(sessionQuery.mock.calls[1]?.[0]?.text).toContain("FOR SHARE");
+    expect(sessionQuery.mock.calls[2]?.[0]?.text).toContain('UPDATE "organizations"');
+    expect(sessionQuery.mock.calls[2]?.[0]?.values).toEqual(["org-1", "Renamed", "2026-12-20T12:00:00.000Z"]);
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
       text: expect.stringContaining('WITH "event_clock"')
     }));
+  });
+
+  it("rechecks Organization settings authority inside the transaction after the access snapshot becomes stale", async () => {
+    const authentication: AuthenticationPort = {
+      authenticate: vi.fn(async () => success({ actorId: "owner-1", correlationId: "org-rename-race" }))
+    };
+    const { persistence, sessionQuery } = createPersistence(statement => {
+      if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) return [{ role: "owner" }];
+      return [];
+    });
+    sessionQuery.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
+      if (statement.text.includes('FROM "organizations"')) return [{ id: "org-1", name: "Acme" }] as readonly T[];
+      if (statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR SHARE")) return [{ role: "member" }] as readonly T[];
+      return [];
+    });
+    const application = await createApiApplication({ authentication, workspaceAccess: createWorkspaceAccess(), persistence });
+    await expect(application.updateOrganizationMetadata({
+      authentication: { credentials: {}, context: { correlationId: "org-rename-race" } },
+      organizationId: "org-1", name: "Unauthorized rename",
+      expectedUpdatedAt: "2026-12-20T12:00:00.000Z"
+    })).resolves.toMatchObject({ ok: false, error: { code: "ORGANIZATION_FORBIDDEN" } });
+    expect(sessionQuery).toHaveBeenCalledTimes(2);
+    expect(sessionQuery.mock.calls.some(([statement]) => statement.text.includes('UPDATE "organizations"'))).toBe(false);
   });
 
   it("rejects Organization metadata writes from ordinary Members before opening a transaction", async () => {

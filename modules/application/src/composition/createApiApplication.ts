@@ -645,31 +645,38 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         });
       }
       const transaction = await options.persistence.transaction(async session => {
+        // Parent-before-child locking serializes this write against deletion and
+        // ownership transfer, then freezes the actor's current role for the write.
+        const organizations = await session.query<{ id: string; name: string }>({
+          text: `SELECT "id", "name" FROM "organizations" WHERE "id" = $1 FOR UPDATE`,
+          values: [input.organizationId]
+        });
+        const organization = organizations[0];
+        if (!organization) return { kind: "not-found" as const };
+        const actorMembership = await session.query<{ role: string }>({
+          text: `SELECT "role" FROM "organization_memberships"
+            WHERE "organization_id" = $1 AND "user_id" = $2
+            FOR SHARE`,
+          values: [input.organizationId, resolved.value.actorId]
+        });
+        const actorRole = actorMembership[0]?.role;
+        if (actorRole !== "owner" && actorRole !== "admin") {
+          return { kind: "forbidden" as const };
+        }
         const updated = await session.query<{
-          id: string; name: string; previous_name: string; updated_at: Date | string;
+          id: string; name: string; updated_at: Date | string;
         }>({
-          text: `WITH "current" AS MATERIALIZED (
-              SELECT "id", "name" FROM "organizations"
-              WHERE "id" = $1 FOR UPDATE
-            ),
-            "updated" AS (
-              UPDATE "organizations"
-              SET "name" = $2, "updated_at" = clock_timestamp()
-              WHERE "id" = $1
-                AND "updated_at" = $3::timestamptz
-                AND EXISTS (SELECT 1 FROM "current")
-              RETURNING "id", "name", "updated_at"
-            )
-            SELECT "updated"."id", "updated"."name", "updated"."updated_at",
-              "current"."name" AS "previous_name"
-            FROM "updated" INNER JOIN "current" USING ("id")`,
+          text: `UPDATE "organizations"
+            SET "name" = $2, "updated_at" = clock_timestamp()
+            WHERE "id" = $1 AND "updated_at" = $3::timestamptz
+            RETURNING "id", "name", "updated_at"`,
           values: [input.organizationId, name, input.expectedUpdatedAt]
         });
         const row = updated[0];
-        if (!row) return null;
+        if (!row) return { kind: "conflict" as const };
         const updatedAt = row.updated_at instanceof Date ? row.updated_at : new Date(row.updated_at);
         if (typeof row.id !== "string" || row.name !== name ||
-          typeof row.previous_name !== "string" || !Number.isFinite(updatedAt.getTime())) {
+          typeof organization.name !== "string" || !Number.isFinite(updatedAt.getTime())) {
           throw new Error("ORGANIZATION_METADATA_ROW_INVALID");
         }
         const audit = await createPostgresEventOutboxTransactionAdapter(session).enqueue({
@@ -680,25 +687,40 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
           correlationId: input.authentication.context.correlationId,
           payload: {
             organizationId: input.organizationId,
-            previousName: row.previous_name,
+            previousName: organization.name,
             name,
             actorId: resolved.value.actorId
           }
         });
         if (!audit.ok) throw new Error(audit.error.code);
-        return { id: row.id, name: row.name, updatedAt: updatedAt.toISOString() };
+        return {
+          kind: "updated" as const,
+          value: { id: row.id, name: row.name, updatedAt: updatedAt.toISOString() }
+        };
       });
       if (!transaction.ok) return failure({
         code: "ORGANIZATION_PERSISTENCE_UNAVAILABLE",
         message: "The Organization settings could not be updated.",
         retryable: transaction.error.retryable
       });
-      if (!transaction.value) return failure({
-        code: "ORGANIZATION_CONFLICT",
-        message: "The Organization was changed by another request. Reload it before saving again.",
-        retryable: true
-      });
-      return { ok: true as const, value: transaction.value };
+      switch (transaction.value.kind) {
+        case "updated": return { ok: true as const, value: transaction.value.value };
+        case "not-found": return failure({
+          code: "ORGANIZATION_NOT_FOUND",
+          message: "The requested Organization could not be found.",
+          retryable: false
+        });
+        case "forbidden": return failure({
+          code: "ORGANIZATION_FORBIDDEN",
+          message: "The persisted Organization role cannot manage its settings.",
+          retryable: false
+        });
+        case "conflict": return failure({
+          code: "ORGANIZATION_CONFLICT",
+          message: "The Organization was changed by another request. Reload it before saving again.",
+          retryable: true
+        });
+      }
     },
 
     async authenticateAndListProjects(input) {
