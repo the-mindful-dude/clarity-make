@@ -48,6 +48,15 @@ describeWithDatabase("PostgreSQL Organization user profile projection", () => {
   });
 
   it("synchronizes profile changes and never marks an unverified email as verified", async () => {
+    const persistedIdentity = await query<{ raw_user_meta_data: Record<string, unknown> }>(
+      'SELECT "raw_user_meta_data" FROM "auth"."users" WHERE "id" = $1',
+      [userId]
+    );
+    expect(persistedIdentity[0]?.raw_user_meta_data).toEqual({
+      full_name: "Initial Member",
+      avatar_url: "https://cdn.example.com/initial.png"
+    });
+
     const initial = await query<{
       email: string | null;
       email_verified: boolean;
@@ -93,5 +102,33 @@ describeWithDatabase("PostgreSQL Organization user profile projection", () => {
     await query('DELETE FROM "auth"."users" WHERE "id" = $1', [deletionUserId]);
     const profiles = await query('SELECT "user_id" FROM "organization_user_profiles" WHERE "user_id" = $1', [deletionUserId]);
     expect(profiles).toEqual([]);
+  });
+
+  it("uses supported provider metadata fallbacks and rejects unsafe avatar schemes", async () => {
+    const fallbackUserId = randomUUID();
+    try {
+      await query(
+        'INSERT INTO "auth"."users" ("id", "email", "raw_user_meta_data") VALUES ($1, $2, $3::jsonb)',
+        [fallbackUserId, "fallback@example.com", JSON.stringify({
+          full_name: "",
+          name: "Fallback Name",
+          avatar_url: "javascript:alert(1)",
+          picture: "https://cdn.example.com/provider-picture.png"
+        })]
+      );
+      const profiles = await query<{
+        display_name: string | null;
+        avatar_url: string | null;
+      }>(
+        'SELECT "display_name", "avatar_url" FROM "organization_user_profiles" WHERE "user_id" = $1',
+        [fallbackUserId]
+      );
+      expect(profiles).toEqual([{
+        display_name: "Fallback Name",
+        avatar_url: "https://cdn.example.com/provider-picture.png"
+      }]);
+    } finally {
+      await query('DELETE FROM "auth"."users" WHERE "id" = $1', [fallbackUserId]);
+    }
   });
 });

@@ -47,12 +47,32 @@ BEGIN
   "metadata" := COALESCE(NEW."raw_user_meta_data", '{}'::jsonb);
   "provider_email" := NULLIF(lower(btrim(NEW."email")), '');
   "provider_verified" := "provider_email" IS NOT NULL AND NEW."email_confirmed_at" IS NOT NULL;
-  "provider_name" := NULLIF(left(btrim(COALESCE(
-    "metadata" ->> 'full_name',
-    "metadata" ->> 'name',
-    "metadata" ->> 'display_name'
-  )), 160), '');
-  "provider_avatar" := NULLIF(btrim("metadata" ->> 'avatar_url'), '');
+  -- Read the provider JSON directly from NEW rather than relying on a mutable
+  -- local alias. Treat empty preferred keys as absent so later fallbacks work.
+  "provider_name" := CASE
+    WHEN jsonb_typeof(NEW."raw_user_meta_data") = 'object' THEN
+      NULLIF(left(btrim(COALESCE(
+        NULLIF(jsonb_extract_path_text(NEW."raw_user_meta_data", 'full_name'), ''),
+        NULLIF(jsonb_extract_path_text(NEW."raw_user_meta_data", 'name'), ''),
+        NULLIF(jsonb_extract_path_text(NEW."raw_user_meta_data", 'display_name'), ''),
+        NULLIF(jsonb_extract_path_text(NEW."raw_user_meta_data", 'preferred_username'), '')
+      )), 160), '')
+    ELSE NULL
+  END;
+  "provider_avatar" := CASE
+    WHEN jsonb_typeof(NEW."raw_user_meta_data") = 'object' THEN
+      CASE
+        WHEN COALESCE(
+          NULLIF(btrim(jsonb_extract_path_text(NEW."raw_user_meta_data", 'avatar_url')), ''),
+          NULLIF(btrim(jsonb_extract_path_text(NEW."raw_user_meta_data", 'picture')), '')
+        ) ~* '^https?://' THEN COALESCE(
+          NULLIF(btrim(jsonb_extract_path_text(NEW."raw_user_meta_data", 'avatar_url')), ''),
+          NULLIF(btrim(jsonb_extract_path_text(NEW."raw_user_meta_data", 'picture')), '')
+        )
+        ELSE NULL
+      END
+    ELSE NULL
+  END;
 
   INSERT INTO "public"."organization_user_profiles" (
     "user_id", "email", "email_verified", "display_name", "avatar_url", "updated_at"
@@ -86,12 +106,26 @@ SELECT
   "id",
   NULLIF(lower(btrim("email")), ''),
   NULLIF(lower(btrim("email")), '') IS NOT NULL AND "email_confirmed_at" IS NOT NULL,
-  NULLIF(left(btrim(COALESCE(
-    "raw_user_meta_data" ->> 'full_name',
-    "raw_user_meta_data" ->> 'name',
-    "raw_user_meta_data" ->> 'display_name'
-  )), 160), ''),
-  NULLIF(btrim("raw_user_meta_data" ->> 'avatar_url'), ''),
+  CASE
+    WHEN jsonb_typeof("raw_user_meta_data") = 'object' THEN
+      NULLIF(left(btrim(COALESCE(
+        NULLIF(jsonb_extract_path_text("raw_user_meta_data", 'full_name'), ''),
+        NULLIF(jsonb_extract_path_text("raw_user_meta_data", 'name'), ''),
+        NULLIF(jsonb_extract_path_text("raw_user_meta_data", 'display_name'), ''),
+        NULLIF(jsonb_extract_path_text("raw_user_meta_data", 'preferred_username'), '')
+      )), 160), '')
+    ELSE NULL
+  END,
+  CASE
+    WHEN jsonb_typeof("raw_user_meta_data") = 'object' AND COALESCE(
+      NULLIF(btrim(jsonb_extract_path_text("raw_user_meta_data", 'avatar_url')), ''),
+      NULLIF(btrim(jsonb_extract_path_text("raw_user_meta_data", 'picture')), '')
+    ) ~* '^https?://' THEN COALESCE(
+      NULLIF(btrim(jsonb_extract_path_text("raw_user_meta_data", 'avatar_url')), ''),
+      NULLIF(btrim(jsonb_extract_path_text("raw_user_meta_data", 'picture')), '')
+    )
+    ELSE NULL
+  END,
   COALESCE("updated_at", now())
 FROM "auth"."users"
 ON CONFLICT ("user_id") DO UPDATE SET

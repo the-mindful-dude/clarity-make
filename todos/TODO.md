@@ -576,3 +576,12 @@ This file deliberately does not contain future product feature tickets. Once the
 - Enabled RLS on the profile projection without browser/client policies; access remains behind the trusted API persistence layer.
 - Added application privacy tests and PostgreSQL integration coverage for synchronization, verification state, metadata updates, and deletion.
 - Existing UI/theme unchanged. Profile-backed UI remains on hold pending full CI and deployment validation.
+
+
+### Organization profile metadata normalization
+
+- Hardened provider metadata extraction to read the `auth.users.raw_user_meta_data` JSON object directly, with empty-value-aware display-name fallbacks (`full_name`, `name`, `display_name`, `preferred_username`).
+- Restricted projected avatar URLs to absolute HTTP(S) values from `avatar_url` or `picture`; unsafe schemes and malformed metadata shapes are omitted before directory consumers receive the value.
+- Applied the same normalization to existing-user backfill and future identity-trigger updates so the projection does not diverge by lifecycle path.
+- Extended PostgreSQL integration coverage to verify the identity metadata fixture is persisted, fallback precedence works, and scriptable avatar schemes are rejected.
+- No UI/theme changes. The original CI regression remains subject to a fresh CI run after this correction.

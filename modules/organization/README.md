@@ -55,3 +55,8 @@ Organization member pages use keyset ordering on `(created_at ASC, user_id ASC)`
 ## Provider-synchronized member profiles
 
 Migration `0014_organization_user_profile_projection` maintains a least-privilege profile projection from Supabase `auth.users`. A database trigger synchronizes email verification state and user metadata display name/avatar fields on identity creation or update, and removes the projection when the provider identity is deleted. Organization directory reads expose display names and avatar URLs to members; verified email is restricted to Owners/Admins. The profile table has row-level security enabled without client-facing policies, so the projection is consumed only through the trusted server-side persistence boundary.
+
+
+### Profile metadata normalization and URL safety
+
+The profile projection reads display metadata directly from the provider identity row, supports `full_name`, `name`, `display_name`, and `preferred_username` fallbacks, and treats empty preferred values as absent. Avatar metadata accepts only absolute HTTP(S) URLs from `avatar_url` or the provider `picture` field; other schemes are discarded before data reaches the directory read model.
