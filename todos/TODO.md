@@ -671,3 +671,13 @@ This file deliberately does not contain future product feature tickets. Once the
 - Preserved atomic attempt exhaustion, expiry cleanup, row-level SKIP LOCKED claims and lease fencing.
 - Added PostgreSQL integration coverage that queues multiple intents for several tenants and verifies the first claim round contains one intent per tenant.
 - This is fair batch selection, not a per-tenant throughput quota; monitor production queue age and provider capacity before introducing explicit tenant quotas.
+
+
+### Persistent invitation delivery tenant fairness
+
+- Added migration `0016_invitation_delivery_tenant_fairness` and a Drizzle schema for durable per-tenant service timestamps.
+- Reworked invitation claims to seed eligible tenant rows and lock tenants in least-recently-served order inside the same transaction as intent leasing.
+- Interleave tenant queue positions so every selected tenant receives its first slot before any selected tenant receives a second; larger batches continue into later positions.
+- Advance service timestamps only for tenants whose intents were actually leased, using one statement timestamp for the batch. Concurrent workers coordinate through scheduler-row locks and `SKIP LOCKED`.
+- Added PostgreSQL integration coverage proving three tenants rotate across successive batch-size-one claims and that scheduler state persists.
+- No UI/theme changes.

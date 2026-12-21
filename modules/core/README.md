@@ -113,3 +113,17 @@ Retryable delivery failures use bounded exponential backoff with a stable per-in
 ### Multi-tenant invitation delivery fairness
 
 PostgreSQL invitation claims interleave eligible intents by each tenant's position in its own queue. A tenant contributes its oldest eligible intent in the first round before any tenant contributes a second; subsequent rounds continue the same way. A short, database-clock rotation bucket hashes tenant IDs to vary which tenants lead when a worker batch is smaller than the number of active tenants. Row locking still uses `FOR UPDATE SKIP LOCKED`, and the existing attempt ceiling, expiry transitions and lease-token fencing remain in the atomic claim statement. This is batch-level queue fairness, not a strict global rate limit or a guarantee of equal provider throughput.
+
+
+### Persistent invitation delivery tenant fairness
+
+Invitation delivery claims maintain a durable service position per tenant in
+`invitation_delivery_tenant_fairness`. The claim transaction lazily seeds
+scheduler rows for tenants with due, non-expired work, locks the least recently
+served tenant rows with `FOR UPDATE SKIP LOCKED`, and interleaves each selected
+tenant's queue by position. Only tenants whose intents are actually leased have
+their service timestamp advanced, using one statement timestamp for the batch.
+This preserves round-robin progress across successive batch-size-one calls and
+coordinates concurrent workers without a process-local cursor. When a batch is
+larger than the active tenant count, later queue positions fill remaining slots.
+The scheduler stores no invitation payload or identity data.

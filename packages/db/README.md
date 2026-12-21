@@ -68,3 +68,12 @@ Migration `0014_organization_user_profile_projection` creates a server-only prof
 ## Organization profile avatar projection
 
 Migration `0015_organization_profile_avatar_fallback` validates the provider's `avatar_url` and `picture` candidates independently. An unsafe or blank preferred URL no longer masks a valid HTTPS/HTTP fallback. The migration replaces the auth-user projection trigger and repairs existing projected avatar values without changing provider metadata or email-verification semantics.
+
+
+## Invitation delivery tenant scheduling
+
+Migration `0016_invitation_delivery_tenant_fairness` adds the durable tenant
+service-position table used by the core invitation-delivery claim adapter.
+Rows are created lazily for tenants with due work; scheduler updates are part
+of the same transaction as intent leasing. The table stores only tenant UUIDs
+and scheduling timestamps, not invitation or recipient data.
