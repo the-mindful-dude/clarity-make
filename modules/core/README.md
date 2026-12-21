@@ -103,3 +103,8 @@ The bounded rebuild worker treats the committed checkpoint as the sole recovery 
 Cancelling a pending or leased delivery intent now clears its encrypted payload in the same database update that changes its status and removes its lease. This applies to both transaction-scoped cancellation and resource-level cancellation, preventing cancelled invitation credentials from remaining decryptable at rest. Lease fencing remains intact: a cancelled intent cannot be renewed, marked delivered, or rescheduled by a worker holding an old token.
 
 Terminal invitation delivery states (delivered, failed, retry-exhausted and expired) erase the encrypted recipient/token envelope in the same SQL transition that closes the intent and clears its lease. Retryable pending work retains its ciphertext only while it remains eligible for another attempt; cancelled work is erased as well.
+
+
+### Invitation delivery retry scheduling
+
+Retryable delivery failures use bounded exponential backoff with a stable per-intent jitter factor (20% by default, configurable from 0% to 50%). The factor is derived from the intent ID and attempt number, so retries remain reproducible across process restarts while avoiding synchronized retry waves during provider outages. The configured maximum delay remains a hard ceiling.
