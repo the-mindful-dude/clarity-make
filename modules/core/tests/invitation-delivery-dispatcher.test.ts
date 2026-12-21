@@ -98,7 +98,7 @@ describe("invitation delivery dispatcher", () => {
       claimed: 1, delivered: 0, retried: 1, failed: 0, skipped: 0
     }));
     expect(harness.repository.reschedule).toHaveBeenCalledWith(
-      "intent-1", "lease-1", 5_000, "MAIL_PROVIDER_BUSY"
+      "intent-1", "lease-1", 4_235, "MAIL_PROVIDER_BUSY"
     );
   });
 
@@ -291,4 +291,46 @@ describe("invitation delivery dispatcher", () => {
     });
     expect(harness.repository.claim).not.toHaveBeenCalled();
   });
+  it("spreads retries deterministically by intent while respecting the configured ceiling", async () => {
+    const intents = ["intent-1", "intent-2", "intent-3"].map(id => createIntent({ id }));
+    const harness = createHarness({
+      intents,
+      send: vi.fn(async () => failure({
+        code: "MAIL_PROVIDER_BUSY",
+        message: "Unavailable",
+        retryable: true
+      }))
+    });
+    const worker = createInvitationDeliveryDispatcher({
+      repository: harness.repository as never,
+      encryption: harness.encryption as never,
+      transport: harness.transport as never,
+      baseRetryDelayMs: 5_000,
+      maxRetryDelayMs: 5_500,
+      retryJitterRatio: 0.2
+    });
+
+    await expect(worker.run({ limit: 3 })).resolves.toEqual(success({
+      claimed: 3, delivered: 0, retried: 3, failed: 0, skipped: 0
+    }));
+    expect(harness.repository.reschedule.mock.calls.map(call => call[2]).sort((a, b) => a - b))
+      .toEqual([4_235, 5_500, 5_500]);
+    expect(new Set(harness.repository.reschedule.mock.calls.map(call => call[2])).size).toBeGreaterThan(1);
+  });
+
+  it("rejects retry jitter outside the supported range before claiming work", async () => {
+    const harness = createHarness();
+    const worker = createInvitationDeliveryDispatcher({
+      repository: harness.repository as never,
+      encryption: harness.encryption as never,
+      transport: harness.transport as never,
+      retryJitterRatio: 0.51
+    });
+    await expect(worker.run()).resolves.toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INVITATION_DELIVERY_CONFIGURATION" }
+    });
+    expect(harness.repository.claim).not.toHaveBeenCalled();
+  });
+
 });
