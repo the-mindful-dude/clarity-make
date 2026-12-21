@@ -23,7 +23,9 @@ import {
   organizationAuthorizationPort,
   organizationInvitationPort,
   organizationMembershipPort,
-  ORGANIZATION_METADATA_UPDATED_EVENT
+  ORGANIZATION_METADATA_UPDATED_EVENT,
+  ORGANIZATION_CREATED_EVENT,
+  ORGANIZATION_DELETED_EVENT
 } from "@repo/organization/client";
 import {
   createWorkspaceModule,
@@ -107,6 +109,14 @@ function encodeOrganizationDirectoryCursor(cursor: OrganizationDirectoryCursor):
   return Buffer.from(JSON.stringify(cursor)).toString("base64url");
 }
 
+export interface CreateOrganizationOperation {
+  readonly authentication: AuthenticationInput;
+  readonly name: string;
+}
+export interface DeleteOrganizationOperation {
+  readonly authentication: AuthenticationInput;
+  readonly organizationId: string;
+}
 export interface UpdateOrganizationMetadataOperation {
   readonly authentication: AuthenticationInput;
   readonly organizationId: string;
@@ -212,6 +222,8 @@ export interface CreateApiApplicationOptions {
 
 export interface ApiApplication {
   listOrganizations(input: AuthenticationInput): Promise<Result<readonly OrganizationSummary[]>>;
+  createOrganization(input: CreateOrganizationOperation): Promise<Result<OrganizationSummary>>;
+  deleteOrganization(input: DeleteOrganizationOperation): Promise<Result<void>>;
   getOrganizationDirectory(input: GetOrganizationDirectoryOperation): Promise<Result<OrganizationDirectory>>;
   updateOrganizationMetadata(input: UpdateOrganizationMetadataOperation): Promise<Result<{ readonly id: string; readonly name: string; readonly updatedAt: string }>>;
   authenticateAndListProjects(input: AuthenticationInput): Promise<Result<readonly ProjectSummary[]>>;
@@ -347,6 +359,81 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   }
 
   return {
+    async createOrganization(input) {
+      const name = typeof input.name === "string" ? input.name.trim() : "";
+      if (name.length === 0 || name.length > 255) return failure({ code: "INVALID_ORGANIZATION_NAME", message: "An Organization name between 1 and 255 characters is required.", retryable: false });
+      const authenticated = await authentication.authenticate(input.authentication);
+      if (!authenticated.ok) return authenticated;
+      const actorId = authenticated.value.actorId;
+      const transaction = await options.persistence.transaction(async session => {
+        const inserted = await session.query<{ id: string; name: string; is_personal: boolean; updated_at: Date | string }>({
+          text: `INSERT INTO "organizations" ("name", "created_by", "is_personal") VALUES ($1, $2, false) RETURNING "id", "name", "is_personal", "updated_at"`,
+          values: [name, actorId]
+        });
+        const organization = inserted[0];
+        if (!organization || typeof organization.id !== "string" || organization.name !== name || organization.is_personal !== false) throw new Error("ORGANIZATION_CREATE_ROW_INVALID");
+        const updatedAt = organization.updated_at instanceof Date ? organization.updated_at : new Date(organization.updated_at);
+        if (!Number.isFinite(updatedAt.getTime())) throw new Error("ORGANIZATION_CREATE_TIMESTAMP_INVALID");
+        const owner = await session.query<{ user_id: string }>({
+          text: `INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, 'owner') RETURNING "user_id"`,
+          values: [organization.id, actorId]
+        });
+        if (owner.length !== 1 || owner[0]?.user_id !== actorId) throw new Error("ORGANIZATION_OWNER_MEMBERSHIP_CREATE_FAILED");
+        const audit = await createPostgresEventOutboxTransactionAdapter(session).enqueue({
+          id: randomUUID(), type: ORGANIZATION_CREATED_EVENT, version: 1, occurredAt: updatedAt.toISOString(),
+          correlationId: input.authentication.context.correlationId, payload: { organizationId: organization.id, name, createdBy: actorId }
+        });
+        if (!audit.ok) throw new Error(audit.error.code);
+        return { id: organization.id, name, isPersonal: false, role: "owner" as const, updatedAt: updatedAt.toISOString() };
+      });
+      if (!transaction.ok) return failure({ code: "ORGANIZATION_PERSISTENCE_UNAVAILABLE", message: "The Organization could not be created.", retryable: transaction.error.retryable });
+      return { ok: true as const, value: transaction.value };
+    },
+
+    async deleteOrganization(input) {
+      const resolved = await resolveOrganizationActor(input);
+      if (!resolved.ok) return resolved;
+      if (!organizationAuthorization.authorize({ context: resolved.value, action: "delete-organization" })) return failure({ code: "ORGANIZATION_FORBIDDEN", message: "Only the current Organization Owner can delete this Organization.", retryable: false });
+      const transaction = await options.persistence.transaction(async session => {
+        const organizations = await session.query<{ id: string; name: string; is_personal: boolean }>({
+          text: `SELECT "id", "name", "is_personal" FROM "organizations" WHERE "id" = $1 FOR UPDATE`,
+          values: [input.organizationId]
+        });
+        const organization = organizations[0];
+        if (!organization) return { kind: "not-found" as const };
+        if (organization.is_personal) return { kind: "personal" as const };
+        const owner = await session.query<{ user_id: string }>({
+          text: `SELECT "user_id" FROM "organization_memberships" WHERE "organization_id" = $1 AND "user_id" = $2 AND "role" = 'owner' FOR UPDATE`,
+          values: [input.organizationId, resolved.value.actorId]
+        });
+        if (owner.length !== 1) return { kind: "forbidden" as const };
+        // Parent-row FOR UPDATE conflicts with the FK key-share lock from concurrent Workspace creation.
+        const workspaces = await session.query<{ id: string }>({
+          text: `SELECT "id" FROM "workspaces" WHERE "organization_id" = $1 LIMIT 1`,
+          values: [input.organizationId]
+        });
+        if (workspaces.length > 0) return { kind: "has-workspaces" as const };
+        const deleted = await session.query<{ id: string }>({
+          text: `DELETE FROM "organizations" WHERE "id" = $1 AND "is_personal" = false RETURNING "id"`,
+          values: [input.organizationId]
+        });
+        if (deleted.length !== 1) throw new Error("ORGANIZATION_DELETE_ROW_INVALID");
+        const audit = await createPostgresEventOutboxTransactionAdapter(session).enqueue({
+          id: randomUUID(), type: ORGANIZATION_DELETED_EVENT, version: 1, occurredAt: new Date().toISOString(),
+          correlationId: input.authentication.context.correlationId, payload: { organizationId: input.organizationId, name: organization.name, deletedBy: resolved.value.actorId }
+        });
+        if (!audit.ok) throw new Error(audit.error.code);
+        return { kind: "deleted" as const };
+      });
+      if (!transaction.ok) return failure({ code: "ORGANIZATION_PERSISTENCE_UNAVAILABLE", message: "The Organization could not be deleted.", retryable: transaction.error.retryable });
+      switch (transaction.value.kind) {
+        case "deleted": return { ok: true as const, value: undefined };
+        case "not-found": return failure({ code: "ORGANIZATION_NOT_FOUND", message: "The requested Organization could not be found.", retryable: false });
+        case "personal": return failure({ code: "ORGANIZATION_PERSONAL_DELETE_FORBIDDEN", message: "A Personal Organization cannot be deleted.", retryable: false });
+        case "has-workspaces": return failure({ code: "ORGANIZATION_HAS_WORKSPACES", message: "Move or delete every Workspace before deleting this Organization.", retryable: false });
+        case "forbidden": return failure({ code: "ORGANIZATION_FORBIDDEN", message: "The authenticated actor is no longer the Organization Owner.", retryable: false });
+      }
+    },
     async listOrganizations(input) {
       const authenticated = await authentication.authenticate(input);
       if (!authenticated.ok) return authenticated;

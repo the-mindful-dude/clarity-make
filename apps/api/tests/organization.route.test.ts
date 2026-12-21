@@ -24,6 +24,27 @@ async function withOrganizationApi(
 }
 
 describe("Organization HTTP transport", () => {
+  it("creates Organizations through a strict authenticated request", async () => {
+    const createOrganization = vi.fn(async () => ({ ok: true as const, value: { id: "org-1", name: "Acme", isPersonal: false, role: "owner" as const, updatedAt: "2026-12-21T12:00:00.000Z" } }));
+    const application = { createOrganization } as unknown as ApiApplication;
+    await withOrganizationApi(application, async baseUrl => {
+      const response = await fetch(baseUrl, { method: "POST", headers: { authorization: "Bearer verified", "content-type": "application/json" }, body: JSON.stringify({ name: " Acme " }) });
+      expect(response.status).toBe(201); expect(await response.json()).toMatchObject({ data: { id: "org-1", role: "owner" } });
+    });
+    expect(createOrganization).toHaveBeenCalledWith(expect.objectContaining({ name: "Acme" }));
+  });
+
+  it("delegates authenticated Organization deletion", async () => {
+    const deleteOrganization = vi.fn(async () => ({ ok: true as const, value: undefined }));
+    const application = { deleteOrganization } as unknown as ApiApplication;
+    await withOrganizationApi(application, async baseUrl => {
+      const denied = await fetch(baseUrl + "/org-1", { method: "DELETE" }); expect(denied.status).toBe(401);
+      const response = await fetch(baseUrl + "/org-1", { method: "DELETE", headers: { authorization: "Bearer verified" } }); expect(response.status).toBe(200);
+    });
+    expect(deleteOrganization).toHaveBeenCalledTimes(1);
+    expect(deleteOrganization).toHaveBeenCalledWith(expect.objectContaining({ organizationId: "org-1" }));
+  });
+
   afterEach(() => vi.restoreAllMocks());
 
   it("forwards independent keyset cursors to the application", async () => {

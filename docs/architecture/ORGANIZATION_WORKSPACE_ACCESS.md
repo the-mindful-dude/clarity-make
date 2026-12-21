@@ -90,3 +90,10 @@ The seven-day lifetime is the initial product policy; keep expiry configurable a
 - No user-supplied tenant IDs as authorization authority.
 - No permanent invitation links or plaintext invitation-token persistence.
 - No UI changes are part of this foundation slice.
+
+ 
+## Organization creation and deletion lifecycle
+
+Creating an Organization is an authenticated application operation, not a client-selected ownership assignment. The server persists the authenticated creator as the initial Owner and appends the creation event in the same transaction.
+
+Only the current Owner may delete an Organization. Personal Organizations are protected from deletion. An Organization with dependent Workspaces cannot be deleted; those Workspaces must first be explicitly migrated or removed through their own lifecycle. Deletion locks the Organization row and rechecks the Owner membership inside the transaction. This serializes against ownership transfer and Workspace creation through the Organization foreign key. Successful deletion is audited atomically.

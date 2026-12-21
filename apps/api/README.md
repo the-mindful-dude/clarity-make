@@ -26,3 +26,7 @@ The API runtime reuses one PostgreSQL persistence adapter and one composed appli
 
 All routes require a bearer access token. Mutation payloads are strict and reject extra identity or authorization fields. Application errors are translated to stable HTTP status classes; persisted-row integrity failures remain server errors.
 
+
+ 
+- POST /api/v1/organizations — create a non-personal Organization; the authenticated creator becomes its initial Owner.
+- DELETE /api/v1/organizations/:organizationId — delete an Organization as its current Owner, provided it is not Personal and has no dependent Workspaces.

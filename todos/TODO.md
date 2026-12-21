@@ -592,3 +592,13 @@ This file deliberately does not contain future product feature tickets. Once the
 - Root-caused the CI profile-projection regression: the legacy auth baseline had an existing text-backed `auth.users.raw_user_meta_data` column, so `ADD COLUMN IF NOT EXISTS ... jsonb` did not change its type. PostgreSQL therefore returned serialized JSON text to the trigger rather than a JSONB object, leaving extracted display fields null.
 - Updated migration `0014` to convert existing metadata values to JSONB before trigger creation and set a JSONB empty-object default. Existing JSONB Supabase columns remain compatible.
 - Added an integration assertion for the persisted PostgreSQL column type before validating provider metadata projection.
+
+ 
+### Organization creation and deletion lifecycle
+
+- Added authenticated Organization creation with strict name validation, a transactional initial Owner membership, and a versioned creation event committed through immutable event history/outbox in the same transaction.
+- Added Owner-only Organization deletion with a parent-row serialization lock and an in-transaction Owner recheck to prevent stale authorization after ownership transfer.
+- Personal Organizations are explicitly non-deletable. Organizations with dependent Workspaces are rejected until those resources are handled; the parent-row lock serializes the check against concurrent Workspace creation through the Organization foreign key.
+- Successful deletion and its audit event are atomic; dependent invitations/memberships are removed only through the Organization's existing cascade constraints.
+- Added application composition and HTTP transport tests for creation, initial Owner assignment, audit writes, Personal Organization protection, Workspace dependency blocking, and authenticated delegation.
+- Added POST /api/v1/organizations and DELETE /api/v1/organizations/:organizationId; no UI/theme changes.

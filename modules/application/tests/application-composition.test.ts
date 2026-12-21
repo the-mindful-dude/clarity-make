@@ -40,6 +40,49 @@ function createWorkspaceAccess(): WorkspaceAccessPort {
 }
 
 describe("application module composition", () => {
+  it("creates an Organization with its initial Owner membership and audit event atomically", async () => {
+    const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success({ actorId: "creator-1", correlationId: "org-create" })) };
+    const { persistence, sessionQuery } = createPersistence();
+    sessionQuery.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
+      if (statement.text.includes('INSERT INTO "organizations"')) return [{ id: "org-created", name: "Acme", is_personal: false, updated_at: new Date("2026-12-21T12:00:00.000Z") }] as readonly T[];
+      if (statement.text.includes('INSERT INTO "organization_memberships"')) return [{ user_id: "creator-1" }] as readonly T[];
+      if (statement.text.includes('WITH "event_clock"')) return [{ accepted: true, history_recorded: true }] as readonly T[];
+      return [] as readonly T[];
+    });
+    const application = await createApiApplication({ authentication, workspaceAccess: createWorkspaceAccess(), persistence });
+    await expect(application.createOrganization({ authentication: { credentials: { accessToken: "verified" }, context: { correlationId: "org-create" } }, name: "  Acme  " }))
+      .resolves.toEqual(success({ id: "org-created", name: "Acme", isPersonal: false, role: "owner", updatedAt: "2026-12-21T12:00:00.000Z" }));
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('INSERT INTO "organizations"'), values: ["Acme", "creator-1"] }));
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('INSERT INTO "organization_memberships"'), values: ["org-created", "creator-1"] }));
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('WITH "event_clock"') }));
+  });
+
+  it("protects Personal Organizations and blocks deletion while Workspaces remain", async () => {
+    const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success({ actorId: "owner-1", correlationId: "org-delete" })) };
+    const { persistence, query, sessionQuery } = createPersistence(statement => { if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) return [{ role: "owner" }]; return []; });
+    let isPersonal = true; let hasWorkspace = false;
+    sessionQuery.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
+      if (statement.text.includes('FROM "organizations"') && statement.text.includes("FOR UPDATE")) return [{ id: "org-1", name: "Acme", is_personal: isPersonal }] as readonly T[];
+      if (statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR UPDATE")) return [{ user_id: "owner-1" }] as readonly T[];
+      if (statement.text.includes('FROM "workspaces"')) return (hasWorkspace ? [{ id: "workspace-1" }] : []) as readonly T[];
+      if (statement.text.startsWith('DELETE FROM "organizations"')) return [{ id: "org-1" }] as readonly T[];
+      if (statement.text.includes('WITH "event_clock"')) return [{ accepted: true, history_recorded: true }] as readonly T[];
+      return [] as readonly T[];
+    });
+    const application = await createApiApplication({ authentication, workspaceAccess: createWorkspaceAccess(), persistence });
+    const authenticationInput = { credentials: {}, context: { correlationId: "org-delete" } };
+    await expect(application.deleteOrganization({ authentication: authenticationInput, organizationId: "org-1" })).resolves.toMatchObject({ ok: false, error: { code: "ORGANIZATION_PERSONAL_DELETE_FORBIDDEN" } });
+    expect(sessionQuery.mock.calls.some(([statement]) => statement.text.startsWith('DELETE FROM "organizations"'))).toBe(false);
+    isPersonal = false; hasWorkspace = true;
+    await expect(application.deleteOrganization({ authentication: authenticationInput, organizationId: "org-1" })).resolves.toMatchObject({ ok: false, error: { code: "ORGANIZATION_HAS_WORKSPACES" } });
+    expect(sessionQuery.mock.calls.some(([statement]) => statement.text.startsWith('DELETE FROM "organizations"'))).toBe(false);
+    hasWorkspace = false;
+    await expect(application.deleteOrganization({ authentication: authenticationInput, organizationId: "org-1" })).resolves.toEqual(success(undefined));
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('DELETE FROM "organizations"') }));
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('WITH "event_clock"') }));
+    expect(query).toHaveBeenCalledTimes(3);
+  });
+
 
   it("lists only Organizations joined by the authenticated actor and decodes persisted roles", async () => {
     const authentication: AuthenticationPort = {

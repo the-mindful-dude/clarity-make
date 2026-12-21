@@ -65,3 +65,10 @@ The profile projection reads display metadata directly from the provider identit
 ### Legacy provider metadata column compatibility
 
 Migration `0014` normalizes any pre-existing text-backed `auth.users.raw_user_meta_data` column to JSONB before installing the profile synchronization trigger. This preserves valid JSON payloads, gives missing values an empty-object default, and leaves already-JSONB Supabase installations semantically unchanged. The PostgreSQL integration suite asserts the resulting database type as well as the synchronized metadata values.
+
+ 
+## Organization lifecycle
+
+The API application creates non-personal Organizations transactionally: the creator is persisted as the initial Owner and the creation event is appended to immutable event history/outbox in the same transaction. The create endpoint never accepts a caller-supplied actor or role.
+
+Deletion is Owner-only and rechecks persisted Owner membership after locking the Organization row. Personal Organizations cannot be deleted. Organizations with dependent Workspaces are blocked until their Workspace lifecycle is resolved. The Organization row lock serializes deletion against ownership transfer and conflicts with the foreign-key key-share lock acquired by concurrent Workspace creation. Successful deletion and its audit event commit atomically; an audit failure rolls back the deletion. Existing UI/theme is unchanged.

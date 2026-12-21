@@ -74,3 +74,8 @@ Organization member and pending-invitation collections are independently keyset-
 ## Organization member identity projection
 
 Directory member rows may include provider-synchronized display names and avatar URLs. The application returns email only to Organization Owners/Admins and only when the Supabase Auth email is confirmed. Missing profile fields remain absent rather than being inferred. Profile reads are batched for the current member page and use the persisted membership role already resolved for the request.
+
+ 
+## Organization lifecycle operations
+
+The authenticated API facade creates non-personal Organizations with an atomic initial Owner membership and organization.created.v1 audit event. It also exposes Owner-only deletion with a persisted Owner recheck under a parent-row lock. Personal Organizations cannot be deleted, and deletion is blocked while any Workspace remains attached. Successful deletion and organization.deleted.v1 audit persistence share one transaction. These operations are server-side only; no UI/theme changes are included.

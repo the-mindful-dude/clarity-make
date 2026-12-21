@@ -35,7 +35,7 @@ function statusForError(code: string): number {
   if (code.includes("_ROW_INVALID")) return 500;
   if (code.includes("FORBIDDEN") || code.includes("ACCESS_DENIED")) return 403;
   if (code.includes("NOT_FOUND")) return 404;
-  if (code.includes("CONFLICT") || code.includes("LAST_") || code.includes("ALREADY_")) return 409;
+  if (code.includes("CONFLICT") || code.includes("LAST_") || code.includes("ALREADY_") || code.includes("HAS_")) return 409;
   if (code.startsWith("INVALID_") || code.endsWith("_INVALID")) return 400;
   return 500;
 }
@@ -62,6 +62,20 @@ function sendResult(
 
 export function createOrganizationRouter(application: ApiApplication): Router {
   const router = Router();
+
+  router.post("/", async (req, res) => {
+    const authentication = requireAuthentication(req, res);
+    if (!authentication) return;
+    const body = z.object({ name: z.string().trim().min(1).max(255) }).strict().safeParse(req.body);
+    if (!body.success) return res.status(400).json({ error: { code: "INVALID_ORGANIZATION_NAME", message: "An Organization name between 1 and 255 characters is required.", retryable: false } });
+    return sendResult(res, await application.createOrganization({ authentication, name: body.data.name }), 201);
+  });
+
+  router.delete("/:organizationId", async (req, res) => {
+    const authentication = requireAuthentication(req, res);
+    if (!authentication) return;
+    return sendResult(res, await application.deleteOrganization({ authentication, organizationId: req.params.organizationId }));
+  });
 
   router.get("/", async (req, res) => {
     const authentication = requireAuthentication(req, res);
