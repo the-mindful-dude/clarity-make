@@ -641,3 +641,11 @@ This file deliberately does not contain future product feature tickets. Once the
 - Preserve the exact timestamp compare-and-swap and transactional metadata audit event.
 - Add an application regression where pre-transaction access reports Owner but the transaction observes Member; no metadata update or audit event is issued.
 - No UI/theme changes.
+
+### Organization deletion: invitation delivery cleanup
+
+- Cancel every Organization invitation delivery intent inside the Organization deletion transaction before deleting invitation and membership rows.
+- Erase encrypted recipient/token payloads whenever delivery intents are cancelled, including replacement, revocation, acceptance, expiry, and resource-level cancellation.
+- Clear lease tokens and expiry timestamps during cancellation so previously claimed workers lose authority.
+- Extend application/PostgreSQL lifecycle coverage to verify deleted Organizations leave no active delivery intent and no retained encrypted invitation payload.
+- No UI/theme changes.

@@ -54,6 +54,7 @@ describeWithDatabase("PostgreSQL Organization lifecycle", () => {
     try {
       if (persistence) {
         if (organizationId) {
+          await query('DELETE FROM "invitation_delivery_intents" WHERE "tenant_id" = $1', [organizationId]);
           await query('DELETE FROM "organization_invitations" WHERE "organization_id" = $1', [organizationId]);
           await query('DELETE FROM "workspace_invitations" WHERE "organization_id" = $1', [organizationId]);
           await query('DELETE FROM "workspaces" WHERE "organization_id" = $1', [organizationId]);
@@ -84,9 +85,17 @@ describeWithDatabase("PostgreSQL Organization lifecycle", () => {
     );
     expect(memberships).toEqual([{ user_id: userId, role: "owner" }]);
 
+    const invitationId = randomUUID();
     await query(
       'INSERT INTO "organization_invitations" ("id", "organization_id", "normalized_email", "role", "token_hash", "status", "invited_by", "expires_at") VALUES ($1, $2, $3, \'member\', $4, \'pending\', $5, now() + interval \'1 day\')',
-      [randomUUID(), organizationId, `invite-${userId}@example.com`, randomBytes(32).toString("hex"), userId]
+      [invitationId, organizationId, `invite-${userId}@example.com`, randomBytes(32).toString("hex"), userId]
+    );
+    await query(
+      'INSERT INTO "invitation_delivery_intents" ("tenant_id", "resource_type", "resource_id", "expires_at", "encrypted_payload") VALUES ($1, \'organization\', $2, now() + interval \'1 day\', $3::jsonb)',
+      [organizationId, invitationId, JSON.stringify({
+        formatVersion: 1, algorithm: "AES-256-GCM", keyId: "integration-key",
+        nonce: "AAAAAAAAAAAAAAAA", authenticationTag: "AAAAAAAAAAAAAAAAAAAAAA", ciphertext: "encrypted-invitation-secret"
+      })]
     );
     const workspaceId = randomUUID();
     await query(
@@ -112,6 +121,11 @@ describeWithDatabase("PostgreSQL Organization lifecycle", () => {
     expect(await query('SELECT "id" FROM "organizations" WHERE "id" = $1', [organizationId])).toEqual([]);
     expect(await query('SELECT "id" FROM "organization_memberships" WHERE "organization_id" = $1', [organizationId])).toEqual([]);
     expect(await query('SELECT "id" FROM "organization_invitations" WHERE "organization_id" = $1', [organizationId])).toEqual([]);
+    const delivery = await query<{ status: string; encrypted_payload: unknown }>(
+      'SELECT "status", "encrypted_payload" FROM "invitation_delivery_intents" WHERE "tenant_id" = $1 AND "resource_id" = $2',
+      [organizationId, invitationId]
+    );
+    expect(delivery).toEqual([{ status: "cancelled", encrypted_payload: {} }]);
     const events = await query<{ event_type: string }>(
       'SELECT "event_type" FROM "event_outbox" WHERE "correlation_id" = $1 ORDER BY "event_type"',
       [correlationId]

@@ -89,3 +89,7 @@ The application PostgreSQL integration suite exercises the complete Organization
 ### Transactional Organization settings authorization
 
 Organization metadata updates lock the Organization row, then lock and revalidate the actor's persisted membership before writing. Only a currently persisted Owner or Admin can rename the Organization. The compare-and-swap timestamp and audit event remain in the same transaction; a stale access snapshot cannot authorize a rename after the actor's role has changed.
+
+### Organization deletion and invitation delivery cleanup
+
+Organization deletion cancels outstanding delivery intents for every invitation in the same PostgreSQL transaction before removing invitation and membership dependencies. Cancellation clears encrypted recipient/token payloads and invalidates active lease tokens so workers cannot claim or complete the deleted invitation.

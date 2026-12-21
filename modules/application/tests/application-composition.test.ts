@@ -65,6 +65,7 @@ describe("application module composition", () => {
       if (statement.text.includes('FROM "organizations"') && statement.text.includes("FOR UPDATE")) return [{ id: "org-1", name: "Acme", is_personal: isPersonal }] as readonly T[];
       if (statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR UPDATE")) return [{ user_id: "owner-1" }] as readonly T[];
       if (statement.text.includes('FROM "workspaces"')) return (hasWorkspace ? [{ id: "workspace-1" }] : []) as readonly T[];
+      if (statement.text.includes('FROM "organization_invitations"') && statement.text.startsWith('SELECT')) return [{ id: "invitation-1" }] as readonly T[];
       if (statement.text.startsWith('DELETE FROM "organizations"')) return [{ id: "org-1" }] as readonly T[];
       if (statement.text.includes('WITH "event_clock"')) return [{ accepted: true, history_recorded: true }] as readonly T[];
       return [] as readonly T[];
@@ -78,6 +79,10 @@ describe("application module composition", () => {
     expect(sessionQuery.mock.calls.some(([statement]) => statement.text.startsWith('DELETE FROM "organizations"'))).toBe(false);
     hasWorkspace = false;
     await expect(application.deleteOrganization({ authentication: authenticationInput, organizationId: "org-1" })).resolves.toEqual(success(undefined));
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('UPDATE "invitation_delivery_intents"'),
+      values: ["organization", "invitation-1"]
+    }));
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('DELETE FROM "organizations"') }));
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('WITH "event_clock"') }));
     expect(query).toHaveBeenCalledTimes(3);

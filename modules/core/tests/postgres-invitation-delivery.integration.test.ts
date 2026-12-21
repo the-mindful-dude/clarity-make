@@ -131,6 +131,13 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
       resourceType: "organization",
       resourceId: invitationId
     })).resolves.toEqual({ ok: true, value: 1 });
+    const cancelledIntent = await persistence!.query<{ status: string; encrypted_payload: unknown }>({
+      text: 'SELECT "status", "encrypted_payload" FROM "invitation_delivery_intents" WHERE "id" = $1',
+      values: [intentId]
+    });
+    expect(cancelledIntent.ok).toBe(true);
+    if (!cancelledIntent.ok) throw new Error("Cancelled delivery intent lookup failed");
+    expect(cancelledIntent.value[0]).toEqual({ status: "cancelled", encrypted_payload: {} });
     await expect(repository!.isLeaseActive(intentId, second.value[0]!.leaseToken)).resolves.toEqual({ ok: true, value: false });
     const cancelledHealth = await healthReader!.read();
     expect(cancelledHealth.ok).toBe(true);

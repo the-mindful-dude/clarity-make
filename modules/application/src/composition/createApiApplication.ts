@@ -413,6 +413,20 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
           values: [input.organizationId]
         });
         if (workspaces.length > 0) return { kind: "has-workspaces" as const };
+        // Delivery intents deliberately have no FK to invitation rows: they are
+        // leased by independent workers. Cancel and erase each encrypted payload
+        // inside this transaction before deleting the invitation dependencies.
+        const invitations = await session.query<{ id: string }>({
+          text: `SELECT "id" FROM "organization_invitations" WHERE "organization_id" = $1`,
+          values: [input.organizationId]
+        });
+        for (const invitation of invitations) {
+          const cancelled = await invitationDeliveryIntents.cancel(session, {
+            resourceType: "organization",
+            resourceId: invitation.id
+          });
+          if (!cancelled.ok) throw new Error(cancelled.error.code);
+        }
         // Invitation rows restrict deletion of their inviter membership. Remove
         // invitations first, then memberships, before deleting the parent row.
         await session.query({
