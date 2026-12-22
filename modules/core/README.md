@@ -140,3 +140,6 @@ Concurrent batch-size-one workers coordinate on distinct scheduler rows through
 row-level locks and SKIP LOCKED. PostgreSQL integration coverage verifies orphan
 pruning, retention of delayed and actively leased tenants, and simultaneous
 claims across multiple active tenants.
+
+
+Tenant service order uses a database sequence rather than wall-clock timestamps as its primary fairness key. This guarantees strict monotonic ordering across successive claims even when multiple claims occur within the same timestamp precision window; timestamps remain diagnostic metadata. Sequence gaps after transaction rollbacks are expected and do not affect fairness.

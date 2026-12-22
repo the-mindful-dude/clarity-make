@@ -60,10 +60,10 @@ export function createPostgresInvitationDeliveryIntentRepository(persistence:Per
       SELECT "scheduler"."tenant_id","scheduler"."last_claimed_at"
       FROM "invitation_delivery_tenant_fairness" AS "scheduler"
       INNER JOIN "eligible_tenants" AS "eligible" ON "eligible"."tenant_id"="scheduler"."tenant_id"
-      ORDER BY "scheduler"."last_claimed_at" ASC NULLS FIRST,"scheduler"."tenant_id" ASC
+      ORDER BY "scheduler"."last_claimed_order" ASC NULLS FIRST,"scheduler"."tenant_id" ASC
       LIMIT $1 FOR UPDATE OF "scheduler" SKIP LOCKED
     ), "fair_tenants" AS (
-      SELECT "tenant_id",ROW_NUMBER() OVER (ORDER BY "last_claimed_at" ASC NULLS FIRST,"tenant_id" ASC) AS "fair_order"
+      SELECT "tenant_id",ROW_NUMBER() OVER (ORDER BY "last_claimed_order" ASC NULLS FIRST,"tenant_id" ASC) AS "fair_order"
       FROM "locked_tenants"
     ), "ranked" AS (
       SELECT "intent"."id","intent"."tenant_id","fair_tenants"."fair_order",
@@ -87,7 +87,7 @@ export function createPostgresInvitationDeliveryIntentRepository(persistence:Per
       RETURNING "intent"."id","intent"."tenant_id","intent"."resource_type","intent"."resource_id","intent"."expires_at","intent"."encrypted_payload","intent"."lease_token","intent"."attempts"
     ), "advanced" AS (
       UPDATE "invitation_delivery_tenant_fairness" AS "scheduler"
-      SET "last_claimed_at"=statement_timestamp(),"updated_at"=statement_timestamp()
+      SET "last_claimed_at"=clock_timestamp(),"last_claimed_order"=nextval(\'invitation_delivery_tenant_fairness_order_seq\'),"updated_at"=clock_timestamp()
       FROM (SELECT DISTINCT "tenant_id" FROM "leased") AS "claimed"
       WHERE "scheduler"."tenant_id"="claimed"."tenant_id" RETURNING "scheduler"."tenant_id"
     )

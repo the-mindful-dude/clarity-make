@@ -120,6 +120,13 @@
       "when": 1797811200000,
       "tag": "0016_invitation_delivery_tenant_fairness",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797811201000,
+      "tag": "0017_invitation_delivery_fairness_order",
+      "breakpoints": true
     }
   ]
 }

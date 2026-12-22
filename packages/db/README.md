@@ -75,5 +75,8 @@ Migration `0015_organization_profile_avatar_fallback` validates the provider's `
 Migration `0016_invitation_delivery_tenant_fairness` adds the durable tenant
 service-position table used by the core invitation-delivery claim adapter.
 Rows are created lazily for tenants with due work; scheduler updates are part
-of the same transaction as intent leasing. The table stores only tenant UUIDs
-and scheduling timestamps, not invitation or recipient data.
+of the same transaction as intent leasing. A database sequence assigns a
+strictly increasing service order, avoiding timestamp ties under rapid worker
+claims; timestamps remain diagnostic metadata. Sequence gaps after rollback
+are harmless. The table stores only tenant UUIDs and scheduling metadata, not
+invitation or recipient data.

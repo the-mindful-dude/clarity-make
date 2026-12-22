@@ -184,14 +184,15 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     if (!next.ok) throw new Error("Second fairness round failed");
     expect(next.value).toHaveLength(1);
     expect(next.value[0]!.tenantId).toBe(firstRound[0]);
-    const schedulerRows = await persistence!.query<{ tenant_id: string; last_claimed_at: Date | string | null }>({
-      text: 'SELECT "tenant_id", "last_claimed_at" FROM "invitation_delivery_tenant_fairness" WHERE "tenant_id" = ANY($1::uuid[])',
+    const schedulerRows = await persistence!.query<{ tenant_id: string; last_claimed_at: Date | string | null; last_claimed_order: string | number | null }>({
+      text: 'SELECT "tenant_id", "last_claimed_at", "last_claimed_order" FROM "invitation_delivery_tenant_fairness" WHERE "tenant_id" = ANY($1::uuid[])',
       values: [fairnessTenantIds]
     });
     expect(schedulerRows.ok).toBe(true);
     if (!schedulerRows.ok) throw new Error("Fairness scheduler lookup failed");
     expect(schedulerRows.value).toHaveLength(fairnessTenantIds.length);
-    expect(schedulerRows.value.every(row => row.last_claimed_at !== null)).toBe(true);
+    expect(schedulerRows.value.every(row => row.last_claimed_at !== null && row.last_claimed_order !== null)).toBe(true);
+    expect(new Set(schedulerRows.value.map(row => String(row.last_claimed_order))).size).toBe(fairnessTenantIds.length);
   });
 
   it("prunes inactive scheduler rows and fairly serves concurrent workers", async () => {

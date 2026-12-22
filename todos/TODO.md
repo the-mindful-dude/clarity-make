@@ -688,3 +688,10 @@ This file deliberately does not contain future product feature tickets. Once the
 - Implement transactional pruning of tenant fairness rows only after no pending or leased, unexpired delivery intents remain. Delayed retries and active leases retain their existing service position.
 - Add PostgreSQL integration coverage for orphan pruning, retention of delayed/leased tenants, and simultaneous batch-size-one workers serving distinct tenants while preserving each tenant's remaining queue.
 - Include every scheduler fixture in integration teardown.
+
+
+### Strictly monotonic invitation tenant service order
+
+- Replaced timestamp-only fairness ordering with a database-sequence-backed service ordinal. Every successful tenant claim receives a globally unique, strictly increasing ordinal, so rapid successive batches cannot tie at PostgreSQL timestamp precision and repeatedly favor the same tenant by UUID ordering.
+- Backfilled existing scheduler rows in their previous timestamp/tenant order, retained timestamps for diagnostics, and moved the scheduler index to the ordinal ordering.
+- Extended PostgreSQL integration coverage to assert every claimed tenant receives a distinct durable service ordinal.
