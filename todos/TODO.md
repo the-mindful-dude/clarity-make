@@ -685,6 +685,6 @@ This file deliberately does not contain future product feature tickets. Once the
 
 ### Invitation delivery scheduler lifecycle and concurrent workers
 
-- Prune persistent tenant fairness rows once a tenant has no pending or leased, unexpired delivery intents; retain rows for delayed retries and active leases so queue position is not reset.
-- Add PostgreSQL integration coverage for orphan scheduler cleanup and simultaneous batch-size-one workers serving distinct tenants while preserving each tenant's remaining queue.
-- Ensure integration teardown removes scheduler state for every fixture tenant, including the primary delivery lifecycle fixture.
+- Implement transactional pruning of tenant fairness rows only after no pending or leased, unexpired delivery intents remain. Delayed retries and active leases retain their existing service position.
+- Add PostgreSQL integration coverage for orphan pruning, retention of delayed/leased tenants, and simultaneous batch-size-one workers serving distinct tenants while preserving each tenant's remaining queue.
+- Include every scheduler fixture in integration teardown.

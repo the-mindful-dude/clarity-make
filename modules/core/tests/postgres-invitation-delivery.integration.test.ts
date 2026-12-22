@@ -17,6 +17,7 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
   const tenantId = randomUUID();
   const fairnessTenantIds = Array.from({ length: 3 }, () => randomUUID());
   const concurrentFairnessTenantIds = Array.from({ length: 3 }, () => randomUUID());
+  const retainedSchedulerTenantIds = Array.from({ length: 2 }, () => randomUUID());
   const invitationId = randomUUID();
   const envelope: SecretCiphertextEnvelope = {
     formatVersion: 1,
@@ -31,7 +32,7 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     if (persistence) {
       await persistence.query({
         text: 'DELETE FROM "invitation_delivery_intents" WHERE "tenant_id" = ANY($1::uuid[])',
-        values: [[tenantId, ...fairnessTenantIds, ...concurrentFairnessTenantIds]]
+        values: [[tenantId, ...fairnessTenantIds, ...concurrentFairnessTenantIds, ...retainedSchedulerTenantIds]]
       });
       await persistence.query({
         text: 'DELETE FROM "invitation_delivery_tenant_fairness" WHERE "tenant_id" = ANY($1::uuid[])',
@@ -196,14 +197,40 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
   it("prunes inactive scheduler rows and fairly serves concurrent workers", async () => {
     const orphanTenantId = randomUUID();
     await persistence!.query({
+      text: 'UPDATE "invitation_delivery_intents" SET "status" = \'cancelled\', "encrypted_payload" = \'{}\'::jsonb, "lease_token" = NULL, "lease_expires_at" = NULL WHERE "tenant_id" = ANY($1::uuid[])',
+      values: [fairnessTenantIds]
+    });
+
+    const activeCreated = await persistence!.transaction(session => repository!.create(session, {
+      tenantId: retainedSchedulerTenantIds[0]!, resourceType: "organization", resourceId: randomUUID(),
+      expiresAt: "2099-01-01T00:00:00.000Z", envelope
+    }));
+    expect(activeCreated.ok).toBe(true);
+    if (!activeCreated.ok || !activeCreated.value.ok) throw new Error("Active-lease fixture creation failed");
+    const activeClaim = await repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 });
+    expect(activeClaim.ok).toBe(true);
+    if (!activeClaim.ok) throw new Error("Active-lease fixture claim failed");
+    expect(activeClaim.value.some(item => item.tenantId === retainedSchedulerTenantIds[0])).toBe(true);
+
+    const delayedCreated = await persistence!.transaction(session => repository!.create(session, {
+      tenantId: retainedSchedulerTenantIds[1]!, resourceType: "organization", resourceId: randomUUID(),
+      expiresAt: "2099-01-01T00:00:00.000Z", envelope
+    }));
+    expect(delayedCreated.ok).toBe(true);
+    if (!delayedCreated.ok || !delayedCreated.value.ok) throw new Error("Delayed-retry fixture creation failed");
+    await persistence!.query({
+      text: 'UPDATE "invitation_delivery_intents" SET "available_at" = clock_timestamp() + interval \'1 hour\' WHERE "id" = $1',
+      values: [delayedCreated.value.value.id]
+    });
+    await persistence!.query({
+      text: 'INSERT INTO "invitation_delivery_tenant_fairness" ("tenant_id") VALUES ($1)',
+      values: [retainedSchedulerTenantIds[1]]
+    });
+    await persistence!.query({
       text: 'INSERT INTO "invitation_delivery_tenant_fairness" ("tenant_id") VALUES ($1)',
       values: [orphanTenantId]
     });
 
-    await persistence!.query({
-      text: 'UPDATE "invitation_delivery_intents" SET "status" = \'cancelled\', "encrypted_payload" = \'{}\'::jsonb, "lease_token" = NULL, "lease_expires_at" = NULL WHERE "tenant_id" = ANY($1::uuid[])',
-      values: [fairnessTenantIds]
-    });
     const cleanup = await repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 });
     expect(cleanup.ok).toBe(true);
     const orphan = await persistence!.query<{ tenant_id: string }>({
@@ -213,6 +240,13 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     expect(orphan.ok).toBe(true);
     if (!orphan.ok) throw new Error("Orphan scheduler lookup failed");
     expect(orphan.value).toHaveLength(0);
+    const retained = await persistence!.query<{ tenant_id: string }>({
+      text: 'SELECT "tenant_id" FROM "invitation_delivery_tenant_fairness" WHERE "tenant_id" = ANY($1::uuid[])',
+      values: [retainedSchedulerTenantIds]
+    });
+    expect(retained.ok).toBe(true);
+    if (!retained.ok) throw new Error("Retained scheduler lookup failed");
+    expect(new Set(retained.value.map(row => row.tenant_id))).toEqual(new Set(retainedSchedulerTenantIds));
 
     for (const fairTenantId of concurrentFairnessTenantIds) {
       for (let index = 0; index < 2; index += 1) {

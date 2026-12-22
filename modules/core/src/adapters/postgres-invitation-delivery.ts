@@ -40,7 +40,7 @@ export function createPostgresInvitationDeliveryIntentRepository(persistence:Per
         WHERE "intent"."tenant_id" = "scheduler"."tenant_id"
           AND "intent"."status" IN ('pending', 'leased')
           AND "intent"."expires_at" > clock_timestamp()
-      )`});
+      )`,values:[]});
     await session.query({text:`INSERT INTO "invitation_delivery_tenant_fairness" ("tenant_id")
       SELECT DISTINCT "tenant_id" FROM "invitation_delivery_intents"
       WHERE "expires_at">clock_timestamp() AND "available_at"<=clock_timestamp() AND "attempts"<$1

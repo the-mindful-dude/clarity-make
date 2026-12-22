@@ -137,5 +137,6 @@ their service position; terminal and expired queues do not leave permanent
 scheduler records behind. Cleanup runs before lazy seeding in the same
 transaction, so tenants with newly eligible work are re-created before claims.
 Concurrent batch-size-one workers coordinate on distinct scheduler rows through
-row-level locks and SKIP LOCKED; PostgreSQL integration coverage exercises
-simultaneous claims across multiple active tenants and orphan-row pruning.
+row-level locks and SKIP LOCKED. PostgreSQL integration coverage verifies orphan
+pruning, retention of delayed and actively leased tenants, and simultaneous
+claims across multiple active tenants.
