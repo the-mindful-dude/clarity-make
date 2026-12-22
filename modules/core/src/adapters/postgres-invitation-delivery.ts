@@ -57,7 +57,7 @@ export function createPostgresInvitationDeliveryIntentRepository(persistence:Per
       WHERE "expires_at">clock_timestamp() AND "available_at"<=clock_timestamp() AND "attempts"<$3
         AND ("status"='pending' OR ("status"='leased' AND "lease_expires_at"<=clock_timestamp()))
     ), "locked_tenants" AS (
-      SELECT "scheduler"."tenant_id","scheduler"."last_claimed_at"
+      SELECT "scheduler"."tenant_id","scheduler"."last_claimed_at","scheduler"."last_claimed_order"
       FROM "invitation_delivery_tenant_fairness" AS "scheduler"
       INNER JOIN "eligible_tenants" AS "eligible" ON "eligible"."tenant_id"="scheduler"."tenant_id"
       ORDER BY "scheduler"."last_claimed_order" ASC NULLS FIRST,"scheduler"."tenant_id" ASC
