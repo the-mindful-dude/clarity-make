@@ -2,6 +2,7 @@ import { failure, success } from "../contracts/result.js";
 import type { ApplicationError, Result } from "../contracts/result.js";
 import type { InvitationDeliveryIntent, InvitationDeliveryIntentRepositoryPort, InvitationDeliveryPayload, InvitationDeliveryTransportPort } from "../ports/invitation-delivery.js";
 import type { SecretEncryptionPort } from "../ports/secret-encryption.js";
+import { runWithLeaseHeartbeat } from "./lease-heartbeat.js";
 
 const INVALID_PAYLOAD: ApplicationError = {
   code: "INVITATION_DELIVERY_PAYLOAD_INVALID",
@@ -140,29 +141,42 @@ export function createInvitationDeliveryDispatcher(
           }
           return failure(renewed.error);
         }
-        try {
-          const sent = await options.transport.send({
-            idempotencyKey: intent.id,
-            recipientEmail: payload.value.recipientEmail,
-            invitationToken: payload.value.invitationToken,
-            resourceType: intent.resourceType,
-            resourceId: intent.resourceId,
-            expiresAt: intent.expiresAt
-          });
-          if (sent.ok) {
-            const acknowledged = await options.repository.markDelivered(intent.id, intent.leaseToken);
-            return acknowledged.ok
-              ? success({ ...EMPTY_COUNTS, delivered: 1 })
-              : failure(acknowledged.error);
+        const delivery = await runWithLeaseHeartbeat({
+          leaseDurationMs: lease,
+          renewLease: () => options.repository.renewLease(intent.id, intent.leaseToken, lease),
+          action: async (): Promise<Result<void>> => {
+            try {
+              return await options.transport.send({
+                idempotencyKey: intent.id,
+                recipientEmail: payload.value.recipientEmail,
+                invitationToken: payload.value.invitationToken,
+                resourceType: intent.resourceType,
+                resourceId: intent.resourceId,
+                expiresAt: intent.expiresAt
+              });
+            } catch {
+              return failure({
+                code: "INVITATION_DELIVERY_TRANSPORT_FAILED",
+                message: "The invitation delivery transport failed.",
+                retryable: true
+              });
+            }
           }
-          error = sent.error;
-        } catch {
-          error = {
-            code: "INVITATION_DELIVERY_TRANSPORT_FAILED",
-            message: "The invitation delivery transport failed.",
+        });
+        if (delivery.leaseLost) {
+          return failure({
+            code: "INVITATION_DELIVERY_LEASE_LOST",
+            message: "The invitation delivery lease was lost during provider delivery.",
             retryable: true
-          };
+          });
         }
+        if (delivery.value.ok) {
+          const acknowledged = await options.repository.markDelivered(intent.id, intent.leaseToken);
+          return acknowledged.ok
+            ? success({ ...EMPTY_COUNTS, delivered: 1 })
+            : failure(acknowledged.error);
+        }
+        error = delivery.value.error;
       } else {
         error = payload.error;
       }

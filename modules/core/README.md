@@ -143,3 +143,8 @@ claims across multiple active tenants.
 
 
 Tenant service order uses a database sequence rather than wall-clock timestamps as its primary fairness key. This guarantees strict monotonic ordering across successive claims even when multiple claims occur within the same timestamp precision window; timestamps remain diagnostic metadata. Sequence gaps after transaction rollbacks are expected and do not affect fairness.
+
+
+### Fenced lease heartbeats during external delivery
+
+Both durable dispatchers now renew their current database lease at one-third of the configured lease duration while an external transport request remains in flight. Renewal calls are serialized to prevent overlapping database writes. If renewal fails or the fencing token is no longer current, the worker refuses to acknowledge or reschedule the record after the transport returns; the resulting at-least-once duplicate risk remains bounded by provider/consumer idempotency. Unit coverage holds transport promises open across multiple lease intervals for both event publication and invitation email delivery.

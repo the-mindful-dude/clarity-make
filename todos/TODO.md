@@ -695,3 +695,11 @@ This file deliberately does not contain future product feature tickets. Once the
 - Replaced timestamp-only fairness ordering with a database-sequence-backed service ordinal. Every successful tenant claim receives a globally unique, strictly increasing ordinal, so rapid successive batches cannot tie at PostgreSQL timestamp precision and repeatedly favor the same tenant by UUID ordering.
 - Backfilled existing scheduler rows in their previous timestamp/tenant order, retained timestamps for diagnostics, and moved the scheduler index to the ordinal ordering.
 - Extended PostgreSQL integration coverage to assert every claimed tenant receives a distinct durable service ordinal.
+
+
+### Durable worker lease heartbeat
+
+- Keep event-outbox and invitation-delivery leases alive during long-running external provider calls, rather than renewing only immediately before the call.
+- Renew at one-third of the configured lease duration with serialized heartbeat requests; stop the heartbeat when the provider operation settles.
+- Treat a failed renewal as loss of the current fence and do not acknowledge or reschedule the record under the stale token.
+- Add long-running transport tests for both dispatchers. Provider/consumer idempotency remains required for ambiguous outcomes and process crashes.

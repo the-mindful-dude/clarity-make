@@ -3,6 +3,7 @@ import type { ApplicationError, Result } from "../contracts/result.js";
 import type { DomainEvent } from "../contracts/events.js";
 import type { EventTransportPort } from "../ports/event-transport.js";
 import type { EventOutboxPort, LeasedOutboxEvent } from "../ports/event-outbox.js";
+import { runWithLeaseHeartbeat } from "./lease-heartbeat.js";
 
 export interface EventOutboxDispatcherOptions {
   readonly outbox: EventOutboxPort;
@@ -67,12 +68,21 @@ async function dispatchOne(
       return { published: 0, rescheduled: 0, deadLettered: 0, failed: 1 };
     }
   }
-  let result: Result<void>;
-  try {
-    result = await options.transport.publish(options.channelForEvent(record.event), record.event);
-  } catch {
-    result = failure(transportFailure());
-  }
+  const delivery = await runWithLeaseHeartbeat({
+    leaseDurationMs,
+    renewLease: async () => options.outbox.renewLease
+      ? options.outbox.renewLease(record.event.id, record.leaseToken, leaseDurationMs)
+      : success(undefined),
+    action: async (): Promise<Result<void>> => {
+      try {
+        return await options.transport.publish(options.channelForEvent(record.event), record.event);
+      } catch {
+        return failure(transportFailure());
+      }
+    }
+  });
+  if (delivery.leaseLost) return { published: 0, rescheduled: 0, deadLettered: 0, failed: 1 };
+  const result = delivery.value;
 
   if (result.ok) {
     try {

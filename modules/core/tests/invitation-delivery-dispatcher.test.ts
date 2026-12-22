@@ -86,6 +86,29 @@ describe("invitation delivery dispatcher", () => {
     expect(harness.repository.markDelivered).toHaveBeenCalledWith("intent-1", "lease-1");
   });
 
+  it("renews the invitation lease throughout a slow provider request", async () => {
+    vi.useFakeTimers();
+    try {
+      let finishSend!: (value: ReturnType<typeof success<void>>) => void;
+      let started!: () => void;
+      const sendStarted = new Promise<void>(resolve => { started = resolve; });
+      const harness = createHarness({
+        send: vi.fn(() => {
+          started();
+          return new Promise<ReturnType<typeof success<void>>>(resolve => { finishSend = resolve; });
+        })
+      });
+      const run = harness.dispatcher.run();
+      await sendStarted;
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(harness.repository.renewLease).toHaveBeenCalledTimes(3);
+      finishSend(success(undefined));
+      await expect(run).resolves.toEqual(success({ claimed: 1, delivered: 1, retried: 0, failed: 0, skipped: 0 }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reschedules retryable transport failures with bounded exponential backoff", async () => {
     const harness = createHarness({
       send: vi.fn(async () => failure({

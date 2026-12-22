@@ -77,6 +77,29 @@ describe("core event outbox dispatcher", () => {
     expect(outbox.markPublished).toHaveBeenCalledWith(event.id, "lease-1");
   });
 
+  it("keeps the lease renewed while a slow transport publish is still running", async () => {
+    vi.useFakeTimers();
+    try {
+      let finishPublish!: (value: ReturnType<typeof success<void>>) => void;
+      let started!: () => void;
+      const publishStarted = new Promise<void>(resolve => { started = resolve; });
+      const publish = vi.fn(() => {
+        started();
+        return new Promise<ReturnType<typeof success<void>>>(resolve => { finishPublish = resolve; });
+      });
+      const renewLease = vi.fn(async () => success(undefined));
+      const { dispatcher } = setup({ publish, renewLease });
+      const dispatch = dispatcher.dispatchBatch({ limit: 1, leaseDurationMs: 900 });
+      await publishStarted;
+      await vi.advanceTimersByTimeAsync(1_800);
+      expect(renewLease).toHaveBeenCalledTimes(2);
+      finishPublish(success(undefined));
+      await expect(dispatch).resolves.toEqual(success({ claimed: 1, published: 1, rescheduled: 0, deadLettered: 0, failed: 0 }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not publish when the lease cannot be renewed", async () => {
     const publish = vi.fn(async () => success(undefined));
     const { dispatcher, outbox } = setup({ renewLease: vi.fn(async () => failure({ code: "OUTBOX_LEASE_LOST", message: "Lease lost", retryable: false })), publish });
