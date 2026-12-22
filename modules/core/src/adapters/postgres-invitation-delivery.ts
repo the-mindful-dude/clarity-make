@@ -87,7 +87,7 @@ export function createPostgresInvitationDeliveryIntentRepository(persistence:Per
       RETURNING "intent"."id","intent"."tenant_id","intent"."resource_type","intent"."resource_id","intent"."expires_at","intent"."encrypted_payload","intent"."lease_token","intent"."attempts"
     ), "advanced" AS (
       UPDATE "invitation_delivery_tenant_fairness" AS "scheduler"
-      SET "last_claimed_at"=clock_timestamp(),"last_claimed_order"=nextval(\'invitation_delivery_tenant_fairness_order_seq\'),"updated_at"=clock_timestamp()
+      SET "last_claimed_at"=clock_timestamp(),"last_claimed_order"=nextval('invitation_delivery_tenant_fairness_order_seq'),"updated_at"=clock_timestamp()
       FROM (SELECT DISTINCT "tenant_id" FROM "leased") AS "claimed"
       WHERE "scheduler"."tenant_id"="claimed"."tenant_id" RETURNING "scheduler"."tenant_id"
     )
