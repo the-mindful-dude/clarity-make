@@ -122,11 +122,11 @@ describe("application module composition", () => {
     const authentication: AuthenticationPort = {
       authenticate: vi.fn(async () => success({ actorId: "member-1", correlationId: "org-directory" }))
     };
-    const { persistence, query } = createPersistence(statement => {
+    const { persistence, sessionQuery } = createPersistence(statement => {
       if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) {
         return [{ role: "member" }];
       }
-      if (statement.text.includes('FROM "organizations"') && statement.text.includes('LIMIT 1')) {
+      if (statement.text.includes('FROM "organizations"')) {
         return [{ id: "org-1", name: "Acme", is_personal: false, updated_at: "2026-12-20 12:00:00+00" }];
       }
       if (statement.text.includes('SELECT "user_id", "role", "created_at"')) {
@@ -151,15 +151,19 @@ describe("application module composition", () => {
       pendingInvitations: [],
       invitationsNextCursor: null
     }));
-    expect(query).toHaveBeenCalledWith(expect.objectContaining({
+    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
       text: expect.stringContaining('("created_at", "user_id") >'),
       values: ["org-1", null, null, 2]
     }));
+    const readStatements = sessionQuery.mock.calls.map(([statement]) => statement.text);
+    expect(readStatements[0]).toContain("FOR KEY SHARE");
+    expect(readStatements[1]).toContain("FOR SHARE");
+    expect(readStatements.findIndex(statement => statement.includes('SELECT "user_id", "role", "created_at"'))).toBeGreaterThan(1);
     await expect(application.getOrganizationDirectory({
       authentication: { credentials: {}, context: { correlationId: "invalid-directory-cursor" } },
       organizationId: "org-1", memberCursor: "invalid-cursor"
     })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
-    expect(query.mock.calls.some(([statement]) => statement.text.includes('FROM "organization_invitations"'))).toBe(false);
+    expect(sessionQuery.mock.calls.some(([statement]) => statement.text.includes('FROM "organization_invitations"'))).toBe(false);
   });
 
 
@@ -167,9 +171,9 @@ describe("application module composition", () => {
     const authentication: AuthenticationPort = {
       authenticate: vi.fn(async () => success({ actorId: "member-1", correlationId: "org-directory-search-member" }))
     };
-    const { persistence, query } = createPersistence(statement => {
+    const { persistence, query, sessionQuery } = createPersistence(statement => {
       if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) return [{ role: "member" }];
-      if (statement.text.includes('FROM "organizations"') && statement.text.includes('LIMIT 1')) return [{ id: "org-1", name: "Acme", is_personal: false, updated_at: "2026-12-20 12:00:00+00" }];
+      if (statement.text.includes('FROM "organizations"')) return [{ id: "org-1", name: "Acme", is_personal: false, updated_at: "2026-12-20 12:00:00+00" }];
       if (statement.text.includes('SELECT "user_id", "role", "created_at"')) return [{ user_id: "11111111-1111-4111-8111-111111111111", role: "member", created_at: "2026-12-01T00:00:00.000Z" }];
       return [];
     });
@@ -178,7 +182,7 @@ describe("application module composition", () => {
       authentication: { credentials: {}, context: { correlationId: "org-directory-search-member" } },
       organizationId: "org-1", memberSearch: "  Alice  ", memberRole: "member"
     })).resolves.toMatchObject({ ok: true, value: { members: [{ userId: "11111111-1111-4111-8111-111111111111" }] } });
-    const memberQuery = query.mock.calls.find(([statement]) => statement.text.includes('SELECT "user_id", "role", "created_at"'))?.[0];
+    const memberQuery = sessionQuery.mock.calls.find(([statement]) => statement.text.includes('SELECT "user_id", "role", "created_at"'))?.[0];
     expect(memberQuery?.text).toContain('"display_name"');
     expect(memberQuery?.text).not.toContain('"email"');
     expect(memberQuery?.values).toEqual(["org-1", null, null, 51, "member", "alice"]);
@@ -188,9 +192,9 @@ describe("application module composition", () => {
     const authentication: AuthenticationPort = {
       authenticate: vi.fn(async () => success({ actorId: "admin-1", correlationId: "org-directory-search-admin" }))
     };
-    const { persistence, query } = createPersistence(statement => {
+    const { persistence, query, sessionQuery } = createPersistence(statement => {
       if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) return [{ role: "admin" }];
-      if (statement.text.includes('FROM "organizations"') && statement.text.includes('LIMIT 1')) return [{ id: "org-1", name: "Acme", is_personal: false, updated_at: "2026-12-20 12:00:00+00" }];
+      if (statement.text.includes('FROM "organizations"')) return [{ id: "org-1", name: "Acme", is_personal: false, updated_at: "2026-12-20 12:00:00+00" }];
       if (statement.text.includes('SELECT "user_id", "role", "created_at"')) return [{ user_id: "11111111-1111-4111-8111-111111111111", role: "member", created_at: "2026-12-01T00:00:00.000Z" }];
       if (statement.text.includes('FROM "organization_invitations"')) return [{ id: "22222222-2222-4222-8222-222222222222", normalized_email: "invitee@example.com", role: "admin", created_at: "2026-12-02T00:00:00.000Z", expires_at: "2026-12-09T00:00:00.000Z" }];
       return [];
@@ -201,8 +205,8 @@ describe("application module composition", () => {
       organizationId: "org-1", memberSearch: "  EXAMPLE.COM ", memberRole: "member",
       invitationSearch: " Invitee@Example.com ", invitationRole: "admin"
     })).resolves.toMatchObject({ ok: true, value: { pendingInvitations: [{ email: "invitee@example.com", role: "admin" }] } });
-    const memberQuery = query.mock.calls.find(([statement]) => statement.text.includes('SELECT "user_id", "role", "created_at"'))?.[0];
-    const invitationQuery = query.mock.calls.find(([statement]) => statement.text.includes('FROM "organization_invitations"'))?.[0];
+    const memberQuery = sessionQuery.mock.calls.find(([statement]) => statement.text.includes('SELECT "user_id", "role", "created_at"'))?.[0];
+    const invitationQuery = sessionQuery.mock.calls.find(([statement]) => statement.text.includes('FROM "organization_invitations"'))?.[0];
     expect(memberQuery?.text).toContain('"email_verified"');
     expect(memberQuery?.text).toContain('"email"');
     expect(memberQuery?.values).toEqual(["org-1", null, null, 51, "member", "example.com"]);
@@ -220,6 +224,7 @@ describe("application module composition", () => {
     const application = await createApiApplication({ authentication, workspaceAccess: createWorkspaceAccess(), persistence });
     const authInput = { credentials: {}, context: { correlationId: "org-directory-invalid-filter" } };
     await expect(application.getOrganizationDirectory({ authentication: authInput, organizationId: "org-1", memberSearch: "   " })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
+    await expect(application.getOrganizationDirectory({ authentication: authInput, organizationId: "org-1", memberSearch: "x".repeat(321) })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
     await expect(application.getOrganizationDirectory({ authentication: authInput, organizationId: "org-1", invitationSearch: "x".repeat(321) })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
     await expect(application.getOrganizationDirectory({ authentication: authInput, organizationId: "org-1", memberRole: "superadmin" as never })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
     // Each invalid request still authenticates and resolves the persisted role;
@@ -962,11 +967,11 @@ describe("application module composition", () => {
     const secondId = "22222222-2222-4222-8222-222222222222";
     const firstCreatedAt = "2026-12-01 00:00:00+00";
     let memberPage = 0;
-    const { persistence, query } = createPersistence(statement => {
+    const { persistence, sessionQuery } = createPersistence(statement => {
       if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) {
         return [{ role: "member" }];
       }
-      if (statement.text.includes('FROM "organizations"') && statement.text.includes('LIMIT 1')) {
+      if (statement.text.includes('FROM "organizations"')) {
         return [{ id: "org-1", name: "Acme", is_personal: false, updated_at: "2026-12-20 12:00:00+00" }];
       }
       if (statement.text.includes('SELECT "user_id", "role", "created_at"')) {
@@ -1007,7 +1012,7 @@ describe("application module composition", () => {
       ok: true,
       value: { members: [{ userId: secondId }], membersNextCursor: null }
     });
-    const memberQueries = query.mock.calls.filter(([statement]) =>
+    const memberQueries = sessionQuery.mock.calls.filter(([statement]) =>
       statement.text.includes('SELECT "user_id", "role", "created_at"')
     );
     expect(memberQueries).toHaveLength(2);
@@ -1021,11 +1026,11 @@ describe("application module composition", () => {
       const authentication: AuthenticationPort = {
         authenticate: vi.fn(async () => success({ actorId: "actor-1", correlationId: "profile-directory" }))
       };
-      const { persistence, query } = createPersistence(statement => {
+      const { persistence, sessionQuery } = createPersistence(statement => {
         if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) {
           return [{ role }];
         }
-        if (statement.text.includes('FROM "organizations"') && statement.text.includes('LIMIT 1')) {
+        if (statement.text.includes('FROM "organizations"')) {
           return [{ id: "org-1", name: "Acme", is_personal: false, updated_at: "2026-12-20 12:00:00+00" }];
         }
         if (statement.text.includes('SELECT "user_id", "role", "created_at"')) {
@@ -1048,7 +1053,7 @@ describe("application module composition", () => {
         result: await application.getOrganizationDirectory({
           authentication: authInput, organizationId: "org-1", limit: 10
         }),
-        query
+        sessionQuery
       };
     };
 
@@ -1064,7 +1069,7 @@ describe("application module composition", () => {
         }]
       }
     });
-    const ownerProfileQuery = owner.query.mock.calls.find(([statement]) =>
+    const ownerProfileQuery = owner.sessionQuery.mock.calls.find(([statement]) =>
       statement.text.includes('FROM "organization_user_profiles"')
     )?.[0].text ?? "";
     expect(ownerProfileQuery).toContain('CASE WHEN "email_verified"');
@@ -1081,7 +1086,7 @@ describe("application module composition", () => {
       }
     });
     if (member.result.ok) expect(member.result.value.members[0]).not.toHaveProperty("email");
-    const memberProfileQuery = member.query.mock.calls.find(([statement]) =>
+    const memberProfileQuery = member.sessionQuery.mock.calls.find(([statement]) =>
       statement.text.includes('FROM "organization_user_profiles"')
     )?.[0].text ?? "";
     expect(memberProfileQuery).not.toContain('"email"');

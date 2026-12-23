@@ -122,3 +122,8 @@ The application maintenance facade also exports `createInvitationExpiryWorkerSup
 ## Worker supervisor groups
 
 `createWorkerSupervisorGroup` coordinates named worker lifecycles without taking ownership of OS signals. Startup is all-or-rollback: if a worker throws synchronously while starting, already-started workers are stopped and the group reports failure. Shutdown attempts every started worker, waits for their lifecycle promises, and aggregates stop failures instead of hiding them. A worker that enters a terminal failed state is reflected in the group status. A cleanly stopped group can be started again.
+
+
+## Transactionally consistent Organization directory reads
+
+Directory loading acquires the Organization parent row with `FOR KEY SHARE` and the requesting actor's persisted membership with `FOR SHARE` before reading member pages, profile projections or pending invitations. The locks remain held for the complete read transaction, serializing deletion and membership-role changes against the page response. The actor role is revalidated against the earlier authenticated access resolution; a changed or removed role fails closed instead of using stale email visibility. Member search accepts the provider's full 320-character email bound while ordinary Members' SQL still contains no email-column reference.

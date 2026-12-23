@@ -46,3 +46,6 @@ The API process handles SIGTERM and SIGINT through a shared, idempotent HTTP shu
 ### Organization route identifier validation
 
 Organization, member and invitation path identifiers are validated as UUIDs at the HTTP boundary before application or persistence access. Malformed identifiers return stable HTTP 400 errors (`INVALID_ORGANIZATION_ID`, `INVALID_ORGANIZATION_MEMBER_ID` or `INVALID_ORGANIZATION_INVITATION_ID`) rather than surfacing as PostgreSQL UUID-cast failures. This applies uniformly to directory, membership, ownership, metadata, deletion and invitation routes.
+
+
+Organization member-directory search accepts terms up to 320 characters, matching the provider email field's maximum length. Persisted-role checks and all directory/profile/invitation reads run under a single transaction that holds parent and actor-membership locks for the duration of the response.

@@ -132,7 +132,7 @@ export function createOrganizationRouter(application: ApiApplication): Router {
       limit: z.coerce.number().int().min(1).max(100).optional(),
       memberCursor: z.string().min(1).max(512).regex(/^[A-Za-z0-9_-]+$/).optional(),
       invitationCursor: z.string().min(1).max(512).regex(/^[A-Za-z0-9_-]+$/).optional(),
-      memberSearch: z.string().trim().min(1).max(100).optional(),
+      memberSearch: z.string().trim().min(1).max(320).optional(),
       memberRole: organizationRole.optional(),
       invitationSearch: z.string().trim().min(1).max(320).optional(),
       invitationRole: invitationRole.optional()

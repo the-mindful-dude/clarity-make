@@ -810,3 +810,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 - Added Express route-parameter validation for Organization, member and invitation UUIDs before application/database access.
 - Added transport tests proving malformed Organization/member identifiers return stable 400 responses without invoking domain operations; updated route fixtures to use valid UUIDs.
+
+
+### Transactional Organization directory authorization and full-length search
+
+- Moved Organization, member, profile and pending-invitation directory reads into one PostgreSQL transaction.
+- Hold the Organization parent row with `FOR KEY SHARE` and the caller's persisted membership with `FOR SHARE` through completion of the page read; this serializes deletion and role revocation against sensitive email/invitation visibility.
+- Revalidate that the persisted role still matches the authenticated access resolution and fail closed on a concurrent role change.
+- Expanded member search from 100 to 320 characters so verified-email search supports the full provider email bound; ordinary Members' SQL continues to omit email references.
+- Added application-level lock-order assertions, PostgreSQL-backed directory coverage, and HTTP coverage for a full-length search term.

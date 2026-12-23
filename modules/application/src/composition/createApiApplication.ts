@@ -515,7 +515,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         input.invitationRole === "admin" || input.invitationRole === "member";
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
         memberCursor === false || invitationCursor === false ||
-        (memberSearch !== undefined && (memberSearch.length < 1 || memberSearch.length > 100)) ||
+        (memberSearch !== undefined && (memberSearch.length < 1 || memberSearch.length > 320)) ||
         (invitationSearch !== undefined && (invitationSearch.length < 1 || invitationSearch.length > 320)) ||
         !validMemberRole || !validInvitationRole) {
         return failure({
@@ -524,168 +524,182 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
           retryable: false
         });
       }
-      const organizationResult = await options.persistence.query<{
-        id: string; name: string; is_personal: boolean; updated_at: string;
-      }>({
-        text: `SELECT "id", "name", "is_personal", "updated_at"::text AS "updated_at"
-          FROM "organizations" WHERE "id" = $1 LIMIT 1`,
-        values: [input.organizationId]
-      });
-      if (!organizationResult.ok) return organizationResult;
-      const organization = organizationResult.value[0];
-      if (!organization || typeof organization.id !== "string" ||
-        typeof organization.name !== "string" || typeof organization.is_personal !== "boolean" ||
-        typeof organization.updated_at !== "string" || !Number.isFinite(Date.parse(organization.updated_at))) {
-        return failure({ code: "ORGANIZATION_NOT_FOUND", message: "The requested Organization could not be found.", retryable: false });
-      }
-      const canSearchMemberEmail = resolved.value.role === "owner" || resolved.value.role === "admin";
-      const memberValues: unknown[] = [input.organizationId, memberCursor?.createdAt ?? null, memberCursor?.id ?? null, limit + 1];
-      const memberPredicates: string[] = [];
-      if (input.memberRole !== undefined) {
-        memberValues.push(input.memberRole);
-        memberPredicates.push(`"organization_memberships"."role" = $${memberValues.length}`);
-      }
-      if (memberSearch !== undefined) {
-        memberValues.push(memberSearch);
-        const searchParameter = `$${memberValues.length}`;
-        const profileSearch = canSearchMemberEmail
-          ? `(position(${searchParameter} in lower(coalesce("organization_user_profiles"."display_name", ''))) > 0
-              OR ("organization_user_profiles"."email_verified" = true
-                AND position(${searchParameter} in lower(coalesce("organization_user_profiles"."email", ''))) > 0))`
-          : `position(${searchParameter} in lower(coalesce("organization_user_profiles"."display_name", ''))) > 0`;
-        memberPredicates.push(`EXISTS (
-          SELECT 1 FROM "organization_user_profiles"
-          WHERE "organization_user_profiles"."user_id" = "organization_memberships"."user_id"
-            AND ${profileSearch}
-        )`);
-      }
-      const membersResult = await options.persistence.query<{
-        user_id: string; role: string; created_at: Date | string;
-      }>({
-        text: `SELECT "user_id", "role", "created_at"::text AS "created_at"
-          FROM "organization_memberships"
-          WHERE "organization_id" = $1
-            AND ($2::timestamptz IS NULL OR ("created_at", "user_id") > ($2::timestamptz, $3::uuid))
-            ${memberPredicates.length ? `AND ${memberPredicates.join(" AND ")}` : ""}
-          ORDER BY "created_at" ASC, "user_id" ASC
-          LIMIT $4`,
-        values: memberValues
-      });
-      if (!membersResult.ok) return membersResult;
-      const hasMoreMembers = membersResult.value.length > limit;
-      const memberRows = membersResult.value.slice(0, limit);
-      const profilesByUserId = new Map<string, {
-        display_name: string | null;
-        avatar_url: string | null;
-        email?: string | null;
-      }>();
-      if (memberRows.length > 0) {
-        const canViewMemberEmails = resolved.value.role === "owner" || resolved.value.role === "admin";
-        const profileResult = await options.persistence.query<{
-          user_id: string;
+      const transaction = await options.persistence.transaction(async session => {
+        const organizationResult = await session.query<{
+          id: string; name: string; is_personal: boolean; updated_at: string;
+        }>({
+          text: `SELECT "id", "name", "is_personal", "updated_at"::text AS "updated_at"
+            FROM "organizations" WHERE "id" = $1 FOR KEY SHARE`,
+          values: [input.organizationId]
+        });
+        const organization = organizationResult[0];
+        if (!organization || typeof organization.id !== "string" ||
+          typeof organization.name !== "string" || typeof organization.is_personal !== "boolean" ||
+          typeof organization.updated_at !== "string" || !Number.isFinite(Date.parse(organization.updated_at))) {
+          return failure({ code: "ORGANIZATION_NOT_FOUND", message: "The requested Organization could not be found.", retryable: false });
+        }
+        const actorMembership = await session.query<{ role: string }>({
+          text: `SELECT "role" FROM "organization_memberships"
+            WHERE "organization_id" = $1 AND "user_id" = $2
+            FOR SHARE`,
+          values: [input.organizationId, resolved.value.actorId]
+        });
+        if (actorMembership[0]?.role !== resolved.value.role) return failure(ORGANIZATION_ACCESS_DENIED);
+        const canSearchMemberEmail = resolved.value.role === "owner" || resolved.value.role === "admin";
+        const memberValues: unknown[] = [input.organizationId, memberCursor?.createdAt ?? null, memberCursor?.id ?? null, limit + 1];
+        const memberPredicates: string[] = [];
+        if (input.memberRole !== undefined) {
+          memberValues.push(input.memberRole);
+          memberPredicates.push(`"organization_memberships"."role" = $${memberValues.length}`);
+        }
+        if (memberSearch !== undefined) {
+          memberValues.push(memberSearch);
+          const searchParameter = `$${memberValues.length}`;
+          const profileSearch = canSearchMemberEmail
+            ? `(position(${searchParameter} in lower(coalesce("organization_user_profiles"."display_name", ''))) > 0
+                OR ("organization_user_profiles"."email_verified" = true
+                  AND position(${searchParameter} in lower(coalesce("organization_user_profiles"."email", ''))) > 0))`
+            : `position(${searchParameter} in lower(coalesce("organization_user_profiles"."display_name", ''))) > 0`;
+          memberPredicates.push(`EXISTS (
+            SELECT 1 FROM "organization_user_profiles"
+            WHERE "organization_user_profiles"."user_id" = "organization_memberships"."user_id"
+              AND ${profileSearch}
+          )`);
+        }
+        const membersResult = await session.query<{
+          user_id: string; role: string; created_at: Date | string;
+        }>({
+          text: `SELECT "user_id", "role", "created_at"::text AS "created_at"
+            FROM "organization_memberships"
+            WHERE "organization_id" = $1
+              AND ($2::timestamptz IS NULL OR ("created_at", "user_id") > ($2::timestamptz, $3::uuid))
+              ${memberPredicates.length ? `AND ${memberPredicates.join(" AND ")}` : ""}
+            ORDER BY "created_at" ASC, "user_id" ASC
+            LIMIT $4`,
+          values: memberValues
+        });
+
+        const hasMoreMembers = membersResult.length > limit;
+        const memberRows = membersResult.slice(0, limit);
+        const profilesByUserId = new Map<string, {
           display_name: string | null;
           avatar_url: string | null;
           email?: string | null;
-        }>({
-          text: `SELECT "user_id", "display_name", "avatar_url"
-              ${canViewMemberEmails ? ', CASE WHEN "email_verified" THEN "email" ELSE NULL END AS "email"' : ''}
-            FROM "organization_user_profiles"
-            WHERE "user_id" = ANY($1::uuid[])`,
-          values: [memberRows.map(row => row.user_id)]
-        });
-        if (!profileResult.ok) return profileResult;
-        for (const profile of profileResult.value) {
-          if (typeof profile.user_id !== "string" ||
-            (profile.display_name !== null && typeof profile.display_name !== "string") ||
-            (profile.avatar_url !== null && typeof profile.avatar_url !== "string") ||
-            (profile.email !== undefined && profile.email !== null && typeof profile.email !== "string")) {
-            return failure({
-              code: "ORGANIZATION_PROFILE_ROW_INVALID",
-              message: "An Organization member profile could not be decoded.",
-              retryable: false
+        }>();
+        if (memberRows.length > 0) {
+          const canViewMemberEmails = resolved.value.role === "owner" || resolved.value.role === "admin";
+          const profileResult = await session.query<{
+            user_id: string;
+            display_name: string | null;
+            avatar_url: string | null;
+            email?: string | null;
+          }>({
+            text: `SELECT "user_id", "display_name", "avatar_url"
+                ${canViewMemberEmails ? ', CASE WHEN "email_verified" THEN "email" ELSE NULL END AS "email"' : ''}
+              FROM "organization_user_profiles"
+              WHERE "user_id" = ANY($1::uuid[])`,
+            values: [memberRows.map(row => row.user_id)]
+          });
+
+          for (const profile of profileResult) {
+            if (typeof profile.user_id !== "string" ||
+              (profile.display_name !== null && typeof profile.display_name !== "string") ||
+              (profile.avatar_url !== null && typeof profile.avatar_url !== "string") ||
+              (profile.email !== undefined && profile.email !== null && typeof profile.email !== "string")) {
+              return failure({
+                code: "ORGANIZATION_PROFILE_ROW_INVALID",
+                message: "An Organization member profile could not be decoded.",
+                retryable: false
+              });
+            }
+            profilesByUserId.set(profile.user_id, profile);
+          }
+        }
+        const members: OrganizationMemberSummary[] = [];
+        for (const row of memberRows) {
+          const joinedAt = new Date(row.created_at).getTime();
+          if (typeof row.user_id !== "string" || !DIRECTORY_CURSOR_ID_PATTERN.test(row.user_id) ||
+            (row.role !== "owner" && row.role !== "admin" && row.role !== "member") || !Number.isFinite(joinedAt)) {
+            return failure({ code: "ORGANIZATION_DIRECTORY_ROW_INVALID", message: "An Organization member record could not be decoded.", retryable: false });
+          }
+          const profile = profilesByUserId.get(row.user_id);
+          members.push({
+            userId: row.user_id,
+            role: row.role,
+            joinedAt: new Date(joinedAt).toISOString(),
+            ...(profile?.display_name ? { displayName: profile.display_name } : {}),
+            ...(profile?.avatar_url ? { avatarUrl: profile.avatar_url } : {}),
+            ...(profile?.email ? { email: profile.email } : {})
+          });
+        }
+        const lastMember = memberRows.at(-1);
+        const membersNextCursor = hasMoreMembers && lastMember
+          ? encodeOrganizationDirectoryCursor({ createdAt: String(lastMember.created_at), id: lastMember.user_id })
+          : null;
+
+        const pendingInvitations: OrganizationInvitationSummary[] = [];
+        let invitationsNextCursor: string | null = null;
+        if (resolved.value.role === "owner" || resolved.value.role === "admin") {
+          const invitationValues: unknown[] = [input.organizationId, invitationCursor?.createdAt ?? null, invitationCursor?.id ?? null, limit + 1];
+          const invitationPredicates: string[] = [];
+          if (invitationSearch !== undefined) {
+            invitationValues.push(invitationSearch);
+            invitationPredicates.push(`position($${invitationValues.length} in lower("normalized_email")) > 0`);
+          }
+          if (input.invitationRole !== undefined) {
+            invitationValues.push(input.invitationRole);
+            invitationPredicates.push(`"role" = $${invitationValues.length}`);
+          }
+          const invitationsResult = await session.query<{
+            id: string; normalized_email: string; role: string; created_at: Date | string; expires_at: Date | string;
+          }>({
+            text: `SELECT "id", "normalized_email", "role", "created_at"::text AS "created_at", "expires_at"
+              FROM "organization_invitations"
+              WHERE "organization_id" = $1 AND "status" = 'pending'
+                AND ($2::timestamptz IS NULL OR "created_at" < $2::timestamptz
+                  OR ("created_at" = $2::timestamptz AND "id" > $3::uuid))
+                ${invitationPredicates.length ? `AND ${invitationPredicates.join(" AND ")}` : ""}
+              ORDER BY "created_at" DESC, "id" ASC
+              LIMIT $4`,
+            values: invitationValues
+          });
+
+          const hasMoreInvitations = invitationsResult.length > limit;
+          const invitationRows = invitationsResult.slice(0, limit);
+          for (const row of invitationRows) {
+            const createdAt = new Date(row.created_at).getTime();
+            const expiresAt = new Date(row.expires_at).getTime();
+            if (typeof row.id !== "string" || !DIRECTORY_CURSOR_ID_PATTERN.test(row.id) ||
+              typeof row.normalized_email !== "string" || (row.role !== "admin" && row.role !== "member") ||
+              !Number.isFinite(createdAt) || !Number.isFinite(expiresAt)) {
+              return failure({ code: "ORGANIZATION_DIRECTORY_ROW_INVALID", message: "A pending Organization invitation could not be decoded.", retryable: false });
+            }
+            pendingInvitations.push({
+              id: row.id, email: row.normalized_email, role: row.role,
+              createdAt: new Date(createdAt).toISOString(), expiresAt: new Date(expiresAt).toISOString()
             });
           }
-          profilesByUserId.set(profile.user_id, profile);
-        }
-      }
-      const members: OrganizationMemberSummary[] = [];
-      for (const row of memberRows) {
-        const joinedAt = new Date(row.created_at).getTime();
-        if (typeof row.user_id !== "string" || !DIRECTORY_CURSOR_ID_PATTERN.test(row.user_id) ||
-          (row.role !== "owner" && row.role !== "admin" && row.role !== "member") || !Number.isFinite(joinedAt)) {
-          return failure({ code: "ORGANIZATION_DIRECTORY_ROW_INVALID", message: "An Organization member record could not be decoded.", retryable: false });
-        }
-        const profile = profilesByUserId.get(row.user_id);
-        members.push({
-          userId: row.user_id,
-          role: row.role,
-          joinedAt: new Date(joinedAt).toISOString(),
-          ...(profile?.display_name ? { displayName: profile.display_name } : {}),
-          ...(profile?.avatar_url ? { avatarUrl: profile.avatar_url } : {}),
-          ...(profile?.email ? { email: profile.email } : {})
-        });
-      }
-      const lastMember = memberRows.at(-1);
-      const membersNextCursor = hasMoreMembers && lastMember
-        ? encodeOrganizationDirectoryCursor({ createdAt: String(lastMember.created_at), id: lastMember.user_id })
-        : null;
-
-      const pendingInvitations: OrganizationInvitationSummary[] = [];
-      let invitationsNextCursor: string | null = null;
-      if (resolved.value.role === "owner" || resolved.value.role === "admin") {
-        const invitationValues: unknown[] = [input.organizationId, invitationCursor?.createdAt ?? null, invitationCursor?.id ?? null, limit + 1];
-        const invitationPredicates: string[] = [];
-        if (invitationSearch !== undefined) {
-          invitationValues.push(invitationSearch);
-          invitationPredicates.push(`position($${invitationValues.length} in lower("normalized_email")) > 0`);
-        }
-        if (input.invitationRole !== undefined) {
-          invitationValues.push(input.invitationRole);
-          invitationPredicates.push(`"role" = $${invitationValues.length}`);
-        }
-        const invitationsResult = await options.persistence.query<{
-          id: string; normalized_email: string; role: string; created_at: Date | string; expires_at: Date | string;
-        }>({
-          text: `SELECT "id", "normalized_email", "role", "created_at"::text AS "created_at", "expires_at"
-            FROM "organization_invitations"
-            WHERE "organization_id" = $1 AND "status" = 'pending'
-              AND ($2::timestamptz IS NULL OR "created_at" < $2::timestamptz
-                OR ("created_at" = $2::timestamptz AND "id" > $3::uuid))
-              ${invitationPredicates.length ? `AND ${invitationPredicates.join(" AND ")}` : ""}
-            ORDER BY "created_at" DESC, "id" ASC
-            LIMIT $4`,
-          values: invitationValues
-        });
-        if (!invitationsResult.ok) return invitationsResult;
-        const hasMoreInvitations = invitationsResult.value.length > limit;
-        const invitationRows = invitationsResult.value.slice(0, limit);
-        for (const row of invitationRows) {
-          const createdAt = new Date(row.created_at).getTime();
-          const expiresAt = new Date(row.expires_at).getTime();
-          if (typeof row.id !== "string" || !DIRECTORY_CURSOR_ID_PATTERN.test(row.id) ||
-            typeof row.normalized_email !== "string" || (row.role !== "admin" && row.role !== "member") ||
-            !Number.isFinite(createdAt) || !Number.isFinite(expiresAt)) {
-            return failure({ code: "ORGANIZATION_DIRECTORY_ROW_INVALID", message: "A pending Organization invitation could not be decoded.", retryable: false });
+          const lastInvitation = invitationRows.at(-1);
+          if (hasMoreInvitations && lastInvitation) {
+            invitationsNextCursor = encodeOrganizationDirectoryCursor({
+              createdAt: String(lastInvitation.created_at), id: lastInvitation.id
+            });
           }
-          pendingInvitations.push({
-            id: row.id, email: row.normalized_email, role: row.role,
-            createdAt: new Date(createdAt).toISOString(), expiresAt: new Date(expiresAt).toISOString()
-          });
         }
-        const lastInvitation = invitationRows.at(-1);
-        if (hasMoreInvitations && lastInvitation) {
-          invitationsNextCursor = encodeOrganizationDirectoryCursor({
-            createdAt: String(lastInvitation.created_at), id: lastInvitation.id
-          });
-        }
-      }
-      return {
-        ok: true as const,
-        value: {
-          organization: { id: organization.id, name: organization.name, isPersonal: organization.is_personal, role: resolved.value.role, updatedAt: organization.updated_at },
-          members, membersNextCursor, pendingInvitations, invitationsNextCursor
-        }
-      };
+        return {
+          ok: true as const,
+          value: {
+            organization: { id: organization.id, name: organization.name, isPersonal: organization.is_personal, role: resolved.value.role, updatedAt: organization.updated_at },
+            members, membersNextCursor, pendingInvitations, invitationsNextCursor
+          }
+        };
+      });
+      if (!transaction.ok) return failure({
+        code: "ORGANIZATION_PERSISTENCE_UNAVAILABLE",
+        message: "The Organization directory could not be loaded.",
+        retryable: transaction.error.retryable
+      });
+      return transaction.value;
     },
 
     async updateOrganizationMetadata(input) {

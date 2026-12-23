@@ -76,6 +76,23 @@ describe("Organization HTTP transport", () => {
     }));
   });
 
+  it("accepts the full provider email length for administrator member search", async () => {
+    const getOrganizationDirectory = vi.fn(async () => ({
+      ok: true as const,
+      value: { members: [], pendingInvitations: [], membersNextCursor: null, invitationsNextCursor: null }
+    }));
+    const application = { getOrganizationDirectory } as unknown as ApiApplication;
+    const search = "a".repeat(308) + "@example.com";
+    expect(search).toHaveLength(320);
+    await withOrganizationApi(application, async baseUrl => {
+      const response = await fetch(`${baseUrl}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa?memberSearch=${encodeURIComponent(search)}`, {
+        headers: { authorization: "Bearer verified-access-token" }
+      });
+      expect(response.status).toBe(200);
+    });
+    expect(getOrganizationDirectory).toHaveBeenCalledWith(expect.objectContaining({ memberSearch: search }));
+  });
+
   it("rejects invalid Organization directory filters before invoking the application", async () => {
     const getOrganizationDirectory = vi.fn();
     const application = { getOrganizationDirectory } as unknown as ApiApplication;
