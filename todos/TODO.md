@@ -766,3 +766,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added a process-local supervisor group to start and gracefully stop multiple named worker supervisors as one unit.
 - Group shutdown requests every worker stop before awaiting completion, so one slow worker does not prevent other workers from receiving shutdown.
 - Added restart, idempotent-start, shutdown and configuration-validation tests. Node signal registration and infrastructure teardown remain deployment-entrypoint responsibilities.
+
+
+### API HTTP graceful shutdown
+
+- Added idempotent SIGTERM/SIGINT handling for the Express HTTP listener.
+- Stop accepting connections and close idle keep-alive sockets immediately while allowing active requests a bounded drain window.
+- Force-close remaining sockets after a validated configurable deadline; surface shutdown errors through structured logs and a non-zero process exit code.
+- Added lifecycle tests for draining, idempotency, timeout force-close, invalid configuration and close errors.
+- Database/provider disposal remains outstanding because the current default API composition does not expose owned resource handles.

@@ -1,4 +1,5 @@
 import express from "express";
+import { createGracefulHttpShutdown } from "./runtime/graceful-http-shutdown.js";
 import type { ErrorRequestHandler } from "express";
 import cors from "cors";
 import rateLimit from 'express-rate-limit';
@@ -83,8 +84,26 @@ app.use(globalErrorHandler);
 app.get("/", (req, res) => res.send("API is running"));
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
     logger.info("Api", `Server listening on port ${PORT}`);
+});
+
+const httpShutdown = createGracefulHttpShutdown(server, {
+    timeoutMs: Number(process.env.HTTP_SHUTDOWN_TIMEOUT_MS ?? 15_000),
+    onDraining: () => logger.info("Api", "HTTP server entering graceful shutdown"),
+    onClosed: () => logger.info("Api", "HTTP server closed")
+});
+process.on("SIGTERM", () => {
+    void httpShutdown.shutdown().catch(error => {
+        logger.error("Api", "Graceful shutdown failed", error);
+        process.exitCode = 1;
+    });
+});
+process.on("SIGINT", () => {
+    void httpShutdown.shutdown().catch(error => {
+        logger.error("Api", "Graceful shutdown failed", error);
+        process.exitCode = 1;
+    });
 });
 
 process.on('unhandledRejection', (reason) => {

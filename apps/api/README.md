@@ -30,3 +30,8 @@ All routes require a bearer access token. Mutation payloads are strict and rejec
  
 - POST /api/v1/organizations — create a non-personal Organization; the authenticated creator becomes its initial Owner.
 - DELETE /api/v1/organizations/:organizationId — delete an Organization as its current Owner, provided it is not Personal and has no dependent Workspaces.
+
+
+## HTTP process shutdown
+
+The API process handles SIGTERM and SIGINT through a shared, idempotent HTTP shutdown lifecycle. It stops accepting new connections, closes idle keep-alive connections, and allows active requests to complete. Connections still active after `HTTP_SHUTDOWN_TIMEOUT_MS` (default 15 seconds; accepted range 1–120 seconds) are force-closed. Shutdown failures set a non-zero process exit code. This lifecycle covers the HTTP listener only; it does not claim to close database/provider resources that the current API composition does not expose as disposable handles.
