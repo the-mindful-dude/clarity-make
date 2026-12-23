@@ -108,12 +108,16 @@ export function createOrganizationRouter(application: ApiApplication): Router {
     const query = z.object({
       limit: z.coerce.number().int().min(1).max(100).optional(),
       memberCursor: z.string().min(1).max(512).regex(/^[A-Za-z0-9_-]+$/).optional(),
-      invitationCursor: z.string().min(1).max(512).regex(/^[A-Za-z0-9_-]+$/).optional()
+      invitationCursor: z.string().min(1).max(512).regex(/^[A-Za-z0-9_-]+$/).optional(),
+      memberSearch: z.string().trim().min(1).max(100).optional(),
+      memberRole: organizationRole.optional(),
+      invitationSearch: z.string().trim().min(1).max(320).optional(),
+      invitationRole: invitationRole.optional()
     }).strict().safeParse(req.query);
     if (!query.success) {
       return res.status(400).json({ error: {
         code: "INVALID_ORGANIZATION_DIRECTORY_PAGE",
-        message: "Directory limit must be 1–100 and cursors must be valid bounded tokens.",
+        message: "Directory pagination, search terms, or role filters are invalid.",
         retryable: false
       } });
     }

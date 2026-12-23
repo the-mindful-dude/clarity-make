@@ -163,6 +163,68 @@ describe("application module composition", () => {
   });
 
 
+  it("filters Organization members without exposing email search to ordinary Members", async () => {
+    const authentication: AuthenticationPort = {
+      authenticate: vi.fn(async () => success({ actorId: "member-1", correlationId: "org-directory-search-member" }))
+    };
+    const { persistence, query } = createPersistence(statement => {
+      if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) return [{ role: "member" }];
+      if (statement.text.includes('FROM "organizations"') && statement.text.includes('LIMIT 1')) return [{ id: "org-1", name: "Acme", is_personal: false, updated_at: "2026-12-20 12:00:00+00" }];
+      if (statement.text.includes('SELECT "user_id", "role", "created_at"')) return [{ user_id: "11111111-1111-4111-8111-111111111111", role: "member", created_at: "2026-12-01T00:00:00.000Z" }];
+      return [];
+    });
+    const application = await createApiApplication({ authentication, workspaceAccess: createWorkspaceAccess(), persistence });
+    await expect(application.getOrganizationDirectory({
+      authentication: { credentials: {}, context: { correlationId: "org-directory-search-member" } },
+      organizationId: "org-1", memberSearch: "  Alice  ", memberRole: "member"
+    })).resolves.toMatchObject({ ok: true, value: { members: [{ userId: "11111111-1111-4111-8111-111111111111" }] } });
+    const memberQuery = query.mock.calls.find(([statement]) => statement.text.includes('SELECT "user_id", "role", "created_at"'))?.[0];
+    expect(memberQuery?.text).toContain('"display_name"');
+    expect(memberQuery?.text).not.toContain('"email"');
+    expect(memberQuery?.values).toEqual(["org-1", null, null, 51, "member", "alice"]);
+  });
+
+  it("allows verified-email member search and pending-invitation filters only for Organization administrators", async () => {
+    const authentication: AuthenticationPort = {
+      authenticate: vi.fn(async () => success({ actorId: "admin-1", correlationId: "org-directory-search-admin" }))
+    };
+    const { persistence, query } = createPersistence(statement => {
+      if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) return [{ role: "admin" }];
+      if (statement.text.includes('FROM "organizations"') && statement.text.includes('LIMIT 1')) return [{ id: "org-1", name: "Acme", is_personal: false, updated_at: "2026-12-20 12:00:00+00" }];
+      if (statement.text.includes('SELECT "user_id", "role", "created_at"')) return [{ user_id: "11111111-1111-4111-8111-111111111111", role: "member", created_at: "2026-12-01T00:00:00.000Z" }];
+      if (statement.text.includes('FROM "organization_invitations"')) return [{ id: "22222222-2222-4222-8222-222222222222", normalized_email: "invitee@example.com", role: "admin", created_at: "2026-12-02T00:00:00.000Z", expires_at: "2026-12-09T00:00:00.000Z" }];
+      return [];
+    });
+    const application = await createApiApplication({ authentication, workspaceAccess: createWorkspaceAccess(), persistence });
+    await expect(application.getOrganizationDirectory({
+      authentication: { credentials: {}, context: { correlationId: "org-directory-search-admin" } },
+      organizationId: "org-1", memberSearch: "  EXAMPLE.COM ", memberRole: "member",
+      invitationSearch: " Invitee@Example.com ", invitationRole: "admin"
+    })).resolves.toMatchObject({ ok: true, value: { pendingInvitations: [{ email: "invitee@example.com", role: "admin" }] } });
+    const memberQuery = query.mock.calls.find(([statement]) => statement.text.includes('SELECT "user_id", "role", "created_at"'))?.[0];
+    const invitationQuery = query.mock.calls.find(([statement]) => statement.text.includes('FROM "organization_invitations"'))?.[0];
+    expect(memberQuery?.text).toContain('"email_verified"');
+    expect(memberQuery?.text).toContain('"email"');
+    expect(memberQuery?.values).toEqual(["org-1", null, null, 51, "member", "example.com"]);
+    expect(invitationQuery?.text).toContain('position($5 in lower("normalized_email"))');
+    expect(invitationQuery?.text).toContain('"role" = $6');
+    expect(invitationQuery?.values).toEqual(["org-1", null, null, 51, "invitee@example.com", "admin"]);
+  });
+
+  it("rejects malformed Organization directory search and role filters before querying", async () => {
+    const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success({ actorId: "owner-1", correlationId: "org-directory-invalid-filter" })) };
+    const { persistence, query } = createPersistence(statement => {
+      if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) return [{ role: "owner" }];
+      return [];
+    });
+    const application = await createApiApplication({ authentication, workspaceAccess: createWorkspaceAccess(), persistence });
+    const authInput = { credentials: {}, context: { correlationId: "org-directory-invalid-filter" } };
+    await expect(application.getOrganizationDirectory({ authentication: authInput, organizationId: "org-1", memberSearch: "   " })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
+    await expect(application.getOrganizationDirectory({ authentication: authInput, organizationId: "org-1", invitationSearch: "x".repeat(321) })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
+    await expect(application.getOrganizationDirectory({ authentication: authInput, organizationId: "org-1", memberRole: "superadmin" as never })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
   it("updates Organization metadata for Owners and appends the audit event in the same transaction", async () => {
     const authentication: AuthenticationPort = {
       authenticate: vi.fn(async () => success({ actorId: "owner-1", correlationId: "org-rename" }))

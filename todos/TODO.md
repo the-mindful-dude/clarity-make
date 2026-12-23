@@ -783,3 +783,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added `createDefaultApiApplicationRuntime`, returning the application facade and pool disposer; construction failures close the pool before propagating.
 - Wired API SIGTERM/SIGINT shutdown to close the pool only after HTTP draining completes.
 - Added tests for successful operations, exactly-once close and stable close-failure propagation.
+
+
+### Organization directory search and role filtering
+
+- Added bounded, case-insensitive literal substring search and exact role filters for member and pending-invitation directory collections.
+- Applied filters in SQL before the existing independent keyset pagination, retaining deterministic ordering and cursor parameter positions.
+- Kept ordinary-Member member-search SQL free of email-column references; Owner/Admin queries may match only provider-verified email addresses. Pending invitation filters remain inside the Owner/Admin-only query path.
+- Added application coverage for Member privacy, Owner/Admin verified-email matching, invitation search/role filters, normalization, bounds and invalid roles, plus HTTP forwarding and rejection tests.
+- No UI/theme changes; Organization UI remains on hold pending completion of backend identity and lifecycle verification.

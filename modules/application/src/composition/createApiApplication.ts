@@ -86,6 +86,12 @@ export interface GetOrganizationDirectoryOperation {
   readonly limit?: number;
   readonly memberCursor?: string;
   readonly invitationCursor?: string;
+  /** Case-insensitive literal substring of display name (and verified email for Owners/Admins). */
+  readonly memberSearch?: string;
+  readonly memberRole?: OrganizationRole;
+  /** Case-insensitive literal substring of pending invitation email; Owners/Admins only. */
+  readonly invitationSearch?: string;
+  readonly invitationRole?: OrganizationInvitationRole;
 }
 
 interface OrganizationDirectoryCursor { readonly createdAt: string; readonly id: string; }
@@ -499,11 +505,22 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       const limit = input.limit ?? 50;
       const memberCursor = decodeOrganizationDirectoryCursor(input.memberCursor);
       const invitationCursor = decodeOrganizationDirectoryCursor(input.invitationCursor);
+      const memberSearch = input.memberSearch === undefined ? undefined
+        : typeof input.memberSearch === "string" ? input.memberSearch.trim().toLocaleLowerCase("en-US") : "";
+      const invitationSearch = input.invitationSearch === undefined ? undefined
+        : typeof input.invitationSearch === "string" ? input.invitationSearch.trim().toLocaleLowerCase("en-US") : "";
+      const validMemberRole = input.memberRole === undefined ||
+        input.memberRole === "owner" || input.memberRole === "admin" || input.memberRole === "member";
+      const validInvitationRole = input.invitationRole === undefined ||
+        input.invitationRole === "admin" || input.invitationRole === "member";
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
-        memberCursor === false || invitationCursor === false) {
+        memberCursor === false || invitationCursor === false ||
+        (memberSearch !== undefined && (memberSearch.length < 1 || memberSearch.length > 100)) ||
+        (invitationSearch !== undefined && (invitationSearch.length < 1 || invitationSearch.length > 320)) ||
+        !validMemberRole || !validInvitationRole) {
         return failure({
           code: "INVALID_ORGANIZATION_DIRECTORY_PAGE",
-          message: "Directory pages require a limit from 1 to 100 and valid member/invitation cursors.",
+          message: "Directory pages require a limit from 1 to 100, valid cursors, bounded non-empty search terms, and valid role filters.",
           retryable: false
         });
       }
@@ -521,6 +538,27 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         typeof organization.updated_at !== "string" || !Number.isFinite(Date.parse(organization.updated_at))) {
         return failure({ code: "ORGANIZATION_NOT_FOUND", message: "The requested Organization could not be found.", retryable: false });
       }
+      const canSearchMemberEmail = resolved.value.role === "owner" || resolved.value.role === "admin";
+      const memberValues: unknown[] = [input.organizationId, memberCursor?.createdAt ?? null, memberCursor?.id ?? null, limit + 1];
+      const memberPredicates: string[] = [];
+      if (input.memberRole !== undefined) {
+        memberValues.push(input.memberRole);
+        memberPredicates.push(`"organization_memberships"."role" = ${memberValues.length}`);
+      }
+      if (memberSearch !== undefined) {
+        memberValues.push(memberSearch);
+        const searchParameter = `${memberValues.length}`;
+        const profileSearch = canSearchMemberEmail
+          ? `(position(${searchParameter} in lower(coalesce("organization_user_profiles"."display_name", ''))) > 0
+              OR ("organization_user_profiles"."email_verified" = true
+                AND position(${searchParameter} in lower(coalesce("organization_user_profiles"."email", ''))) > 0))`
+          : `position(${searchParameter} in lower(coalesce("organization_user_profiles"."display_name", ''))) > 0`;
+        memberPredicates.push(`EXISTS (
+          SELECT 1 FROM "organization_user_profiles"
+          WHERE "organization_user_profiles"."user_id" = "organization_memberships"."user_id"
+            AND ${profileSearch}
+        )`);
+      }
       const membersResult = await options.persistence.query<{
         user_id: string; role: string; created_at: Date | string;
       }>({
@@ -528,9 +566,10 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
           FROM "organization_memberships"
           WHERE "organization_id" = $1
             AND ($2::timestamptz IS NULL OR ("created_at", "user_id") > ($2::timestamptz, $3::uuid))
+            ${memberPredicates.length ? `AND ${memberPredicates.join(" AND ")}` : ""}
           ORDER BY "created_at" ASC, "user_id" ASC
           LIMIT $4`,
-        values: [input.organizationId, memberCursor?.createdAt ?? null, memberCursor?.id ?? null, limit + 1]
+        values: memberValues
       });
       if (!membersResult.ok) return membersResult;
       const hasMoreMembers = membersResult.value.length > limit;
@@ -594,6 +633,16 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       const pendingInvitations: OrganizationInvitationSummary[] = [];
       let invitationsNextCursor: string | null = null;
       if (resolved.value.role === "owner" || resolved.value.role === "admin") {
+        const invitationValues: unknown[] = [input.organizationId, invitationCursor?.createdAt ?? null, invitationCursor?.id ?? null, limit + 1];
+        const invitationPredicates: string[] = [];
+        if (invitationSearch !== undefined) {
+          invitationValues.push(invitationSearch);
+          invitationPredicates.push(`position(${invitationValues.length} in lower("normalized_email")) > 0`);
+        }
+        if (input.invitationRole !== undefined) {
+          invitationValues.push(input.invitationRole);
+          invitationPredicates.push(`"role" = ${invitationValues.length}`);
+        }
         const invitationsResult = await options.persistence.query<{
           id: string; normalized_email: string; role: string; created_at: Date | string; expires_at: Date | string;
         }>({
@@ -602,9 +651,10 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
             WHERE "organization_id" = $1 AND "status" = 'pending'
               AND ($2::timestamptz IS NULL OR "created_at" < $2::timestamptz
                 OR ("created_at" = $2::timestamptz AND "id" > $3::uuid))
+              ${invitationPredicates.length ? `AND ${invitationPredicates.join(" AND ")}` : ""}
             ORDER BY "created_at" DESC, "id" ASC
             LIMIT $4`,
-          values: [input.organizationId, invitationCursor?.createdAt ?? null, invitationCursor?.id ?? null, limit + 1]
+          values: invitationValues
         });
         if (!invitationsResult.ok) return invitationsResult;
         const hasMoreInvitations = invitationsResult.value.length > limit;
