@@ -18,10 +18,11 @@ import deploymentRoutes from "./routes/deployment.route";
 import executionRoute from "./routes/execution.route";
 import workspaceRoute from "./routes/workspace.route";
 import { createOrganizationRouter } from "./routes/organization.route.js";
-import { createDefaultApiApplication } from "@repo/application/api";
+import { createDefaultApiApplicationRuntime } from "@repo/application/api";
 
 // Compose the application once per process; infrastructure remains behind the application boundary.
-const apiApplication = await createDefaultApiApplication();
+const apiRuntime = await createDefaultApiApplicationRuntime();
+const apiApplication = apiRuntime.application;
 
 const app = express();
 
@@ -91,7 +92,11 @@ const server = app.listen(PORT, () => {
 const httpShutdown = createGracefulHttpShutdown(server, {
     timeoutMs: Number(process.env.HTTP_SHUTDOWN_TIMEOUT_MS ?? 15_000),
     onDraining: () => logger.info("Api", "HTTP server entering graceful shutdown"),
-    onClosed: () => logger.info("Api", "HTTP server closed")
+    onClosed: async () => {
+        logger.info("Api", "HTTP server closed; closing owned infrastructure");
+        await apiRuntime.close();
+        logger.info("Api", "Owned infrastructure closed");
+    }
 });
 process.on("SIGTERM", () => {
     void httpShutdown.shutdown().catch(error => {

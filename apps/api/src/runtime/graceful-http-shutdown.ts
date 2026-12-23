@@ -4,7 +4,7 @@ export interface GracefulHttpShutdownOptions {
   /** Maximum time to wait for active HTTP requests before force-closing connections. */
   readonly timeoutMs: number;
   readonly onDraining?: () => void;
-  readonly onClosed?: () => void;
+  readonly onClosed?: () => void | Promise<void>;
 }
 
 export interface GracefulHttpShutdown {
@@ -43,8 +43,9 @@ export function createGracefulHttpShutdown(
           clearTimeout(deadline);
           if (error) reject(error);
           else {
-            options.onClosed?.();
-            resolve();
+            Promise.resolve()
+              .then(() => options.onClosed?.())
+              .then(() => resolve(), reject);
           }
         };
 

@@ -775,3 +775,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Force-close remaining sockets after a validated configurable deadline; surface shutdown errors through structured logs and a non-zero process exit code.
 - Added lifecycle tests for draining, idempotency, timeout force-close, invalid configuration and close errors.
 - Database/provider disposal remains outstanding because the current default API composition does not expose owned resource handles.
+
+
+### Explicit PostgreSQL pool ownership
+
+- Added `createPostgresPersistenceRuntime`, pairing the provider-neutral persistence port with an idempotent disposer for its postgres.js pool.
+- Added `createDefaultApiApplicationRuntime`, returning the application facade and pool disposer; construction failures close the pool before propagating.
+- Wired API SIGTERM/SIGINT shutdown to close the pool only after HTTP draining completes.
+- Added tests for successful operations, exactly-once close and stable close-failure propagation.

@@ -63,3 +63,22 @@ describe("graceful HTTP shutdown", () => {
     expect(onClosed).not.toHaveBeenCalled();
   });
 });
+
+
+describe("asynchronous shutdown disposal", () => {
+  it("awaits infrastructure disposal after HTTP connections close", async () => {
+    const server = fakeServer();
+    let releaseClose: (() => void) | undefined;
+    const onClosed = vi.fn(() => new Promise<void>(resolve => { releaseClose = resolve; }));
+    const lifecycle = createGracefulHttpShutdown(server, { timeoutMs: 5_000, onClosed });
+    let resolved = false;
+    const stopping = lifecycle.shutdown().then(() => { resolved = true; });
+    server.complete();
+    await Promise.resolve();
+    expect(onClosed).toHaveBeenCalledOnce();
+    expect(resolved).toBe(false);
+    releaseClose?.();
+    await stopping;
+    expect(resolved).toBe(true);
+  });
+});

@@ -1,19 +1,28 @@
 import {
-  createPostgresPersistenceAdapter,
+  createPostgresPersistenceRuntime,
   createSupabaseAuthenticationAdapter
 } from "@repo/core/server";
 import { createPostgresWorkspaceAccessAdapter } from "@repo/workspace/server";
 import { createApiApplication } from "./createApiApplication.js";
 
-/**
- * Production API composition. Infrastructure adapters are selected inside the
- * application boundary so HTTP apps depend only on @repo/application/api.
- */
+/** Production API runtime owns its PostgreSQL pool and exposes explicit disposal. */
+export async function createDefaultApiApplicationRuntime() {
+  const database = createPostgresPersistenceRuntime();
+  try {
+    const application = createApiApplication({
+      authentication: createSupabaseAuthenticationAdapter(),
+      workspaceAccess: createPostgresWorkspaceAccessAdapter(database.persistence),
+      persistence: database.persistence
+    });
+    return { application, close: database.close };
+  } catch (error) {
+    await database.close();
+    throw error;
+  }
+}
+
+/** Compatibility factory for application-only consumers. Long-lived processes should use the runtime factory. */
 export async function createDefaultApiApplication() {
-  const persistence = createPostgresPersistenceAdapter();
-  return createApiApplication({
-    authentication: createSupabaseAuthenticationAdapter(),
-    workspaceAccess: createPostgresWorkspaceAccessAdapter(persistence),
-    persistence
-  });
+  const runtime = await createDefaultApiApplicationRuntime();
+  return runtime.application;
 }

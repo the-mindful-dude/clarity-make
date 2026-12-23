@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   createPostgresPersistenceAdapter,
+  createPostgresPersistenceRuntime,
   type PostgresQueryExecutor,
   type PostgresTransactionalClient
 } from "../src/server.js";
@@ -91,5 +92,31 @@ describe("core Postgres persistence adapter", () => {
         retryable: true
       }
     });
+  });
+});
+
+
+describe("owned Postgres persistence runtime", () => {
+  it("exposes the neutral persistence port and closes the owned pool exactly once", async () => {
+    const client = createClient() as PostgresTransactionalClient & { end: ReturnType<typeof vi.fn> };
+    client.end = vi.fn(async () => undefined);
+    const runtime = createPostgresPersistenceRuntime(client);
+    await expect(runtime.persistence.query({ text: "select 1", values: [] }))
+      .resolves.toEqual({ ok: true, value: [{ id: "row-1" }] });
+    await Promise.all([runtime.close(), runtime.close()]);
+    expect(client.end).toHaveBeenCalledOnce();
+    expect(client.end).toHaveBeenCalledWith({ timeout: 5 });
+  });
+
+  it("shares a failed close result across repeated calls", async () => {
+    const client = createClient() as PostgresTransactionalClient & { end: ReturnType<typeof vi.fn> };
+    const closeError = new Error("pool close failed");
+    client.end = vi.fn(async () => { throw closeError; });
+    const runtime = createPostgresPersistenceRuntime(client);
+    const first = runtime.close();
+    const second = runtime.close();
+    expect(second).toBe(first);
+    await expect(first).rejects.toBe(closeError);
+    expect(client.end).toHaveBeenCalledOnce();
   });
 });

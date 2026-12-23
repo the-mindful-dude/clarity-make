@@ -112,3 +112,8 @@ The application maintenance facade also exports `createInvitationExpiryWorkerSup
 ## Coordinated worker process lifecycle
 
 `createWorkerSupervisorGroup` composes named worker supervisors into one process-local lifecycle. `start()` starts each configured worker once, `stop()` requests graceful shutdown of all workers and waits for their active batches to settle, and `getSnapshot()` returns each worker lifecycle without exposing worker payloads or credentials. The group is restartable after shutdown. It deliberately does not register Node.js signal handlers or start itself during module import; the deployment entry point owns SIGTERM/SIGINT wiring and must call `stop()` before closing shared database/provider resources.
+
+
+## Owned API infrastructure lifecycle
+
+`createDefaultApiApplicationRuntime` creates the PostgreSQL persistence adapter and returns `{ application, close }`. The runtime owns the pool and exposes an idempotent close operation. The API process must stop accepting/drain HTTP requests before calling `close`, so in-flight handlers cannot race a closed pool. The older `createDefaultApiApplication` remains as a compatibility facade; long-lived processes should use the runtime factory and dispose it explicitly.

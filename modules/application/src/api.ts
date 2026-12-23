@@ -1,4 +1,4 @@
-export { createDefaultApiApplication } from "./composition/createDefaultApiApplication.js";
+export { createDefaultApiApplication, createDefaultApiApplicationRuntime } from "./composition/createDefaultApiApplication.js";
 export { createApiApplication } from "./composition/createApiApplication.js";
 export type {
   AcceptOrganizationInvitationOperation,
