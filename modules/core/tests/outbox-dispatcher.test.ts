@@ -34,7 +34,7 @@ function setup(overrides: {
     enqueue: vi.fn(async () => success(undefined)),
     claim: overrides.claim ?? vi.fn(async () => success([record])),
     replayPublished: vi.fn(async () => success({ events: [], nextCursor: null, checkpointCursor: null, hasMore: false })),
-    ...(overrides.renewLease ? { renewLease: overrides.renewLease } : {}),
+    renewLease: overrides.renewLease ?? vi.fn(async () => success(undefined)),
     markPublished: overrides.markPublished ?? vi.fn(async () => success(undefined)),
     reschedule: overrides.reschedule ?? vi.fn(async () => success(undefined)),
     markFailed: overrides.markFailed ?? vi.fn(async () => success(undefined))
@@ -63,6 +63,7 @@ describe("core event outbox dispatcher", () => {
         claimed: 1, published: 1, rescheduled: 0, deadLettered: 0, failed: 0
       }));
     expect(transport.publish).toHaveBeenCalledWith("projects:project-1", event);
+    expect(outbox.renewLease).toHaveBeenCalledWith(event.id, record.leaseToken, 30_000);
     expect(outbox.markPublished).toHaveBeenCalledWith(event.id, record.leaseToken);
   });
 
@@ -367,6 +368,7 @@ describe("core event outbox dispatcher", () => {
       outbox: {
         enqueue: vi.fn(async () => success(undefined)), claim: vi.fn(async () => success([record])),
         claimWithSummary, replayPublished: vi.fn(async () => success({ events: [], nextCursor: null, checkpointCursor: null, hasMore: false })),
+        renewLease: vi.fn(async () => success(undefined)),
         markPublished: vi.fn(async () => success(undefined)), reschedule: vi.fn(async () => success(undefined)),
         markFailed: vi.fn(async () => success(undefined))
       },

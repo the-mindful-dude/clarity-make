@@ -710,3 +710,14 @@ This file deliberately does not contain future product feature tickets. Once the
 - Bound each in-flight lease renewal to one heartbeat interval; treat both renewal errors and stalled persistence calls as lease loss.
 - Verify both dispatchers refuse acknowledgement/retry transitions after losing the fence during provider work.
 - Add focused helper coverage for failed, stalled and successful renewal behavior.
+
+
+### Mandatory event-outbox lease renewal
+
+- Made lease renewal a required EventOutboxPort capability. Every dispatcher implementation must prove ownership immediately before publishing and keep the same fenced lease alive during long-running transport work; an absent implementation can no longer silently degrade to an unrenewed lease.
+- Removed the dispatcher's no-op renewal fallback and added contract-level regression coverage for unconditional pre-publish renewal.
+
+### PostgreSQL integration test isolation
+
+- Moved all PostgreSQL integration suites into a dedicated Vitest project with file-level parallelism disabled. Queue claims are intentionally global across tenants and tables, so concurrent integration files could consume one another's fixtures and produce false lease/fairness failures.
+- Kept unit suites parallel; only database integration files are serialized. This makes the global-claim concurrency tests deterministic without changing production claim semantics.

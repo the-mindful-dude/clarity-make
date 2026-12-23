@@ -60,19 +60,15 @@ async function dispatchOne(
   retryDelayMs: (attempts: number) => number,
   leaseDurationMs: number
 ): Promise<Pick<DispatchBatchSummary, "published" | "rescheduled" | "deadLettered" | "failed">> {
-  if (options.outbox.renewLease) {
-    try {
-      const renewed = await options.outbox.renewLease(record.event.id, record.leaseToken, leaseDurationMs);
-      if (!renewed.ok) return { published: 0, rescheduled: 0, deadLettered: 0, failed: 1 };
-    } catch {
-      return { published: 0, rescheduled: 0, deadLettered: 0, failed: 1 };
-    }
+  try {
+    const renewed = await options.outbox.renewLease(record.event.id, record.leaseToken, leaseDurationMs);
+    if (!renewed.ok) return { published: 0, rescheduled: 0, deadLettered: 0, failed: 1 };
+  } catch {
+    return { published: 0, rescheduled: 0, deadLettered: 0, failed: 1 };
   }
   const delivery = await runWithLeaseHeartbeat({
     leaseDurationMs,
-    renewLease: async () => options.outbox.renewLease
-      ? options.outbox.renewLease(record.event.id, record.leaseToken, leaseDurationMs)
-      : success(undefined),
+    renewLease: () => options.outbox.renewLease(record.event.id, record.leaseToken, leaseDurationMs),
     action: async (): Promise<Result<void>> => {
       try {
         return await options.transport.publish(options.channelForEvent(record.event), record.event);
