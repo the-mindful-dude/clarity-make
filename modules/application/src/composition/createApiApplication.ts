@@ -543,11 +543,11 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       const memberPredicates: string[] = [];
       if (input.memberRole !== undefined) {
         memberValues.push(input.memberRole);
-        memberPredicates.push(`"organization_memberships"."role" = ${memberValues.length}`);
+        memberPredicates.push(`"organization_memberships"."role" = $${memberValues.length}`);
       }
       if (memberSearch !== undefined) {
         memberValues.push(memberSearch);
-        const searchParameter = `${memberValues.length}`;
+        const searchParameter = `$${memberValues.length}`;
         const profileSearch = canSearchMemberEmail
           ? `(position(${searchParameter} in lower(coalesce("organization_user_profiles"."display_name", ''))) > 0
               OR ("organization_user_profiles"."email_verified" = true
@@ -637,11 +637,11 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         const invitationPredicates: string[] = [];
         if (invitationSearch !== undefined) {
           invitationValues.push(invitationSearch);
-          invitationPredicates.push(`position(${invitationValues.length} in lower("normalized_email")) > 0`);
+          invitationPredicates.push(`position($${invitationValues.length} in lower("normalized_email")) > 0`);
         }
         if (input.invitationRole !== undefined) {
           invitationValues.push(input.invitationRole);
-          invitationPredicates.push(`"role" = ${invitationValues.length}`);
+          invitationPredicates.push(`"role" = $${invitationValues.length}`);
         }
         const invitationsResult = await options.persistence.query<{
           id: string; normalized_email: string; role: string; created_at: Date | string; expires_at: Date | string;
