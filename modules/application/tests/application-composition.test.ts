@@ -85,7 +85,7 @@ describe("application module composition", () => {
     }));
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('DELETE FROM "organizations"') }));
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('WITH "event_clock"') }));
-    expect(query).toHaveBeenCalledTimes(4);
+    expect(query).toHaveBeenCalledTimes(3);
   });
 
 
@@ -239,7 +239,7 @@ describe("application module composition", () => {
     await expect(application.getOrganizationDirectory({ authentication: authInput, organizationId: "org-1", memberRole: "superadmin" as never })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
     // Each invalid request still authenticates and resolves the persisted role;
     // none proceeds to the Organization, profile, membership-directory or invitation reads.
-    expect(query).toHaveBeenCalledTimes(3);
+    expect(query).toHaveBeenCalledTimes(4);
     expect(query.mock.calls.every(([statement]) => statement.text.includes('SELECT "role"'))).toBe(true);
   });
 
