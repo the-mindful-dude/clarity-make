@@ -29,5 +29,3 @@ export * from "./events/lease-heartbeat.js";
 
 export * from "./adapters/postgres-event-consumer-rebuild-health.js";
 
-export { createPostgresPersistenceRuntime } from "./adapters/postgres-persistence.js";
-export type { PostgresPersistenceRuntime } from "./adapters/postgres-persistence.js";

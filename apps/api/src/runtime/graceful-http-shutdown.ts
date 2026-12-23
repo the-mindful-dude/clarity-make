@@ -41,17 +41,25 @@ export function createGracefulHttpShutdown(
           if (settled) return;
           settled = true;
           clearTimeout(deadline);
-          if (error) reject(error);
-          else {
-            Promise.resolve()
-              .then(() => options.onClosed?.())
-              .then(() => resolve(), reject);
-          }
+          Promise.resolve()
+            .then(() => options.onClosed?.())
+            .then(() => {
+              if (error) reject(error);
+              else resolve();
+            }, disposalError => {
+              reject(error
+                ? new AggregateError([error, disposalError], "HTTP shutdown and infrastructure disposal both failed.")
+                : disposalError);
+            });
         };
 
         const deadline = setTimeout(() => {
-          server.closeAllConnections();
-          finish();
+          try {
+            server.closeAllConnections();
+            finish();
+          } catch (error) {
+            finish(error instanceof Error ? error : new Error("Could not force-close HTTP connections."));
+          }
         }, options.timeoutMs);
         deadline.unref?.();
 

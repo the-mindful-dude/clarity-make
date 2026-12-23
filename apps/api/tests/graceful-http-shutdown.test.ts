@@ -53,14 +53,14 @@ describe("graceful HTTP shutdown", () => {
     expect(() => createGracefulHttpShutdown(server, { timeoutMs: 120_001 })).toThrow(RangeError);
   });
 
-  it("propagates server close errors and does not invoke the closed callback", async () => {
+  it("propagates server close errors after still disposing owned infrastructure", async () => {
     const server = fakeServer();
     const onClosed = vi.fn();
     const lifecycle = createGracefulHttpShutdown(server, { timeoutMs: 5_000, onClosed });
     const stopping = lifecycle.shutdown();
     server.complete(new Error("close failed"));
     await expect(stopping).rejects.toThrow("close failed");
-    expect(onClosed).not.toHaveBeenCalled();
+    expect(onClosed).toHaveBeenCalledOnce();
   });
 });
 
