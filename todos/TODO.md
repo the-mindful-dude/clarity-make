@@ -804,3 +804,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 - Added a real PostgreSQL application integration test for verified versus unverified email matching, display-name search, role-filtered invitations, ordinary-Member privacy and three-page filtered keyset traversal.
 - Corrected the invalid-filter unit assertion to account for the required persisted-role authorization lookup on each request while proving that no directory/profile/invitation query runs for invalid filters.
+
+
+### Organization HTTP identifier validation
+
+- Added Express route-parameter validation for Organization, member and invitation UUIDs before application/database access.
+- Added transport tests proving malformed Organization/member identifiers return stable 400 responses without invoking domain operations; updated route fixtures to use valid UUIDs.

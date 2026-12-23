@@ -41,3 +41,8 @@ The API process handles SIGTERM and SIGINT through a shared, idempotent HTTP shu
 
 - `GET /livez` is a liveness probe. It returns HTTP 200 while the process can serve the probe.
 - `GET /readyz` is a readiness probe. It returns HTTP 200 while the process accepts traffic and HTTP 503 as soon as SIGTERM/SIGINT shutdown begins. Readiness remains false for the rest of the process lifetime, allowing an orchestrator to remove the instance from service before connection draining completes.
+
+
+### Organization route identifier validation
+
+Organization, member and invitation path identifiers are validated as UUIDs at the HTTP boundary before application or persistence access. Malformed identifiers return stable HTTP 400 errors (`INVALID_ORGANIZATION_ID`, `INVALID_ORGANIZATION_MEMBER_ID` or `INVALID_ORGANIZATION_INVITATION_ID`) rather than surfacing as PostgreSQL UUID-cast failures. This applies uniformly to directory, membership, ownership, metadata, deletion and invitation routes.
