@@ -15,9 +15,17 @@ export async function createDefaultApiApplicationRuntime() {
       persistence: database.persistence
     });
     return { application, close: database.close };
-  } catch (error) {
-    await database.close();
-    throw error;
+  } catch (compositionError) {
+    try {
+      await database.close();
+    } catch (disposalError) {
+      throw new AggregateError(
+        [compositionError, disposalError],
+        "API application composition failed and the owned PostgreSQL pool could not be closed.",
+        { cause: compositionError }
+      );
+    }
+    throw compositionError;
   }
 }
 

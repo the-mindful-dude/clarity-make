@@ -57,6 +57,27 @@ describe("default API runtime resource ownership", () => {
     expect(mocks.close).toHaveBeenCalledTimes(1);
   });
 
+  it("preserves both startup and disposal errors when cleanup also fails", async () => {
+    const compositionError = new Error("module registration failed");
+    const disposalError = new Error("pool close failed");
+    mocks.createApiApplication.mockRejectedValue(compositionError);
+    mocks.close.mockRejectedValue(disposalError);
+
+    let observed: unknown;
+    try {
+      await createDefaultApiApplicationRuntime();
+    } catch (error) {
+      observed = error;
+    }
+    expect(observed).toBeInstanceOf(AggregateError);
+    expect(observed).toMatchObject({
+      message: "API application composition failed and the owned PostgreSQL pool could not be closed.",
+      cause: compositionError,
+      errors: [compositionError, disposalError]
+    });
+    expect(mocks.close).toHaveBeenCalledTimes(1);
+  });
+
   it("preserves the application-only compatibility factory while awaiting composition", async () => {
     const application = { listOrganizations: vi.fn() };
     mocks.createApiApplication.mockResolvedValue(application);
