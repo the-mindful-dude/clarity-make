@@ -25,11 +25,11 @@ async function withOrganizationApi(
 
 describe("Organization HTTP transport", () => {
   it("creates Organizations through a strict authenticated request", async () => {
-    const createOrganization = vi.fn(async () => ({ ok: true as const, value: { id: "org-1", name: "Acme", isPersonal: false, role: "owner" as const, updatedAt: "2026-12-21T12:00:00.000Z" } }));
+    const createOrganization = vi.fn(async () => ({ ok: true as const, value: { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Acme", isPersonal: false, role: "owner" as const, updatedAt: "2026-12-21T12:00:00.000Z" } }));
     const application = { createOrganization } as unknown as ApiApplication;
     await withOrganizationApi(application, async baseUrl => {
       const response = await fetch(baseUrl, { method: "POST", headers: { authorization: "Bearer verified", "content-type": "application/json" }, body: JSON.stringify({ name: " Acme " }) });
-      expect(response.status).toBe(201); expect(await response.json()).toMatchObject({ data: { id: "org-1", role: "owner" } });
+      expect(response.status).toBe(201); expect(await response.json()).toMatchObject({ data: { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", role: "owner" } });
     });
     expect(createOrganization).toHaveBeenCalledWith(expect.objectContaining({ name: "Acme" }));
   });
@@ -38,11 +38,11 @@ describe("Organization HTTP transport", () => {
     const deleteOrganization = vi.fn(async () => ({ ok: true as const, value: undefined }));
     const application = { deleteOrganization } as unknown as ApiApplication;
     await withOrganizationApi(application, async baseUrl => {
-      const denied = await fetch(baseUrl + "/org-1", { method: "DELETE" }); expect(denied.status).toBe(401);
-      const response = await fetch(baseUrl + "/org-1", { method: "DELETE", headers: { authorization: "Bearer verified" } }); expect(response.status).toBe(200);
+      const denied = await fetch(baseUrl + "/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", { method: "DELETE" }); expect(denied.status).toBe(401);
+      const response = await fetch(baseUrl + "/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", { method: "DELETE", headers: { authorization: "Bearer verified" } }); expect(response.status).toBe(200);
     });
     expect(deleteOrganization).toHaveBeenCalledTimes(1);
-    expect(deleteOrganization).toHaveBeenCalledWith(expect.objectContaining({ organizationId: "org-1" }));
+    expect(deleteOrganization).toHaveBeenCalledWith(expect.objectContaining({ organizationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }));
   });
 
   afterEach(() => vi.restoreAllMocks());
@@ -54,13 +54,13 @@ describe("Organization HTTP transport", () => {
     }));
     const application = { getOrganizationDirectory } as unknown as ApiApplication;
     await withOrganizationApi(application, async baseUrl => {
-      const response = await fetch(`${baseUrl}/org-1?limit=25&memberCursor=eyJjcmVhdGVkQXQiOiIyMDI2LTEyLTAxVDAwOjAwOjAwLjAwMFoiLCJpZCI6IjExMTExMTExLTExMTEtNDExMS04MTExLTExMTExMTExMTExMSJ9&invitationCursor=eyJjcmVhdGVkQXQiOiIyMDI2LTEyLTAxVDAwOjAwOjAwLjAwMFoiLCJpZCI6IjIyMjIyMjIyLTIyMjItNDIyMi04MjIyLTIyMjIyMjIyMjIyMiJ9`, {
+      const response = await fetch(`${baseUrl}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa?limit=25&memberCursor=eyJjcmVhdGVkQXQiOiIyMDI2LTEyLTAxVDAwOjAwOjAwLjAwMFoiLCJpZCI6IjExMTExMTExLTExMTEtNDExMS04MTExLTExMTExMTExMTExMSJ9&invitationCursor=eyJjcmVhdGVkQXQiOiIyMDI2LTEyLTAxVDAwOjAwOjAwLjAwMFoiLCJpZCI6IjIyMjIyMjIyLTIyMjItNDIyMi04MjIyLTIyMjIyMjIyMjIyMiJ9`, {
         headers: { authorization: "Bearer verified-access-token" }
       });
       expect(response.status).toBe(200);
     });
     expect(getOrganizationDirectory).toHaveBeenCalledWith(expect.objectContaining({
-      organizationId: "org-1", limit: 25, memberCursor: "eyJjcmVhdGVkQXQiOiIyMDI2LTEyLTAxVDAwOjAwOjAwLjAwMFoiLCJpZCI6IjExMTExMTExLTExMTEtNDExMS04MTExLTExMTExMTExMTExMSJ9", invitationCursor: "eyJjcmVhdGVkQXQiOiIyMDI2LTEyLTAxVDAwOjAwOjAwLjAwMFoiLCJpZCI6IjIyMjIyMjIyLTIyMjItNDIyMi04MjIyLTIyMjIyMjIyMjIyMiJ9"
+      organizationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", limit: 25, memberCursor: "eyJjcmVhdGVkQXQiOiIyMDI2LTEyLTAxVDAwOjAwOjAwLjAwMFoiLCJpZCI6IjExMTExMTExLTExMTEtNDExMS04MTExLTExMTExMTExMTExMSJ9", invitationCursor: "eyJjcmVhdGVkQXQiOiIyMDI2LTEyLTAxVDAwOjAwOjAwLjAwMFoiLCJpZCI6IjIyMjIyMjIyLTIyMjItNDIyMi04MjIyLTIyMjIyMjIyMjIyMiJ9"
     }));
   });
 
@@ -68,11 +68,11 @@ describe("Organization HTTP transport", () => {
     const getOrganizationDirectory = vi.fn(async () => ({ ok: true as const, value: { members: [], pendingInvitations: [], membersNextCursor: null, invitationsNextCursor: null } }));
     const application = { getOrganizationDirectory } as unknown as ApiApplication;
     await withOrganizationApi(application, async baseUrl => {
-      const response = await fetch(`${baseUrl}/org-1?memberSearch=Alice&memberRole=member&invitationSearch=example.com&invitationRole=admin`, { headers: { authorization: "Bearer verified-access-token" } });
+      const response = await fetch(`${baseUrl}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa?memberSearch=Alice&memberRole=member&invitationSearch=example.com&invitationRole=admin`, { headers: { authorization: "Bearer verified-access-token" } });
       expect(response.status).toBe(200);
     });
     expect(getOrganizationDirectory).toHaveBeenCalledWith(expect.objectContaining({
-      organizationId: "org-1", memberSearch: "Alice", memberRole: "member", invitationSearch: "example.com", invitationRole: "admin"
+      organizationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", memberSearch: "Alice", memberRole: "member", invitationSearch: "example.com", invitationRole: "admin"
     }));
   });
 
@@ -80,7 +80,7 @@ describe("Organization HTTP transport", () => {
     const getOrganizationDirectory = vi.fn();
     const application = { getOrganizationDirectory } as unknown as ApiApplication;
     await withOrganizationApi(application, async baseUrl => {
-      const response = await fetch(`${baseUrl}/org-1?memberSearch=%20%20%20&memberRole=superadmin`, { headers: { authorization: "Bearer verified-access-token" } });
+      const response = await fetch(`${baseUrl}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa?memberSearch=%20%20%20&memberRole=superadmin`, { headers: { authorization: "Bearer verified-access-token" } });
       expect(response.status).toBe(400);
       expect(await response.json()).toMatchObject({ error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
     });
@@ -91,7 +91,7 @@ describe("Organization HTTP transport", () => {
     const getOrganizationDirectory = vi.fn();
     const application = { getOrganizationDirectory } as unknown as ApiApplication;
     await withOrganizationApi(application, async baseUrl => {
-      const response = await fetch(`${baseUrl}/org-1?limit=1000`, {
+      const response = await fetch(`${baseUrl}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa?limit=1000`, {
         headers: { authorization: "Bearer verified-access-token" }
       });
       expect(response.status).toBe(400);
@@ -100,6 +100,26 @@ describe("Organization HTTP transport", () => {
       });
     });
     expect(getOrganizationDirectory).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed Organization and member identifiers before invoking the application", async () => {
+    const getOrganizationDirectory = vi.fn();
+    const changeOrganizationMemberRole = vi.fn();
+    const application = { getOrganizationDirectory, changeOrganizationMemberRole } as unknown as ApiApplication;
+    await withOrganizationApi(application, async baseUrl => {
+      const invalidOrganization = await fetch(baseUrl + "/not-a-uuid", { headers: { authorization: "Bearer verified-access-token" } });
+      expect(invalidOrganization.status).toBe(400);
+      expect(await invalidOrganization.json()).toMatchObject({ error: { code: "INVALID_ORGANIZATION_ID" } });
+      const invalidMember = await fetch(baseUrl + "/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/members/not-a-uuid/role", {
+        method: "POST",
+        headers: { authorization: "Bearer verified-access-token", "content-type": "application/json" },
+        body: JSON.stringify({ currentRole: "member", nextRole: "admin" })
+      });
+      expect(invalidMember.status).toBe(400);
+      expect(await invalidMember.json()).toMatchObject({ error: { code: "INVALID_ORGANIZATION_MEMBER_ID" } });
+    });
+    expect(getOrganizationDirectory).not.toHaveBeenCalled();
+    expect(changeOrganizationMemberRole).not.toHaveBeenCalled();
   });
 
   it("rejects requests without bearer credentials before invoking the application", async () => {
@@ -120,7 +140,7 @@ describe("Organization HTTP transport", () => {
   it("forwards bearer credentials to the application without accepting a caller-supplied actor", async () => {
     const listOrganizations = vi.fn(async () => ({
       ok: true as const,
-      value: [{ id: "org-1", name: "Example", isPersonal: false, role: "owner" as const }]
+      value: [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Example", isPersonal: false, role: "owner" as const }]
     }));
     const application = { listOrganizations } as unknown as ApiApplication;
 
@@ -130,7 +150,7 @@ describe("Organization HTTP transport", () => {
       });
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({
-        data: [{ id: "org-1", name: "Example", isPersonal: false, role: "owner" }]
+        data: [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Example", isPersonal: false, role: "owner" }]
       });
     });
 
@@ -145,7 +165,7 @@ describe("Organization HTTP transport", () => {
     const application = { createOrganizationInvitation } as unknown as ApiApplication;
 
     await withOrganizationApi(application, async baseUrl => {
-      const response = await fetch(`${baseUrl}/org-1/invitations`, {
+      const response = await fetch(`${baseUrl}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/invitations`, {
         method: "POST",
         headers: {
           authorization: "Bearer verified-access-token",
@@ -169,12 +189,12 @@ describe("Organization HTTP transport", () => {
   it("validates and delegates Organization metadata updates with the expected version", async () => {
     const updateOrganizationMetadata = vi.fn(async () => ({
       ok: true as const,
-      value: { id: "org-1", name: "Renamed", updatedAt: "2026-12-20T13:00:00.000Z" }
+      value: { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Renamed", updatedAt: "2026-12-20T13:00:00.000Z" }
     }));
     const application = { updateOrganizationMetadata } as unknown as ApiApplication;
 
     await withOrganizationApi(application, async baseUrl => {
-      const response = await fetch(`${baseUrl}/org-1`, {
+      const response = await fetch(`${baseUrl}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`, {
         method: "PATCH",
         headers: {
           authorization: "Bearer verified-access-token",
@@ -187,12 +207,12 @@ describe("Organization HTTP transport", () => {
       });
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({
-        data: { id: "org-1", name: "Renamed" }
+        data: { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Renamed" }
       });
     });
 
     expect(updateOrganizationMetadata).toHaveBeenCalledWith(expect.objectContaining({
-      organizationId: "org-1",
+      organizationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       name: "Renamed",
       expectedUpdatedAt: "2026-12-20T12:00:00.000Z"
     }));
@@ -203,7 +223,7 @@ describe("Organization HTTP transport", () => {
     const application = { updateOrganizationMetadata } as unknown as ApiApplication;
 
     await withOrganizationApi(application, async baseUrl => {
-      const response = await fetch(`${baseUrl}/org-1`, {
+      const response = await fetch(`${baseUrl}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`, {
         method: "PATCH",
         headers: {
           authorization: "Bearer verified-access-token",
@@ -233,7 +253,7 @@ describe("Organization HTTP transport", () => {
     const application = { changeOrganizationMemberRole } as unknown as ApiApplication;
 
     await withOrganizationApi(application, async baseUrl => {
-      const response = await fetch(`${baseUrl}/org-1/members/user-1/role`, {
+      const response = await fetch(`${baseUrl}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/members/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/role`, {
         method: "POST",
         headers: {
           authorization: "Bearer verified-access-token",
@@ -245,8 +265,8 @@ describe("Organization HTTP transport", () => {
     });
 
     expect(changeOrganizationMemberRole).toHaveBeenCalledWith(expect.objectContaining({
-      organizationId: "org-1",
-      userId: "user-1",
+      organizationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      userId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       currentRole: "member",
       nextRole: "admin"
     }));

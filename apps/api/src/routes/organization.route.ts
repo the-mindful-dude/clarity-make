@@ -63,6 +63,29 @@ function sendResult(
 export function createOrganizationRouter(application: ApiApplication): Router {
   const router = Router();
 
+  const uuidParam = z.string().uuid();
+  router.param("organizationId", (_req, res, nextParam, value) => {
+    if (!uuidParam.safeParse(value).success) {
+      res.status(400).json({ error: { code: "INVALID_ORGANIZATION_ID", message: "A valid Organization identifier is required.", retryable: false } });
+      return;
+    }
+    nextParam();
+  });
+  router.param("userId", (_req, res, nextParam, value) => {
+    if (!uuidParam.safeParse(value).success) {
+      res.status(400).json({ error: { code: "INVALID_ORGANIZATION_MEMBER_ID", message: "A valid Organization member identifier is required.", retryable: false } });
+      return;
+    }
+    nextParam();
+  });
+  router.param("invitationId", (_req, res, nextParam, value) => {
+    if (!uuidParam.safeParse(value).success) {
+      res.status(400).json({ error: { code: "INVALID_ORGANIZATION_INVITATION_ID", message: "A valid Organization invitation identifier is required.", retryable: false } });
+      return;
+    }
+    nextParam();
+  });
+
   router.post("/", async (req, res) => {
     const authentication = requireAuthentication(req, res);
     if (!authentication) return;
