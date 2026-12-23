@@ -2,6 +2,7 @@ import { failure, success } from "../contracts/result.js";
 import type { ApplicationError, Result } from "../contracts/result.js";
 import type { EventConsumerCheckpoint, EventConsumerCheckpointPort } from "../ports/event-consumer-checkpoint.js";
 import type { EventConsumerRebuild, EventConsumerRebuildLeasePort } from "../ports/event-consumer-rebuild-lease.js";
+import { runWithLeaseHeartbeat } from "./lease-heartbeat.js";
 
 export interface EventConsumerRebuildBatch {
   readonly processed: number;
@@ -34,6 +35,11 @@ const invalid: ApplicationError = {
   code: "INVALID_EVENT_CONSUMER_REBUILD_WORKER",
   message: "The rebuild worker configuration is invalid.",
   retryable: false
+};
+const leaseLost: ApplicationError = {
+  code: "EVENT_CONSUMER_REBUILD_LEASE_LOST",
+  message: "The projection rebuild lease was lost while work was in flight.",
+  retryable: true
 };
 const inconsistent: ApplicationError = {
   code: "EVENT_CONSUMER_REBUILD_CHECKPOINT_INCONSISTENT",
@@ -110,12 +116,29 @@ export function createEventConsumerRebuildWorker(options: EventConsumerRebuildWo
         return failure(error);
       };
 
+      const runLeased = async <T>(action: () => Promise<T>) => runWithLeaseHeartbeat({
+        leaseDurationMs: options.leaseSeconds * 1000,
+        renewLease: async () => {
+          const renewed = await options.leases.renew({
+            consumerId: options.consumerId,
+            leaseToken: token,
+            leaseSeconds: options.leaseSeconds
+          });
+          if (!renewed.ok) return failure(renewed.error);
+          lease = renewed.value;
+          return success(undefined);
+        },
+        action
+      });
+
       let checkpoint = await options.checkpoints.load(options.consumerId);
       if (!checkpoint.ok) return fail(checkpoint.error);
       if (!validCheckpoint(checkpoint.value, options.consumerId)) return fail(inconsistent);
 
       if (checkpoint.value.revision === 0) {
-        const restored = await options.restoreSnapshot(token);
+        const restoration = await runLeased(() => options.restoreSnapshot(token));
+        if (restoration.leaseLost) return failure(leaseLost);
+        const restored = restoration.value;
         if (!restored.ok) return fail(restored.error);
 
         checkpoint = await options.checkpoints.load(options.consumerId);
@@ -157,7 +180,9 @@ export function createEventConsumerRebuildWorker(options: EventConsumerRebuildWo
         if (!renewed.ok) return failure(renewed.error);
         lease = renewed.value;
 
-        const processed = await consumer.processBatch({ limit: options.batchSize });
+        const processing = await runLeased(() => consumer.processBatch({ limit: options.batchSize }));
+        if (processing.leaseLost) return failure(leaseLost);
+        const processed = processing.value;
         if (!processed.ok) return fail(processed.error);
         const batch = processed.value;
 

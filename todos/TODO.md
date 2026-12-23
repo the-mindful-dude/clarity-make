@@ -729,3 +729,11 @@ This file deliberately does not contain future product feature tickets. Once the
 - Added configurable age thresholds and subsystem-scoped warning/critical signals for stale backlogs, prolonged processing, expired leases and terminal failures.
 - The reader fails closed with a stable sanitized error if any subsystem cannot be sampled; it never labels a partial snapshot healthy and does not expose tenant, event, invitation-secret, consumer, cursor or lease-token data.
 - Added application tests for healthy snapshots, multi-subsystem degradation, terminal failures, source outages, threshold validation and invalid sampling clocks.
+
+
+### Projection rebuild heartbeat and fencing
+
+- Added bounded, serialized lease renewal around both potentially long-running snapshot restoration and replay-batch execution.
+- A failed/stalled renewal now stops the worker from recording progress, completing, or failing the rebuild under a stale lease token; the durable checkpoint remains the recovery authority.
+- Exported the shared server-side lease heartbeat helper and added fake-timer regression coverage for long restore, long replay, and lease loss during replay.
+- Projection callbacks must continue to enforce the lease fence inside their persistence transaction; heartbeats extend ownership but do not replace commit-time fencing.

@@ -25,5 +25,6 @@ export * from "./events/event-consumer-snapshot-manager.js";
 export * from "./adapters/postgres-event-consumer-rebuild-lease.js";
 
 export * from "./events/event-consumer-rebuild-worker.js";
+export * from "./events/lease-heartbeat.js";
 
 export * from "./adapters/postgres-event-consumer-rebuild-health.js";

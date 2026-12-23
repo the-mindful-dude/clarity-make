@@ -162,3 +162,8 @@ Lease heartbeats use serialized, fenced renewals during external delivery. A ren
 
 - Moved all PostgreSQL integration suites into a dedicated Vitest project with file-level parallelism disabled. Queue claims are intentionally global across tenants and tables, so concurrent integration files could consume one another's fixtures and produce false lease/fairness failures.
 - Kept unit suites parallel; only database integration files are serialized. This makes the global-claim concurrency tests deterministic without changing production claim semantics.
+
+
+### Projection rebuild lease heartbeats
+
+Projection rebuild snapshot restoration and replay-batch execution both run under bounded lease heartbeats, not only a one-time renewal before each batch. The worker renews the same fencing token at one-third of its configured lease duration while either callback remains in flight. A failed or stalled renewal marks the run as lease-lost; after the callback settles, the worker returns a retryable lease-loss result and does not record lease progress, complete the rebuild, or mark it failed under stale ownership. The projection replay transaction still independently validates the fence before committing projection/checkpoint changes. The shared heartbeat helper is exported from the server entry point for other server-side workers.

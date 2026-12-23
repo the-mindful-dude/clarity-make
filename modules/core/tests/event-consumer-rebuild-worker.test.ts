@@ -35,7 +35,7 @@ function harness(input: { cursor?: string | null; revision?: number; pages?: { p
   const createConsumer = vi.fn((_token:string) => ({processBatch}));
   const worker = createEventConsumerRebuildWorker({
     consumerId:"project-projection-v1",leases,checkpoints,restoreSnapshot,createConsumer,
-    leaseSeconds:60,batchSize:100,maxBatches:input.maxBatches??10
+    leaseSeconds:input.leaseSeconds??60,batchSize:100,maxBatches:input.maxBatches??10
   });
   return {worker,load,acquire,renew,recordProgress,release,complete,fail,restoreSnapshot,createConsumer,processBatch};
 }
