@@ -153,6 +153,40 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     await expect(repository!.markDelivered(intentId, second.value[0]!.leaseToken))
       .resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });
   });
+  it("releases an unstarted claim without consuming a delivery attempt", async () => {
+    const resourceId = randomUUID();
+    const created = await persistence!.transaction(session => repository!.create(session, {
+      tenantId,
+      resourceType: "organization",
+      resourceId,
+      expiresAt: "2099-01-01T00:00:00.000Z",
+      envelope
+    }));
+    expect(created.ok).toBe(true);
+    if (!created.ok || !created.value.ok) throw new Error("Release fixture creation failed");
+    const id = created.value.value.id;
+    const claimed = await repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 });
+    expect(claimed.ok).toBe(true);
+    if (!claimed.ok) throw new Error("Release fixture claim failed");
+    const intent = claimed.value.find(item => item.id === id);
+    expect(intent).toBeDefined();
+    if (!intent) throw new Error("Release fixture was not claimed");
+
+    await expect(repository!.releaseLease(id, intent.leaseToken)).resolves.toEqual({ ok: true, value: undefined });
+    const released = await persistence!.query<{ status: string; attempts: number; lease_token: string | null }>({
+      text: 'SELECT "status", "attempts", "lease_token" FROM "invitation_delivery_intents" WHERE "id" = $1',
+      values: [id]
+    });
+    expect(released.ok).toBe(true);
+    if (!released.ok) throw new Error("Released intent lookup failed");
+    expect(released.value[0]).toEqual({ status: "pending", attempts: 0, lease_token: null });
+
+    const reclaimed = await repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 });
+    expect(reclaimed.ok).toBe(true);
+    if (!reclaimed.ok) throw new Error("Released intent reclaim failed");
+    expect(reclaimed.value.find(item => item.id === id)?.attempts).toBe(1);
+  });
+
   it("persists round-robin tenant service order across successive single-item batches", async () => {
     const createdIds: string[] = [];
     for (const fairTenantId of fairnessTenantIds) {

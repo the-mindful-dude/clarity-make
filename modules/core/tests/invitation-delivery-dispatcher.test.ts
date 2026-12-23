@@ -41,7 +41,8 @@ function createHarness(options: {
     renewLease: vi.fn(async () => success(undefined)),
     markDelivered: vi.fn(async () => success(undefined)),
     reschedule: vi.fn(async () => success(undefined)),
-    markFailed: vi.fn(async () => success(undefined))
+    markFailed: vi.fn(async () => success(undefined)),
+    releaseLease: vi.fn(async () => success(undefined))
   };
   const encryption = {
     decrypt: options.decrypt ?? vi.fn(async () => success(JSON.stringify({
@@ -295,6 +296,63 @@ describe("invitation delivery dispatcher", () => {
     expect(maximumActive).toBe(3);
     expect(harness.transport.send).toHaveBeenCalledTimes(7);
     expect(harness.repository.markDelivered).toHaveBeenCalledTimes(7);
+  });
+
+  it("releases claimed but unstarted intents after a fatal worker error", async () => {
+    const intents = [
+      createIntent({ id: "intent-fails" }),
+      createIntent({ id: "intent-unstarted", leaseToken: "lease-unstarted" })
+    ];
+    const harness = createHarness({ intents });
+    harness.repository.isLeaseActive.mockResolvedValueOnce(failure({
+      code: "INVITATION_DELIVERY_STORAGE_FAILED",
+      message: "Storage unavailable",
+      retryable: true
+    }));
+    const worker = createInvitationDeliveryDispatcher({
+      repository: harness.repository as never,
+      encryption: harness.encryption as never,
+      transport: harness.transport as never,
+      concurrency: 1
+    });
+
+    await expect(worker.run({ limit: 2 })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "INVITATION_DELIVERY_STORAGE_FAILED" }
+    });
+    expect(harness.repository.releaseLease).toHaveBeenCalledTimes(1);
+    expect(harness.repository.releaseLease).toHaveBeenCalledWith("intent-unstarted", "lease-unstarted");
+    expect(harness.encryption.decrypt).not.toHaveBeenCalled();
+    expect(harness.transport.send).not.toHaveBeenCalled();
+  });
+
+  it("surfaces a failed release instead of silently stranding unstarted claims", async () => {
+    const intents = [
+      createIntent({ id: "intent-fails" }),
+      createIntent({ id: "intent-unstarted", leaseToken: "lease-unstarted" })
+    ];
+    const harness = createHarness({ intents });
+    harness.repository.isLeaseActive.mockResolvedValueOnce(failure({
+      code: "INVITATION_DELIVERY_STORAGE_FAILED",
+      message: "Storage unavailable",
+      retryable: true
+    }));
+    harness.repository.releaseLease.mockResolvedValueOnce(failure({
+      code: "INVITATION_DELIVERY_STORAGE_FAILED",
+      message: "Release unavailable",
+      retryable: true
+    }));
+    const worker = createInvitationDeliveryDispatcher({
+      repository: harness.repository as never,
+      encryption: harness.encryption as never,
+      transport: harness.transport as never,
+      concurrency: 1
+    });
+
+    await expect(worker.run({ limit: 2 })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "INVITATION_DELIVERY_STORAGE_FAILED", message: "Release unavailable" }
+    });
   });
 
   it("rejects retry delays that exceed the PostgreSQL repository limit", async () => {

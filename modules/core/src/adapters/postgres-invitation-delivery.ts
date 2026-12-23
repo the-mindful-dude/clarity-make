@@ -113,6 +113,12 @@ export function createPostgresInvitationDeliveryIntentRepository(persistence:Per
    if(!r.ok)return r;
    return r.value.length===1?success(undefined):failure(LEASE_LOST);
   },
+  async releaseLease(id,token){
+   if(!validLease(id,token))return failure(INVALID_INPUT);
+   const r=await persistence.query<{id:string}>({text:`UPDATE "invitation_delivery_intents" SET "status"='pending',"attempts"=GREATEST("attempts"-1,0),"available_at"=clock_timestamp(),"lease_token"=NULL,"lease_expires_at"=NULL,"updated_at"=clock_timestamp() WHERE "id"=$1 AND "status"='leased' AND "lease_token"=$2 RETURNING "id"`,values:[id,token]});
+   if(!r.ok)return r;
+   return r.value.length===1?success(undefined):failure(LEASE_LOST);
+  },
   async markDelivered(id,token){if(!validLease(id,token))return failure(INVALID_INPUT);const r=await persistence.query<{id:string}>({text:`UPDATE "invitation_delivery_intents" SET "status"='delivered',"encrypted_payload"='{}'::jsonb,"delivered_at"=clock_timestamp(),"lease_token"=NULL,"lease_expires_at"=NULL,"updated_at"=clock_timestamp() WHERE "id"=$1 AND "status"='leased' AND "lease_token"=$2 AND "lease_expires_at">clock_timestamp() RETURNING "id"`,values:[id,token]});if(!r.ok)return r;return r.value.length===1?success(undefined):failure(LEASE_LOST);},
   async reschedule(id,token,delay,code){if(!validLease(id,token)||!Number.isSafeInteger(delay)||delay<0||delay>86400000||!/^[A-Z0-9_]{1,96}$/.test(code))return failure(INVALID_INPUT);const r=await persistence.query<{id:string}>({text:`UPDATE "invitation_delivery_intents" SET "status"='pending',"available_at"=clock_timestamp()+($3*interval '1 millisecond'),"last_error_code"=$4,"lease_token"=NULL,"lease_expires_at"=NULL,"updated_at"=clock_timestamp() WHERE "id"=$1 AND "status"='leased' AND "lease_token"=$2 AND "lease_expires_at">clock_timestamp() RETURNING "id"`,values:[id,token,delay,code]});if(!r.ok)return r;return r.value.length===1?success(undefined):failure(LEASE_LOST);},
   async markFailed(id,token,code){if(!validLease(id,token)||!/^[A-Z0-9_]{1,96}$/.test(code))return failure(INVALID_INPUT);const r=await persistence.query<{id:string}>({text:`UPDATE "invitation_delivery_intents" SET "status"='failed',"encrypted_payload"='{}'::jsonb,"last_error_code"=$3,"lease_token"=NULL,"lease_expires_at"=NULL,"updated_at"=clock_timestamp() WHERE "id"=$1 AND "status"='leased' AND "lease_token"=$2 AND "lease_expires_at">clock_timestamp() RETURNING "id"`,values:[id,token,code]});if(!r.ok)return r;return r.value.length===1?success(undefined):failure(LEASE_LOST);},

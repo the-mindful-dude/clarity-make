@@ -249,7 +249,17 @@ export function createInvitationDeliveryDispatcher(
 
       const workerCount = Math.min(concurrency, claimed.value.length);
       await Promise.all(Array.from({ length: workerCount }, () => worker()));
-      if (fatalError) return failure(fatalError);
+      if (fatalError) {
+        // A fatal repository/worker error must not strand the rest of this
+        // already-claimed batch until lease expiry. Only indexes never handed
+        // to a worker are released; in-flight work has settled above.
+        for (let index = nextIndex; index < claimed.value.length; index += 1) {
+          const unstarted = claimed.value[index]!;
+          const released = await options.repository.releaseLease(unstarted.id, unstarted.leaseToken);
+          if (!released.ok) return failure(released.error);
+        }
+        return failure(fatalError);
+      }
 
       return success({
         claimed: claimed.value.length,

@@ -167,3 +167,8 @@ Lease heartbeats use serialized, fenced renewals during external delivery. A ren
 ### Projection rebuild lease heartbeats
 
 Projection rebuild snapshot restoration and replay-batch execution both run under bounded lease heartbeats, not only a one-time renewal before each batch. The worker renews the same fencing token at one-third of its configured lease duration while either callback remains in flight. A failed or stalled renewal marks the run as lease-lost; after the callback settles, the worker returns a retryable lease-loss result and does not record lease progress, complete the rebuild, or mark it failed under stale ownership. The projection replay transaction still independently validates the fence before committing projection/checkpoint changes. The shared heartbeat helper is exported from the server entry point for other server-side workers.
+
+
+### Invitation delivery batch recovery
+
+If a worker encounters a fatal repository or processing error, it waits for already-started workers to settle and immediately releases every claim that was never handed to a worker. Release is lease-token fenced, returns the intent to the ready queue using the database clock, clears lease metadata, and reverses the attempt increment performed during claim. This avoids delaying unrelated invitations until lease expiry or incorrectly consuming delivery attempts for work that never started. A failed release is surfaced rather than silently reported as recovered.

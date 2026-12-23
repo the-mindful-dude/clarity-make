@@ -747,3 +747,8 @@ This file deliberately does not contain future product feature tickets. Once the
 - Implement cooperative graceful shutdown that wakes a pending delay, prevents another batch, and awaits active work without violating database/provider fencing.
 - Expose a sanitized lifecycle snapshot and support explicit restart after stop or terminal failure.
 - Added lifecycle tests for serial execution, shutdown during active work, retry backoff/reset, terminal halt/restart, thrown exception sanitization and timing validation.
+
+
+### Invitation delivery claimed-batch recovery
+
+The invitation delivery repository now supports token-fenced release of claimed work that was never started. The dispatcher releases only the unstarted tail of a batch after fatal processing errors, after all in-flight workers settle; released rows return to the ready queue without consuming an attempt. Unit and PostgreSQL integration coverage verifies the failure path and attempt accounting.
