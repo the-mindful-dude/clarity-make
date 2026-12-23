@@ -9,7 +9,7 @@ import { createApiApplication } from "./createApiApplication.js";
 export async function createDefaultApiApplicationRuntime() {
   const database = createPostgresPersistenceRuntime();
   try {
-    const application = createApiApplication({
+    const application = await createApiApplication({
       authentication: createSupabaseAuthenticationAdapter(),
       workspaceAccess: createPostgresWorkspaceAccessAdapter(database.persistence),
       persistence: database.persistence

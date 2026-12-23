@@ -11,7 +11,7 @@ Express API runtime for Clarity Make. The process composes the provider-neutral 
 
 The authenticated Organization transport is mounted at `/api/v1/organizations`. It exposes Organization discovery and directory reads, membership role changes/removals, ownership transfer, invitation issue/revoke and verified-email invitation acceptance. Actor identity is derived from a Supabase-verified bearer token inside the application authentication port. Request bodies cannot supply actor IDs or authorization roles.
 
-The API runtime reuses one PostgreSQL persistence adapter and one composed application instance for the lifetime of the process. Organization routes do not perform direct SQL.
+The API runtime reuses one PostgreSQL persistence adapter and one fully registered application instance for the lifetime of the process. Startup awaits asynchronous module registration before mounting routes; a failed registration closes the owned PostgreSQL pool and aborts startup. Organization routes do not perform direct SQL.
 
 ### HTTP operations
 

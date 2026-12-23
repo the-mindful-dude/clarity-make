@@ -791,3 +791,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Hardened worker-group startup to roll back partially started workers and preserve failure visibility.
 - Worker-group shutdown now attempts all started workers, waits for their lifecycle completion, and aggregates failures.
 - Added integration coverage for HTTP readiness transitions and failure-path coverage for worker startup/shutdown.
+
+
+### API composition startup failure correction
+
+- The default API runtime now awaits asynchronous domain-module registration before returning the application facade. Previously, the un-awaited Promise was mounted as if it were an ApiApplication, causing the production API declaration build to fail and allowing composition rejection to escape the resource-cleanup path.
+- Failed asynchronous registration now enters the existing cleanup path and closes the PostgreSQL pool before startup rejects.
+- Added regression tests for delayed registration, rejection cleanup and the application-only compatibility factory.

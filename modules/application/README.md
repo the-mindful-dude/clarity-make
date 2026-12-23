@@ -116,7 +116,7 @@ The application maintenance facade also exports `createInvitationExpiryWorkerSup
 
 ## Owned API infrastructure lifecycle
 
-`createDefaultApiApplicationRuntime` creates the PostgreSQL persistence adapter and returns `{ application, close }`. The runtime owns the pool and exposes an idempotent close operation. The API process must stop accepting/drain HTTP requests before calling `close`, so in-flight handlers cannot race a closed pool. The older `createDefaultApiApplication` remains as a compatibility facade; long-lived processes should use the runtime factory and dispose it explicitly.
+`createDefaultApiApplicationRuntime` awaits asynchronous domain-module registration before returning `{ application, close }`. The runtime owns the PostgreSQL pool and exposes an idempotent close operation. If any asynchronous registration step fails, composition closes the owned pool before propagating the original error. The API process must stop accepting/drain HTTP requests before calling `close`, so in-flight handlers cannot race a closed pool. The older `createDefaultApiApplication` remains as an application-only compatibility facade and also awaits full composition; long-lived processes should use the runtime factory and dispose it explicitly.
 
  
 ## Worker supervisor groups
