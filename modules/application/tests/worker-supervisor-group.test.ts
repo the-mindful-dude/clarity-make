@@ -7,7 +7,7 @@ function fakeWorker(status: WorkerSupervisorSnapshot["status"] = "idle") {
   let finish: (() => void) | undefined;
   const start = vi.fn(() => new Promise<WorkerSupervisorSnapshot>(resolve => { finish = () => { current = { ...current, status: "stopped" }; resolve(current); }; }));
   const stop = vi.fn(async () => { finish?.(); });
-  return { worker: { start, stop, getSnapshot: () => current } as WorkerSupervisor, start, stop };
+  return { worker: { start, stop, getSnapshot: () => current } as WorkerSupervisor, start, stop, finish: () => finish?.() };
 }
 
 describe("worker supervisor group", () => {
