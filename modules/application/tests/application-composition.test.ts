@@ -85,7 +85,7 @@ describe("application module composition", () => {
     }));
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('DELETE FROM "organizations"') }));
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('WITH "event_clock"') }));
-    expect(query).toHaveBeenCalledTimes(3);
+    expect(query).toHaveBeenCalledTimes(4);
   });
 
 
@@ -171,7 +171,7 @@ describe("application module composition", () => {
     const authentication: AuthenticationPort = {
       authenticate: vi.fn(async () => success({ actorId: "member-1", correlationId: "org-directory-search-member" }))
     };
-    const { persistence, query, sessionQuery } = createPersistence(statement => {
+    const { persistence, sessionQuery } = createPersistence(statement => {
       if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) return [{ role: "member" }];
       if (statement.text.includes('FROM "organizations"')) return [{ id: "org-1", name: "Acme", is_personal: false, updated_at: "2026-12-20 12:00:00+00" }];
       if (statement.text.includes('SELECT "user_id", "role", "created_at"')) return [{ user_id: "11111111-1111-4111-8111-111111111111", role: "member", created_at: "2026-12-01T00:00:00.000Z" }];
@@ -192,7 +192,7 @@ describe("application module composition", () => {
     const authentication: AuthenticationPort = {
       authenticate: vi.fn(async () => success({ actorId: "admin-1", correlationId: "org-directory-search-admin" }))
     };
-    const { persistence, query, sessionQuery } = createPersistence(statement => {
+    const { persistence, sessionQuery } = createPersistence(statement => {
       if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) return [{ role: "admin" }];
       if (statement.text.includes('FROM "organizations"')) return [{ id: "org-1", name: "Acme", is_personal: false, updated_at: "2026-12-20 12:00:00+00" }];
       if (statement.text.includes('SELECT "user_id", "role", "created_at"')) return [{ user_id: "11111111-1111-4111-8111-111111111111", role: "member", created_at: "2026-12-01T00:00:00.000Z" }];
@@ -213,6 +213,16 @@ describe("application module composition", () => {
     expect(invitationQuery?.text).toContain('position($5 in lower("normalized_email"))');
     expect(invitationQuery?.text).toContain('"role" = $6');
     expect(invitationQuery?.values).toEqual(["org-1", null, null, 51, "invitee@example.com", "admin"]);
+
+    const fullLengthSearch = "a".repeat(308) + "@example.com";
+    await expect(application.getOrganizationDirectory({
+      authentication: { credentials: {}, context: { correlationId: "org-directory-search-admin" } },
+      organizationId: "org-1", memberSearch: fullLengthSearch
+    })).resolves.toMatchObject({ ok: true });
+    const fullLengthMemberQuery = sessionQuery.mock.calls.filter(([statement]) =>
+      statement.text.includes('SELECT "user_id", "role", "created_at"')
+    ).at(-1)?.[0];
+    expect(fullLengthMemberQuery?.values).toEqual(["org-1", null, null, 51, fullLengthSearch]);
   });
 
   it("rejects malformed Organization directory search and role filters before querying", async () => {
@@ -231,6 +241,38 @@ describe("application module composition", () => {
     // none proceeds to the Organization, profile, membership-directory or invitation reads.
     expect(query).toHaveBeenCalledTimes(3);
     expect(query.mock.calls.every(([statement]) => statement.text.includes('SELECT "role"'))).toBe(true);
+  });
+
+  it("fails closed when the persisted Organization role changes before the directory read transaction", async () => {
+    const authentication: AuthenticationPort = {
+      authenticate: vi.fn(async () => success({ actorId: "owner-1", correlationId: "org-directory-role-race" }))
+    };
+    let roleRead = 0;
+    const { persistence, sessionQuery } = createPersistence(statement => {
+      if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) {
+        roleRead += 1;
+        return [{ role: roleRead === 1 ? "owner" : "member" }];
+      }
+      if (statement.text.includes('FROM "organizations"')) {
+        return [{ id: "org-1", name: "Acme", is_personal: false, updated_at: "2026-12-20 12:00:00+00" }];
+      }
+      return [];
+    });
+    const application = await createApiApplication({
+      authentication, workspaceAccess: createWorkspaceAccess(), persistence
+    });
+    await expect(application.getOrganizationDirectory({
+      authentication: { credentials: {}, context: { correlationId: "org-directory-role-race" } },
+      organizationId: "org-1"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "ORGANIZATION_ACCESS_DENIED" }
+    });
+    const statements = sessionQuery.mock.calls.map(([statement]) => statement.text);
+    expect(statements[0]).toContain("FOR KEY SHARE");
+    expect(statements[1]).toContain("FOR SHARE");
+    expect(statements.some(statement => statement.includes('SELECT "user_id", "role", "created_at"'))).toBe(false);
+    expect(statements.some(statement => statement.includes('FROM "organization_invitations"'))).toBe(false);
   });
 
   it("updates Organization metadata for Owners and appends the audit event in the same transaction", async () => {
