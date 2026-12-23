@@ -1,0 +1,45 @@
+import { describe, expect, it, vi } from "vitest";
+import { createWorkerSupervisorGroup } from "../src/maintenance/worker-supervisor-group.js";
+import type { WorkerSupervisor, WorkerSupervisorSnapshot } from "../src/maintenance/worker-supervisor.js";
+
+function fakeWorker(status: WorkerSupervisorSnapshot["status"] = "idle") {
+  let current: WorkerSupervisorSnapshot = { status, consecutiveFailures: 0, lastRunAt: null, lastSuccessAt: null, lastErrorCode: null };
+  let finish: (() => void) | undefined;
+  const start = vi.fn(() => new Promise<WorkerSupervisorSnapshot>(resolve => { finish = () => { current = { ...current, status: "stopped" }; resolve(current); }; }));
+  const stop = vi.fn(async () => { finish?.(); });
+  return { worker: { start, stop, getSnapshot: () => current } as WorkerSupervisor, start, stop };
+}
+
+describe("worker supervisor group", () => {
+  it("starts every worker once and gracefully stops all of them", async () => {
+    const outbox = fakeWorker();
+    const delivery = fakeWorker();
+    const group = createWorkerSupervisorGroup({ outbox: outbox.worker, invitationDelivery: delivery.worker });
+    group.start();
+    group.start();
+    expect(outbox.start).toHaveBeenCalledOnce();
+    expect(delivery.start).toHaveBeenCalledOnce();
+    expect(group.getSnapshot().status).toBe("running");
+    await group.stop();
+    expect(outbox.stop).toHaveBeenCalledOnce();
+    expect(delivery.stop).toHaveBeenCalledOnce();
+    expect(group.getSnapshot().status).toBe("stopped");
+    expect(group.getSnapshot().workers.outbox?.status).toBe("stopped");
+  });
+
+  it("supports a clean restart after a completed shutdown", async () => {
+    const worker = fakeWorker();
+    const group = createWorkerSupervisorGroup({ retention: worker.worker });
+    group.start();
+    await group.stop();
+    group.start();
+    expect(worker.start).toHaveBeenCalledTimes(2);
+    await group.stop();
+    expect(group.getSnapshot().status).toBe("stopped");
+  });
+
+  it("rejects empty or unsafe worker maps", () => {
+    expect(() => createWorkerSupervisorGroup({})).toThrow(RangeError);
+    expect(() => createWorkerSupervisorGroup({ "../unsafe": fakeWorker().worker })).toThrow(RangeError);
+  });
+});

@@ -12,3 +12,6 @@ export { createWorkerSupervisor } from "./maintenance/worker-supervisor.js";
 export type { WorkerSupervisor, WorkerSupervisorOptions, WorkerSupervisorSnapshot, WorkerSupervisorStatus } from "./maintenance/worker-supervisor.js";
 export { createOperationalHealthReader } from "./maintenance/operational-health.js";
 export type { OperationalHealthReader, OperationalHealthReaderOptions, OperationalHealthSignal, OperationalHealthSnapshot, OperationalHealthThresholds } from "./maintenance/operational-health.js";
+
+export { createWorkerSupervisorGroup } from "./maintenance/worker-supervisor-group.js";
+export type { WorkerSupervisorGroup, WorkerSupervisorGroupSnapshot, WorkerSupervisorGroupStatus } from "./maintenance/worker-supervisor-group.js";

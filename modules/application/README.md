@@ -107,3 +107,8 @@ The server-only maintenance facade provides `createWorkerSupervisor` and worker-
 ## Complete supervised maintenance coverage
 
 The application maintenance facade also exports `createInvitationExpiryWorkerSupervisor` and `createEventHistoryRetentionWorkerSupervisor`. These wrap the existing bounded Organization/Workspace expiry and event-history pruning operations in the same serialized lifecycle, retry/backoff and graceful-stop contract as outbox, delivery and projection rebuild workers. Retention supervision requires an explicit cutoff on construction; deployments must choose and persist their retention policy rather than deriving a destructive cutoff from an implicit process clock. The supervisor reports incomplete retention passes as successful bounded progress; the next poll continues from the database durable retention watermark.
+
+
+## Coordinated worker process lifecycle
+
+`createWorkerSupervisorGroup` composes named worker supervisors into one process-local lifecycle. `start()` starts each configured worker once, `stop()` requests graceful shutdown of all workers and waits for their active batches to settle, and `getSnapshot()` returns each worker lifecycle without exposing worker payloads or credentials. The group is restartable after shutdown. It deliberately does not register Node.js signal handlers or start itself during module import; the deployment entry point owns SIGTERM/SIGINT wiring and must call `stop()` before closing shared database/provider resources.

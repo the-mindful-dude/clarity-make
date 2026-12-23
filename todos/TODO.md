@@ -759,3 +759,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added worker-specific supervisors for the existing bounded Organization/Workspace invitation-expiry maintenance and event-history retention maintenance.
 - Kept retention cutoff policy explicit at construction; repeated passes reuse the same cutoff and rely on the database watermark for safe continuation.
 - Added application tests proving both supervisors invoke the intended bounded operation and stop without starting an extra batch.
+
+
+### Coordinated maintenance worker lifecycle
+
+- Added a process-local supervisor group to start and gracefully stop multiple named worker supervisors as one unit.
+- Group shutdown requests every worker stop before awaiting completion, so one slow worker does not prevent other workers from receiving shutdown.
+- Added restart, idempotent-start, shutdown and configuration-validation tests. Node signal registration and infrastructure teardown remain deployment-entrypoint responsibilities.
