@@ -22,3 +22,12 @@ export type {
 
 export { createPostgresEventConsumerRebuildWorker, createPostgresEventConsumerRebuildHealthReaderForApplication } from "./maintenance/projection-rebuild.js";
 export type { PostgresEventConsumerRebuildOptions } from "./maintenance/projection-rebuild.js";
+
+export { createOperationalHealthReader } from "./maintenance/operational-health.js";
+export type {
+  OperationalHealthReader,
+  OperationalHealthReaderOptions,
+  OperationalHealthSignal,
+  OperationalHealthSnapshot,
+  OperationalHealthThresholds
+} from "./maintenance/operational-health.js";

@@ -1,0 +1,127 @@
+import { failure, success } from "@repo/core/client";
+import type { Result } from "@repo/core/client";
+import type {
+  EventConsumerRebuildHealthReader,
+  EventConsumerRebuildHealthSnapshot,
+  EventOutboxHealthReader,
+  EventOutboxHealthSnapshot,
+  InvitationDeliveryHealthReader,
+  InvitationDeliveryHealthSnapshot
+} from "@repo/core/server";
+
+export interface OperationalHealthThresholds {
+  readonly pendingAgeWarningMs: number;
+  readonly processingAgeWarningMs: number;
+  readonly rebuildAgeWarningMs: number;
+}
+
+export interface OperationalHealthSignal {
+  readonly component: "eventOutbox" | "invitationDelivery" | "projectionRebuild";
+  readonly code: string;
+  readonly severity: "warning" | "critical";
+  readonly observed: number;
+  readonly threshold: number;
+}
+
+export interface OperationalHealthSnapshot {
+  readonly status: "healthy" | "degraded";
+  readonly sampledAt: string;
+  readonly eventOutbox: EventOutboxHealthSnapshot;
+  readonly invitationDelivery: InvitationDeliveryHealthSnapshot;
+  readonly projectionRebuild: EventConsumerRebuildHealthSnapshot;
+  readonly signals: readonly OperationalHealthSignal[];
+}
+
+export interface OperationalHealthReader {
+  read(): Promise<Result<OperationalHealthSnapshot>>;
+}
+
+export interface OperationalHealthReaderOptions {
+  readonly eventOutbox: EventOutboxHealthReader;
+  readonly invitationDelivery: InvitationDeliveryHealthReader;
+  readonly projectionRebuild: EventConsumerRebuildHealthReader;
+  readonly thresholds?: Partial<OperationalHealthThresholds>;
+  readonly clock?: () => Date;
+}
+
+const DEFAULT_THRESHOLDS: OperationalHealthThresholds = {
+  pendingAgeWarningMs: 5 * 60_000,
+  processingAgeWarningMs: 2 * 60_000,
+  rebuildAgeWarningMs: 15 * 60_000
+};
+
+const HEALTH_UNAVAILABLE = {
+  code: "OPERATIONAL_HEALTH_UNAVAILABLE",
+  message: "Operational health could not be read from every worker subsystem.",
+  retryable: true
+} as const;
+
+function validThresholds(value: OperationalHealthThresholds): boolean {
+  return Object.values(value).every(item => Number.isSafeInteger(item) && item > 0);
+}
+
+/**
+ * Combines existing aggregate-only subsystem readers. It never queries domain
+ * tables directly and never exposes tenant IDs, event payloads, invitation
+ * credentials, consumer IDs, replay cursors or lease tokens.
+ */
+export function createOperationalHealthReader(options: OperationalHealthReaderOptions): OperationalHealthReader {
+  const thresholds = { ...DEFAULT_THRESHOLDS, ...options.thresholds };
+  const clock = options.clock ?? (() => new Date());
+
+  return {
+    async read(): Promise<Result<OperationalHealthSnapshot>> {
+      if (!validThresholds(thresholds)) return failure(HEALTH_UNAVAILABLE);
+
+      try {
+        const [outbox, invitations, rebuild] = await Promise.all([
+          options.eventOutbox.read(),
+          options.invitationDelivery.read(),
+          options.projectionRebuild.read()
+        ]);
+        if (!outbox.ok || !invitations.ok || !rebuild.ok) return failure(HEALTH_UNAVAILABLE);
+
+        const signals: OperationalHealthSignal[] = [];
+        const add = (
+          component: OperationalHealthSignal["component"],
+          code: string,
+          observed: number,
+          threshold: number,
+          severity: OperationalHealthSignal["severity"] = "warning"
+        ) => {
+          if (observed > threshold) signals.push({ component, code, observed, threshold, severity });
+        };
+
+        add("eventOutbox", "OUTBOX_PENDING_BACKLOG_AGE", outbox.value.oldestPendingAgeMs, thresholds.pendingAgeWarningMs);
+        add("eventOutbox", "OUTBOX_PROCESSING_AGE", outbox.value.oldestProcessingAgeMs, thresholds.processingAgeWarningMs);
+        add("eventOutbox", "OUTBOX_EXPIRED_LEASES", outbox.value.expiredLeaseCount, 0);
+        add("eventOutbox", "OUTBOX_RETRY_EXHAUSTED", outbox.value.retryExhaustedCount, 0, "critical");
+        add("eventOutbox", "OUTBOX_FAILED_RECORDS", outbox.value.failedCount, 0);
+
+        add("invitationDelivery", "INVITATION_PENDING_BACKLOG_AGE", invitations.value.oldestPendingAgeMs, thresholds.pendingAgeWarningMs);
+        add("invitationDelivery", "INVITATION_LEASED_AGE", invitations.value.oldestLeasedIntentAgeMs, thresholds.processingAgeWarningMs);
+        add("invitationDelivery", "INVITATION_EXPIRED_LEASES", invitations.value.expiredLeaseCount, 0);
+        add("invitationDelivery", "INVITATION_RETRY_EXHAUSTED", invitations.value.retryExhaustedCount, 0, "critical");
+        add("invitationDelivery", "INVITATION_FAILED_RECORDS", invitations.value.failedCount, 0);
+
+        add("projectionRebuild", "PROJECTION_REBUILD_AGE", rebuild.value.oldestRunningAgeMs, thresholds.rebuildAgeWarningMs);
+        add("projectionRebuild", "PROJECTION_REBUILD_EXPIRED_LEASES", rebuild.value.expiredLeaseCount, 0);
+        add("projectionRebuild", "PROJECTION_REBUILD_FAILURES", rebuild.value.failedCount, 0, "critical");
+
+        const sampledAt = clock();
+        if (!Number.isFinite(sampledAt.getTime())) return failure(HEALTH_UNAVAILABLE);
+
+        return success({
+          status: signals.length === 0 ? "healthy" : "degraded",
+          sampledAt: sampledAt.toISOString(),
+          eventOutbox: outbox.value,
+          invitationDelivery: invitations.value,
+          projectionRebuild: rebuild.value,
+          signals
+        });
+      } catch {
+        return failure(HEALTH_UNAVAILABLE);
+      }
+    }
+  };
+}

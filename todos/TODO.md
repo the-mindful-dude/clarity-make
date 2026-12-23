@@ -721,3 +721,11 @@ This file deliberately does not contain future product feature tickets. Once the
 
 - Moved all PostgreSQL integration suites into a dedicated Vitest project with file-level parallelism disabled. Queue claims are intentionally global across tenants and tables, so concurrent integration files could consume one another's fixtures and produce false lease/fairness failures.
 - Kept unit suites parallel; only database integration files are serialized. This makes the global-claim concurrency tests deterministic without changing production claim semantics.
+
+
+### Consolidated worker operational health
+
+- Added an application-level health reader that concurrently composes the existing PostgreSQL event-outbox, invitation-delivery and projection-rebuild aggregate readers.
+- Added configurable age thresholds and subsystem-scoped warning/critical signals for stale backlogs, prolonged processing, expired leases and terminal failures.
+- The reader fails closed with a stable sanitized error if any subsystem cannot be sampled; it never labels a partial snapshot healthy and does not expose tenant, event, invitation-secret, consumer, cursor or lease-token data.
+- Added application tests for healthy snapshots, multi-subsystem degradation, terminal failures, source outages, threshold validation and invalid sampling clocks.

@@ -93,3 +93,7 @@ Organization metadata updates lock the Organization row, then lock and revalidat
 ### Organization deletion and invitation delivery cleanup
 
 Organization deletion cancels outstanding delivery intents for every invitation in the same PostgreSQL transaction before removing invitation and membership dependencies. Cancellation clears encrypted recipient/token payloads and invalidates active lease tokens so workers cannot claim or complete the deleted invitation.
+
+## Consolidated operational health
+
+The server-only maintenance facade exposes `createOperationalHealthReader`, which combines the existing aggregate-only PostgreSQL readers for event outbox delivery, invitation delivery and projection rebuilds. The reader samples all three subsystems concurrently, applies configurable backlog/processing/rebuild age thresholds, and returns subsystem-scoped warning/critical signals with a single sample timestamp. It fails closed with a stable error if any source is unavailable, rather than presenting a partial snapshot as healthy. The result contains aggregate counts and ages only; it does not expose tenant IDs, event payloads, invitation credentials, consumer IDs, replay cursors or lease tokens. Deployments remain responsible for authenticating the operational endpoint and routing alerts.
