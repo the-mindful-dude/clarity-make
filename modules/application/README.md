@@ -118,7 +118,7 @@ The application maintenance facade also exports `createInvitationExpiryWorkerSup
 
 `createDefaultApiApplicationRuntime` creates the PostgreSQL persistence adapter and returns `{ application, close }`. The runtime owns the pool and exposes an idempotent close operation. The API process must stop accepting/drain HTTP requests before calling `close`, so in-flight handlers cannot race a closed pool. The older `createDefaultApiApplication` remains as a compatibility facade; long-lived processes should use the runtime factory and dispose it explicitly.
 
+ 
+## Worker supervisor groups
 
-## Organization directory search and role filters
-
-Organization directory reads accept optional memberSearch (1–100 characters), memberRole (owner/admin/member), invitationSearch (1–320 characters), and invitationRole (admin/member) filters. Search is a case-insensitive literal substring match applied before independent keyset pagination. Member search always matches projected display names; verified email matching is included only for persisted Owners/Admins, and the ordinary-Member SQL query contains no email-column reference. Pending-invitation filters execute only in the existing Owner/Admin-only query path. All filters are parameterized and validated in both the HTTP transport and application facade.
+`createWorkerSupervisorGroup` coordinates named worker lifecycles without taking ownership of OS signals. Startup is all-or-rollback: if a worker throws synchronously while starting, already-started workers are stopped and the group reports failure. Shutdown attempts every started worker, waits for their lifecycle promises, and aggregates stop failures instead of hiding them. A worker that enters a terminal failed state is reflected in the group status. A cleanly stopped group can be started again.

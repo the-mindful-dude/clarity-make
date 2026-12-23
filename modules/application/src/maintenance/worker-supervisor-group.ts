@@ -1,6 +1,6 @@
 import type { WorkerSupervisor, WorkerSupervisorSnapshot } from "./worker-supervisor.js";
 
-export type WorkerSupervisorGroupStatus = "idle" | "running" | "stopping" | "stopped";
+export type WorkerSupervisorGroupStatus = "idle" | "running" | "stopping" | "stopped" | "failed";
 export interface WorkerSupervisorGroupSnapshot {
   readonly status: WorkerSupervisorGroupStatus;
   readonly workers: Readonly<Record<string, WorkerSupervisorSnapshot>>;
@@ -11,7 +11,10 @@ export interface WorkerSupervisorGroup {
   getSnapshot(): WorkerSupervisorGroupSnapshot;
 }
 
-/** Coordinates process-local worker lifecycles without taking ownership of process signals. */
+/**
+ * Coordinates process-local workers. A partial startup is rolled back, all
+ * workers are stopped even when one fails, and failures remain observable.
+ */
 export function createWorkerSupervisorGroup(workers: Readonly<Record<string, WorkerSupervisor>>): WorkerSupervisorGroup {
   const entries = Object.entries(workers);
   if (entries.length === 0 || entries.some(([name, worker]) =>
@@ -19,31 +22,77 @@ export function createWorkerSupervisorGroup(workers: Readonly<Record<string, Wor
     typeof worker.start !== "function" || typeof worker.stop !== "function" || typeof worker.getSnapshot !== "function")) {
     throw new RangeError("A worker supervisor group requires named, valid worker supervisors.");
   }
+
   let status: WorkerSupervisorGroupStatus = "idle";
+  let started: WorkerSupervisor[] = [];
   let lifecycles: Promise<WorkerSupervisorSnapshot>[] = [];
+  let stopPromise: Promise<void> | null = null;
+  let failures: unknown[] = [];
+
+  const stopStarted = async (): Promise<void> => {
+    const stopped = await Promise.allSettled(started.map(worker => Promise.resolve().then(() => worker.stop())));
+    failures.push(...stopped.filter((result): result is PromiseRejectedResult => result.status === "rejected").map(result => result.reason));
+    const completed = await Promise.allSettled(lifecycles);
+    failures.push(...completed.filter((result): result is PromiseRejectedResult => result.status === "rejected").map(result => result.reason));
+    if (completed.some(result => result.status === "fulfilled" && result.value.status === "failed")) {
+      failures.push(new Error("A maintenance worker entered a terminal failed state."));
+    }
+    status = failures.length > 0 ? "failed" : "stopped";
+    if (failures.length > 0) throw new AggregateError(failures, "Worker supervisor group shutdown was not clean.");
+  };
+
   return {
     start() {
       if (status === "running" || status === "stopping") return;
+      failures = [];
+      started = [];
+      lifecycles = [];
+      stopPromise = null;
       status = "running";
-      lifecycles = entries.map(([, worker]) => worker.start());
-      void Promise.all(lifecycles).then(() => {
-        if (status !== "stopping") status = "stopped";
-      }).catch(() => {
-        if (status !== "stopping") status = "stopped";
-      });
-    },
-    async stop() {
-      if (status === "idle" || status === "stopped") {
-        status = "stopped";
+
+      try {
+        for (const [, worker] of entries) {
+          const lifecycle = worker.start();
+          started.push(worker);
+          lifecycles.push(lifecycle);
+          void lifecycle.then(snapshot => {
+            if (snapshot.status === "failed") {
+              failures.push(new Error("A maintenance worker entered a terminal failed state."));
+              if (status === "running") status = "failed";
+            }
+          }, error => {
+            failures.push(error);
+            if (status === "running") status = "failed";
+          });
+        }
+      } catch (error) {
+        failures.push(error);
+        status = "stopping";
+        stopPromise = stopStarted();
+        void stopPromise.catch(() => undefined);
         return;
       }
-      status = "stopping";
-      const results = await Promise.allSettled(entries.map(([, worker]) => worker.stop()));
-      await Promise.allSettled(lifecycles);
-      status = "stopped";
-      const failed = results.filter((result): result is PromiseRejectedResult => result.status === "rejected");
-      if (failed.length > 0) throw new AggregateError(failed.map(result => result.reason), "One or more maintenance workers failed to stop.");
+
+      void Promise.all(lifecycles).then(snapshots => {
+        if (status !== "stopping" && status !== "failed") {
+          status = snapshots.some(snapshot => snapshot.status === "failed") ? "failed" : "stopped";
+        }
+      }, () => {
+        if (status !== "stopping") status = "failed";
+      });
     },
+
+    stop() {
+      if (stopPromise) return stopPromise;
+      if (status === "idle" || status === "stopped") {
+        status = "stopped";
+        return Promise.resolve();
+      }
+      status = "stopping";
+      stopPromise = stopStarted();
+      return stopPromise;
+    },
+
     getSnapshot() {
       return { status, workers: Object.fromEntries(entries.map(([name, worker]) => [name, worker.getSnapshot()])) };
     }

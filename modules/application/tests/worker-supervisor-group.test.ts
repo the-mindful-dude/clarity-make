@@ -43,3 +43,18 @@ describe("worker supervisor group", () => {
     expect(() => createWorkerSupervisorGroup({ "../unsafe": fakeWorker().worker })).toThrow(RangeError);
   });
 });
+
+
+describe("worker lifecycle rejection", () => {
+  it("preserves a rejected worker lifecycle and still attempts all stops", async () => {
+    const failed = fakeWorker();
+    const healthy = fakeWorker();
+    failed.start.mockRejectedValueOnce(new Error("worker lifecycle rejected"));
+    const group = createWorkerSupervisorGroup({ failed: failed.worker, healthy: healthy.worker });
+    group.start();
+    await expect(group.stop()).rejects.toThrow(AggregateError);
+    expect(failed.stop).toHaveBeenCalledOnce();
+    expect(healthy.stop).toHaveBeenCalledOnce();
+    expect(group.getSnapshot().status).toBe("failed");
+  });
+});

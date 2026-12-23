@@ -36,7 +36,8 @@ All routes require a bearer access token. Mutation payloads are strict and rejec
 
 The API process handles SIGTERM and SIGINT through a shared, idempotent HTTP shutdown lifecycle. It stops accepting new connections, closes idle keep-alive connections, and allows active requests to complete. Connections still active after `HTTP_SHUTDOWN_TIMEOUT_MS` (default 15 seconds; accepted range 1–120 seconds) are force-closed. Shutdown failures set a non-zero process exit code. After HTTP draining completes, the API runtime closes the PostgreSQL pool it created during composition. Shutdown follows HTTP server close → database pool close.
 
+ 
+## Process health probes
 
-### Organization directory filters
-
-GET /api/v1/organizations/:organizationId accepts optional memberSearch, memberRole, invitationSearch, and invitationRole query parameters. Search terms are trimmed, bounded, case-insensitive literal substrings; role values are strict enums. Member display-name search is available to all Organization members, while verified-email matching and pending-invitation filtering remain restricted to persisted Owners/Admins. Search is applied before keyset pagination without changing the independent cursor contracts.
+- `GET /livez` is a liveness probe. It returns HTTP 200 while the process can serve the probe.
+- `GET /readyz` is a readiness probe. It returns HTTP 200 while the process accepts traffic and HTTP 503 as soon as SIGTERM/SIGINT shutdown begins. Readiness remains false for the rest of the process lifetime, allowing an orchestrator to remove the instance from service before connection draining completes.

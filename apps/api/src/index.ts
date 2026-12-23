@@ -1,5 +1,6 @@
 import express from "express";
 import { createGracefulHttpShutdown } from "./runtime/graceful-http-shutdown.js";
+import { createReadinessProbe } from "./runtime/readiness.js";
 import type { ErrorRequestHandler } from "express";
 import cors from "cors";
 import rateLimit from 'express-rate-limit';
@@ -25,6 +26,7 @@ const apiRuntime = await createDefaultApiApplicationRuntime();
 const apiApplication = apiRuntime.application;
 
 const app = express();
+const readiness = createReadinessProbe();
 
 // Exact-match, fail-closed CORS policy defined in a testable schema seam.
 const allowedOrigins = parseAllowedOrigins(process.env.CORS_ALLOWED_ORIGINS);
@@ -81,8 +83,12 @@ const globalErrorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 };
 app.use(globalErrorHandler);
 
-// Health check
-app.get("/", (req, res) => res.send("API is running"));
+// Health and orchestrator readiness probes.
+app.get("/livez", (_req, res) => res.status(200).json({ status: "alive" }));
+app.get("/readyz", (_req, res) => readiness.isReady()
+    ? res.status(200).json({ status: "ready" })
+    : res.status(503).json({ status: "draining" }));
+app.get("/", (_req, res) => res.send("API is running"));
 
 const PORT = process.env.PORT || 5000;
 const server = app.listen(PORT, () => {
@@ -91,7 +97,10 @@ const server = app.listen(PORT, () => {
 
 const httpShutdown = createGracefulHttpShutdown(server, {
     timeoutMs: Number(process.env.HTTP_SHUTDOWN_TIMEOUT_MS ?? 15_000),
-    onDraining: () => logger.info("Api", "HTTP server entering graceful shutdown"),
+    onDraining: () => {
+        readiness.markDraining();
+        logger.info("Api", "HTTP server entering graceful shutdown");
+    },
     onClosed: async () => {
         logger.info("Api", "HTTP server closed; closing owned infrastructure");
         await apiRuntime.close();
