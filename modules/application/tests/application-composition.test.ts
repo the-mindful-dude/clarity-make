@@ -222,7 +222,10 @@ describe("application module composition", () => {
     await expect(application.getOrganizationDirectory({ authentication: authInput, organizationId: "org-1", memberSearch: "   " })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
     await expect(application.getOrganizationDirectory({ authentication: authInput, organizationId: "org-1", invitationSearch: "x".repeat(321) })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
     await expect(application.getOrganizationDirectory({ authentication: authInput, organizationId: "org-1", memberRole: "superadmin" as never })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
-    expect(query).toHaveBeenCalledTimes(1);
+    // Each invalid request still authenticates and resolves the persisted role;
+    // none proceeds to the Organization, profile, membership-directory or invitation reads.
+    expect(query).toHaveBeenCalledTimes(3);
+    expect(query.mock.calls.every(([statement]) => statement.text.includes('SELECT "role"'))).toBe(true);
   });
 
   it("updates Organization metadata for Owners and appends the audit event in the same transaction", async () => {

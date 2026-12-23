@@ -17,13 +17,15 @@ describeWithDatabase("PostgreSQL Organization lifecycle", () => {
     ? createPostgresPersistenceAdapter(client)
     : undefined;
   const userId = randomUUID();
+  const directoryUserIds = [randomUUID(), randomUUID(), randomUUID()] as const;
+  let authenticatedActorId = userId;
   const correlationId = `organization-lifecycle-${randomUUID()}`;
   const authenticationInput = {
     credentials: { accessToken: "integration-access-token" },
     context: { correlationId }
   };
   const authentication: AuthenticationPort = {
-    authenticate: vi.fn(async () => success({ actorId: userId, correlationId }))
+    authenticate: vi.fn(async () => success({ actorId: authenticatedActorId, correlationId }))
   };
   const workspaceAccess: WorkspaceAccessPort = {
     listAccessibleWorkspaceIds: vi.fn(async () => success([])),
@@ -63,7 +65,9 @@ describeWithDatabase("PostgreSQL Organization lifecycle", () => {
         }
         await query('DELETE FROM "event_log" WHERE "correlation_id" = $1', [correlationId]);
         await query('DELETE FROM "event_outbox" WHERE "correlation_id" = $1', [correlationId]);
-        await query('DELETE FROM "auth"."users" WHERE "id" = $1', [userId]);
+        for (const cleanupUserId of [userId, ...directoryUserIds]) {
+          await query('DELETE FROM "auth"."users" WHERE "id" = $1', [cleanupUserId]);
+        }
       }
     } finally {
       if (client) await client.end({ timeout: 5 });
@@ -135,4 +139,106 @@ describeWithDatabase("PostgreSQL Organization lifecycle", () => {
       "organization.deleted.v1"
     ]);
   });
+  it("executes secure member and invitation filters with real PostgreSQL keyset pagination", async () => {
+    const created = await application!.createOrganization({
+      authentication: authenticationInput,
+      name: `Directory ${userId.slice(0, 8)}`
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) throw new Error(created.error.message);
+    organizationId = created.value.id;
+
+    const directoryProfiles = [
+      { id: directoryUserIds[0], email: "verified-alice@example.com", confirmedAt: new Date("2026-12-01T00:00:00.000Z"), metadata: { full_name: "Alice Example" } },
+      { id: directoryUserIds[1], email: "verified-bob@example.com", confirmedAt: new Date("2026-12-01T00:00:00.000Z"), metadata: { full_name: "Bob Example" } },
+      { id: directoryUserIds[2], email: "unverified-charlie@example.com", confirmedAt: null, metadata: { full_name: "Charlie Example" } }
+    ];
+    for (const profile of directoryProfiles) {
+      await query(
+        'INSERT INTO "auth"."users" ("id", "email", "email_confirmed_at", "raw_user_meta_data") VALUES ($1, $2, $3, $4)',
+        [profile.id, profile.email, profile.confirmedAt, profile.metadata]
+      );
+    }
+    await query(
+      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role", "created_at") VALUES ($1, $2, \'member\', $3), ($1, $4, \'member\', $5), ($1, $6, \'member\', $7)',
+      [
+        organizationId,
+        directoryUserIds[0], new Date("2026-12-02T00:00:00.000Z"),
+        directoryUserIds[1], new Date("2026-12-03T00:00:00.000Z"),
+        directoryUserIds[2], new Date("2026-12-04T00:00:00.000Z")
+      ]
+    );
+    await query(
+      'INSERT INTO "organization_invitations" ("id", "organization_id", "normalized_email", "role", "token_hash", "status", "invited_by", "expires_at", "created_at") VALUES ($1, $2, $3, \'member\', $4, \'pending\', $5, $6, $7), ($8, $2, $9, \'admin\', $10, \'pending\', $5, $6, $7)',
+      [
+        randomUUID(), organizationId, "pending-member@example.com", randomBytes(32).toString("hex"), userId,
+        new Date("2027-01-01T00:00:00.000Z"), new Date("2026-12-05T00:00:00.000Z"),
+        randomUUID(), "pending-admin@example.com", randomBytes(32).toString("hex")
+      ]
+    );
+
+    const ownerDirectory = await application!.getOrganizationDirectory({
+      authentication: authenticationInput, organizationId,
+      memberSearch: "verified-alice@example.com", memberRole: "member",
+      invitationSearch: "pending-member@example.com", invitationRole: "member"
+    });
+    expect(ownerDirectory).toMatchObject({
+      ok: true,
+      value: {
+        members: [{ userId: directoryUserIds[0], role: "member", displayName: "Alice Example", email: "verified-alice@example.com" }],
+        pendingInvitations: [{ email: "pending-member@example.com", role: "member" }]
+      }
+    });
+
+    const unverifiedEmailSearch = await application!.getOrganizationDirectory({
+      authentication: authenticationInput, organizationId,
+      memberSearch: "unverified-charlie@example.com", memberRole: "member"
+    });
+    expect(unverifiedEmailSearch).toMatchObject({ ok: true, value: { members: [] } });
+    const unverifiedNameSearch = await application!.getOrganizationDirectory({
+      authentication: authenticationInput, organizationId,
+      memberSearch: "Charlie", memberRole: "member"
+    });
+    expect(unverifiedNameSearch).toMatchObject({
+      ok: true, value: { members: [{ userId: directoryUserIds[2], displayName: "Charlie Example" }] }
+    });
+
+    const firstPage = await application!.getOrganizationDirectory({
+      authentication: authenticationInput, organizationId,
+      memberSearch: "Example", memberRole: "member", limit: 1
+    });
+    expect(firstPage).toMatchObject({ ok: true, value: { members: [{ userId: directoryUserIds[0] }] } });
+    if (!firstPage.ok || !firstPage.value.membersNextCursor) throw new Error("Expected a next member cursor");
+    const secondPage = await application!.getOrganizationDirectory({
+      authentication: authenticationInput, organizationId,
+      memberSearch: "Example", memberRole: "member", limit: 1,
+      memberCursor: firstPage.value.membersNextCursor
+    });
+    expect(secondPage).toMatchObject({ ok: true, value: { members: [{ userId: directoryUserIds[1] }] } });
+    if (!secondPage.ok || !secondPage.value.membersNextCursor) throw new Error("Expected a second next member cursor");
+    const thirdPage = await application!.getOrganizationDirectory({
+      authentication: authenticationInput, organizationId,
+      memberSearch: "Example", memberRole: "member", limit: 1,
+      memberCursor: secondPage.value.membersNextCursor
+    });
+    expect(thirdPage).toMatchObject({ ok: true, value: { members: [{ userId: directoryUserIds[2] }], membersNextCursor: null } });
+
+    authenticatedActorId = directoryUserIds[0];
+    const memberDirectory = await application!.getOrganizationDirectory({
+      authentication: authenticationInput, organizationId,
+      memberSearch: "verified-bob@example.com", memberRole: "member",
+      invitationSearch: "pending-member@example.com", invitationRole: "member"
+    });
+    expect(memberDirectory).toMatchObject({ ok: true, value: { members: [], pendingInvitations: [], invitationsNextCursor: null } });
+    const memberNameDirectory = await application!.getOrganizationDirectory({
+      authentication: authenticationInput, organizationId, memberSearch: "Bob", memberRole: "member"
+    });
+    expect(memberNameDirectory).toMatchObject({
+      ok: true, value: { members: [{ userId: directoryUserIds[1], displayName: "Bob Example" }] }
+    });
+    if (!memberNameDirectory.ok) throw new Error("Expected member directory result");
+    expect(memberNameDirectory.value.members.every(member => !("email" in member))).toBe(true);
+    authenticatedActorId = userId;
+  });
+
 });

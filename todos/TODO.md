@@ -798,3 +798,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - The default API runtime now awaits asynchronous domain-module registration before returning the application facade. Previously, the un-awaited Promise was mounted as if it were an ApiApplication, causing the production API declaration build to fail and allowing composition rejection to escape the resource-cleanup path.
 - Failed asynchronous registration now enters the existing cleanup path and closes the PostgreSQL pool before startup rejects.
 - Added regression tests for delayed registration, rejection cleanup and the application-only compatibility factory.
+
+
+### PostgreSQL verification of Organization directory filters
+
+- Added a real PostgreSQL application integration test for verified versus unverified email matching, display-name search, role-filtered invitations, ordinary-Member privacy and three-page filtered keyset traversal.
+- Corrected the invalid-filter unit assertion to account for the required persisted-role authorization lookup on each request while proving that no directory/profile/invitation query runs for invalid filters.
