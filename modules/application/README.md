@@ -102,3 +102,8 @@ The server-only maintenance facade exposes `createOperationalHealthReader`, whic
 ## Supervised maintenance workers
 
 The server-only maintenance facade provides `createWorkerSupervisor` and worker-specific supervisors for event outbox dispatch, invitation delivery and projection rebuild. A supervisor serializes bounded invocations, polls after successful work, applies capped exponential backoff to retryable failures, and halts on non-retryable configuration/domain failures. `stop()` prevents subsequent batches and waits for an in-flight batch to settle; it does not abort provider or database operations. The supervisor exposes a sanitized lifecycle snapshot (state, consecutive failures, timestamps and stable error code). Deployments still own process hosting, signal wiring, durable scheduling, credentials and alert routing. Multiple replicas remain safe only because the underlying workers retain their database lease/fencing semantics.
+
+
+## Complete supervised maintenance coverage
+
+The application maintenance facade also exports `createInvitationExpiryWorkerSupervisor` and `createEventHistoryRetentionWorkerSupervisor`. These wrap the existing bounded Organization/Workspace expiry and event-history pruning operations in the same serialized lifecycle, retry/backoff and graceful-stop contract as outbox, delivery and projection rebuild workers. Retention supervision requires an explicit cutoff on construction; deployments must choose and persist their retention policy rather than deriving a destructive cutoff from an implicit process clock. The supervisor reports incomplete retention passes as successful bounded progress; the next poll continues from the database durable retention watermark.

@@ -1,6 +1,8 @@
 import { failure, success } from "@repo/core/client";
 import type { EventHistoryPort, PersistencePort } from "@repo/core/client";
 import { createPostgresEventHistoryAdapter } from "@repo/core/server";
+import { createWorkerSupervisor } from "./worker-supervisor.js";
+import type { WorkerSupervisor, WorkerSupervisorOptions } from "./worker-supervisor.js";
 
 const DEFAULT_BATCH_SIZE = 1_000;
 const MAX_BATCH_SIZE = 10_000;
@@ -88,4 +90,10 @@ export function createPostgresEventHistoryRetentionMaintenance(
   persistence: PersistencePort
 ): EventHistoryRetentionMaintenance {
   return createEventHistoryRetentionMaintenance(createPostgresEventHistoryAdapter(persistence));
+}
+
+
+/** Supervises bounded retention passes for one explicit, stable cutoff. */
+export function createEventHistoryRetentionWorkerSupervisor(worker: EventHistoryRetentionMaintenance, input: { readonly before: string; readonly batchSize?: number; readonly maxBatches?: number }, options: WorkerSupervisorOptions): WorkerSupervisor {
+  return createWorkerSupervisor(() => worker.run(input), options);
 }

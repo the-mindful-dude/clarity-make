@@ -2,6 +2,8 @@ export { createPostgresInvitationDeliveryWorker, createInvitationDeliveryWorkerS
 export { createInvitationExpiryMaintenance, createPostgresInvitationExpiryMaintenance } from "./maintenance/invitation-expiry.js";
 export type { InvitationExpiryMaintenance, InvitationExpiryMaintenanceResult, InvitationExpiryRepositories } from "./maintenance/invitation-expiry.js";
 export { createPostgresEventOutboxWorker, createEventOutboxWorkerSupervisor } from "./maintenance/outbox.js";
+export { createInvitationExpiryWorkerSupervisor } from "./maintenance/invitation-expiry.js";
+export { createEventHistoryRetentionWorkerSupervisor } from "./maintenance/event-history-retention.js";
 export { createEventHistoryRetentionMaintenance, createPostgresEventHistoryRetentionMaintenance } from "./maintenance/event-history-retention.js";
 export type { EventHistoryRetentionMaintenance, EventHistoryRetentionResult } from "./maintenance/event-history-retention.js";
 export { createPostgresEventConsumerRebuildWorker, createProjectionRebuildWorkerSupervisor, createPostgresEventConsumerRebuildHealthReaderForApplication } from "./maintenance/projection-rebuild.js";

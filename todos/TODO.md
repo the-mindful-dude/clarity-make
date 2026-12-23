@@ -752,3 +752,10 @@ This file deliberately does not contain future product feature tickets. Once the
 ### Invitation delivery claimed-batch recovery
 
 The invitation delivery repository now supports token-fenced release of claimed work that was never started. The dispatcher releases only the unstarted tail of a batch after fatal processing errors, after all in-flight workers settle; released rows return to the ready queue without consuming an attempt. Unit and PostgreSQL integration coverage verifies the failure path and attempt accounting.
+
+
+### Supervision coverage for expiry and retention
+
+- Added worker-specific supervisors for the existing bounded Organization/Workspace invitation-expiry maintenance and event-history retention maintenance.
+- Kept retention cutoff policy explicit at construction; repeated passes reuse the same cutoff and rely on the database watermark for safe continuation.
+- Added application tests proving both supervisors invoke the intended bounded operation and stop without starting an extra batch.
