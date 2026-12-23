@@ -101,9 +101,37 @@ describe("invitation delivery dispatcher", () => {
       const run = harness.dispatcher.run();
       await sendStarted;
       await vi.advanceTimersByTimeAsync(120_000);
-      expect(harness.repository.renewLease).toHaveBeenCalledTimes(3);
+      expect(harness.repository.renewLease).toHaveBeenCalledTimes(7);
       finishSend(success(undefined));
       await expect(run).resolves.toEqual(success({ claimed: 1, delivered: 1, retried: 0, failed: 0, skipped: 0 }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not acknowledge or reschedule when a heartbeat loses the invitation lease during send", async () => {
+    vi.useFakeTimers();
+    try {
+      let finishSend!: (value: ReturnType<typeof success<void>>) => void;
+      let started!: () => void;
+      const sendStarted = new Promise<void>(resolve => { started = resolve; });
+      const harness = createHarness({
+        send: vi.fn(() => {
+          started();
+          return new Promise<ReturnType<typeof success<void>>>(resolve => { finishSend = resolve; });
+        })
+      });
+      harness.repository.renewLease
+        .mockResolvedValueOnce(success(undefined))
+        .mockResolvedValueOnce(failure({ code: "INVITATION_DELIVERY_LEASE_LOST", message: "Lease lost", retryable: false }));
+      const run = harness.dispatcher.run();
+      await sendStarted;
+      await vi.advanceTimersByTimeAsync(20_000);
+      finishSend(success(undefined));
+      await expect(run).resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });
+      expect(harness.repository.markDelivered).not.toHaveBeenCalled();
+      expect(harness.repository.reschedule).not.toHaveBeenCalled();
+      expect(harness.repository.markFailed).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }

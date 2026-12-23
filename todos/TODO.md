@@ -703,3 +703,10 @@ This file deliberately does not contain future product feature tickets. Once the
 - Renew at one-third of the configured lease duration with serialized heartbeat requests; stop the heartbeat when the provider operation settles.
 - Treat a failed renewal as loss of the current fence and do not acknowledge or reschedule the record under the stale token.
 - Add long-running transport tests for both dispatchers. Provider/consumer idempotency remains required for ambiguous outcomes and process crashes.
+
+
+### Lease heartbeat timeout and fence regression coverage
+
+- Bound each in-flight lease renewal to one heartbeat interval; treat both renewal errors and stalled persistence calls as lease loss.
+- Verify both dispatchers refuse acknowledgement/retry transitions after losing the fence during provider work.
+- Add focused helper coverage for failed, stalled and successful renewal behavior.

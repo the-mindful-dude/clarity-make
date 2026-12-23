@@ -148,3 +148,6 @@ Tenant service order uses a database sequence rather than wall-clock timestamps 
 ### Fenced lease heartbeats during external delivery
 
 Both durable dispatchers now renew their current database lease at one-third of the configured lease duration while an external transport request remains in flight. Renewal calls are serialized to prevent overlapping database writes. If renewal fails or the fencing token is no longer current, the worker refuses to acknowledge or reschedule the record after the transport returns; the resulting at-least-once duplicate risk remains bounded by provider/consumer idempotency. Unit coverage holds transport promises open across multiple lease intervals for both event publication and invitation email delivery.
+
+
+Lease heartbeats use serialized, fenced renewals during external delivery. A renewal request that does not settle within one heartbeat interval is treated as lease loss, so a stalled persistence call cannot indefinitely hold a completed transport operation open. Dispatchers must not acknowledge or reschedule work after the lease fence is lost.

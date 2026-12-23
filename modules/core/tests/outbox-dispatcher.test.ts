@@ -92,9 +92,36 @@ describe("core event outbox dispatcher", () => {
       const dispatch = dispatcher.dispatchBatch({ limit: 1, leaseDurationMs: 900 });
       await publishStarted;
       await vi.advanceTimersByTimeAsync(1_800);
-      expect(renewLease).toHaveBeenCalledTimes(2);
+      expect(renewLease).toHaveBeenCalledTimes(7);
       finishPublish(success(undefined));
       await expect(dispatch).resolves.toEqual(success({ claimed: 1, published: 1, rescheduled: 0, deadLettered: 0, failed: 0 }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not acknowledge or reschedule when a heartbeat loses the lease during publish", async () => {
+    vi.useFakeTimers();
+    try {
+      let finishPublish!: (value: ReturnType<typeof success<void>>) => void;
+      let started!: () => void;
+      const publishStarted = new Promise<void>(resolve => { started = resolve; });
+      const renewLease = vi.fn()
+        .mockResolvedValueOnce(success(undefined))
+        .mockResolvedValueOnce(failure({ code: "OUTBOX_LEASE_LOST", message: "Lease lost", retryable: false }));
+      const publish = vi.fn(() => {
+        started();
+        return new Promise<ReturnType<typeof success<void>>>(resolve => { finishPublish = resolve; });
+      });
+      const { dispatcher, outbox } = setup({ publish, renewLease });
+      const dispatch = dispatcher.dispatchBatch({ limit: 1, leaseDurationMs: 900 });
+      await publishStarted;
+      await vi.advanceTimersByTimeAsync(300);
+      finishPublish(success(undefined));
+      await expect(dispatch).resolves.toEqual(success({ claimed: 1, published: 0, rescheduled: 0, deadLettered: 0, failed: 1 }));
+      expect(outbox.markPublished).not.toHaveBeenCalled();
+      expect(outbox.reschedule).not.toHaveBeenCalled();
+      expect(outbox.markFailed).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
