@@ -737,3 +737,13 @@ This file deliberately does not contain future product feature tickets. Once the
 - A failed/stalled renewal now stops the worker from recording progress, completing, or failing the rebuild under a stale lease token; the durable checkpoint remains the recovery authority.
 - Exported the shared server-side lease heartbeat helper and added fake-timer regression coverage for long restore, long replay, and lease loss during replay.
 - Projection callbacks must continue to enforce the lease fence inside their persistence transaction; heartbeats extend ownership but do not replace commit-time fencing.
+
+
+### Supervised maintenance worker lifecycle
+
+- Added a reusable application-level supervisor for outbox dispatch, invitation delivery and projection rebuild bounded workers.
+- Serialize each process's batch execution; overlapping starts share one lifecycle rather than creating parallel loops.
+- Poll after successful batches, apply capped exponential backoff after retryable failures, reset failure state after recovery, and halt on non-retryable errors.
+- Implement cooperative graceful shutdown that wakes a pending delay, prevents another batch, and awaits active work without violating database/provider fencing.
+- Expose a sanitized lifecycle snapshot and support explicit restart after stop or terminal failure.
+- Added lifecycle tests for serial execution, shutdown during active work, retry backoff/reset, terminal halt/restart, thrown exception sanitization and timing validation.
