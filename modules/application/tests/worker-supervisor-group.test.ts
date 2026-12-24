@@ -4,10 +4,10 @@ import type { WorkerSupervisor, WorkerSupervisorSnapshot } from "../src/maintena
 
 function fakeWorker(status: WorkerSupervisorSnapshot["status"] = "idle") {
   let current: WorkerSupervisorSnapshot = { status, consecutiveFailures: 0, lastRunAt: null, lastSuccessAt: null, lastErrorCode: null };
-  let finish: (() => void) | undefined;
-  const start = vi.fn(() => new Promise<WorkerSupervisorSnapshot>(resolve => { finish = () => { current = { ...current, status: "stopped" }; resolve(current); }; }));
+  let finish: ((next?: WorkerSupervisorSnapshot) => void) | undefined;
+  const start = vi.fn(() => new Promise<WorkerSupervisorSnapshot>(resolve => { finish = (next) => { current = next ?? { ...current, status: "stopped" }; resolve(current); }; }));
   const stop = vi.fn(async () => { finish?.(); });
-  return { worker: { start, stop, getSnapshot: () => current } as WorkerSupervisor, start, stop, finish: () => finish?.() };
+  return { worker: { start, stop, getSnapshot: () => current } as WorkerSupervisor, start, stop, finish: (next?: WorkerSupervisorSnapshot) => finish?.(next) };
 }
 
 describe("worker supervisor group", () => {
@@ -96,3 +96,23 @@ describe("worker lifecycle rejection", () => {
     expect(worker.stop).toHaveBeenCalledOnce();
     expect(group.getSnapshot().status).toBe("failed");
   });
+
+
+it("stops peers and notifies the process owner when a worker fails terminally", async () => {
+  const failed = fakeWorker();
+  const peer = fakeWorker();
+  const onFailure = vi.fn();
+  const group = createWorkerSupervisorGroup({ failed: failed.worker, peer: peer.worker }, onFailure);
+  group.start();
+  failed.finish?.({
+    status: "failed", consecutiveFailures: 1, lastRunAt: null, lastSuccessAt: null, lastErrorCode: "CONFIG_INVALID"
+  });
+
+  await Promise.resolve();
+  await Promise.resolve();
+
+  expect(onFailure).toHaveBeenCalledOnce();
+  expect(peer.stop).toHaveBeenCalledOnce();
+  await expect(group.stop()).resolves.toBeUndefined();
+  expect(group.getSnapshot().status).toBe("failed");
+});

@@ -137,3 +137,13 @@ The server-only maintenance facade exposes `createMaintenanceProcessRuntime` to 
 ## Maintenance startup failure semantics
 
 A synchronous worker startup exception is propagated to the process entrypoint. The supervisor group immediately schedules rollback for workers that already started; the process runtime joins that rollback and then disposes shared infrastructure. The startup exception remains represented in the group shutdown aggregate, so startup failure cannot be mistaken for a healthy running process.
+
+
+## Maintenance process fail-fast behavior
+
+A supervised worker entering a terminal failed state invalidates the maintenance process: the worker group requests shutdown of every peer, waits for all worker lifecycles to settle, and notifies the process runtime. The process runtime then disposes shared infrastructure through its idempotent shutdown path. Shutdown and disposal failures remain observable as aggregated errors; no worker is silently restarted after process-level disposal.
+
+
+## Maintenance process fail-fast behavior
+
+A supervised worker entering a terminal failed state invalidates the maintenance process: the worker group requests shutdown of every peer, waits for all worker lifecycles to settle, and notifies the process runtime. The process runtime then disposes shared infrastructure through its idempotent shutdown path. Terminal worker health remains visible in the process snapshot but does not make otherwise successful cleanup reject; actual worker-stop and infrastructure-disposal failures remain observable as aggregated errors.
