@@ -838,9 +838,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added regression coverage for partial-start rollback, startup error propagation and resource disposal ordering.
 
 
-### Maintenance process terminal-worker failure handling
+### Organization invitation expiry lock-order hardening
 
-- Treat a terminal worker lifecycle failure as process-wide failure rather than leaving peer workers running in a degraded process.
-- Automatically request peer shutdown, notify the process runtime, and dispose shared infrastructure through the existing idempotent lifecycle path.
-- Preserve terminal worker health separately from teardown failures; actual stop/disposal failures remain observable and reject shutdown.
-- Add group-level and process-runtime regression coverage.
+- Changed bounded invitation expiry to discover due tenant IDs without child-row locks, then acquire Organization parent locks in deterministic ID order before locking invitation rows.
+- Preserve oldest-expiry-first selection, `FOR UPDATE SKIP LOCKED` concurrency, database-clock expiry checks, transactional delivery cancellation, and atomic audit writes.
+- Serialize expiry against Organization deletion so deletion cannot hold the parent while expiry holds an invitation and waits on dependent delivery cleanup; when deletion wins, expiry rechecks the surviving parent set and safely skips removed invitations.
+- Added repository SQL-order assertions and a PostgreSQL integration race that holds the Organization deletion lock while expiry waits, then verifies the deleted invitation is not processed.

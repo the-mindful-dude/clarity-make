@@ -330,20 +330,32 @@ describe("PostgreSQL Organization invitation repository", () => {
 
   it("expires due invitations in a bounded, skip-locked batch and audits each transition in the same transaction", async () => {
     const { repository, transaction, transactionQuery, enqueue } = setup({
-      transactionQuery: (statement) => statement.text.includes('UPDATE "organization_invitations" AS "invitation"')
-        ? [
-            { id: "expired-1", organization_id: "organization-1", role: "member" },
-            { id: "expired-2", organization_id: "organization-2", role: "admin" }
-          ]
-        : []
+      transactionQuery: (statement) => statement.text.includes('SELECT DISTINCT "organization_id"')
+        ? [{ organization_id: "organization-2" }, { organization_id: "organization-1" }]
+        : statement.text.includes('FROM "organizations"') && statement.text.includes("FOR KEY SHARE")
+          ? [{ id: "organization-1" }, { id: "organization-2" }]
+          : statement.text.includes('UPDATE "organization_invitations" AS "invitation"')
+            ? [
+                { id: "expired-1", organization_id: "organization-1", role: "member" },
+                { id: "expired-2", organization_id: "organization-2", role: "admin" }
+              ]
+            : []
     });
     await expect(repository.expirePending({ limit: 100 })).resolves.toEqual(success(2));
     expect(transaction).toHaveBeenCalledTimes(1);
-    expect(transactionQuery).toHaveBeenCalledTimes(1);
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("FOR UPDATE SKIP LOCKED");
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"expires_at" <= clock_timestamp()');
+    expect(transactionQuery).toHaveBeenCalledTimes(3);
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('SELECT DISTINCT "organization_id"');
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('ORDER BY "expires_at" ASC, "id" ASC');
     expect(transactionQuery.mock.calls[0]?.[0]?.values).toEqual([100]);
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "organizations"');
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain("FOR KEY SHARE");
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('ORDER BY "id" ASC');
+    expect(transactionQuery.mock.calls[1]?.[0]?.values).toEqual([["organization-2", "organization-1"]]);
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain("FOR UPDATE SKIP LOCKED");
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('"expires_at" <= clock_timestamp()');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('ORDER BY "expires_at" ASC, "id" ASC');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('"organization_id" = ANY($2::uuid[])');
+    expect(transactionQuery.mock.calls[2]?.[0]?.values).toEqual([100, ["organization-1", "organization-2"]]);
     expect(enqueue).toHaveBeenCalledTimes(2);
     expect(enqueue).toHaveBeenNthCalledWith(1, expect.objectContaining({
       type: "organization.invitation-state-changed.v1",
