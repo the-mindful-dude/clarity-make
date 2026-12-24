@@ -15,3 +15,6 @@ export type { OperationalHealthReader, OperationalHealthReaderOptions, Operation
 
 export { createWorkerSupervisorGroup } from "./maintenance/worker-supervisor-group.js";
 export type { WorkerSupervisorGroup, WorkerSupervisorGroupSnapshot, WorkerSupervisorGroupStatus } from "./maintenance/worker-supervisor-group.js";
+
+export { createMaintenanceProcessRuntime } from "./maintenance/process-runtime.js";
+export type { MaintenanceProcessRuntime, MaintenanceProcessRuntimeOptions, MaintenanceProcessRuntimeSnapshot } from "./maintenance/process-runtime.js";

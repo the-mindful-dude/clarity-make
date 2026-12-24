@@ -819,3 +819,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Revalidate that the persisted role still matches the authenticated access resolution and fail closed on a concurrent role change.
 - Expanded member search from 100 to 320 characters so verified-email search supports the full provider email bound; ordinary Members' SQL continues to omit email references.
 - Added application-level lock-order assertions, PostgreSQL-backed directory coverage, and HTTP coverage for a full-length search term.
+
+
+### Maintenance process resource ownership
+
+- Added a process-level lifecycle runtime that coordinates named maintenance supervisors with shared infrastructure disposal.
+- Shutdown requests all workers to stop and awaits their lifecycle promises before closing shared resources; disposal is attempted even if worker shutdown reports errors.
+- Aggregates worker and infrastructure teardown failures, exposes a sanitized status snapshot, makes concurrent shutdown idempotent, and prevents restart after disposal.
+- Added tests for coordinated startup, shutdown ordering, multiple failure preservation, idempotency, pre-start disposal and terminal worker state.
+- Deployment entrypoints still own signal registration, provider configuration and executable exit policy; no credentials or transports are fabricated.

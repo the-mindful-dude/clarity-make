@@ -127,3 +127,8 @@ The application maintenance facade also exports `createInvitationExpiryWorkerSup
 ## Transactionally consistent Organization directory reads
 
 Directory loading acquires the Organization parent row with `FOR KEY SHARE` and the requesting actor's persisted membership with `FOR SHARE` before reading member pages, profile projections or pending invitations. The locks remain held for the complete read transaction, serializing deletion and membership-role changes against the page response. The actor role is revalidated against the earlier authenticated access resolution; a changed or removed role fails closed instead of using stale email visibility. Member search accepts the provider's full 320-character email bound while ordinary Members' SQL still contains no email-column reference.
+
+
+## Maintenance process resource ownership
+
+The server-only maintenance facade exposes `createMaintenanceProcessRuntime` to coordinate named worker supervisors with shared infrastructure disposal. It starts each worker once, requests all workers to stop together, waits for worker lifecycle settlement, and only then invokes the injected resource disposer (for example, the owned PostgreSQL pool's `close` function). Shutdown failures from workers and infrastructure are aggregated rather than masking one another. The runtime is intentionally independent of Node signal APIs: executable entrypoints own SIGTERM/SIGINT registration, exit codes, provider credentials and worker construction. It cannot be restarted after resource disposal.
