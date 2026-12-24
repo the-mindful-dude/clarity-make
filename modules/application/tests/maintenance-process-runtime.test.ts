@@ -176,3 +176,24 @@ it("automatically closes shared resources after a worker fails terminally", asyn
   expect(runtime.getSnapshot()).toMatchObject({ status: "failed", resourcesClosed: true });
   await expect(runtime.stop()).resolves.toBeUndefined();
 });
+
+
+it("disposes shared resources when a worker lifecycle rejects unexpectedly", async () => {
+  const lifecycleError = new Error("worker lifecycle rejected");
+  const failedSnapshot: WorkerSupervisorSnapshot = {
+    status: "failed", consecutiveFailures: 1, lastRunAt: null, lastSuccessAt: null, lastErrorCode: "WORKER_EXECUTION_FAILED"
+  };
+  const worker: WorkerSupervisor = {
+    start: vi.fn(() => Promise.reject(lifecycleError)),
+    stop: vi.fn(async () => undefined),
+    getSnapshot: () => failedSnapshot
+  };
+  const close = vi.fn(async () => undefined);
+  const runtime = createMaintenanceProcessRuntime({ workers: { worker }, close });
+  runtime.start();
+
+  await expect(runtime.stop()).rejects.toThrow(AggregateError);
+  expect(worker.stop).toHaveBeenCalledOnce();
+  expect(close).toHaveBeenCalledOnce();
+  expect(runtime.getSnapshot()).toMatchObject({ status: "failed", resourcesClosed: true });
+});
