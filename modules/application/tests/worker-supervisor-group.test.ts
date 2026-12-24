@@ -7,7 +7,7 @@ function fakeWorker(status: WorkerSupervisorSnapshot["status"] = "idle") {
   let finish: (() => void) | undefined;
   const start = vi.fn(() => new Promise<WorkerSupervisorSnapshot>(resolve => { finish = () => { current = { ...current, status: "stopped" }; resolve(current); }; }));
   const stop = vi.fn(async () => { finish?.(); });
-  return { worker: { start, stop, getSnapshot: () => current } as WorkerSupervisor, start, stop, finish: () => finish?.() };
+  return { worker: { start, stop, getSnapshot: () => current } as WorkerSupervisor, start, stop, finish: (next?: WorkerSupervisorSnapshot) => { if (next) current = next; else current = { ...current, status: "stopped" }; finish?.(); } };
 }
 
 describe("worker supervisor group", () => {
@@ -82,11 +82,10 @@ describe("worker lifecycle rejection", () => {
     group.start();
 
     // Resolve the first worker as terminally failed without requesting shutdown.
-    failed.finish?.();
     const terminal: WorkerSupervisorSnapshot = {
       status: "failed", consecutiveFailures: 1, lastRunAt: null, lastSuccessAt: null, lastErrorCode: "CONFIG_INVALID"
     };
-    failed.worker.getSnapshot = () => terminal;
+    failed.finish?.(terminal);
     // The lifecycle promise resolves from finish; a microtask lets the group
     // observe the terminal snapshot and initiate coordinated shutdown.
     await Promise.resolve();
