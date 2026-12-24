@@ -34,10 +34,13 @@ export function createWorkerSupervisorGroup(workers: Readonly<Record<string, Wor
     failures.push(...stopped.filter((result): result is PromiseRejectedResult => result.status === "rejected").map(result => result.reason));
     const completed = await Promise.allSettled(lifecycles);
     failures.push(...completed.filter((result): result is PromiseRejectedResult => result.status === "rejected").map(result => result.reason));
-    if (completed.some(result => result.status === "fulfilled" && result.value.status === "failed")) {
-      failures.push(new Error("A maintenance worker entered a terminal failed state."));
-    }
-    status = failures.length > 0 ? "failed" : "stopped";
+    const terminalWorkerFailure = completed.some(
+      result => result.status === "fulfilled" && result.value.status === "failed"
+    );
+    // A worker's terminal lifecycle outcome is operational health, not a
+    // shutdown-hook failure. Preserve it in the group snapshot without making
+    // successful stop hooks/resource disposal reject.
+    status = failures.length > 0 || terminalWorkerFailure ? "failed" : "stopped";
     if (failures.length > 0) throw new AggregateError(failures, "Worker supervisor group shutdown was not clean.");
   };
 
@@ -56,10 +59,7 @@ export function createWorkerSupervisorGroup(workers: Readonly<Record<string, Wor
           started.push(worker);
           lifecycles.push(lifecycle);
           void lifecycle.then(snapshot => {
-            if (snapshot.status === "failed") {
-              failures.push(new Error("A maintenance worker entered a terminal failed state."));
-              if (status === "running") status = "failed";
-            }
+            if (snapshot.status === "failed" && status === "running") status = "failed";
           }, error => {
             failures.push(error);
             if (status === "running") status = "failed";

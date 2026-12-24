@@ -825,7 +825,8 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 - Added a process-level lifecycle runtime that coordinates named maintenance supervisors with shared infrastructure disposal.
 - Shutdown requests all workers to stop and awaits their lifecycle promises before closing shared resources; disposal is attempted even if worker shutdown reports errors.
-- Aggregates worker and infrastructure teardown failures, exposes a sanitized status snapshot, makes concurrent shutdown idempotent, and prevents restart after disposal.
+- Aggregates actual worker-stop and infrastructure-disposal failures. A worker lifecycle that ended in a terminal failed state remains visible in health snapshots but does not make otherwise successful cleanup fail; teardown-hook errors still reject.
+- Exposes a sanitized status snapshot, makes concurrent shutdown idempotent, and prevents restart after disposal.
 - Added tests for coordinated startup, shutdown ordering, multiple failure preservation, idempotency, pre-start disposal and terminal worker state.
 - Deployment entrypoints still own signal registration, provider configuration and executable exit policy; no credentials or transports are fabricated.
 
