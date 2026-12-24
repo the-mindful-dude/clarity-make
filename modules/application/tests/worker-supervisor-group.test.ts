@@ -75,18 +75,24 @@ describe("worker lifecycle rejection", () => {
 
 
   it("preserves terminal worker health without treating successful shutdown as a teardown failure", async () => {
-    const failed = fakeWorker();
-    const group = createWorkerSupervisorGroup({ failed: failed.worker });
+    let resolveLifecycle!: (snapshot: WorkerSupervisorSnapshot) => void;
+    let current: WorkerSupervisorSnapshot = {
+      status: "running", consecutiveFailures: 1, lastRunAt: null, lastSuccessAt: null, lastErrorCode: "WORKER_FAILED"
+    };
+    const lifecycle = new Promise<WorkerSupervisorSnapshot>(resolve => { resolveLifecycle = resolve; });
+    const worker: WorkerSupervisor = {
+      start: vi.fn(() => lifecycle),
+      stop: vi.fn(async () => { resolveLifecycle(current); }),
+      getSnapshot: () => current
+    };
+    const group = createWorkerSupervisorGroup({ failed: worker });
     group.start();
-    // Complete the worker lifecycle in a terminal state while its stop hook
-    // still succeeds and releases its resources.
-    let finish!: (snapshot: WorkerSupervisorSnapshot) => void;
-    const lifecycle = new Promise<WorkerSupervisorSnapshot>(resolve => { finish = resolve; });
-    failed.start.mockReturnValueOnce(lifecycle);
-    const second = createWorkerSupervisorGroup({ failed: failed.worker });
-    second.start();
-    finish({ status: "failed", consecutiveFailures: 1, lastRunAt: null, lastSuccessAt: null, lastErrorCode: "WORKER_FAILED" });
+    current = {
+      status: "failed", consecutiveFailures: 1, lastRunAt: null, lastSuccessAt: null, lastErrorCode: "WORKER_FAILED"
+    };
+    resolveLifecycle(current);
     await Promise.resolve();
-    await expect(second.stop()).resolves.toBeUndefined();
-    expect(second.getSnapshot().status).toBe("failed");
+    await expect(group.stop()).resolves.toBeUndefined();
+    expect(worker.stop).toHaveBeenCalledOnce();
+    expect(group.getSnapshot().status).toBe("failed");
   });
