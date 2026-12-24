@@ -90,3 +90,7 @@ Invitation acceptance discovers the invitation's Organization, acquires a `FOR K
 ### Transactional Organization mutation authorization
 
 Membership role changes and removals now acquire the Organization parent lock before locking the actor's persisted membership. Role changes require a currently persisted Owner; removals require a currently persisted Owner, or an Admin removing a Member. Invitation issue and revocation follow the same parent-before-child lock order and re-evaluate the actor's persisted role inside the mutation transaction. Invitation Admin grants remain Owner-only; Admins can issue and revoke Member invitations only. This prevents a role revoked between API authorization and persistence from being reused as stale authority, while serializing child-row mutations against Organization deletion.
+
+### Organization invitation expiry and deletion concurrency
+
+The expiry worker discovers a bounded set of due invitations without locking child rows, then acquires `FOR KEY SHARE` locks on their Organizations in deterministic ID order before claiming invitation rows with `FOR UPDATE SKIP LOCKED`. This preserves the parent-before-child lock order used by acceptance, issue/revocation, membership mutations, and Organization deletion. If deletion wins the parent lock, expiry waits and then skips the removed Organization; if expiry wins, deletion waits until the expiry transition and its audit event commit. The batch remains bounded and audit-atomic.

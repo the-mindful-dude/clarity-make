@@ -226,6 +226,65 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     expect(await query('SELECT "id" FROM "organizations" WHERE "id" = $1', [organizationC])).toEqual([]);
   });
 
+  it("serializes invitation expiry behind Organization deletion using the parent-first lock order", async () => {
+    await query('INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)', [
+      organizationC, prefix + "-expiry-delete-race", ownerC
+    ]);
+    await query('INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3)', [
+      organizationC, ownerC, "owner"
+    ]);
+    const email = prefix + "-expiry-delete-race@example.com";
+    const invitation = await createInvitation({
+      organizationId: organizationC,
+      email,
+      expiresAt: new Date(Date.now() - 60_000),
+      createdAt: new Date(Date.now() - 120_000)
+    });
+    let signalLockAttempt!: () => void;
+    const lockAttempted = new Promise<void>(resolve => { signalLockAttempt = resolve; });
+    const guardedPersistence: PersistencePort = {
+      query: <T extends Record<string, unknown>>(statement: SqlStatement) => persistence!.query<T>(statement),
+      transaction: <T>(work: (session: PersistenceSession) => Promise<T>) =>
+        persistence!.transaction(session => work({
+          query: <Row extends Record<string, unknown>>(statement: SqlStatement) => {
+            if (statement.text.includes('FROM "organizations"') && statement.text.includes("FOR KEY SHARE")) {
+              signalLockAttempt();
+            }
+            return session.query<Row>(statement);
+          }
+        }))
+    };
+    const repository = createPostgresOrganizationInvitationRepository(
+      guardedPersistence,
+      createPostgresEventOutboxTransactionAdapter
+    );
+    let expiry: ReturnType<typeof repository.expirePending> | undefined;
+    const deletion = await persistence!.transaction(async session => {
+      await session.query({
+        text: 'SELECT "id" FROM "organizations" WHERE "id" = $1 FOR UPDATE',
+        values: [organizationC]
+      });
+      expiry = repository.expirePending({ limit: 10 });
+      await lockAttempted;
+      await session.query({
+        text: 'DELETE FROM "organization_invitations" WHERE "organization_id" = $1',
+        values: [organizationC]
+      });
+      await session.query({
+        text: 'DELETE FROM "organization_memberships" WHERE "organization_id" = $1',
+        values: [organizationC]
+      });
+      await session.query({
+        text: 'DELETE FROM "organizations" WHERE "id" = $1',
+        values: [organizationC]
+      });
+      return true;
+    });
+    expect(deletion).toMatchObject({ ok: true, value: true });
+    await expect(expiry).resolves.toMatchObject({ ok: true, value: 0 });
+    expect(await query('SELECT "id" FROM "organization_invitations" WHERE "id" = $1', [invitation.id])).toEqual([]);
+  });
+
   it("accepts a matching, unexpired invitation and creates the invited Organization role atomically", async () => {
     const email = prefix + "-accept@example.com";
     const invitation = await createInvitation({ email, role: "admin" });

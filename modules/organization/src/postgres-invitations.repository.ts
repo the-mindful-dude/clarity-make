@@ -189,6 +189,39 @@ export function createPostgresOrganizationInvitationRepository(
       }
       const transaction = await persistence.transaction(async (session) => {
         const correlationId = randomUUID();
+        // Discover a bounded set of affected Organizations without locking
+        // child rows, then lock parents in deterministic order before claiming
+        // invitations. This preserves the parent-first lock order used by
+        // acceptance, user mutations, and Organization deletion.
+        const candidates = await session.query<{ organization_id: string }>({
+          text: `SELECT DISTINCT "organization_id"
+            FROM (
+              SELECT "organization_id"
+              FROM "organization_invitations"
+              WHERE "status" = 'pending' AND "expires_at" <= clock_timestamp()
+              ORDER BY "expires_at" ASC, "id" ASC
+              LIMIT $1
+            ) AS "candidates"
+            ORDER BY "organization_id" ASC`,
+          values: [input.limit]
+        });
+        const candidateOrganizationIds = candidates
+          .map(row => row.organization_id)
+          .filter((id): id is string => typeof id === "string");
+        if (candidateOrganizationIds.length === 0) return 0;
+
+        const lockedOrganizations = await session.query<{ id: string }>({
+          text: `SELECT "id" FROM "organizations"
+            WHERE "id" = ANY($1::uuid[])
+            ORDER BY "id" ASC
+            FOR KEY SHARE`,
+          values: [candidateOrganizationIds]
+        });
+        const lockedOrganizationIds = lockedOrganizations
+          .map(row => row.id)
+          .filter((id): id is string => typeof id === "string");
+        if (lockedOrganizationIds.length === 0) return 0;
+
         const expired = await session.query<{
           id: string;
           organization_id: string;
@@ -197,7 +230,9 @@ export function createPostgresOrganizationInvitationRepository(
           text: `WITH "candidates" AS (
               SELECT "id"
               FROM "organization_invitations"
-              WHERE "status" = 'pending' AND "expires_at" <= clock_timestamp()
+              WHERE "organization_id" = ANY($2::uuid[])
+                AND "status" = 'pending'
+                AND "expires_at" <= clock_timestamp()
               ORDER BY "expires_at" ASC, "id" ASC
               LIMIT $1
               FOR UPDATE SKIP LOCKED
@@ -209,7 +244,7 @@ export function createPostgresOrganizationInvitationRepository(
               AND "invitation"."status" = 'pending'
               AND "invitation"."expires_at" <= clock_timestamp()
             RETURNING "invitation"."id", "invitation"."organization_id", "invitation"."role"`,
-          values: [input.limit]
+          values: [input.limit, lockedOrganizationIds]
         });
         for (const invitation of expired) {
           if (typeof invitation.id !== "string" ||
