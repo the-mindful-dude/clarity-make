@@ -119,8 +119,8 @@ describe("maintenance process runtime", () => {
     });
     await Promise.resolve();
     expect(runtime.getSnapshot().status).toBe("failed");
-    await runtime.stop();
-    expect(runtime.getSnapshot().resourcesClosed).toBe(true);
+    await expect(runtime.stop()).rejects.toThrow(AggregateError);
+    expect(runtime.getSnapshot()).toMatchObject({ status: "failed", resourcesClosed: true });
   });
 });
 
