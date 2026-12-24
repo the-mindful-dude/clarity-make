@@ -836,3 +836,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Changed worker-group startup to rethrow synchronous worker startup exceptions after initiating rollback of previously started workers.
 - The process runtime now joins that rollback and disposes shared resources when startup fails, while preserving the failure for the caller and lifecycle snapshot.
 - Added regression coverage for partial-start rollback, startup error propagation and resource disposal ordering.
+
+
+### Maintenance process terminal-worker failure handling
+
+- Treat a terminal worker lifecycle failure as process-wide failure rather than leaving peer workers running in a degraded process.
+- Automatically request peer shutdown, notify the process runtime, and dispose shared infrastructure through the existing idempotent lifecycle path.
+- Preserve terminal worker health separately from teardown failures; actual stop/disposal failures remain observable and reject shutdown.
+- Add group-level and process-runtime regression coverage.

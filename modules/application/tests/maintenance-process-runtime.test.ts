@@ -119,8 +119,8 @@ describe("maintenance process runtime", () => {
     });
     await Promise.resolve();
     expect(runtime.getSnapshot().status).toBe("failed");
-    await runtime.stop();
-    expect(runtime.getSnapshot().resourcesClosed).toBe(true);
+    await expect(runtime.stop()).resolves.toBeUndefined();
+    expect(runtime.getSnapshot()).toMatchObject({ status: "failed", resourcesClosed: true });
   });
 });
 
@@ -140,3 +140,40 @@ describe("maintenance process runtime", () => {
     expect(order).toEqual(["close"]);
     expect(runtime.getSnapshot()).toMatchObject({ status: "failed", resourcesClosed: true });
   });
+
+
+  it("automatically closes shared resources after a worker fails terminally", async () => {
+    const item = deferredWorker();
+    const close = vi.fn(async () => undefined);
+    const runtime = createMaintenanceProcessRuntime({ workers: { worker: item.supervisor }, close });
+    runtime.start();
+
+    item.resolveLifecycle({
+      status: "failed", consecutiveFailures: 1, lastRunAt: null, lastSuccessAt: null, lastErrorCode: "CONFIG_INVALID"
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(close).toHaveBeenCalledOnce();
+    expect(runtime.getSnapshot()).toMatchObject({ status: "failed", resourcesClosed: true });
+  });
+
+
+it("automatically closes shared resources after a worker fails terminally", async () => {
+  const item = deferredWorker();
+  const close = vi.fn(async () => undefined);
+  const runtime = createMaintenanceProcessRuntime({ workers: { worker: item.supervisor }, close });
+  runtime.start();
+
+  item.resolveLifecycle({
+    status: "failed", consecutiveFailures: 1, lastRunAt: null, lastSuccessAt: null, lastErrorCode: "CONFIG_INVALID"
+  });
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+
+  expect(close).toHaveBeenCalledOnce();
+  expect(runtime.getSnapshot()).toMatchObject({ status: "failed", resourcesClosed: true });
+  await expect(runtime.stop()).resolves.toBeUndefined();
+});

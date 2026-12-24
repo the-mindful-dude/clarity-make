@@ -15,7 +15,10 @@ export interface WorkerSupervisorGroup {
  * Coordinates process-local workers. A partial startup is rolled back, all
  * workers are stopped even when one fails, and failures remain observable.
  */
-export function createWorkerSupervisorGroup(workers: Readonly<Record<string, WorkerSupervisor>>): WorkerSupervisorGroup {
+export function createWorkerSupervisorGroup(
+  workers: Readonly<Record<string, WorkerSupervisor>>,
+  onFailure?: (error: unknown) => void
+): WorkerSupervisorGroup {
   const entries = Object.entries(workers);
   if (entries.length === 0 || entries.some(([name, worker]) =>
     !/^[a-z][a-zA-Z0-9_-]{0,63}$/.test(name) || !worker ||
@@ -28,13 +31,26 @@ export function createWorkerSupervisorGroup(workers: Readonly<Record<string, Wor
   let lifecycles: Promise<WorkerSupervisorSnapshot>[] = [];
   let stopPromise: Promise<void> | null = null;
   let failures: unknown[] = [];
+  let terminalWorkerFailure = false;
+
+  const failGroup = (error: unknown, lifecycleRejected = false): void => {
+    if (lifecycleRejected) failures.push(error);
+    terminalWorkerFailure = true;
+    if (status !== "running") return;
+    status = "failed";
+    // A terminal worker failure invalidates the process as a whole. Stop peers
+    // immediately and notify the process owner so shared resources are disposed.
+    const shutdown = stop();
+    onFailure?.(error);
+    void shutdown.catch(() => undefined);
+  };
 
   const stopStarted = async (): Promise<void> => {
     const stopped = await Promise.allSettled(started.map(worker => Promise.resolve().then(() => worker.stop())));
     failures.push(...stopped.filter((result): result is PromiseRejectedResult => result.status === "rejected").map(result => result.reason));
     const completed = await Promise.allSettled(lifecycles);
     failures.push(...completed.filter((result): result is PromiseRejectedResult => result.status === "rejected").map(result => result.reason));
-    const terminalWorkerFailure = completed.some(
+    terminalWorkerFailure ||= completed.some(
       result => result.status === "fulfilled" && result.value.status === "failed"
     );
     // A worker's terminal lifecycle outcome is operational health, not a
@@ -48,6 +64,7 @@ export function createWorkerSupervisorGroup(workers: Readonly<Record<string, Wor
     start() {
       if (status === "running" || status === "stopping") return;
       failures = [];
+      terminalWorkerFailure = false;
       started = [];
       lifecycles = [];
       stopPromise = null;
@@ -59,10 +76,11 @@ export function createWorkerSupervisorGroup(workers: Readonly<Record<string, Wor
           started.push(worker);
           lifecycles.push(lifecycle);
           void lifecycle.then(snapshot => {
-            if (snapshot.status === "failed" && status === "running") status = "failed";
+            if (snapshot.status === "failed") {
+              failGroup(new Error("A maintenance worker entered a terminal failed state."));
+            }
           }, error => {
-            failures.push(error);
-            if (status === "running") status = "failed";
+            failGroup(error, true);
           });
         }
       } catch (error) {
