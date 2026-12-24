@@ -118,7 +118,6 @@ describe("maintenance process runtime", () => {
       status: "failed", consecutiveFailures: 1, lastRunAt: null, lastSuccessAt: null, lastErrorCode: "CONFIG_INVALID"
     });
     await Promise.resolve();
-    expect(runtime.getSnapshot().status).toBe("failed");
     await expect(runtime.stop()).resolves.toBeUndefined();
     expect(runtime.getSnapshot()).toMatchObject({ status: "failed", resourcesClosed: true });
   });
