@@ -28,12 +28,16 @@ export function createMaintenanceProcessRuntime(
     throw new TypeError("A maintenance process runtime requires a resource disposer.");
   }
 
-  const group = createWorkerSupervisorGroup(options.workers);
+  const group = createWorkerSupervisorGroup(options.workers, () => {
+    // A worker that halts terminally makes this process unhealthy; coordinate
+    // peer shutdown and shared-resource disposal through the same idempotent path.
+    void runtime.stop().catch(() => undefined);
+  });
   let status: MaintenanceProcessRuntimeSnapshot["status"] = "idle";
   let resourcesClosed = false;
   let stopPromise: Promise<void> | null = null;
 
-  return {
+  const runtime: MaintenanceProcessRuntime = {
     start() {
       if (status === "running") return;
       if (status !== "idle") {
@@ -86,4 +90,5 @@ export function createMaintenanceProcessRuntime(
       return { status, workers: snapshot.workers, resourcesClosed };
     }
   };
+  return runtime;
 }

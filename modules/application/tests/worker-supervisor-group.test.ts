@@ -72,3 +72,27 @@ describe("worker lifecycle rejection", () => {
     expect(broken.stop).not.toHaveBeenCalled();
     expect(group.getSnapshot().status).toBe("failed");
   });
+
+
+  it("stops every peer when one worker enters a terminal failed state", async () => {
+    const failed = fakeWorker();
+    const peer = fakeWorker();
+    const onFailure = vi.fn();
+    const group = createWorkerSupervisorGroup({ failed: failed.worker, peer: peer.worker }, onFailure);
+    group.start();
+
+    // Resolve the first worker as terminally failed without requesting shutdown.
+    failed.finish?.();
+    const terminal: WorkerSupervisorSnapshot = {
+      status: "failed", consecutiveFailures: 1, lastRunAt: null, lastSuccessAt: null, lastErrorCode: "CONFIG_INVALID"
+    };
+    failed.worker.getSnapshot = () => terminal;
+    // The lifecycle promise resolves from finish; a microtask lets the group
+    // observe the terminal snapshot and initiate coordinated shutdown.
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(onFailure).toHaveBeenCalledOnce();
+    expect(peer.stop).toHaveBeenCalledOnce();
+    expect(group.getSnapshot().status).toBe("failed");
+  });
