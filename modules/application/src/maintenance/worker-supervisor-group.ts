@@ -70,7 +70,7 @@ export function createWorkerSupervisorGroup(workers: Readonly<Record<string, Wor
         status = "stopping";
         stopPromise = stopStarted();
         void stopPromise.catch(() => undefined);
-        return;
+        throw error;
       }
 
       void Promise.all(lifecycles).then(snapshots => {

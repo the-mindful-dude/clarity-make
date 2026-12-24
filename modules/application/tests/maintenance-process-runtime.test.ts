@@ -123,3 +123,20 @@ describe("maintenance process runtime", () => {
     expect(runtime.getSnapshot().resourcesClosed).toBe(true);
   });
 });
+
+
+  it("surfaces synchronous startup failure and disposes resources after rollback", async () => {
+    const item = deferredWorker();
+    const startError = new Error("worker startup failed");
+    item.start.mockImplementationOnce(() => { throw startError; });
+    const order: string[] = [];
+    const runtime = createMaintenanceProcessRuntime({
+      workers: { worker: item.supervisor },
+      close: async () => { order.push("close"); }
+    });
+
+    expect(() => runtime.start()).toThrow(startError);
+    await expect(runtime.stop()).rejects.toThrow(AggregateError);
+    expect(order).toEqual(["close"]);
+    expect(runtime.getSnapshot()).toMatchObject({ status: "failed", resourcesClosed: true });
+  });

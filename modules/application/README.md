@@ -132,3 +132,8 @@ Directory loading acquires the Organization parent row with `FOR KEY SHARE` and 
 ## Maintenance process resource ownership
 
 The server-only maintenance facade exposes `createMaintenanceProcessRuntime` to coordinate named worker supervisors with shared infrastructure disposal. It starts each worker once, requests all workers to stop together, waits for worker lifecycle settlement, and only then invokes the injected resource disposer (for example, the owned PostgreSQL pool's `close` function). Shutdown failures from workers and infrastructure are aggregated rather than masking one another. The runtime is intentionally independent of Node signal APIs: executable entrypoints own SIGTERM/SIGINT registration, exit codes, provider credentials and worker construction. It cannot be restarted after resource disposal.
+
+
+## Maintenance startup failure semantics
+
+A synchronous worker startup exception is propagated to the process entrypoint. The supervisor group immediately schedules rollback for workers that already started; the process runtime joins that rollback and then disposes shared infrastructure. The startup exception remains represented in the group shutdown aggregate, so startup failure cannot be mistaken for a healthy running process.

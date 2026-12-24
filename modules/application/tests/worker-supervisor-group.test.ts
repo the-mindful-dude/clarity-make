@@ -58,3 +58,17 @@ describe("worker lifecycle rejection", () => {
     expect(group.getSnapshot().status).toBe("failed");
   });
 });
+
+
+  it("surfaces synchronous startup failure after scheduling rollback of prior workers", async () => {
+    const started = fakeWorker();
+    const broken = fakeWorker();
+    broken.start.mockImplementationOnce(() => { throw new Error("worker startup failed"); });
+    const group = createWorkerSupervisorGroup({ started: started.worker, broken: broken.worker });
+
+    expect(() => group.start()).toThrow("worker startup failed");
+    await expect(group.stop()).rejects.toThrow(AggregateError);
+    expect(started.stop).toHaveBeenCalledOnce();
+    expect(broken.stop).not.toHaveBeenCalled();
+    expect(group.getSnapshot().status).toBe("failed");
+  });

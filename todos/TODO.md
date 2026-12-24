@@ -828,3 +828,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Aggregates worker and infrastructure teardown failures, exposes a sanitized status snapshot, makes concurrent shutdown idempotent, and prevents restart after disposal.
 - Added tests for coordinated startup, shutdown ordering, multiple failure preservation, idempotency, pre-start disposal and terminal worker state.
 - Deployment entrypoints still own signal registration, provider configuration and executable exit policy; no credentials or transports are fabricated.
+
+
+### Maintenance startup rollback propagation
+
+- Changed worker-group startup to rethrow synchronous worker startup exceptions after initiating rollback of previously started workers.
+- The process runtime now joins that rollback and disposes shared resources when startup fails, while preserving the failure for the caller and lifecycle snapshot.
+- Added regression coverage for partial-start rollback, startup error propagation and resource disposal ordering.

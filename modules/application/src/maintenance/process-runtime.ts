@@ -40,7 +40,15 @@ export function createMaintenanceProcessRuntime(
         throw new Error("A stopped or stopping maintenance process runtime cannot be restarted.");
       }
       status = "running";
-      group.start();
+      try {
+        group.start();
+      } catch (error) {
+        status = "failed";
+        // The group has already begun rolling back partially started workers.
+        // Join that rollback and dispose shared resources before surfacing completion.
+        void this.stop().catch(() => undefined);
+        throw error;
+      }
       if (group.getSnapshot().status === "failed") status = "failed";
     },
 
