@@ -27,8 +27,21 @@ function validLease(id:string,token:string):boolean{return !!id&&!!token;}
 export function createPostgresInvitationDeliveryIntentRepository(persistence:PersistencePort):InvitationDeliveryIntentRepositoryPort{
  return {
   async create(session:PersistenceSession,input:CreateInvitationDeliveryIntent){
-   if(!input||typeof input.tenantId!=="string"||!input.tenantId.trim()||typeof input.resourceId!=="string"||!input.resourceId.trim()||(input.resourceType!=="organization"&&input.resourceType!=="workspace")||!validTimestamp(input.expiresAt)||Date.parse(input.expiresAt)<=Date.now()||!validEnvelope(input.envelope))return failure(INVALID_INPUT);
-   try{const rows=await session.query<{id:string}>({text:`INSERT INTO "invitation_delivery_intents" ("id","tenant_id","resource_type","resource_id","expires_at","encrypted_payload") VALUES ($1,$2,$3,$4,$5,$6::jsonb) RETURNING "id"`,values:[input.id??randomUUID(),input.tenantId,input.resourceType,input.resourceId,input.expiresAt,JSON.stringify(input.envelope)]});return typeof rows[0]?.id==="string"?success({id:rows[0].id}):failure(STORAGE_FAILED);}catch{return failure(STORAGE_FAILED);}
+   if(!input||typeof input.tenantId!=="string"||!input.tenantId.trim()||typeof input.resourceId!=="string"||!input.resourceId.trim()||(input.resourceType!=="organization"&&input.resourceType!=="workspace")||!validTimestamp(input.expiresAt)||!validEnvelope(input.envelope))return failure(INVALID_INPUT);
+   try{
+    // PostgreSQL owns all lifecycle timestamps in this repository. Checking
+    // Date.now() here would make intent creation depend on application-host
+    // clock skew while claims and expiry use clock_timestamp().
+    const rows=await session.query<{id:string}>({
+     text:`INSERT INTO "invitation_delivery_intents" ("id","tenant_id","resource_type","resource_id","expires_at","encrypted_payload")
+       SELECT $1,$2,$3,$4,$5::timestamptz,$6::jsonb
+       WHERE $5::timestamptz > clock_timestamp()
+       RETURNING "id"`,
+     values:[input.id??randomUUID(),input.tenantId,input.resourceType,input.resourceId,input.expiresAt,JSON.stringify(input.envelope)]
+    });
+    if(typeof rows[0]?.id==="string")return success({id:rows[0].id});
+    return failure(INVALID_INPUT);
+   }catch{return failure(STORAGE_FAILED);}
   },
   async claim(input){
    if(!Number.isSafeInteger(input.limit)||input.limit<1||input.limit>100||!Number.isSafeInteger(input.leaseDurationMs)||input.leaseDurationMs<1000||input.leaseDurationMs>900000||!Number.isSafeInteger(input.maxAttempts)||input.maxAttempts<1||input.maxAttempts>20)return failure({code:"INVALID_INVITATION_DELIVERY_CLAIM",message:"The delivery claim limit, lease duration or attempt ceiling is outside the supported range.",retryable:false});
