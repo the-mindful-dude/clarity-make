@@ -285,13 +285,40 @@ describe("PostgreSQL Workspace invitation repository", () => {
       revokedBy: "workspace-admin-1",
       allowedRoles: ["editor", "viewer"]
     })).resolves.toEqual(success(true));
-    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('"workspace_id" = $2');
-    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('"organization_id" = $4');
-    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('"status" = \'pending\'');
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('FROM "organization_memberships"');
+    expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain('FROM "workspace_memberships"');
+    expect(transactionQuery.mock.calls[5]?.[0]?.text).toContain('"workspace_id" = $2');
+    expect(transactionQuery.mock.calls[5]?.[0]?.text).toContain('"organization_id" = $4');
+    expect(transactionQuery.mock.calls[5]?.[0]?.text).toContain('"status" = \'pending\'');
+    expect(transactionQuery.mock.calls[5]?.[0]?.values).toEqual([
+      "workspace-invitation-1", "workspace-1", ["editor", "viewer"], "organization-1"
+    ]);
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "workspace.invitation-state-changed.v1",
       payload: expect.objectContaining({ actorId: "workspace-admin-1", reason: "revoked", status: "revoked" })
     }));
+  });
+
+  it("rejects Workspace invitation revocation when persisted authority is stale", async () => {
+    const { repository, transactionQuery, enqueue } = setup({
+      transactionQuery: statement => {
+        if (statement.text.includes('FROM "organization_memberships"')) return [{ role: "member" }];
+        if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }];
+        return [];
+      }
+    });
+    await expect(repository.revokePending({
+      workspaceId: "workspace-1",
+      invitationId: "workspace-invitation-1",
+      revokedBy: "former-admin",
+      allowedRoles: ["editor", "viewer"]
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_INVITATION_FORBIDDEN", retryable: false }
+    });
+    expect(transactionQuery).toHaveBeenCalledTimes(5);
+    expect(transactionQuery.mock.calls.some(([statement]) => statement.text.includes('UPDATE "workspace_invitations"'))).toBe(false);
+    expect(enqueue).not.toHaveBeenCalled();
   });
 
   it("expires due invitations in a bounded, skip-locked batch and audits each transition in the same transaction", async () => {

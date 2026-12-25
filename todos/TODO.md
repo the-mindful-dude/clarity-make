@@ -866,6 +866,6 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Acceptance: PostgreSQL integration coverage verifies both Organization and Workspace invitations remain attributed after the inviter's Organization membership is removed, while Workspace memberships still cascade. Migration 0018 updates Drizzle schema, journal, and snapshot.
 
 
-### TEN-007 — Revalidate Workspace invitation issuer inside the transaction
+### TEN-007 — Revalidate Workspace invitation actors inside the transaction
 
-- Status: **Implemented; CI verification pending**. Workspace invitation creation now locks Organization/Workspace parents, then re-reads the inviter's persisted Organization and Workspace roles under row-share locks before replacing invitations or creating delivery intents. Organization Owners/Admins can invite all roles; Workspace Admins can invite non-Admin roles only. Removed or stale actors fail closed. Unit and PostgreSQL integration coverage verify denied issuance after membership removal.
+- Status: **Implemented; CI verification pending**. Workspace invitation creation and revocation now lock Organization/Workspace parents, then re-read the actor's persisted Organization and Workspace roles under row-share locks before changing invitations or delivery intents. Organization Owners/Admins can issue/revoke all roles; Workspace Admins can issue/revoke non-Admin invitations only. Removed or stale actors fail closed. Unit and PostgreSQL integration coverage verify denied issuance and revocation after membership removal.

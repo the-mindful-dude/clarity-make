@@ -482,6 +482,15 @@ workspaceId: workspaceA,
       ok: false,
       error: { code: "WORKSPACE_INVITATION_FORBIDDEN", retryable: false }
     });
+    await expect(invitations.revokePending({
+      workspaceId: workspaceA,
+      invitationId,
+      revokedBy: userA,
+      allowedRoles: ["admin", "editor", "viewer"]
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_INVITATION_FORBIDDEN", retryable: false }
+    });
   });
 
   it("expires Workspace invitations in bounded expiry order with atomic system audit records", async () => {

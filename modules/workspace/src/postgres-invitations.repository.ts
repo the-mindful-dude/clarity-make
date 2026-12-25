@@ -473,6 +473,32 @@ export function createPostgresWorkspaceInvitationRepository(
         const organizationId = scope[0]?.organization_id;
         if (typeof organizationId !== "string" ||
           !await lockWorkspaceScope(session, organizationId, input.workspaceId)) return false;
+        // Revalidate the actor under the same tenant locks as issuance. The
+        // access context and allowed-role list may have become stale before
+        // this mutation reaches the repository.
+        const organizationMembership = await session.query<{ role: string }>({
+          text: `SELECT "role" FROM "organization_memberships"
+            WHERE "organization_id" = $1 AND "user_id" = $2
+            FOR SHARE`,
+          values: [organizationId, input.revokedBy]
+        });
+        const organizationRole = organizationMembership[0]?.role;
+        if (!organizationRole) return null;
+        const organizationAdministrator = organizationRole === "owner" || organizationRole === "admin";
+        const workspaceMembership = await session.query<{ role: string }>({
+          text: `SELECT "role" FROM "workspace_memberships"
+            WHERE "organization_id" = $1
+              AND "workspace_id" = $2
+              AND "user_id" = $3
+            FOR SHARE`,
+          values: [organizationId, input.workspaceId, input.revokedBy]
+        });
+        const workspaceAdministrator = workspaceMembership[0]?.role === "admin";
+        if (!organizationAdministrator && !workspaceAdministrator) return null;
+        const allowedRoles = input.allowedRoles.filter(role =>
+          organizationAdministrator || (workspaceAdministrator && role !== "admin")
+        );
+        if (allowedRoles.length === 0) return null;
         const revoked = await session.query<IdRow>({
           text: `UPDATE "workspace_invitations"
             SET "status" = 'revoked', "revoked_at" = clock_timestamp()
@@ -482,7 +508,7 @@ export function createPostgresWorkspaceInvitationRepository(
               AND "status" = 'pending'
               AND "role" = ANY($3::text[])
             RETURNING "id", "role", "organization_id"`,
-          values: [input.invitationId, input.workspaceId, input.allowedRoles, organizationId]
+          values: [input.invitationId, input.workspaceId, allowedRoles, organizationId]
         });
         const invitation = revoked[0];
         if (!invitation) return false;
@@ -503,7 +529,14 @@ export function createPostgresWorkspaceInvitationRepository(
         }), outboxForSession);
         return true;
       });
-      return transaction.ok ? success(transaction.value) : failure(transaction.error);
+      if (!transaction.ok) return failure(transaction.error);
+      return transaction.value === null
+        ? failure({
+            code: "WORKSPACE_INVITATION_FORBIDDEN",
+            message: "The persisted Organization or Workspace role cannot revoke this invitation.",
+            retryable: false
+          })
+        : success(transaction.value);
     }
   };
 }
