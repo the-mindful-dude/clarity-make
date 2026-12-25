@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabaseClient } from "@neuron/db/server";
 import { createPostgresEventOutboxTransactionAdapter, createPostgresPersistenceAdapter, createPostgresInvitationDeliveryIntentRepository } from "@repo/core/server";
-import type { PersistencePort } from "@repo/core/client";
+import type { PersistencePort, PersistenceSession, SqlStatement } from "@repo/core/client";
 import { createPostgresWorkspaceInvitationRepository } from "../src/postgres-invitations.repository.js";
 import { createPostgresWorkspaceMembershipRepository } from "../src/postgres-memberships.repository.js";
 import { createPostgresWorkspaceAccessAdapter } from "../src/postgres-access.adapter.js";
@@ -347,6 +347,102 @@ workspaceId: workspaceA,
     expect(serializedAuditEvents).not.toContain(prefix + "-accept@example.com");
     expect(serializedAuditEvents).not.toContain("c".repeat(64));
   });
+
+  it("serializes invitation expiry behind Organization deletion without locking child rows first", async () => {
+    const organizationId = randomUUID();
+    const workspaceId = randomUUID();
+    const invitationId = randomUUID();
+    const invitations = createPostgresWorkspaceInvitationRepository(
+      persistence!,
+      createPostgresEventOutboxTransactionAdapter
+    );
+    await query(
+      'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
+      [organizationId, prefix + "-expiry-race", ownerA]
+    );
+    await query(
+      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, \'owner\')',
+      [organizationId, ownerA]
+    );
+    await query(
+      'INSERT INTO "workspaces" ("id", "organization_id", "name", "user_id") VALUES ($1, $2, $3, $4)',
+      [workspaceId, organizationId, prefix + "-expiry-race", ownerA]
+    );
+    const created = await invitations.createOrReplacePending({
+      id: invitationId,
+      workspaceId,
+      organizationId,
+      normalizedEmail: prefix + "-expiry-race@example.com",
+      role: "viewer",
+      tokenHash: randomUUID().replaceAll("-", "").padEnd(64, "0"),
+      invitedBy: ownerA,
+      createdAt: new Date(Date.now() - 120_000),
+      expiresAt: new Date(Date.now() - 60_000)
+    });
+    expect(created).toMatchObject({ ok: true, value: { id: invitationId } });
+
+    let notifyLockAttempt!: () => void;
+    let notified = false;
+    const lockAttempted = new Promise<void>(resolve => { notifyLockAttempt = resolve; });
+    const gatedPersistence: PersistencePort = {
+      query: <T extends Record<string, unknown>>(statement: SqlStatement) =>
+        persistence!.query<T>(statement),
+      transaction: <T>(work: (session: PersistenceSession) => Promise<T>) =>
+        persistence!.transaction(session => work({
+          query: async <R extends Record<string, unknown>>(statement: SqlStatement) => {
+            if (!notified &&
+              statement.text.includes('FROM "organizations"') &&
+              statement.text.includes("FOR KEY SHARE")) {
+              notified = true;
+              notifyLockAttempt();
+            }
+            return session.query<R>(statement);
+          }
+        }))
+    };
+    const expiryRepository = createPostgresWorkspaceInvitationRepository(
+      gatedPersistence,
+      createPostgresEventOutboxTransactionAdapter
+    );
+    let expiryResult: ReturnType<typeof expiryRepository.expirePending> | undefined;
+    const deletion = await persistence!.transaction(async session => {
+      await session.query({
+        text: 'SELECT "id" FROM "organizations" WHERE "id" = $1 FOR UPDATE',
+        values: [organizationId]
+      });
+      expiryResult = expiryRepository.expirePending({ limit: 10 });
+      await lockAttempted;
+      await session.query({
+        text: 'DELETE FROM "workspace_invitations" WHERE "id" = $1',
+        values: [invitationId]
+      });
+      await session.query({
+        text: 'DELETE FROM "workspaces" WHERE "id" = $1',
+        values: [workspaceId]
+      });
+      await session.query({
+        text: 'DELETE FROM "organization_memberships" WHERE "organization_id" = $1',
+        values: [organizationId]
+      });
+      await session.query({
+        text: 'DELETE FROM "organizations" WHERE "id" = $1',
+        values: [organizationId]
+      });
+      return true;
+    });
+    expect(deletion).toMatchObject({ ok: true, value: true });
+    await expect(expiryResult).resolves.toEqual({ ok: true, value: 0 });
+
+    await query(
+      'DELETE FROM "event_outbox" WHERE "id" IN (SELECT "event_id" FROM "event_log" WHERE "payload"->>$2 = $1)',
+      [workspaceId, "workspaceId"]
+    );
+    await query(
+      'DELETE FROM "event_log" WHERE "payload"->>$2 = $1',
+      [workspaceId, "workspaceId"]
+    );
+  });
+
   it("expires Workspace invitations in bounded expiry order with atomic system audit records", async () => {
     const invitations = createPostgresWorkspaceInvitationRepository(
       persistence!,

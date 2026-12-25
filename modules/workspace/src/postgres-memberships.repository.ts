@@ -59,6 +59,25 @@ function removedEvent(
   };
 }
 
+async function lockWorkspaceScope(
+  session: PersistenceSession,
+  workspaceId: string,
+  organizationId: string
+): Promise<boolean> {
+  const organization = await session.query<{ id: string }>({
+    text: `SELECT "id" FROM "organizations" WHERE "id" = $1 FOR KEY SHARE`,
+    values: [organizationId]
+  });
+  if (organization.length !== 1) return false;
+  const workspace = await session.query<{ id: string }>({
+    text: `SELECT "id" FROM "workspaces"
+      WHERE "id" = $1 AND "organization_id" = $2
+      FOR KEY SHARE`,
+    values: [workspaceId, organizationId]
+  });
+  return workspace.length === 1;
+}
+
 export function createPostgresWorkspaceMembershipRepository(
   persistence: PersistencePort,
   outboxForSession: TransactionalOutboxFactory
@@ -69,6 +88,11 @@ export function createPostgresWorkspaceMembershipRepository(
         !input.allowedRoles.includes(input.nextRole) ||
         input.expectedRole === input.nextRole) return success("not-found-or-changed");
       const transaction = await persistence.transaction(async (session) => {
+        // Keep Organization -> Workspace -> membership lock ordering consistent
+        // with tenant deletion and invitation lifecycle operations.
+        if (!await lockWorkspaceScope(session, input.workspaceId, input.organizationId)) {
+          return "not-found-or-changed" as const;
+        }
         if (input.expectedRole === "admin") {
           const outcome = await protectLastAdmin(session, input.workspaceId, input.organizationId, input.userId);
           if (outcome !== "continue") return outcome;
@@ -111,6 +135,11 @@ export function createPostgresWorkspaceMembershipRepository(
     async remove(input) {
       if (!input.allowedRoles.includes(input.expectedRole)) return success("not-found-or-changed");
       const transaction = await persistence.transaction(async (session) => {
+        // Keep Organization -> Workspace -> membership lock ordering consistent
+        // with tenant deletion and invitation lifecycle operations.
+        if (!await lockWorkspaceScope(session, input.workspaceId, input.organizationId)) {
+          return "not-found-or-changed" as const;
+        }
         if (input.expectedRole === "admin") {
           const outcome = await protectLastAdmin(session, input.workspaceId, input.organizationId, input.userId);
           if (outcome !== "continue") return outcome;

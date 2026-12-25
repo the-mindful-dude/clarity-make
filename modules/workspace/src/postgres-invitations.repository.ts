@@ -80,6 +80,25 @@ async function cancelDeliveryIntent(session: PersistenceSession, resourceId: str
   if (!cancelled.ok) throw new Error(cancelled.error.code);
 }
 
+async function lockWorkspaceScope(
+  session: PersistenceSession,
+  organizationId: string,
+  workspaceId: string
+): Promise<boolean> {
+  const organization = await session.query<{ id: string }>({
+    text: `SELECT "id" FROM "organizations" WHERE "id" = $1 FOR KEY SHARE`,
+    values: [organizationId]
+  });
+  if (organization.length !== 1) return false;
+  const workspace = await session.query<{ id: string }>({
+    text: `SELECT "id" FROM "workspaces"
+      WHERE "id" = $1 AND "organization_id" = $2
+      FOR KEY SHARE`,
+    values: [workspaceId, organizationId]
+  });
+  return workspace.length === 1;
+}
+
 export function createPostgresWorkspaceInvitationRepository(
   persistence: PersistencePort,
   outboxForSession: TransactionalOutboxFactory,
@@ -89,6 +108,11 @@ export function createPostgresWorkspaceInvitationRepository(
     async createOrReplacePending(input: WorkspaceInvitationCreateInput) {
       const transaction = await persistence.transaction(async (session) => {
         const correlationId = randomUUID();
+        // Match tenant deletion's parent-first order before taking advisory or
+        // invitation locks: Organization -> Workspace -> invitation.
+        if (!await lockWorkspaceScope(session, input.organizationId, input.workspaceId)) {
+          throw new Error("Workspace invitation scope no longer exists");
+        }
         // Serialize replacements for this Workspace/email pair before relying
         // on the partial unique index.
         await session.query({
@@ -175,6 +199,48 @@ export function createPostgresWorkspaceInvitationRepository(
       }
       const transaction = await persistence.transaction(async (session) => {
         const correlationId = randomUUID();
+        // Discover a bounded candidate set without child locks, then acquire
+        // all tenant parents in deterministic order before claiming invitations.
+        const candidates = await session.query<{
+          organization_id: string;
+          workspace_id: string;
+        }>({
+          text: `SELECT "organization_id", "workspace_id"
+            FROM "workspace_invitations"
+            WHERE "status" = 'pending' AND "expires_at" <= clock_timestamp()
+            ORDER BY "expires_at" ASC, "id" ASC
+            LIMIT $1`,
+          values: [input.limit]
+        });
+        const organizationIds = [...new Set(candidates
+          .map(row => row.organization_id)
+          .filter((id): id is string => typeof id === "string"))].sort();
+        const workspaceIds = [...new Set(candidates
+          .map(row => row.workspace_id)
+          .filter((id): id is string => typeof id === "string"))].sort();
+        if (organizationIds.length === 0 || workspaceIds.length === 0) return 0;
+
+        const organizations = await session.query<{ id: string }>({
+          text: `SELECT "id" FROM "organizations"
+            WHERE "id" = ANY($1::uuid[])
+            ORDER BY "id" ASC
+            FOR KEY SHARE`,
+          values: [organizationIds]
+        });
+        const lockedOrganizationIds = organizations.map(row => row.id);
+        if (lockedOrganizationIds.length === 0) return 0;
+
+        const workspaces = await session.query<{ id: string; organization_id: string }>({
+          text: `SELECT "id", "organization_id" FROM "workspaces"
+            WHERE "id" = ANY($1::uuid[])
+              AND "organization_id" = ANY($2::uuid[])
+            ORDER BY "id" ASC
+            FOR KEY SHARE`,
+          values: [workspaceIds, lockedOrganizationIds]
+        });
+        const lockedWorkspaceIds = workspaces.map(row => row.id);
+        if (lockedWorkspaceIds.length === 0) return 0;
+
         const expired = await session.query<{
           id: string;
           workspace_id: string;
@@ -184,7 +250,10 @@ export function createPostgresWorkspaceInvitationRepository(
           text: `WITH "candidates" AS (
               SELECT "id"
               FROM "workspace_invitations"
-              WHERE "status" = 'pending' AND "expires_at" <= clock_timestamp()
+              WHERE "status" = 'pending'
+                AND "expires_at" <= clock_timestamp()
+                AND "organization_id" = ANY($2::uuid[])
+                AND "workspace_id" = ANY($3::uuid[])
               ORDER BY "expires_at" ASC, "id" ASC
               LIMIT $1
               FOR UPDATE SKIP LOCKED
@@ -197,7 +266,7 @@ export function createPostgresWorkspaceInvitationRepository(
               AND "invitation"."expires_at" <= clock_timestamp()
             RETURNING "invitation"."id", "invitation"."workspace_id",
               "invitation"."organization_id", "invitation"."role"`,
-          values: [input.limit]
+          values: [input.limit, lockedOrganizationIds, lockedWorkspaceIds]
         });
         for (const invitation of expired) {
           if (typeof invitation.id !== "string" ||
@@ -227,14 +296,32 @@ export function createPostgresWorkspaceInvitationRepository(
     async acceptPending(input) {
       const transaction = await persistence.transaction(async (session): Promise<WorkspaceInvitationAcceptance> => {
         const correlationId = randomUUID();
+        // Resolve the tenant without locking the invitation row. Parent locks
+        // serialize acceptance against Organization/Workspace deletion.
+        const candidate = await session.query<{
+          organization_id: string;
+          workspace_id: string;
+        }>({
+          text: `SELECT "organization_id", "workspace_id"
+            FROM "workspace_invitations"
+            WHERE "token_hash" = $1`,
+          values: [input.tokenHash]
+        });
+        const candidateScope = candidate[0];
+        if (!candidateScope ||
+          !await lockWorkspaceScope(session, candidateScope.organization_id, candidateScope.workspace_id)) {
+          return { kind: "invalid" };
+        }
         const rows = await session.query<InvitationRow>({
           text: `SELECT
               "id", "workspace_id", "organization_id", "normalized_email",
               "role", "status", ("expires_at" > clock_timestamp()) AS "is_unexpired"
             FROM "workspace_invitations"
             WHERE "token_hash" = $1
+              AND "organization_id" = $2
+              AND "workspace_id" = $3
             FOR UPDATE`,
-          values: [input.tokenHash]
+          values: [input.tokenHash, candidateScope.organization_id, candidateScope.workspace_id]
         });
         const invitation = rows[0];
         if (!invitation || invitation.status !== "pending" ||
@@ -348,15 +435,23 @@ export function createPostgresWorkspaceInvitationRepository(
 
     async revokePending(input) {
       const transaction = await persistence.transaction(async (session) => {
+        const scope = await session.query<{ organization_id: string }>({
+          text: `SELECT "organization_id" FROM "workspaces" WHERE "id" = $1`,
+          values: [input.workspaceId]
+        });
+        const organizationId = scope[0]?.organization_id;
+        if (typeof organizationId !== "string" ||
+          !await lockWorkspaceScope(session, organizationId, input.workspaceId)) return false;
         const revoked = await session.query<IdRow>({
           text: `UPDATE "workspace_invitations"
             SET "status" = 'revoked', "revoked_at" = clock_timestamp()
             WHERE "id" = $1
               AND "workspace_id" = $2
+              AND "organization_id" = $4
               AND "status" = 'pending'
               AND "role" = ANY($3::text[])
             RETURNING "id", "role", "organization_id"`,
-          values: [input.invitationId, input.workspaceId, input.allowedRoles]
+          values: [input.invitationId, input.workspaceId, input.allowedRoles, organizationId]
         });
         const invitation = revoked[0];
         if (!invitation) return false;

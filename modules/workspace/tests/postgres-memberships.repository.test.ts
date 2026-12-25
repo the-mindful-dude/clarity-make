@@ -57,10 +57,12 @@ describe("PostgreSQL Workspace membership repository", () => {
       nextRole: "editor",
       allowedRoles: ["editor", "viewer"]
     })).resolves.toEqual(success("changed"));
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"workspace_id" = $1');
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"organization_id" = $2');
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"role" = ANY($6::text[])');
-    expect(transactionQuery.mock.calls[0]?.[0]?.values).toEqual([
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "workspaces"');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('"workspace_id" = $1');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('"organization_id" = $2');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('"role" = ANY($6::text[])');
+    expect(transactionQuery.mock.calls[2]?.[0]?.values).toEqual([
       "workspace-1", "organization-1", "viewer-1", "viewer", "editor", ["editor", "viewer"]
     ]);
     expect(outboxForSession).toHaveBeenCalledWith(session);
@@ -103,9 +105,11 @@ describe("PostgreSQL Workspace membership repository", () => {
       expectedRole: "viewer",
       allowedRoles: ["editor", "viewer"]
     })).resolves.toEqual(success("changed"));
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('DELETE FROM "workspace_memberships"');
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"role" = ANY($5::text[])');
-    expect(transactionQuery.mock.calls[0]?.[0]?.values).toEqual([
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "workspaces"');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('DELETE FROM "workspace_memberships"');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('"role" = ANY($5::text[])');
+    expect(transactionQuery.mock.calls[2]?.[0]?.values).toEqual([
       "workspace-1", "organization-1", "viewer-1", "viewer", ["editor", "viewer"]
     ]);
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
@@ -137,6 +141,8 @@ describe("PostgreSQL Workspace membership repository", () => {
   it("serializes administrator demotion and refuses to demote the final Workspace Admin", async () => {
     const { repository, transactionQuery, enqueue } = setup({
       queryResults: [
+        [{ id: "organization-1" }],
+        [{ id: "workspace-1" }],
         [{ id: "workspace-1" }],
         [{ user_id: "admin-1", role: "admin" }],
         []
@@ -148,16 +154,20 @@ describe("PostgreSQL Workspace membership repository", () => {
       expectedRole: "admin", nextRole: "editor",
       allowedRoles: ["admin", "editor", "viewer"]
     })).resolves.toEqual(success("last-admin"));
-    expect(transactionQuery).toHaveBeenCalledTimes(3);
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "workspaces"');
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("FOR UPDATE");
-    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('"role" = \'admin\'');
+    expect(transactionQuery).toHaveBeenCalledTimes(5);
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "workspaces"');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('FROM "workspaces"');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain("FOR UPDATE");
+    expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain('"role" = \'admin\'');
     expect(enqueue).not.toHaveBeenCalled();
   });
 
   it("allows removing an administrator when another administrator remains", async () => {
     const { repository, transactionQuery, enqueue } = setup({
       queryResults: [
+        [{ id: "organization-1" }],
+        [{ id: "workspace-1" }],
         [{ id: "workspace-1" }],
         [{ user_id: "admin-1", role: "admin" }],
         [{ user_id: "admin-2", role: "admin" }],
@@ -169,8 +179,10 @@ describe("PostgreSQL Workspace membership repository", () => {
       userId: "admin-1", actorId: "org-admin",
       expectedRole: "admin", allowedRoles: ["admin", "editor", "viewer"]
     })).resolves.toEqual(success("changed"));
-    expect(transactionQuery).toHaveBeenCalledTimes(4);
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("FOR UPDATE");
+    expect(transactionQuery).toHaveBeenCalledTimes(6);
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "workspaces"');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain("FOR UPDATE");
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "workspace.membership-removed.v1"
     }));

@@ -33,18 +33,6 @@ export function createWorkerSupervisorGroup(
   let failures: unknown[] = [];
   let terminalWorkerFailure = false;
 
-  const failGroup = (error: unknown, lifecycleRejected = false): void => {
-    if (lifecycleRejected) failures.push(error);
-    terminalWorkerFailure = true;
-    if (status !== "running") return;
-    status = "failed";
-    // A terminal worker failure invalidates the process as a whole. Stop peers
-    // immediately and notify the process owner so shared resources are disposed.
-    const shutdown = stop();
-    onFailure?.(error);
-    void shutdown.catch(() => undefined);
-  };
-
   const stopStarted = async (): Promise<void> => {
     const stopped = await Promise.allSettled(started.map(worker => Promise.resolve().then(() => worker.stop())));
     failures.push(...stopped.filter((result): result is PromiseRejectedResult => result.status === "rejected").map(result => result.reason));
@@ -58,6 +46,28 @@ export function createWorkerSupervisorGroup(
     // successful stop hooks/resource disposal reject.
     status = failures.length > 0 || terminalWorkerFailure ? "failed" : "stopped";
     if (failures.length > 0) throw new AggregateError(failures, "Worker supervisor group shutdown was not clean.");
+  };
+
+  const stopGroup = (): Promise<void> => {
+    if (stopPromise) return stopPromise;
+    if (status === "idle" || status === "stopped") {
+      status = "stopped";
+      return Promise.resolve();
+    }
+    status = "stopping";
+    stopPromise = stopStarted();
+    return stopPromise;
+  };
+
+  const failGroup = (error: unknown): void => {
+    terminalWorkerFailure = true;
+    if (status !== "running") return;
+    status = "failed";
+    // A terminal worker failure invalidates the process as a whole. Stop peers
+    // immediately and notify the process owner so shared resources are disposed.
+    const shutdown = stopGroup();
+    onFailure?.(error);
+    void shutdown.catch(() => undefined);
   };
 
   return {
@@ -80,7 +90,7 @@ export function createWorkerSupervisorGroup(
               failGroup(new Error("A maintenance worker entered a terminal failed state."));
             }
           }, error => {
-            failGroup(error, true);
+            failGroup(error);
           });
         }
       } catch (error) {
@@ -101,14 +111,7 @@ export function createWorkerSupervisorGroup(
     },
 
     stop() {
-      if (stopPromise) return stopPromise;
-      if (status === "idle" || status === "stopped") {
-        status = "stopped";
-        return Promise.resolve();
-      }
-      status = "stopping";
-      stopPromise = stopStarted();
-      return stopPromise;
+      return stopGroup();
     },
 
     getSnapshot() {

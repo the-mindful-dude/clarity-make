@@ -844,3 +844,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Preserve oldest-expiry-first selection, `FOR UPDATE SKIP LOCKED` concurrency, database-clock expiry checks, transactional delivery cancellation, and atomic audit writes.
 - Serialize expiry against Organization deletion so deletion cannot hold the parent while expiry holds an invitation and waits on dependent delivery cleanup; when deletion wins, expiry rechecks the surviving parent set and safely skips removed invitations.
 - Added repository SQL-order assertions and a PostgreSQL integration race that holds the Organization deletion lock while expiry waits, then verifies the deleted invitation is not processed.
+
+
+## Phase 7 — Tenant lifecycle concurrency
+
+### TEN-004 — Align Workspace lifecycle lock ordering
+
+- Status: **Implemented; CI verification pending**. Workspace invitation issuance, acceptance, revocation, expiry, and membership mutations now acquire Organization and Workspace parent locks before invitation or membership rows. Expiry discovers bounded candidates without child locks and acquires all parent locks in deterministic ID order before its SKIP LOCKED claim. Add/retain PostgreSQL concurrency coverage for Organization deletion racing Workspace invitation expiry; continue auditing other tenant-scoped mutation paths for the same lock hierarchy.
+- Acceptance: Workspace lifecycle mutations follow Organization → Workspace → child-row ordering; deletion races complete without deadlock or stale child mutation; membership and invitation audit/delivery writes remain transactionally atomic.
