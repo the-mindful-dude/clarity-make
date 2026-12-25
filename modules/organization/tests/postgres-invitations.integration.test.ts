@@ -399,6 +399,13 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
       userId: inviteeC
     })).resolves.toMatchObject({ ok: true, value: { kind: "expired" } });
 
+    const expiryAudit = await query<{ payload: Record<string, unknown> }>(
+      `SELECT "payload" FROM "event_log" WHERE "payload" @> $1::jsonb AND "payload"->>$2 = $3`,
+      [{ organizationId: organizationA, invitationId: invitation.id }, "reason", "expired"]
+    );
+    expect(expiryAudit).toHaveLength(1);
+    expect(expiryAudit[0]?.payload).toMatchObject({ actorId: null, subjectUserId: null });
+
     const rows = await query<{ status: string }>(
       'SELECT "status" FROM "organization_invitations" WHERE "id" = $1',
       [invitation.id]
@@ -454,6 +461,42 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     );
     expect(rows).toEqual([{ status: "revoked" }]);
   });
+  it("allows exactly one concurrent acceptance of a single invitation", async () => {
+    const email = prefix + "-concurrent-accept@example.com";
+    const invitation = await createInvitation({ email, role: "member" });
+    const repository = createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
+
+    const results = await Promise.all([
+      repository.acceptPending({ tokenHash: invitation.hash, normalizedEmail: email, userId: inviteeB }),
+      repository.acceptPending({ tokenHash: invitation.hash, normalizedEmail: email, userId: inviteeC })
+    ]);
+
+    expect(results.filter(result => result.ok && result.value.kind === "accepted")).toHaveLength(1);
+    expect(results.filter(result => result.ok && result.value.kind === "invalid")).toHaveLength(1);
+
+    const memberships = await query<{ user_id: string; role: string }>(
+      `SELECT "user_id", "role" FROM "organization_memberships" WHERE "organization_id" = $1 AND "user_id" = ANY($2::uuid[])`,
+      [organizationA, [inviteeB, inviteeC]]
+    );
+    expect(memberships).toHaveLength(1);
+    expect(memberships[0]?.role).toBe("member");
+
+    const invitationState = await query<{ status: string; accepted_by: string }>(
+      `SELECT "status", "accepted_by" FROM "organization_invitations" WHERE "id" = $1`,
+      [invitation.id]
+    );
+    expect(invitationState).toHaveLength(1);
+    expect(invitationState[0]?.status).toBe("accepted");
+    expect([inviteeB, inviteeC]).toContain(invitationState[0]?.accepted_by);
+
+    const acceptanceEvents = await query<{ event_type: string; payload: Record<string, unknown> }>(
+      `SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb`,
+      [{ organizationId: organizationA, invitationId: invitation.id }]
+    );
+    expect(acceptanceEvents.filter(event => event.event_type === "organization.membership-created.v1")).toHaveLength(1);
+    expect(acceptanceEvents.filter(event => event.event_type === "organization.invitation-state-changed.v1" && event.payload.status === "accepted")).toHaveLength(1);
+  });
+
   it("expires invitations in bounded expiry order and records system-attributed audit events", async () => {
     const oldest = await createInvitation({
       email: prefix + "-expiry-oldest@example.com",
