@@ -42,8 +42,8 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
         values: [organizationA, prefix + "-organization-a", ownerA, organizationB, prefix + "-organization-b", ownerB, organizationC, prefix + "-organization-c"]
       });
       await session.query({
-        text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3), ($1, $4, $5), ($6, $7, $8), ($6, $9, $10), ($6, $11, $12), ($13, $3, $14)',
-        values: [organizationA, ownerA, "owner", memberA, "member", organizationB, ownerB, "owner", memberB, "member", memberC, "member", organizationC, "owner"]
+        text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3), ($1, $4, $5), ($6, $7, $8), ($6, $9, $10), ($6, $11, $12), ($13, $14, $15)',
+        values: [organizationA, ownerA, "owner", memberA, "member", organizationB, ownerB, "owner", memberB, "member", memberC, "member", organizationC, ownerA, "owner"]
       });
       return true;
     });

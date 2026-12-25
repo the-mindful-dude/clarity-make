@@ -40,14 +40,18 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
     await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3), ($4), ($5)', [
       userA, ownerA, userB, ownerB, inviteeC
     ]);
-    await query(
-      'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3), ($4, $5, $6)',
-      [organizationA, prefix + "-organization-a", ownerA, organizationB, prefix + "-organization-b", ownerB]
-    );
-    await query(
-      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3), ($1, $4, $5), ($6, $7, $8), ($6, $9, $10)',
-      [organizationA, ownerA, "owner", userA, "member", organizationB, ownerB, "owner", userB, "member"]
-    );
+    const organizationSetup = await persistence!.transaction(async session => {
+      await session.query({
+        text: 'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3), ($4, $5, $6)',
+        values: [organizationA, prefix + "-organization-a", ownerA, organizationB, prefix + "-organization-b", ownerB]
+      });
+      await session.query({
+        text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3), ($1, $4, $5), ($6, $7, $8), ($6, $9, $10)',
+        values: [organizationA, ownerA, "owner", userA, "member", organizationB, ownerB, "owner", userB, "member"]
+      });
+      return true;
+    });
+    if (!organizationSetup.ok) throw new Error(organizationSetup.error.message);
     await query(
       'INSERT INTO "workspaces" ("id", "organization_id", "name", "user_id") VALUES ($1, $2, $3, $4), ($5, $6, $7, $8)',
       [workspaceA, organizationA, prefix + "-workspace-a", ownerA, workspaceB, organizationB, prefix + "-workspace-b", ownerB]
@@ -356,14 +360,18 @@ workspaceId: workspaceA,
       persistence!,
       createPostgresEventOutboxTransactionAdapter
     );
-    await query(
-      'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
-      [organizationId, prefix + "-expiry-race", ownerA]
-    );
-    await query(
-      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, \'owner\')',
-      [organizationId, ownerA]
-    );
+    const scopeSetup = await persistence!.transaction(async session => {
+      await session.query({
+        text: 'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
+        values: [organizationId, prefix + "-expiry-race", ownerA]
+      });
+      await session.query({
+        text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, \'owner\')',
+        values: [organizationId, ownerA]
+      });
+      return true;
+    });
+    if (!scopeSetup.ok) throw new Error(scopeSetup.error.message);
     await query(
       'INSERT INTO "workspaces" ("id", "organization_id", "name", "user_id") VALUES ($1, $2, $3, $4)',
       [workspaceId, organizationId, prefix + "-expiry-race", ownerA]
@@ -561,14 +569,18 @@ workspaceId: workspaceA,
       await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3)', [
         actorId, firstAdminId, secondAdminId
       ]);
-      await query(
-        'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
-        [organizationId, prefix + "-membership-race-" + organizationId, actorId]
-      );
-      await query(
-        'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, \'owner\'), ($1, $3, \'member\'), ($1, $4, \'member\')',
-        [organizationId, actorId, firstAdminId, secondAdminId]
-      );
+      const membershipScope = await persistence!.transaction(async session => {
+        await session.query({
+          text: 'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
+          values: [organizationId, prefix + "-membership-race-" + organizationId, actorId]
+        });
+        await session.query({
+          text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, \'owner\'), ($1, $3, \'member\'), ($1, $4, \'member\')',
+          values: [organizationId, actorId, firstAdminId, secondAdminId]
+        });
+        return true;
+      });
+      if (!membershipScope.ok) throw new Error(membershipScope.error.message);
       await query(
         'INSERT INTO "workspaces" ("id", "organization_id", "name", "user_id") VALUES ($1, $2, $3, $4)',
         [workspaceId, organizationId, prefix + "-membership-race", actorId]

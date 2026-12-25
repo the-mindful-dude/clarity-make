@@ -60,7 +60,6 @@ describeWithDatabase("PostgreSQL Organization lifecycle", () => {
           await query('DELETE FROM "organization_invitations" WHERE "organization_id" = $1', [organizationId]);
           await query('DELETE FROM "workspace_invitations" WHERE "organization_id" = $1', [organizationId]);
           await query('DELETE FROM "workspaces" WHERE "organization_id" = $1', [organizationId]);
-          await query('DELETE FROM "organization_memberships" WHERE "organization_id" = $1', [organizationId]);
           await query('DELETE FROM "organizations" WHERE "id" = $1', [organizationId]);
         }
         await query('DELETE FROM "event_log" WHERE "correlation_id" = $1', [correlationId]);

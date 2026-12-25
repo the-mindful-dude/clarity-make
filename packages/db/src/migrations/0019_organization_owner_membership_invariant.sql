@@ -28,17 +28,20 @@ BEGIN
       USING ERRCODE = '23514', CONSTRAINT = 'organization_memberships_owner_required';
   END IF;
 
-  -- Moving a membership must preserve the old Organization as well as the destination.
-  IF TG_TABLE_NAME = 'organization_memberships'
-    AND TG_OP = 'UPDATE'
-    AND OLD."organization_id" IS DISTINCT FROM NEW."organization_id"
-    AND EXISTS (SELECT 1 FROM "organizations" WHERE "id" = OLD."organization_id")
-    AND NOT EXISTS (
-      SELECT 1 FROM "organization_memberships"
-      WHERE "organization_id" = OLD."organization_id" AND "role" = 'owner'
-    ) THEN
-    RAISE EXCEPTION 'Organization % must retain an Owner membership', OLD."organization_id"
-      USING ERRCODE = '23514', CONSTRAINT = 'organization_memberships_owner_required';
+  -- Trigger records have table-specific fields. Keep membership-only OLD/NEW
+  -- references inside this branch so Organization INSERT events never access
+  -- a nonexistent organization_id field on OLD.
+  IF TG_TABLE_NAME = 'organization_memberships' THEN
+    IF TG_OP = 'UPDATE'
+      AND OLD."organization_id" IS DISTINCT FROM NEW."organization_id"
+      AND EXISTS (SELECT 1 FROM "organizations" WHERE "id" = OLD."organization_id")
+      AND NOT EXISTS (
+        SELECT 1 FROM "organization_memberships"
+        WHERE "organization_id" = OLD."organization_id" AND "role" = 'owner'
+      ) THEN
+      RAISE EXCEPTION 'Organization % must retain an Owner membership', OLD."organization_id"
+        USING ERRCODE = '23514', CONSTRAINT = 'organization_memberships_owner_required';
+    END IF;
   END IF;
 
   RETURN NULL;

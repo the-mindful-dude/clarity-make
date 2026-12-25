@@ -66,14 +66,18 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3), ($4), ($5), ($6), ($7), ($8)', [
       ownerA, ownerB, inviteeA, inviteeB, inviteeC, existingMember, ownerC, inviteeD
     ]);
-    await query(
-      'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3), ($4, $5, $6), ($7, $8, $9)',
-      [organizationA, prefix + "-organization-a", ownerA, organizationB, prefix + "-organization-b", ownerB, organizationC, prefix + "-organization-c", ownerC]
-    );
-    await query(
-      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3), ($1, $4, $5), ($6, $7, $8), ($9, $10, $11)',
-      [organizationA, ownerA, "owner", existingMember, "member", organizationB, ownerB, "owner", organizationC, ownerC, "owner"]
-    );
+    const setup = await persistence!.transaction(async session => {
+      await session.query({
+        text: 'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3), ($4, $5, $6), ($7, $8, $9)',
+        values: [organizationA, prefix + "-organization-a", ownerA, organizationB, prefix + "-organization-b", ownerB, organizationC, prefix + "-organization-c", ownerC]
+      });
+      await session.query({
+        text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3), ($1, $4, $5), ($6, $7, $8), ($9, $10, $11)',
+        values: [organizationA, ownerA, "owner", existingMember, "member", organizationB, ownerB, "owner", organizationC, ownerC, "owner"]
+      });
+      return true;
+    });
+    if (!setup.ok) throw new Error(setup.error.message);
   });
 
   afterAll(async () => {
