@@ -8,7 +8,9 @@ AS $$
 DECLARE
   target_organization_id uuid;
 BEGIN
-  IF TG_OP = 'DELETE' THEN
+  IF TG_TABLE_NAME = 'organizations' THEN
+    target_organization_id := NEW."id";
+  ELSIF TG_OP = 'DELETE' THEN
     target_organization_id := OLD."organization_id";
   ELSE
     target_organization_id := NEW."organization_id";
@@ -27,7 +29,8 @@ BEGIN
   END IF;
 
   -- Moving a membership must preserve the old Organization as well as the destination.
-  IF TG_OP = 'UPDATE'
+  IF TG_TABLE_NAME = 'organization_memberships'
+    AND TG_OP = 'UPDATE'
     AND OLD."organization_id" IS DISTINCT FROM NEW."organization_id"
     AND EXISTS (SELECT 1 FROM "organizations" WHERE "id" = OLD."organization_id")
     AND NOT EXISTS (
@@ -40,10 +43,16 @@ BEGIN
 
   RETURN NULL;
 END;
-$;
+$$;
 --> statement-breakpoint
 CREATE CONSTRAINT TRIGGER "organization_memberships_owner_required"
 AFTER INSERT OR UPDATE OR DELETE ON "organization_memberships"
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW
+EXECUTE FUNCTION enforce_organization_owner_membership();
+--> statement-breakpoint
+CREATE CONSTRAINT TRIGGER "organizations_owner_required"
+AFTER INSERT ON "organizations"
 DEFERRABLE INITIALLY DEFERRED
 FOR EACH ROW
 EXECUTE FUNCTION enforce_organization_owner_membership();

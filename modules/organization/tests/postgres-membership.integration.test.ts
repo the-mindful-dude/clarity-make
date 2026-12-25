@@ -36,14 +36,18 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
     await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3), ($4), ($5)', [
       ownerA, memberA, ownerB, memberB, memberC
     ]);
-    await query(
-      'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3), ($4, $5, $6), ($7, $8, $3)',
-      [organizationA, prefix + "-organization-a", ownerA, organizationB, prefix + "-organization-b", ownerB, organizationC, prefix + "-organization-c"]
-    );
-    await query(
-      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3), ($1, $4, $5), ($6, $7, $8), ($6, $9, $10), ($6, $11, $12)',
-      [organizationA, ownerA, "owner", memberA, "member", organizationB, ownerB, "owner", memberB, "member", memberC, "member"]
-    );
+    const setup = await persistence!.transaction(async session => {
+      await session.query({
+        text: 'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3), ($4, $5, $6), ($7, $8, $3)',
+        values: [organizationA, prefix + "-organization-a", ownerA, organizationB, prefix + "-organization-b", ownerB, organizationC, prefix + "-organization-c"]
+      });
+      await session.query({
+        text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3), ($1, $4, $5), ($6, $7, $8), ($6, $9, $10), ($6, $11, $12), ($13, $3, $14)',
+        values: [organizationA, ownerA, "owner", memberA, "member", organizationB, ownerB, "owner", memberB, "member", memberC, "member", organizationC, "owner"]
+      });
+      return true;
+    });
+    if (!setup.ok) throw new Error(setup.error.message);
   });
 
   afterAll(async () => {
@@ -214,6 +218,23 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
     );
     expect(rows).toEqual([{ role: "member" }]);
   });
+  it("rejects direct Organization creation without an Owner at transaction commit", async () => {
+    const unownedOrganizationId = randomUUID();
+    const creation = await persistence!.transaction(async session => {
+      await session.query({
+        text: 'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
+        values: [unownedOrganizationId, prefix + "-unowned-organization", ownerA]
+      });
+      return true;
+    });
+    expect(creation.ok).toBe(false);
+    const persisted = await query<{ id: string }>(
+      'SELECT "id" FROM "organizations" WHERE "id" = $1',
+      [unownedOrganizationId]
+    );
+    expect(persisted).toHaveLength(0);
+  });
+
   it("enforces the one-Owner invariant at transaction commit, including direct membership writes", async () => {
     const demotion = await persistence!.transaction(async session => {
       await session.query({
