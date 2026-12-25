@@ -373,7 +373,8 @@ export function createPostgresWorkspaceInvitationRepository(
             previousStatus: "pending",
             status: "expired",
             role: invitation.role,
-            actorId: input.userId,
+            // Expiration is a system lifecycle transition; the accepting user only discovered it.
+            actorId: null,
             subjectUserId: null,
             reason: "expired"
           }), outboxForSession);
