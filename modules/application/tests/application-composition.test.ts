@@ -696,6 +696,8 @@ describe("application module composition", () => {
       role: null
     }));
     const { persistence, sessionQuery } = createPersistence(statement => {
+      if (statement.text.includes('FROM "organization_memberships"') && statement.text.includes('"user_id"')) return [{ role: "admin" }];
+      if (statement.text.includes('FROM "workspace_memberships"') && statement.text.includes('"user_id"')) return [];
       if (statement.text.includes('INSERT INTO "workspace_invitations"')) return [{ id: "workspace-invitation-1" }];
       return [];
     });
@@ -847,6 +849,8 @@ describe("application module composition", () => {
       role: null
     }));
     const { persistence, sessionQuery } = createPersistence(statement => {
+      if (statement.text.includes('FROM "organization_memberships"') && statement.text.includes('"user_id"')) return [{ role: "admin" }];
+      if (statement.text.includes('FROM "workspace_memberships"') && statement.text.includes('"user_id"')) return [];
       if (statement.text.includes('UPDATE "workspace_invitations"')) return [{ id: "invitation-1" }];
       return [];
     });
