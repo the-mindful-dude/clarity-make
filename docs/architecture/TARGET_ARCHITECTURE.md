@@ -65,7 +65,7 @@ The actual module list may be adjusted during the inventory task, but each modul
 - **Nested Assemblies:** defer all subassembly composition until Neuron provides native nested-Assembly support. Clarity implements no flattening, expansion, or emulation in the meantime.
 - **Agent:** Eve is the chosen orchestration framework and is accessed only behind the `AgentService` port.
 - **GitHub:** each Clarity project has one dedicated GitHub repository.
-- **Initial hosting:** Clarity operates a shared managed Neuron service behind an authenticated gateway; do not provision one VM/VPS per project. A single runtime process serves multiple projects only after tenant isolation, concurrency and restart-persistence tests pass. Otherwise, isolate runtime instances behind the same shared control plane. Use durable PostgreSQL-backed storage and keep hosting providers replaceable.
+- **Initial hosting:** Clarity operates a shared managed Neuron service behind an authenticated gateway; do not provision one VM/VPS per project. A single runtime process serves multiple projects only after tenant isolation, concurrency and restart-persistence tests pass. Otherwise, isolate runtime instances behind the same shared control plane. Select a storage provider documented by the pinned Neuron revision; PostgreSQL parity is not assumed until integration, backup/restore and restart-persistence tests pass. Keep hosting providers replaceable.
 
 ## 3. Dependency rules
 
@@ -179,7 +179,7 @@ Each module must document:
 
 ## 5. Neuron boundary
 
-Neuron is the only workflow composition compiler and execution runtime. Its canonical upstream source is [xiron-runtime/xiron](https://github.com/xiron-runtime/xiron); integration decisions must be checked against that repository's documented public contracts.
+Neuron is the software-composition framework, canonical Assembly compiler, and project execution runtime. Its canonical upstream source is [xiron-runtime/xiron](https://github.com/xiron-runtime/xiron); integration decisions must be checked against that repository's documented public contracts.
 
 Clarity responsibilities:
 - Authoring a visual Assembly draft.
@@ -282,7 +282,7 @@ Deployment providers implement a core port. The first supported Neuron target is
 
 A single Neuron runtime process may serve multiple projects only after the pinned Neuron contract passes integration tests for tenant isolation across Assembly registration/lookup, executions, events, results and administrative controls; concurrent execution; and restart persistence. Do not infer tenant isolation from CLI remote-endpoint support. If a single process cannot pass those tests, preserve the shared Clarity control plane but isolate runtime instances. Do not ship an unsafe shared process or make per-project VMs the default product model.
 
-Use Neuron's documented PostgreSQL storage provider for durable runtime state and managed PostgreSQL for Clarity data. Do not rely on ephemeral service filesystems or SQLite on ephemeral disk for durable production state. Local disk may hold disposable caches and temporary artifacts only. Verify backup/restore and restart behavior; do not promise in-memory execution resumption after a restart unless the pinned Neuron contract explicitly guarantees it.
+Use a storage provider documented by the pinned Neuron revision for runtime state. The upstream architecture documents PostgreSQL storage but explicitly states that PostgreSQL parity is unverified without a test DSN; production use is gated on integration, backup/restore and restart tests for the pinned revision. Use managed PostgreSQL for Clarity data. Do not rely on ephemeral service filesystems or SQLite on ephemeral disk for durable production state. Local disk may hold disposable caches and temporary artifacts only. Do not promise in-memory execution resumption after a restart unless the pinned Neuron contract explicitly guarantees it.
 
 A low-cost reference deployment can run the API/gateway and Neuron service on Render with PostgreSQL on Neon. Render Free can support a prototype, but its web services sleep when idle and use ephemeral filesystems with resource limits; it is not a production availability guarantee. Move to an always-on paid compute tier when predictable alpha availability is needed, and benchmark CPU/memory before selecting an instance size. Re-check provider limits at deployment time because free-tier terms can change. Keep compute and database providers behind deployment configuration so they can be replaced without changing domain modules.
 

@@ -2,7 +2,7 @@
 
 Clarity Make is a visual studio and control plane for composing and operating software systems built from Neuron Capabilities and Assemblies.
 
-Clarity provides visual Assembly authoring, reusable Capabilities and Assemblies, organization/workspace collaboration, an AI engineering agent, GitHub source synchronization, deployment management, and execution observability. Neuron owns Assembly compilation and execution; Clarity does not maintain a second workflow runtime.
+Clarity provides visual Assembly authoring, reusable Capabilities and Assemblies, organization/workspace collaboration, an AI engineering agent, GitHub source synchronization, deployment management, and execution observability. Neuron owns software composition, Assembly compilation, and project execution; Clarity does not maintain a competing composition or execution runtime.
 
 ## Project direction
 
