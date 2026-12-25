@@ -155,7 +155,7 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 ### FND-041 — Implement the Neuron core adapter
 
-- Implement a typed core port and replaceable adapter around Neuron's supported CLI/API contracts.
+- Implement a typed core port and replaceable adapter around the documented public CLI/API contracts in [xiron-runtime/xiron](https://github.com/xiron-runtime/xiron).
 - Support build, validation, registration, Assembly addressing, execution, event history/streaming, result retrieval, cancellation, and signal operations only where supported by the pinned Neuron contract.
 - Explicitly exclude nested Assembly/subassembly composition and all emulation strategies until native Neuron support is released and reviewed.
 - Do not copy Neuron Go implementation code or reproduce N.O.R.E. execution semantics in Clarity.

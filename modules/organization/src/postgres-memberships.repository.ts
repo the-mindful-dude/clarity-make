@@ -175,7 +175,7 @@ export function createPostgresOrganizationMembershipRepository(
     },
 
     async transferOwnership(input) {
-      if (input.currentOwnerId === input.nextOwnerId) return success(false);
+      if (input.currentOwnerId === input.nextOwnerId || input.actorId !== input.currentOwnerId) return success(false);
       const transaction = await persistence.transaction(async (session) => {
         const correlationId = randomUUID();
         // The Organization row is the serialization point for ownership changes.

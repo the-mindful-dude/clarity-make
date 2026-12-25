@@ -39,4 +39,4 @@ Use the environment variables documented by the application and the root environ
 
 ## Neuron
 
-Neuron is developed separately at [neuron-runtime/neuron](https://github.com/neuron-runtime/neuron). Clarity integrates through Neuron's supported public contracts. Pin the version used for each Assembly build and deployment, and do not depend on Neuron internal packages or Go implementation details.
+Neuron is developed separately in the [xiron-runtime/xiron repository](https://github.com/xiron-runtime/xiron). Clarity integrates through Neuron's supported public contracts. Pin the version used for each Assembly build and deployment, and do not depend on Neuron internal packages or Go implementation details.

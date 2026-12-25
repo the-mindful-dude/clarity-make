@@ -18,6 +18,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
   const memberA = randomUUID();
   const ownerB = randomUUID();
   const memberB = randomUUID();
+  const memberC = randomUUID();
   const organizationA = randomUUID();
   const organizationB = randomUUID();
 
@@ -39,8 +40,8 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       [organizationA, prefix + "-organization-a", ownerA, organizationB, prefix + "-organization-b", ownerB]
     );
     await query(
-      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3), ($1, $4, $5), ($6, $7, $8), ($6, $9, $10)',
-      [organizationA, ownerA, "owner", memberA, "member", organizationB, ownerB, "owner", memberB, "member"]
+      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3), ($1, $4, $5), ($6, $7, $8), ($6, $9, $10), ($6, $11, $12)',
+      [organizationA, ownerA, "owner", memberA, "member", organizationB, ownerB, "owner", memberB, "member", memberC, "member"]
     );
   });
 
@@ -61,7 +62,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
         });
         await persistence.query({
           text: 'DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])',
-          values: [[ownerA, memberA, ownerB, memberB]]
+          values: [[ownerA, memberA, ownerB, memberB, memberC]]
         });
       }
     } finally {
@@ -212,4 +213,47 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
     );
     expect(rows).toEqual([{ role: "member" }]);
   });
+  it("rejects mismatched ownership actors and serializes concurrent ownership transfers", async () => {
+    const memberships = createPostgresOrganizationMembershipRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
+
+    await expect(memberships.transferOwnership({
+      organizationId: organizationB,
+      currentOwnerId: ownerB,
+      nextOwnerId: memberB,
+      actorId: memberB
+    })).resolves.toMatchObject({ ok: true, value: false });
+
+    const results = await Promise.all([
+      memberships.transferOwnership({
+        organizationId: organizationB,
+        currentOwnerId: ownerB,
+        nextOwnerId: memberB,
+        actorId: ownerB
+      }),
+      memberships.transferOwnership({
+        organizationId: organizationB,
+        currentOwnerId: ownerB,
+        nextOwnerId: memberC,
+        actorId: ownerB
+      })
+    ]);
+    expect(results.filter(result => result.ok && result.value)).toHaveLength(1);
+
+    const owners = await query<{ user_id: string; role: string }>(
+      'SELECT "user_id", "role" FROM "organization_memberships" WHERE "organization_id" = $1 AND "role" = \'owner\'',
+      [organizationB]
+    );
+    expect(owners).toHaveLength(1);
+    expect([memberB, memberC]).toContain(owners[0]?.user_id);
+
+    const transferEvents = await query<{ event_type: string; payload: Record<string, unknown> }>(
+      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb',
+      [{ organizationId: organizationB }]
+    );
+    expect(transferEvents).toHaveLength(1);
+    expect(transferEvents[0]?.event_type).toBe("organization.ownership-transferred.v1");
+    expect([memberB, memberC]).toContain(transferEvents[0]?.payload.nextOwnerId);
+  });
+
+
 });

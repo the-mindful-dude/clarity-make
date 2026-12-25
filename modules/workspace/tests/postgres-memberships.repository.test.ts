@@ -179,7 +179,10 @@ describe("PostgreSQL Workspace membership repository", () => {
     expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "workspaces"');
     expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('FROM "organization_memberships"');
     expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('FROM "workspace_memberships"');
-    expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain('"role" = \'admin\'');
+    expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain('WHERE "workspace_id" = $1 AND "organization_id" = $2 AND "user_id" = $3');
+    expect(transactionQuery.mock.calls[4]?.[0]?.values).toEqual(["workspace-1", "organization-1", "admin-1"]);
+    expect(transactionQuery.mock.calls[5]?.[0]?.text).toContain('"role" = \'admin\'');
+    expect(transactionQuery.mock.calls[5]?.[0]?.values).toEqual(["workspace-1", "organization-1", "admin-1"]);
     expect(enqueue).not.toHaveBeenCalled();
   });
 

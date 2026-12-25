@@ -22,7 +22,7 @@ The baseline is a pnpm/Turborepo workspace. `pnpm-workspace.yaml` includes `apps
 | `scripts/check-module-boundaries.sh` | Existing legacy boundary checks | Extend into the deterministic target-boundary checker in FND-013 |
 | `modules/` | Not present in the baseline tree | Create incrementally through FND-010 onward |
 
-The repository still uses the historical `neuron-runtime` root/package naming and `@neuron/*` workspace packages. Those names do not mean that the current `packages/runtime` is the separately maintained Neuron runtime selected by the product architecture. The current package contains the legacy Clarity workflow/node execution implementation.
+The Clarity codebase retains historical `neuron-runtime` root/package naming and `@neuron/*` workspace package names as internal migration artifacts. The canonical Neuron framework and execution runtime is maintained separately in [xiron-runtime/xiron](https://github.com/xiron-runtime/xiron). The local `packages/runtime` is not that upstream runtime; it contains the legacy Clarity workflow/node execution implementation.
 
 ## 2. Current capability-to-target ownership
 

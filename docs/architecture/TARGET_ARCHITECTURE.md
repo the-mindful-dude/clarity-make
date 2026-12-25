@@ -179,7 +179,7 @@ Each module must document:
 
 ## 5. Neuron boundary
 
-Neuron is the only workflow composition compiler and execution runtime.
+Neuron is the only workflow composition compiler and execution runtime. Its canonical upstream source is [xiron-runtime/xiron](https://github.com/xiron-runtime/xiron); integration decisions must be checked against that repository's documented public contracts.
 
 Clarity responsibilities:
 - Authoring a visual Assembly draft.

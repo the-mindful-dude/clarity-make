@@ -15,7 +15,7 @@ Use the architecture document as the source of truth for dependency direction. I
 ## Product and runtime boundary
 
 - Clarity is a visual studio and control plane around Neuron.
-- Neuron is the sole Assembly compiler and workflow execution runtime.
+- Neuron is the sole Assembly compiler and workflow execution runtime. Its canonical upstream repository is https://github.com/xiron-runtime/xiron; use that repository for current public contracts and implementation status.
 - Do not implement, extend, or optimize the legacy Clarity Runtime or node executor as a parallel product runtime.
 - Do not implement nested Assembly/subassembly composition, flattening, expansion, or emulation until Neuron provides native nested-Assembly support.
 - Keep Neuron access behind a typed core port and adapter. Use only documented/public Neuron contracts.
