@@ -21,6 +21,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
   const memberC = randomUUID();
   const organizationA = randomUUID();
   const organizationB = randomUUID();
+  const organizationC = randomUUID();
 
   async function query<T extends Record<string, unknown> = Record<string, unknown>>(
     text: string,
@@ -36,8 +37,8 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       ownerA, memberA, ownerB, memberB, memberC
     ]);
     await query(
-      'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3), ($4, $5, $6)',
-      [organizationA, prefix + "-organization-a", ownerA, organizationB, prefix + "-organization-b", ownerB]
+      'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3), ($4, $5, $6), ($7, $8, $3)',
+      [organizationA, prefix + "-organization-a", ownerA, organizationB, prefix + "-organization-b", ownerB, organizationC, prefix + "-organization-c]
     );
     await query(
       'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3), ($1, $4, $5), ($6, $7, $8), ($6, $9, $10), ($6, $11, $12)',
@@ -58,7 +59,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
         });
         await persistence.query({
           text: 'DELETE FROM "organizations" WHERE "id" = ANY($1::uuid[])',
-          values: [[organizationA, organizationB]]
+          values: [[organizationA, organizationB, organizationC]]
         });
         await persistence.query({
           text: 'DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])',
@@ -239,6 +240,14 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       [organizationB]
     );
     expect(owners).toEqual([{ user_id: ownerB, role: "owner" }]);
+    const movedOwner = await persistence!.transaction(async session => {
+      await session.query({
+        text: 'UPDATE "organization_memberships" SET "organization_id" = $2 WHERE "organization_id" = $1 AND "user_id" = $3 AND "role" = \'owner\'',
+        values: [organizationB, organizationC, ownerB]
+      });
+      return true;
+    });
+    expect(movedOwner.ok).toBe(false);
   });
 
   it("rejects mismatched ownership actors and serializes concurrent ownership transfers", async () => {

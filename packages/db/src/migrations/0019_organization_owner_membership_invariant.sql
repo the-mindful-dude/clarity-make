@@ -26,9 +26,21 @@ BEGIN
       USING ERRCODE = '23514', CONSTRAINT = 'organization_memberships_owner_required';
   END IF;
 
+  -- Moving a membership must preserve the old Organization as well as the destination.
+  IF TG_OP = 'UPDATE'
+    AND OLD."organization_id" IS DISTINCT FROM NEW."organization_id"
+    AND EXISTS (SELECT 1 FROM "organizations" WHERE "id" = OLD."organization_id")
+    AND NOT EXISTS (
+      SELECT 1 FROM "organization_memberships"
+      WHERE "organization_id" = OLD."organization_id" AND "role" = 'owner'
+    ) THEN
+    RAISE EXCEPTION 'Organization % must retain an Owner membership', OLD."organization_id"
+      USING ERRCODE = '23514', CONSTRAINT = 'organization_memberships_owner_required';
+  END IF;
+
   RETURN NULL;
 END;
-$$;
+$;
 --> statement-breakpoint
 CREATE CONSTRAINT TRIGGER "organization_memberships_owner_required"
 AFTER INSERT OR UPDATE OR DELETE ON "organization_memberships"
