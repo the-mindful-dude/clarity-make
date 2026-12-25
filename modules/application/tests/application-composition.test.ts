@@ -11,10 +11,10 @@ function createPersistence(queryRows: (statement: SqlStatement) => readonly Reco
     if (statement.text.includes('WITH "event_clock"')) {
       return [{ accepted: true, history_recorded: true }];
     }
-    if (statement.text.includes('FROM "organizations"') && statement.text.includes("FOR KEY SHARE")) {
+    if (statement.text.includes('FROM "organizations"') && (statement.text.includes("FOR KEY SHARE") || statement.text.includes("FOR UPDATE"))) {
       return statement.values[0] === "different-organization" ? [] : [{ id: statement.values[0] }];
     }
-    if (statement.text.includes('FROM "workspaces"') && statement.text.includes("FOR KEY SHARE")) {
+    if (statement.text.includes('FROM "workspaces"') && (statement.text.includes("FOR KEY SHARE") || statement.text.includes("FOR UPDATE"))) {
       return [{ id: statement.values[0] }];
     }
     if (statement.text.includes('UPDATE "workspace_invitations"') && statement.text.includes("RETURNING")) {
