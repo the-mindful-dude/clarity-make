@@ -551,4 +551,80 @@ workspaceId: workspaceA,
     expect(JSON.stringify(audit)).not.toContain(prefix + "-expiry-oldest@example.com");
   });
 
+  it("serializes concurrent administrator demotions so only one Workspace Admin can be removed", async () => {
+    const actorId = randomUUID();
+    const firstAdminId = randomUUID();
+    const secondAdminId = randomUUID();
+    const organizationId = randomUUID();
+    const workspaceId = randomUUID();
+    try {
+      await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3)', [
+        actorId, firstAdminId, secondAdminId
+      ]);
+      await query(
+        'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
+        [organizationId, prefix + "-membership-race-" + organizationId, actorId]
+      );
+      await query(
+        'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, \'owner\'), ($1, $3, \'member\'), ($1, $4, \'member\')',
+        [organizationId, actorId, firstAdminId, secondAdminId]
+      );
+      await query(
+        'INSERT INTO "workspaces" ("id", "organization_id", "name", "user_id") VALUES ($1, $2, $3, $4)',
+        [workspaceId, organizationId, prefix + "-membership-race", actorId]
+      );
+      await query(
+        'INSERT INTO "workspace_memberships" ("workspace_id", "organization_id", "user_id", "role") VALUES ($1, $2, $3, \'admin\'), ($1, $2, $4, \'admin\')',
+        [workspaceId, organizationId, firstAdminId, secondAdminId]
+      );
+
+      const memberships = createPostgresWorkspaceMembershipRepository(
+        persistence!,
+        createPostgresEventOutboxTransactionAdapter
+      );
+      const outcomes = await Promise.all([
+        memberships.changeRole({
+          workspaceId, organizationId, userId: firstAdminId, actorId,
+          expectedRole: "admin", nextRole: "editor",
+          allowedRoles: ["admin", "editor", "viewer"]
+        }),
+        memberships.changeRole({
+          workspaceId, organizationId, userId: secondAdminId, actorId,
+          expectedRole: "admin", nextRole: "editor",
+          allowedRoles: ["admin", "editor", "viewer"]
+        })
+      ]);
+      expect(outcomes.map(result => result.ok ? result.value : null).sort()).toEqual([
+        "changed", "last-admin"
+      ]);
+
+      const remaining = await query<{ user_id: string; role: string }>(
+        'SELECT "user_id", "role" FROM "workspace_memberships" WHERE "workspace_id" = $1 ORDER BY "user_id"',
+        [workspaceId]
+      );
+      expect(remaining.filter(row => row.role === "admin")).toHaveLength(1);
+      expect(remaining.filter(row => row.role === "editor")).toHaveLength(1);
+      const auditEvents = await query<{ payload: Record<string, unknown> }>(
+        'SELECT "payload" FROM "event_log" WHERE "payload"->>$2 = $1',
+        [workspaceId, "workspaceId"]
+      );
+      expect(auditEvents).toHaveLength(1);
+    } finally {
+      await query(
+        'DELETE FROM "event_outbox" WHERE "id" IN (SELECT "event_id" FROM "event_log" WHERE "payload"->>$2 = $1)',
+        [workspaceId, "workspaceId"]
+      );
+      await query(
+        'DELETE FROM "event_log" WHERE "payload"->>$2 = $1',
+        [workspaceId, "workspaceId"]
+      );
+      await query('DELETE FROM "workspaces" WHERE "id" = $1', [workspaceId]);
+      await query('DELETE FROM "organizations" WHERE "id" = $1', [organizationId]);
+      await query('DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])', [
+        [actorId, firstAdminId, secondAdminId]
+      ]);
+    }
+  });
+
+
 });
