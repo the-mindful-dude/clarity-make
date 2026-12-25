@@ -172,3 +172,5 @@ Projection rebuild snapshot restoration and replay-batch execution both run unde
 ### Invitation delivery batch recovery
 
 If a worker encounters a fatal repository or processing error, it waits for already-started workers to settle and immediately releases every claim that was never handed to a worker. Release is lease-token fenced, returns the intent to the ready queue using the database clock, clears lease metadata, and reverses the attempt increment performed during claim. This avoids delaying unrelated invitations until lease expiry or incorrectly consuming delivery attempts for work that never started. A failed release is surfaced rather than silently reported as recovered.
+
+Intent expiry validation is performed by PostgreSQL using `clock_timestamp()`, the same clock used by claim, lease and expiry transitions. The application host clock is not authoritative for delivery lifecycle decisions. Integration coverage rejects already-expired intents at the database boundary and proves that a successfully inserted intent rolls back with its caller's invitation transaction.
