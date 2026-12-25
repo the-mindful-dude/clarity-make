@@ -38,7 +38,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
     ]);
     await query(
       'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3), ($4, $5, $6), ($7, $8, $3)',
-      [organizationA, prefix + "-organization-a", ownerA, organizationB, prefix + "-organization-b", ownerB, organizationC, prefix + "-organization-c]
+      [organizationA, prefix + "-organization-a", ownerA, organizationB, prefix + "-organization-b", ownerB, organizationC, prefix + "-organization-c"]
     );
     await query(
       'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3), ($1, $4, $5), ($6, $7, $8), ($6, $9, $10), ($6, $11, $12)',
