@@ -596,8 +596,8 @@ describe("application module composition", () => {
     const workspaceAccess = createWorkspaceAccess();
     vi.mocked(workspaceAccess.getWorkspaceAuthorizationContext).mockResolvedValue(success(context));
     const { persistence, sessionQuery } = createPersistence(statement => {
-      if (statement.text.startsWith('SELECT "role"') && statement.text.includes('FROM "organization_memberships"')) return [{ role: "member" }];
-      if (statement.text.startsWith('SELECT "role"') && statement.text.includes('FROM "workspace_memberships"')) return [{ role: "admin" }];
+      if (statement.text.includes('SELECT "role"') && statement.text.includes('FROM "organization_memberships"')) return [{ role: "member" }];
+      if (statement.text.includes('SELECT "role"') && statement.text.includes('FROM "workspace_memberships"')) return [{ role: "admin" }];
       if (statement.text.includes('UPDATE "workspace_memberships"')) return [{ user_id: "member-1", role: "editor" }];
       return [];
     });
@@ -867,10 +867,10 @@ describe("application module composition", () => {
       invitationId: "invitation-1"
     })).resolves.toEqual(success(undefined));
 
-    expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
-      text: expect.stringContaining('UPDATE "workspace_invitations"'),
-      values: ["invitation-1", "workspace-1", ["admin", "editor", "viewer"], "organization-1"]
-    }));
+    expect(sessionQuery.mock.calls.some(([statement]) =>
+      statement.text.includes('UPDATE "workspace_invitations"') &&
+      JSON.stringify(statement.values) === JSON.stringify(["invitation-1", "workspace-1", ["admin", "editor", "viewer"], "organization-1"])
+    )).toBe(true);
   });
 
 

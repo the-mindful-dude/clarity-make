@@ -16,6 +16,8 @@ function setup(options: {
     const indexedRows = options.queryResults?.[queryIndex];
     queryIndex += 1;
     if (indexedRows !== undefined) return indexedRows as readonly T[];
+    if (statement.text.includes('SELECT "id" FROM "organizations"')) return [{ id: "organization-1" }] as readonly T[];
+    if (statement.text.includes('SELECT "id" FROM "workspaces"')) return [{ id: "workspace-1" }] as readonly T[];
     if (statement.text.startsWith('SELECT "role"') && statement.text.includes('FROM "organization_memberships"')) {
       const role = options.actorOrganizationRole === undefined ? "admin" : options.actorOrganizationRole;
       return (role ? [{ role }] : []) as readonly T[];

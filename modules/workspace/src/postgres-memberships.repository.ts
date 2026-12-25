@@ -126,7 +126,7 @@ export function createPostgresWorkspaceMembershipRepository(
           !allowedRoles.includes(input.expectedRole) ||
           !allowedRoles.includes(input.nextRole)) return "forbidden" as const;
         if (input.expectedRole === "admin") {
-          const outcome = await protectLastAdmin(session, input.userId);
+          const outcome = await protectLastAdmin(session, input.workspaceId, input.organizationId, input.userId);
           if (outcome !== "continue") return outcome;
         }
         const changed = await session.query<MembershipRow>({
@@ -214,6 +214,8 @@ export function createPostgresWorkspaceMembershipRepository(
 
 async function protectLastAdmin(
   session: PersistenceSession,
+  workspaceId: string,
+  organizationId: string,
   userId: string
 ): Promise<"continue" | "last-admin" | "not-found-or-changed"> {
   // The caller already holds the Workspace FOR UPDATE lock from scope discovery.
