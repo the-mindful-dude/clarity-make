@@ -42,6 +42,46 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     if (client) await client.end({ timeout: 5 });
   });
 
+  it("uses the PostgreSQL clock for expiry and keeps intent creation inside the caller transaction", async () => {
+    const expiredResourceId = randomUUID();
+    const expiredIntent = await persistence!.transaction(session => repository!.create(session, {
+      tenantId,
+      resourceType: "organization",
+      resourceId: expiredResourceId,
+      expiresAt: "2000-01-01T00:00:00.000Z",
+      envelope
+    }));
+    expect(expiredIntent).toMatchObject({
+      ok: true,
+      value: { ok: false, error: { code: "INVALID_INVITATION_DELIVERY_INTENT" } }
+    });
+    const expiredRows = await persistence!.query<{ id: string }>({
+      text: 'SELECT "id" FROM "invitation_delivery_intents" WHERE "resource_id" = $1',
+      values: [expiredResourceId]
+    });
+    expect(expiredRows).toMatchObject({ ok: true, value: [] });
+
+    const rollbackResourceId = randomUUID();
+    const rollback = await persistence!.transaction(async session => {
+      const created = await repository!.create(session, {
+        tenantId,
+        resourceType: "workspace",
+        resourceId: rollbackResourceId,
+        expiresAt: "2099-01-01T00:00:00.000Z",
+        envelope
+      });
+      if (!created.ok) throw new Error("Persistence session failed");
+      if (!created.value.ok) throw new Error("Valid delivery intent was rejected");
+      throw new Error("Simulated invitation transaction failure");
+    });
+    expect(rollback.ok).toBe(false);
+    const rolledBackRows = await persistence!.query<{ id: string }>({
+      text: 'SELECT "id" FROM "invitation_delivery_intents" WHERE "resource_id" = $1',
+      values: [rollbackResourceId]
+    });
+    expect(rolledBackRows).toMatchObject({ ok: true, value: [] });
+  });
+
   it("persists ciphertext only, claims atomically, fences stale leases and supports cancellation", async () => {
     const created = await persistence!.transaction(async session =>
       repository!.create(session, {
