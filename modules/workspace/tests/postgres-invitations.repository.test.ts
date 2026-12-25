@@ -242,7 +242,7 @@ describe("PostgreSQL Workspace invitation repository", () => {
     expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain('SET "status" = \'expired\'');
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "workspace.invitation-state-changed.v1",
-      payload: expect.objectContaining({ status: "expired", actorId: "invitee-1", reason: "expired" })
+      payload: expect.objectContaining({ status: "expired", actorId: null, subjectUserId: null, reason: "expired" })
     }));
   });
 
