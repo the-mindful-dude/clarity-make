@@ -874,3 +874,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 ### TEN-008 — Revalidate Workspace membership mutation actors
 
 - Status: **Implemented; CI verification pending**. Workspace membership role changes and removals now re-read persisted Organization and Workspace actor roles under share locks inside the Organization/Workspace parent-locked transaction. Persisted role ceilings are intersected with the service-provided allowed roles; Organization Owners/Admins retain full Workspace administration, while Workspace Admins remain limited to Editor/Viewer targets. Stale or downgraded actors fail closed before target writes and audit events. Workspace mutations acquire an exclusive Workspace parent lock immediately after the Organization lock, eliminating the shared-to-exclusive lock upgrade cycle and serializing last-Admin checks. Repository tests cover stale-actor denial and Workspace Admin role ceilings; PostgreSQL integration coverage races two concurrent Admin demotions and verifies the last-Admin invariant and single audit event.
+
+
+### TEN-009 — Enforce the Organization Owner invariant in PostgreSQL
+
+- Status: **Implemented; CI verification pending**. Added a deferred PostgreSQL constraint trigger requiring every surviving Organization to have an Owner membership at transaction commit. The existing partial unique index enforces at most one Owner; the new trigger enforces at least one, closing the zero-Owner state even for direct SQL or future repository paths. Deferral preserves atomic owner transfer, transactional Organization creation, and cascading Organization deletion.
+- Added PostgreSQL integration coverage proving direct Owner demotion and deletion fail at commit and roll back, while the existing transfer flow continues to preserve one Owner.

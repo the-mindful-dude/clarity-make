@@ -213,6 +213,34 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
     );
     expect(rows).toEqual([{ role: "member" }]);
   });
+  it("enforces the one-Owner invariant at transaction commit, including direct membership writes", async () => {
+    const demotion = await persistence!.transaction(async session => {
+      await session.query({
+        text: `UPDATE "organization_memberships" SET "role" = 'admin'
+          WHERE "organization_id" = $1 AND "user_id" = $2 AND "role" = 'owner'`,
+        values: [organizationB, ownerB]
+      });
+      return true;
+    });
+    expect(demotion.ok).toBe(false);
+
+    const deletion = await persistence!.transaction(async session => {
+      await session.query({
+        text: `DELETE FROM "organization_memberships"
+          WHERE "organization_id" = $1 AND "user_id" = $2 AND "role" = 'owner'`,
+        values: [organizationB, ownerB]
+      });
+      return true;
+    });
+    expect(deletion.ok).toBe(false);
+
+    const owners = await query<{ user_id: string; role: string }>(
+      'SELECT "user_id", "role" FROM "organization_memberships" WHERE "organization_id" = $1 AND "role" = \'owner\'',
+      [organizationB]
+    );
+    expect(owners).toEqual([{ user_id: ownerB, role: "owner" }]);
+  });
+
   it("rejects mismatched ownership actors and serializes concurrent ownership transfers", async () => {
     const memberships = createPostgresOrganizationMembershipRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
 

@@ -134,6 +134,13 @@
       "when": 1797811202000,
       "tag": "0018_invitation_inviter_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798200000000,
+      "tag": "0019_organization_owner_membership_invariant",
+      "breakpoints": true
     }
   ]
 }

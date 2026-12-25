@@ -104,3 +104,8 @@ Removing a non-owner Organization membership takes an exclusive row lock on the 
 ### Durable invitation inviter attribution
 
 Invitation rows retain the inviter's provider user identity, not a live Organization-membership reference. Removing an Organization member therefore cascades their Workspace memberships without blocking on historical Organization or Workspace invitations. Both invitation tables keep a restrictive foreign key to `auth.users`, so attribution remains referentially valid for the lifetime of the identity; account deletion remains blocked while invitation history references that identity. Organization and Workspace deletion continue to cascade their own invitation records.
+
+
+## Database-enforced Organization ownership
+
+Migration `0019_organization_owner_membership_invariant` adds a deferred constraint trigger requiring every surviving Organization to retain exactly one Owner membership at transaction commit. The existing partial unique index continues to prevent multiple Owners; the deferred trigger closes the complementary zero-Owner gap. Deferral permits atomic ownership transfer (demote then promote) and initial Organization creation (Organization then Owner membership) within one transaction. Cascading Organization deletion is allowed because the parent no longer exists when the deferred membership check runs. PostgreSQL integration coverage verifies direct Owner demotion and deletion both fail and roll back, while the existing ownership-transfer test proves the valid transition remains supported.
