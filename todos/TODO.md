@@ -852,3 +852,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 - Status: **Implemented; CI verification pending**. Workspace invitation issuance, acceptance, revocation, expiry, and membership mutations now acquire Organization and Workspace parent locks before invitation or membership rows. Expiry discovers bounded candidates without child locks and acquires all parent locks in deterministic ID order before its SKIP LOCKED claim. Add/retain PostgreSQL concurrency coverage for Organization deletion racing Workspace invitation expiry; continue auditing other tenant-scoped mutation paths for the same lock hierarchy.
 - Acceptance: Workspace lifecycle mutations follow Organization → Workspace → child-row ordering; deletion races complete without deadlock or stale child mutation; membership and invitation audit/delivery writes remain transactionally atomic.
+
+
+### TEN-005 — Serialize Organization membership cascades with Workspace lifecycle writes
+
+- Status: **Implemented; CI verification pending**. Organization membership removal now takes an exclusive Organization parent lock before actor validation and target deletion. Because deleting an Organization membership cascades to Workspace memberships, this excludes Workspace invitation acceptance and membership mutations that follow the Organization → Workspace → child-row lock hierarchy. Organization role changes retain their shared parent lock; ownership transfer remains exclusive.
+- Acceptance: membership cascade cannot acquire Workspace child locks while another tenant-scoped transaction holds a Workspace parent and waits on Organization membership; audit append remains in the same transaction.

@@ -112,6 +112,7 @@ describe("PostgreSQL Organization membership repository", () => {
       expectedRole: "member"
     })).resolves.toEqual(success(true));
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("FOR UPDATE");
     expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain("FOR SHARE");
     expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('DELETE FROM "organization_memberships"');
     expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('"role" = $3');

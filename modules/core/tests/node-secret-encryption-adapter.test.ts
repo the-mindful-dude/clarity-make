@@ -13,7 +13,7 @@ const context: SecretEncryptionContext = {
   tenantId: "organization-123",
   resourceType: "organization-invitation",
   resourceId: "invitation-456",
-  expiresAt: "2026-12-25T12:00:00.000Z"
+  expiresAt: "2027-12-25T12:00:00.000Z"
 };
 
 function key(value: number): Uint8Array {

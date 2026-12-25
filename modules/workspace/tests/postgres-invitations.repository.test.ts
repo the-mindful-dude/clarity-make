@@ -187,7 +187,11 @@ describe("PostgreSQL Workspace invitation repository", () => {
       normalizedEmail: "person@example.com",
       userId: "invitee-1"
     })).resolves.toEqual(success({ kind: "invalid" }));
-    expect(transactionQuery).toHaveBeenCalledTimes(1);
+    expect(transactionQuery).toHaveBeenCalledTimes(4);
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "workspace_invitations"');
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "organizations"');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('FROM "workspaces"');
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain("FOR UPDATE");
     expect(enqueue).not.toHaveBeenCalled();
   });
 
@@ -333,8 +337,8 @@ describe("PostgreSQL Workspace invitation repository", () => {
     const { repository, enqueue } = setup({
       outboxFails: true,
       transactionQuery: (statement) => {
-        if (statement.text.includes('FROM "workspace_invitations"')) return [{ organization_id: "organization-1", workspace_id: "workspace-1" }];
         if (statement.text.includes('UPDATE "workspace_invitations" AS "invitation"')) return [{ id: "expired-1", workspace_id: "workspace-1", organization_id: "organization-1", role: "editor" }];
+        if (statement.text.includes('FROM "workspace_invitations"')) return [{ organization_id: "organization-1", workspace_id: "workspace-1" }];
         return [];
       }
     });

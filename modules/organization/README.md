@@ -94,3 +94,8 @@ Membership role changes and removals now acquire the Organization parent lock be
 ### Organization invitation expiry and deletion concurrency
 
 The expiry worker discovers a bounded set of due invitations without locking child rows, then acquires `FOR KEY SHARE` locks on their Organizations in deterministic ID order before claiming invitation rows with `FOR UPDATE SKIP LOCKED`. This preserves the parent-before-child lock order used by acceptance, issue/revocation, membership mutations, and Organization deletion. If deletion wins the parent lock, expiry waits and then skips the removed Organization; if expiry wins, deletion waits until the expiry transition and its audit event commit. The batch remains bounded and audit-atomic.
+
+
+## Organization membership removal and Workspace cascades
+
+Removing a non-owner Organization membership takes an exclusive row lock on the Organization before checking the actor or deleting the target membership. The membership's Workspace-membership foreign-key cascade therefore runs while Workspace invitation acceptance and membership mutations are excluded by their parent-first Organization locks. This prevents a child-first cascade from deadlocking with a transaction that already holds a Workspace parent lock and is waiting to establish Organization membership. Role changes that do not cascade continue to use a shared parent lock; ownership transfer retains its exclusive Organization lock.

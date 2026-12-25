@@ -135,8 +135,12 @@ export function createPostgresOrganizationMembershipRepository(
     async remove(input) {
       if (input.expectedRole === "owner") return success(false);
       const transaction = await persistence.transaction(async (session) => {
+        // Removing an Organization membership cascades to Workspace
+        // memberships. Take the Organization serialization lock before that
+        // cascade so invitation acceptance and Workspace membership writes
+        // cannot hold child locks while waiting on the membership being deleted.
         const organizations = await session.query<{ id: string }>({
-          text: `SELECT "id" FROM "organizations" WHERE "id" = $1 FOR KEY SHARE`,
+          text: `SELECT "id" FROM "organizations" WHERE "id" = $1 FOR UPDATE`,
           values: [input.organizationId]
         });
         if (organizations.length !== 1) return false;
