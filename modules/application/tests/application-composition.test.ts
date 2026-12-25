@@ -849,6 +849,7 @@ describe("application module composition", () => {
       role: null
     }));
     const { persistence, sessionQuery } = createPersistence(statement => {
+      if (statement.text.includes('SELECT "organization_id" FROM "workspaces"')) return [{ organization_id: "organization-1" }];
       if (statement.text.includes('FROM "organization_memberships"') && statement.text.includes('"user_id"')) return [{ role: "admin" }];
       if (statement.text.includes('FROM "workspace_memberships"') && statement.text.includes('"user_id"')) return [];
       if (statement.text.includes('UPDATE "workspace_invitations"')) return [{ id: "invitation-1" }];

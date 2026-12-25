@@ -869,3 +869,8 @@ The invitation delivery repository now supports token-fenced release of claimed 
 ### TEN-007 — Revalidate Workspace invitation actors inside the transaction
 
 - Status: **Implemented; CI verification pending**. Workspace invitation creation and revocation now lock Organization/Workspace parents, then re-read the actor's persisted Organization and Workspace roles under row-share locks before changing invitations or delivery intents. Organization Owners/Admins can issue/revoke all roles; Workspace Admins can issue/revoke non-Admin invitations only. Removed or stale actors fail closed. Unit and PostgreSQL integration coverage verify denied issuance and revocation after membership removal.
+
+
+### TEN-008 — Revalidate Workspace membership mutation actors
+
+- Status: **Implemented; CI verification pending**. Workspace membership role changes and removals now re-read persisted Organization and Workspace actor roles under share locks inside the Organization/Workspace parent-locked transaction. Persisted role ceilings are intersected with the service-provided allowed roles; Organization Owners/Admins retain full Workspace administration, while Workspace Admins remain limited to Editor/Viewer targets. Stale or downgraded actors fail closed before target writes and audit events. Repository tests cover both stale-actor denial and Workspace Admin role-ceiling enforcement.

@@ -80,6 +80,7 @@ export function isWorkspaceRole(value: unknown): value is WorkspaceRole {
 
 function membershipOutcome(outcome: WorkspaceMembershipMutationOutcome): Result<void> {
   if (outcome === "changed") return success(undefined);
+  if (outcome === "forbidden") return failure(FORBIDDEN);
   if (outcome === "last-admin") return failure({
     code: "WORKSPACE_LAST_ADMIN_REQUIRED",
     message: "A Workspace-scoped membership change cannot remove or demote its final explicit Workspace Admin.",

@@ -140,7 +140,7 @@ export const workspaceInvitationPort =
   createPortToken<WorkspaceInvitationPort>("workspace.invitations");
 
 
-export type WorkspaceMembershipMutationOutcome = "changed" | "last-admin" | "not-found-or-changed";
+export type WorkspaceMembershipMutationOutcome = "changed" | "last-admin" | "forbidden" | "not-found-or-changed";
 
 export interface WorkspaceMembershipRepositoryPort {
   changeRole(input: {

@@ -58,3 +58,8 @@ Workspace invitation `invited_by` references the provider user identity rather t
 ### Persisted authorization for invitation issuance
 
 Workspace invitation issuance and revocation recheck the actor's current Organization and Workspace memberships inside the tenant-locked transaction. Organization Owners/Admins may issue or revoke all Workspace roles; Workspace Admins may issue or revoke non-Admin invitations only; stale access contexts and removed members fail closed. The authorization reads share the membership rows before invitation and delivery-intent writes, so concurrent Organization membership removal is serialized by the parent lock.
+
+
+### Persisted authorization for Workspace membership mutations
+
+Workspace membership role changes and removals re-read the actor's current Organization and Workspace memberships inside the tenant-locked transaction. Organization Owners/Admins retain the full Workspace role ceiling; Workspace Admins can manage Editor/Viewer memberships only. The persisted role ceiling is intersected with the application authorization snapshot, so a stale snapshot cannot grant privileges and a changed actor role cannot retain former authority. Denied mutations return a forbidden outcome before target membership writes or audit events.

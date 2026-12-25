@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { failure, success } from "@repo/core/client";
 import type { DomainEvent, EventOutboxPort, PersistencePort, PersistenceSession } from "@repo/core/client";
-import type { WorkspaceMembershipRepositoryPort } from "./contracts.js";
+import type { WorkspaceMembershipRepositoryPort, WorkspaceRole } from "./contracts.js";
 import {
   WORKSPACE_MEMBERSHIP_REMOVED_EVENT,
   WORKSPACE_MEMBERSHIP_ROLE_CHANGED_EVENT
@@ -78,6 +78,34 @@ async function lockWorkspaceScope(
   return workspace.length === 1;
 }
 
+async function resolvePersistedActorRoles(
+  session: PersistenceSession,
+  workspaceId: string,
+  organizationId: string,
+  actorId: string,
+  requestedRoles: readonly WorkspaceRole[]
+): Promise<readonly WorkspaceRole[]> {
+  const organizationMembership = await session.query<{ role: string }>({
+    text: `SELECT "role" FROM "organization_memberships"
+      WHERE "organization_id" = $1 AND "user_id" = $2
+      FOR SHARE`,
+    values: [organizationId, actorId]
+  });
+  const organizationRole = organizationMembership[0]?.role;
+  if (!organizationRole) return [];
+  const organizationAdministrator = organizationRole === "owner" || organizationRole === "admin";
+  const workspaceMembership = await session.query<{ role: string }>({
+    text: `SELECT "role" FROM "workspace_memberships"
+      WHERE "organization_id" = $1 AND "workspace_id" = $2 AND "user_id" = $3
+      FOR SHARE`,
+    values: [organizationId, workspaceId, actorId]
+  });
+  const workspaceAdministrator = workspaceMembership[0]?.role === "admin";
+  return requestedRoles.filter(role =>
+    organizationAdministrator || (workspaceAdministrator && role !== "admin")
+  );
+}
+
 export function createPostgresWorkspaceMembershipRepository(
   persistence: PersistencePort,
   outboxForSession: TransactionalOutboxFactory
@@ -93,6 +121,12 @@ export function createPostgresWorkspaceMembershipRepository(
         if (!await lockWorkspaceScope(session, input.workspaceId, input.organizationId)) {
           return "not-found-or-changed" as const;
         }
+        const allowedRoles = await resolvePersistedActorRoles(
+          session, input.workspaceId, input.organizationId, input.actorId, input.allowedRoles
+        );
+        if (!allowedRoles.length ||
+          !allowedRoles.includes(input.expectedRole) ||
+          !allowedRoles.includes(input.nextRole)) return "forbidden" as const;
         if (input.expectedRole === "admin") {
           const outcome = await protectLastAdmin(session, input.workspaceId, input.organizationId, input.userId);
           if (outcome !== "continue") return outcome;
@@ -113,7 +147,7 @@ export function createPostgresWorkspaceMembershipRepository(
             input.userId,
             input.expectedRole,
             input.nextRole,
-            input.allowedRoles
+            allowedRoles
           ]
         });
         const row = changed[0];
@@ -140,6 +174,10 @@ export function createPostgresWorkspaceMembershipRepository(
         if (!await lockWorkspaceScope(session, input.workspaceId, input.organizationId)) {
           return "not-found-or-changed" as const;
         }
+        const allowedRoles = await resolvePersistedActorRoles(
+          session, input.workspaceId, input.organizationId, input.actorId, input.allowedRoles
+        );
+        if (!allowedRoles.length || !allowedRoles.includes(input.expectedRole)) return "forbidden" as const;
         if (input.expectedRole === "admin") {
           const outcome = await protectLastAdmin(session, input.workspaceId, input.organizationId, input.userId);
           if (outcome !== "continue") return outcome;
@@ -157,7 +195,7 @@ export function createPostgresWorkspaceMembershipRepository(
             input.organizationId,
             input.userId,
             input.expectedRole,
-            input.allowedRoles
+            allowedRoles
           ]
         });
         const row = removed[0];
