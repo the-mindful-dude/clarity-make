@@ -32,8 +32,8 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
   }
 
   beforeAll(async () => {
-    await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3), ($4)', [
-      ownerA, memberA, ownerB, memberB
+    await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3), ($4), ($5)', [
+      ownerA, memberA, ownerB, memberB, memberC
     ]);
     await query(
       'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3), ($4, $5, $6)',
