@@ -16,11 +16,11 @@ function setup(options: {
     const indexedRows = options.queryResults?.[queryIndex];
     queryIndex += 1;
     if (indexedRows !== undefined) return indexedRows as readonly T[];
-    if (statement.text.includes('FROM "organization_memberships"')) {
+    if (statement.text.startsWith('SELECT "role"') && statement.text.includes('FROM "organization_memberships"')) {
       const role = options.actorOrganizationRole === undefined ? "admin" : options.actorOrganizationRole;
       return (role ? [{ role }] : []) as readonly T[];
     }
-    if (statement.text.includes('FROM "workspace_memberships"')) {
+    if (statement.text.startsWith('SELECT "role"') && statement.text.includes('FROM "workspace_memberships"')) {
       return (options.actorWorkspaceRole ? [{ role: options.actorWorkspaceRole }] : []) as readonly T[];
     }
     return (options.rows ?? []) as readonly T[];
@@ -69,6 +69,7 @@ describe("PostgreSQL Workspace membership repository", () => {
     })).resolves.toEqual(success("changed"));
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
     expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "workspaces"');
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain("FOR UPDATE");
     expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('FROM "organization_memberships"');
     expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain("FOR SHARE");
     expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('FROM "workspace_memberships"');
@@ -161,7 +162,6 @@ describe("PostgreSQL Workspace membership repository", () => {
         [{ id: "workspace-1" }],
         [{ role: "admin" }],
         [],
-        [{ id: "workspace-1" }],
         [{ user_id: "admin-1", role: "admin" }],
         []
       ]
@@ -172,14 +172,12 @@ describe("PostgreSQL Workspace membership repository", () => {
       expectedRole: "admin", nextRole: "editor",
       allowedRoles: ["admin", "editor", "viewer"]
     })).resolves.toEqual(success("last-admin"));
-    expect(transactionQuery).toHaveBeenCalledTimes(7);
+    expect(transactionQuery).toHaveBeenCalledTimes(6);
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
     expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "workspaces"');
     expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('FROM "organization_memberships"');
     expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('FROM "workspace_memberships"');
-    expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain('FROM "workspaces"');
-    expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain("FOR UPDATE");
-    expect(transactionQuery.mock.calls[6]?.[0]?.text).toContain('"role" = \'admin\'');
+    expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain('"role" = \'admin\'');
     expect(enqueue).not.toHaveBeenCalled();
   });
 
@@ -190,7 +188,6 @@ describe("PostgreSQL Workspace membership repository", () => {
         [{ id: "workspace-1" }],
         [{ role: "admin" }],
         [],
-        [{ id: "workspace-1" }],
         [{ user_id: "admin-1", role: "admin" }],
         [{ user_id: "admin-2", role: "admin" }],
         [{ user_id: "admin-1", role: "admin" }]
@@ -201,10 +198,10 @@ describe("PostgreSQL Workspace membership repository", () => {
       userId: "admin-1", actorId: "org-admin",
       expectedRole: "admin", allowedRoles: ["admin", "editor", "viewer"]
     })).resolves.toEqual(success("changed"));
-    expect(transactionQuery).toHaveBeenCalledTimes(8);
+    expect(transactionQuery).toHaveBeenCalledTimes(7);
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
     expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "workspaces"');
-    expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain("FOR UPDATE");
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain("FOR UPDATE");
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "workspace.membership-removed.v1"
     }));

@@ -16,8 +16,6 @@ interface MembershipRow extends Record<string, unknown> {
   role: "admin" | "editor" | "viewer";
 }
 
-interface WorkspaceRow extends Record<string, unknown> { id: string; }
-
 type TransactionalOutboxFactory = (
   session: PersistenceSession
 ) => Pick<EventOutboxPort, "enqueue">;
@@ -72,7 +70,7 @@ async function lockWorkspaceScope(
   const workspace = await session.query<{ id: string }>({
     text: `SELECT "id" FROM "workspaces"
       WHERE "id" = $1 AND "organization_id" = $2
-      FOR KEY SHARE`,
+      FOR UPDATE`,
     values: [workspaceId, organizationId]
   });
   return workspace.length === 1;
@@ -128,7 +126,7 @@ export function createPostgresWorkspaceMembershipRepository(
           !allowedRoles.includes(input.expectedRole) ||
           !allowedRoles.includes(input.nextRole)) return "forbidden" as const;
         if (input.expectedRole === "admin") {
-          const outcome = await protectLastAdmin(session, input.workspaceId, input.organizationId, input.userId);
+          const outcome = await protectLastAdmin(session, input.userId);
           if (outcome !== "continue") return outcome;
         }
         const changed = await session.query<MembershipRow>({
@@ -216,17 +214,9 @@ export function createPostgresWorkspaceMembershipRepository(
 
 async function protectLastAdmin(
   session: PersistenceSession,
-  workspaceId: string,
-  organizationId: string,
   userId: string
 ): Promise<"continue" | "last-admin" | "not-found-or-changed"> {
-  const workspace = await session.query<WorkspaceRow>({
-    text: `SELECT "id" FROM "workspaces"
-      WHERE "id" = $1 AND "organization_id" = $2
-      FOR UPDATE`,
-    values: [workspaceId, organizationId]
-  });
-  if (workspace.length !== 1) return "not-found-or-changed";
+  // The caller already holds the Workspace FOR UPDATE lock from scope discovery.
   const target = await session.query<MembershipRow>({
     text: `SELECT "user_id", "role" FROM "workspace_memberships"
       WHERE "workspace_id" = $1 AND "organization_id" = $2 AND "user_id" = $3
