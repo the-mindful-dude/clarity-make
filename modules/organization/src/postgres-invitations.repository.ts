@@ -318,7 +318,8 @@ export function createPostgresOrganizationInvitationRepository(
             previousStatus: "pending",
             status: "expired",
             role: invitation.role,
-            actorId: input.userId,
+            // Expiry is a system lifecycle transition. The caller only discovered it while attempting acceptance.
+            actorId: null,
             subjectUserId: null,
             reason: "expired"
           }), outboxForSession);
