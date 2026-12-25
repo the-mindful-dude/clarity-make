@@ -463,6 +463,25 @@ workspaceId: workspaceA,
       [workspaceA, userA]
     );
     expect(cascaded).toEqual([{ count: 0 }]);
+
+    const invitations = createPostgresWorkspaceInvitationRepository(
+      persistence!,
+      createPostgresEventOutboxTransactionAdapter
+    );
+    await expect(invitations.createOrReplacePending({
+      id: randomUUID(),
+      workspaceId: workspaceA,
+      organizationId: organizationA,
+      normalizedEmail: prefix + "-unauthorized-after-removal@example.com",
+      role: "viewer",
+      tokenHash: randomUUID().replaceAll("-", "").padEnd(64, "0"),
+      invitedBy: userA,
+      createdAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000)
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_INVITATION_FORBIDDEN", retryable: false }
+    });
   });
 
   it("expires Workspace invitations in bounded expiry order with atomic system audit records", async () => {

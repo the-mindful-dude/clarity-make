@@ -864,3 +864,8 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 - Status: **Implemented; CI verification pending**. Organization and Workspace invitation inviter foreign keys now reference `auth.users` rather than the mutable Organization-membership row. This allows membership removal and its Workspace-membership cascade without deleting or blocking on historical invitation records. The user FK remains restrictive, preserving referential attribution until invitation history is removed with its tenant.
 - Acceptance: PostgreSQL integration coverage verifies both Organization and Workspace invitations remain attributed after the inviter's Organization membership is removed, while Workspace memberships still cascade. Migration 0018 updates Drizzle schema, journal, and snapshot.
+
+
+### TEN-007 — Revalidate Workspace invitation issuer inside the transaction
+
+- Status: **Implemented; CI verification pending**. Workspace invitation creation now locks Organization/Workspace parents, then re-reads the inviter's persisted Organization and Workspace roles under row-share locks before replacing invitations or creating delivery intents. Organization Owners/Admins can invite all roles; Workspace Admins can invite non-Admin roles only. Removed or stale actors fail closed. Unit and PostgreSQL integration coverage verify denied issuance after membership removal.

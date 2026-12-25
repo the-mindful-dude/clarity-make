@@ -111,8 +111,32 @@ export function createPostgresWorkspaceInvitationRepository(
         // Match tenant deletion's parent-first order before taking advisory or
         // invitation locks: Organization -> Workspace -> invitation.
         if (!await lockWorkspaceScope(session, input.organizationId, input.workspaceId)) {
-          throw new Error("Workspace invitation scope no longer exists");
+          return null;
         }
+        // Authorization is re-evaluated from persisted membership while the
+        // Organization and Workspace parent locks are held. The application
+        // context may have become stale between access resolution and commit.
+        const organizationMembership = await session.query<{ role: string }>({
+          text: `SELECT "role" FROM "organization_memberships"
+            WHERE "organization_id" = $1 AND "user_id" = $2
+            FOR SHARE`,
+          values: [input.organizationId, input.invitedBy]
+        });
+        const organizationRole = organizationMembership[0]?.role;
+        if (!organizationRole) return null;
+        const organizationAdministrator = organizationRole === "owner" || organizationRole === "admin";
+        const workspaceMembership = await session.query<{ role: string }>({
+          text: `SELECT "role" FROM "workspace_memberships"
+            WHERE "organization_id" = $1
+              AND "workspace_id" = $2
+              AND "user_id" = $3
+            FOR SHARE`,
+          values: [input.organizationId, input.workspaceId, input.invitedBy]
+        });
+        const workspaceAdministrator = workspaceMembership[0]?.role === "admin";
+        if ((!organizationAdministrator && !workspaceAdministrator) ||
+          (!organizationAdministrator && input.role === "admin")) return null;
+
         // Serialize replacements for this Workspace/email pair before relying
         // on the partial unique index.
         await session.query({
@@ -186,7 +210,14 @@ export function createPostgresWorkspaceInvitationRepository(
         }), outboxForSession);
         return { id: row.id };
       });
-      return transaction.ok ? success(transaction.value) : failure(transaction.error);
+      if (!transaction.ok) return failure(transaction.error);
+      return transaction.value
+        ? success(transaction.value)
+        : failure({
+            code: "WORKSPACE_INVITATION_FORBIDDEN",
+            message: "The persisted Organization or Workspace role cannot issue this invitation.",
+            retryable: false
+          });
     },
 
     async expirePending(input) {

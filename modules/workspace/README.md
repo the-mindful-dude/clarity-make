@@ -53,3 +53,8 @@ Workspace membership mutations lock the parent Organization before the Workspace
 ### Invitation inviter attribution
 
 Workspace invitation `invited_by` references the provider user identity rather than a current Organization membership. A member can leave the Organization and have their Workspace memberships cascade away while historical invitation attribution remains intact. The restrictive user foreign key prevents deleting an identity while retained invitation history still names it; deleting the Workspace or Organization removes its invitations through the tenant foreign keys.
+
+
+### Persisted authorization for invitation issuance
+
+Workspace invitation issuance rechecks the inviter's current Organization and Workspace memberships inside the tenant-locked transaction. Organization Owners/Admins may invite any Workspace role; Workspace Admins may invite non-Admin roles; stale access contexts and removed members cannot issue invitations. The authorization read shares the membership rows before invitation replacement and delivery-intent writes, so a concurrent Organization membership removal is serialized by the parent lock.

@@ -18,6 +18,8 @@ function setup(options: {
     if (configured && configured.length > 0) return configured as readonly T[];
     if (statement.text.includes('FROM "organizations"')) return [{ id: "organization-1" }] as unknown as readonly T[];
     if (statement.text.includes('FROM "workspaces"')) return [{ id: "workspace-1", organization_id: "organization-1" }] as unknown as readonly T[];
+    if (statement.text.includes('FROM "organization_memberships"')) return [{ role: "member" }] as unknown as readonly T[];
+    if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "admin" }] as unknown as readonly T[];
     return (configured ?? []) as readonly T[];
   });
   const session: PersistenceSession = { query: transactionQuery };
@@ -64,6 +66,25 @@ const input = {
 };
 
 describe("PostgreSQL Workspace invitation repository", () => {
+  it("rejects invitation issuance when persisted membership no longer grants authority", async () => {
+    const { repository, transactionQuery, enqueue } = setup({
+      transactionQuery: statement => statement.text.includes('FROM "organization_memberships"')
+        ? [{ role: "member" }]
+        : statement.text.includes('FROM "workspace_memberships"')
+          ? [{ role: "editor" }]
+          : []
+    });
+    await expect(repository.createOrReplacePending(input)).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_INVITATION_FORBIDDEN", retryable: false }
+    });
+    expect(transactionQuery).toHaveBeenCalledTimes(4);
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('FROM "organization_memberships"');
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('FROM "workspace_memberships"');
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(transactionQuery.mock.calls.some(([statement]) => statement.text.includes("pg_advisory_xact_lock"))).toBe(false);
+  });
+
   it("serializes replacement, stores only a digest and appends issuance/replacement events atomically", async () => {
     const { repository, transaction, transactionQuery, enqueue, outboxForSession, session } = setup({
       transactionQuery: (statement) => {
@@ -80,15 +101,19 @@ describe("PostgreSQL Workspace invitation repository", () => {
       success({ id: "workspace-invitation-2" })
     );
     expect(transaction).toHaveBeenCalledTimes(1);
-    expect(transactionQuery).toHaveBeenCalledTimes(5);
+    expect(transactionQuery).toHaveBeenCalledTimes(7);
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("FOR KEY SHARE");
     expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "workspaces"');
     expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain("FOR KEY SHARE");
-    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain("pg_advisory_xact_lock");
-    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('RETURNING "id", "role"');
-    expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain('INSERT INTO "workspace_invitations"');
-    expect(transactionQuery.mock.calls[4]?.[0]?.values).toEqual([
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('FROM "organization_memberships"');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain("FOR SHARE");
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('FROM "workspace_memberships"');
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain("FOR SHARE");
+    expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain("pg_advisory_xact_lock");
+    expect(transactionQuery.mock.calls[5]?.[0]?.text).toContain('RETURNING "id", "role"');
+    expect(transactionQuery.mock.calls[6]?.[0]?.text).toContain('INSERT INTO "workspace_invitations"');
+    expect(transactionQuery.mock.calls[6]?.[0]?.values).toEqual([
       input.id, "workspace-1", "organization-1", "person@example.com", "editor",
       "a".repeat(64), "workspace-admin-1", input.expiresAt, input.createdAt
     ]);
