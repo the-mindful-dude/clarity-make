@@ -2,7 +2,6 @@ import { sql } from "drizzle-orm";
 import {
   check,
   boolean,
-  foreignKey,
   index,
   pgTable,
   text,
@@ -76,18 +75,13 @@ export const organizationInvitations = pgTable("organization_invitations", {
   role: text("role").notNull(),
   tokenHash: varchar("token_hash", { length: 64 }).notNull(),
   status: text("status").notNull().default("pending"),
-  invitedBy: uuid("invited_by").notNull(),
+  invitedBy: uuid("invited_by").notNull().references(() => users.id, { onDelete: "restrict" }),
   acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "restrict" }),
   acceptedAt: timestamp("accepted_at", { withTimezone: true }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   revokedAt: timestamp("revoked_at", { withTimezone: true })
 }, (table) => ({
-  inviterMembershipFk: foreignKey({
-    name: "organization_invitations_inviter_membership_fk",
-    columns: [table.organizationId, table.invitedBy],
-    foreignColumns: [organizationMemberships.organizationId, organizationMemberships.userId]
-  }).onDelete("restrict"),
   pendingEmailUnique: uniqueIndex("organization_invitations_pending_email_unique")
     .on(table.organizationId, table.normalizedEmail)
     .where(sql`${table.status} = 'pending'`),

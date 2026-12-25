@@ -162,16 +162,20 @@ describe("Node secret encryption adapter", () => {
   it("refuses encryption, decryption, and rewrapping after the authenticated expiry", async () => {
     let currentTime = new Date("2026-12-18T12:00:00.000Z");
     const adapter = createNodeSecretEncryptionAdapter(createKeyProvider(), { now: () => currentTime });
-    const encrypted = await adapter.encrypt({ plaintext: "short-lived-token", context });
+    const expiringContext: SecretEncryptionContext = {
+      ...context,
+      expiresAt: "2026-12-25T12:00:00.000Z"
+    };
+    const encrypted = await adapter.encrypt({ plaintext: "short-lived-token", context: expiringContext });
     expect(encrypted.ok).toBe(true);
     if (!encrypted.ok) return;
 
     currentTime = new Date("2026-12-26T12:00:00.000Z");
-    await expect(adapter.decrypt({ envelope: encrypted.value, context }))
+    await expect(adapter.decrypt({ envelope: encrypted.value, context: expiringContext }))
       .resolves.toMatchObject({ ok: false, error: { code: "SECRET_ENCRYPTION_CONTEXT_EXPIRED", retryable: false } });
-    await expect(adapter.rewrap({ envelope: encrypted.value, context }))
+    await expect(adapter.rewrap({ envelope: encrypted.value, context: expiringContext }))
       .resolves.toMatchObject({ ok: false, error: { code: "SECRET_ENCRYPTION_CONTEXT_EXPIRED" } });
-    await expect(adapter.encrypt({ plaintext: "late-token", context }))
+    await expect(adapter.encrypt({ plaintext: "late-token", context: expiringContext }))
       .resolves.toMatchObject({ ok: false, error: { code: "SECRET_ENCRYPTION_CONTEXT_EXPIRED" } });
   });
 

@@ -11,6 +11,12 @@ function createPersistence(queryRows: (statement: SqlStatement) => readonly Reco
     if (statement.text.includes('WITH "event_clock"')) {
       return [{ accepted: true, history_recorded: true }];
     }
+    if (statement.text.includes('FROM "organizations"') && statement.text.includes("FOR KEY SHARE")) {
+      return statement.values[0] === "different-organization" ? [] : [{ id: statement.values[0] }];
+    }
+    if (statement.text.includes('FROM "workspaces"') && statement.text.includes("FOR KEY SHARE")) {
+      return [{ id: statement.values[0] }];
+    }
     if (statement.text.includes('UPDATE "workspace_invitations"') && statement.text.includes("RETURNING")) {
       return [{ id: "workspace-invitation-1", role: "editor", organization_id: "organization-1" }];
     }
@@ -644,8 +650,11 @@ describe("application module composition", () => {
       actorId: "workspace-admin"
     });
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
-      text: expect.stringContaining('UPDATE "workspace_memberships"'),
-      values: ["workspace-1", "different-organization", "member-1", "viewer", "editor", ["editor", "viewer"]]
+      text: expect.stringContaining('FROM "organizations"'),
+      values: ["different-organization"]
+    }));
+    expect(sessionQuery).not.toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('UPDATE "workspace_memberships"')
     }));
   });
 
@@ -729,6 +738,9 @@ describe("application module composition", () => {
     const projectAccess: ProjectAccessPort = { listAccessibleProjects: vi.fn(async () => success([])), getAccessibleProject: vi.fn(async () => success({ id: "project-1", name: "Project", workspaceId: "workspace-1", description: null, status: "draft" as const, createdAt: "2026-12-20T12:00:00.000Z", updatedAt: "2026-12-20T12:00:00.000Z" })) };
     const workspaceAccess = createWorkspaceAccess();
     const { persistence, sessionQuery } = createPersistence(statement => {
+      if (statement.text.includes('FROM "workspace_invitations"') && !statement.text.includes("FOR UPDATE")) {
+        return [{ organization_id: "organization-1", workspace_id: "workspace-1" }];
+      }
       if (statement.text.includes('FROM "workspace_invitations"') && statement.text.includes("FOR UPDATE")) {
         return [{
           id: "workspace-invitation-2",

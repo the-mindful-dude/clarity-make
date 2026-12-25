@@ -99,3 +99,8 @@ The expiry worker discovers a bounded set of due invitations without locking chi
 ## Organization membership removal and Workspace cascades
 
 Removing a non-owner Organization membership takes an exclusive row lock on the Organization before checking the actor or deleting the target membership. The membership's Workspace-membership foreign-key cascade therefore runs while Workspace invitation acceptance and membership mutations are excluded by their parent-first Organization locks. This prevents a child-first cascade from deadlocking with a transaction that already holds a Workspace parent lock and is waiting to establish Organization membership. Role changes that do not cascade continue to use a shared parent lock; ownership transfer retains its exclusive Organization lock.
+
+
+### Durable invitation inviter attribution
+
+Invitation rows retain the inviter's provider user identity, not a live Organization-membership reference. Removing an Organization member therefore cascades their Workspace memberships without blocking on historical Organization or Workspace invitations. Both invitation tables keep a restrictive foreign key to `auth.users`, so attribution remains referentially valid for the lifetime of the identity; account deletion remains blocked while invitation history references that identity. Organization and Workspace deletion continue to cascade their own invitation records.

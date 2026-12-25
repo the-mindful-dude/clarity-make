@@ -858,3 +858,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 - Status: **Implemented; CI verification pending**. Organization membership removal now takes an exclusive Organization parent lock before actor validation and target deletion. Because deleting an Organization membership cascades to Workspace memberships, this excludes Workspace invitation acceptance and membership mutations that follow the Organization → Workspace → child-row lock hierarchy. Organization role changes retain their shared parent lock; ownership transfer remains exclusive.
 - Acceptance: membership cascade cannot acquire Workspace child locks while another tenant-scoped transaction holds a Workspace parent and waits on Organization membership; audit append remains in the same transaction.
+
+
+### TEN-006 — Preserve invitation attribution independently of membership
+
+- Status: **Implemented; CI verification pending**. Organization and Workspace invitation inviter foreign keys now reference `auth.users` rather than the mutable Organization-membership row. This allows membership removal and its Workspace-membership cascade without deleting or blocking on historical invitation records. The user FK remains restrictive, preserving referential attribution until invitation history is removed with its tenant.
+- Acceptance: PostgreSQL integration coverage verifies both Organization and Workspace invitations remain attributed after the inviter's Organization membership is removed, while Workspace memberships still cascade. Migration 0018 updates Drizzle schema, journal, and snapshot.

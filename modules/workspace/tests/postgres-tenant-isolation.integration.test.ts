@@ -443,6 +443,28 @@ workspaceId: workspaceA,
     );
   });
 
+  it("retains Workspace invitation attribution after the inviter leaves the Organization", async () => {
+    const invitationId = randomUUID();
+    await query(
+      'INSERT INTO "workspace_invitations" ("id", "workspace_id", "organization_id", "normalized_email", "role", "token_hash", "invited_by", "expires_at") VALUES ($1, $2, $3, $4, \'viewer\', $5, $6, $7)',
+      [invitationId, workspaceA, organizationA, prefix + "-former-inviter@example.com", randomUUID().replaceAll("-", "").padEnd(64, "0"), userA, new Date(Date.now() + 60_000)]
+    );
+    await query(
+      'DELETE FROM "organization_memberships" WHERE "organization_id" = $1 AND "user_id" = $2',
+      [organizationA, userA]
+    );
+    const retained = await query<{ invited_by: string; status: string }>(
+      'SELECT "invited_by", "status" FROM "workspace_invitations" WHERE "id" = $1',
+      [invitationId]
+    );
+    expect(retained).toEqual([{ invited_by: userA, status: "pending" }]);
+    const cascaded = await query<{ count: number }>(
+      'SELECT count(*)::int AS "count" FROM "workspace_memberships" WHERE "workspace_id" = $1 AND "user_id" = $2',
+      [workspaceA, userA]
+    );
+    expect(cascaded).toEqual([{ count: 0 }]);
+  });
+
   it("expires Workspace invitations in bounded expiry order with atomic system audit records", async () => {
     const invitations = createPostgresWorkspaceInvitationRepository(
       persistence!,

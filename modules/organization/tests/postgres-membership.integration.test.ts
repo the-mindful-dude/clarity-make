@@ -128,6 +128,11 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
   });
 
   it("records Organization role changes and removals in immutable audit history", async () => {
+    const invitationId = randomUUID();
+    await query(
+      'INSERT INTO "organization_invitations" ("id", "organization_id", "normalized_email", "role", "token_hash", "invited_by", "expires_at") VALUES ($1, $2, $3, \'member\', $4, $5, $6)',
+      [invitationId, organizationA, prefix + "-historical-inviter@example.com", randomUUID().replaceAll("-", "").padEnd(64, "0"), ownerA, new Date(Date.now() + 60_000)]
+    );
     const memberships = createPostgresOrganizationMembershipRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     await expect(memberships.changeRole({
       organizationId: organizationA,
@@ -142,6 +147,11 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       actorId: memberA,
       expectedRole: "member"
     })).resolves.toMatchObject({ ok: true, value: true });
+    const retainedInvitation = await query<{ invited_by: string; status: string }>(
+      'SELECT "invited_by", "status" FROM "organization_invitations" WHERE "id" = $1',
+      [invitationId]
+    );
+    expect(retainedInvitation).toEqual([{ invited_by: ownerA, status: "pending" }]);
 
     const events = await query<{ event_type: string; payload: Record<string, unknown> }>(
       'SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb ORDER BY "recorded_sequence"',

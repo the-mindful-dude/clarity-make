@@ -48,3 +48,8 @@ Pure policy tests cover all role/action boundaries, Organization-admin-without-W
 ## Workspace administrator continuity
 
 Workspace membership mutations lock the parent Organization before the Workspace row. Changes that demote or remove a Workspace Admin then upgrade the Workspace lock to FOR UPDATE before checking the target membership and remaining administrators. The repository refuses a Workspace-scoped role change or removal when it would leave the Workspace with no explicit Workspace Admin. This consistent parent-first lock order serializes concurrent administrator demotions/removals and avoids a child-first lock cycle with Organization deletion. Promote a replacement administrator before removing or demoting the current final administrator. Organization-level membership revocation remains a separate cascade path governed by Organization membership policy; this Workspace-scoped invariant does not prevent an Organization revocation from removing the affected user's Workspace memberships.
+
+
+### Invitation inviter attribution
+
+Workspace invitation `invited_by` references the provider user identity rather than a current Organization membership. A member can leave the Organization and have their Workspace memberships cascade away while historical invitation attribution remains intact. The restrictive user foreign key prevents deleting an identity while retained invitation history still names it; deleting the Workspace or Organization removes its invitations through the tenant foreign keys.

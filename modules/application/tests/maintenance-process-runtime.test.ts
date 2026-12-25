@@ -150,9 +150,7 @@ describe("maintenance process runtime", () => {
     item.resolveLifecycle({
       status: "failed", consecutiveFailures: 1, lastRunAt: null, lastSuccessAt: null, lastErrorCode: "CONFIG_INVALID"
     });
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
 
     expect(close).toHaveBeenCalledOnce();
     expect(runtime.getSnapshot()).toMatchObject({ status: "failed", resourcesClosed: true });
@@ -168,9 +166,7 @@ it("automatically closes shared resources after a worker fails terminally", asyn
   item.resolveLifecycle({
     status: "failed", consecutiveFailures: 1, lastRunAt: null, lastSuccessAt: null, lastErrorCode: "CONFIG_INVALID"
   });
-  await Promise.resolve();
-  await Promise.resolve();
-  await Promise.resolve();
+  await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
 
   expect(close).toHaveBeenCalledOnce();
   expect(runtime.getSnapshot()).toMatchObject({ status: "failed", resourcesClosed: true });

@@ -69,7 +69,7 @@ export const workspaceInvitations = pgTable("workspace_invitations", {
   role: text("role").notNull(),
   tokenHash: varchar("token_hash", { length: 64 }).notNull(),
   status: text("status").notNull().default("pending"),
-  invitedBy: uuid("invited_by").notNull(),
+  invitedBy: uuid("invited_by").notNull().references(() => users.id, { onDelete: "restrict" }),
   acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "restrict" }),
   acceptedAt: timestamp("accepted_at", { withTimezone: true }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
@@ -81,11 +81,6 @@ export const workspaceInvitations = pgTable("workspace_invitations", {
     columns: [table.workspaceId, table.organizationId],
     foreignColumns: [workspaces.id, workspaces.organizationId]
   }).onDelete("cascade"),
-  inviterMembershipFk: foreignKey({
-    name: "workspace_invitations_inviter_membership_fk",
-    columns: [table.organizationId, table.invitedBy],
-    foreignColumns: [organizationMemberships.organizationId, organizationMemberships.userId]
-  }).onDelete("restrict"),
   pendingEmailUnique: uniqueIndex("workspace_invitations_pending_email_unique")
     .on(table.workspaceId, table.normalizedEmail)
     .where(sql`${table.status} = 'pending'`),
