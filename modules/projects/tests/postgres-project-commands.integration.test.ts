@@ -33,15 +33,15 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
   }
 
   beforeAll(async () => {
-    await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3)', [ownerId, actorId]);
+    await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3)', [ownerId, actorId, viewerId]);
     const setup = await persistence!.transaction(async session => {
       await session.query({
         text: 'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
         values: [organizationId, prefix + "-organization", ownerId]
       });
       await session.query({
-        text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, \'owner\'), ($1, $3, \'member\')',
-        values: [organizationId, ownerId, actorId]
+        text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, \'owner\'), ($1, $3, \'member\'), ($1, $4, \'member\')',
+        values: [organizationId, ownerId, actorId, viewerId]
       });
       await session.query({
         text: 'INSERT INTO "workspaces" ("id", "organization_id", "name", "user_id") VALUES ($1, $2, $3, $4)',
