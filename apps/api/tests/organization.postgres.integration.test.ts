@@ -21,6 +21,7 @@ describeWithDatabase("Organization HTTP-to-PostgreSQL tenant boundary", () => {
     ? createPostgresPersistenceAdapter(client)
     : undefined;
   const actorId = randomUUID();
+  let authenticatedActorId = actorId;
   const otherOwnerId = randomUUID();
   const ownOrganizationId = randomUUID();
   const otherOrganizationId = randomUUID();
@@ -28,7 +29,7 @@ describeWithDatabase("Organization HTTP-to-PostgreSQL tenant boundary", () => {
 
   const authentication: AuthenticationPort = {
     authenticate: vi.fn(async input => success({
-      actorId,
+      actorId: authenticatedActorId,
       correlationId: input.context.correlationId
     }))
   };
@@ -188,4 +189,101 @@ describeWithDatabase("Organization HTTP-to-PostgreSQL tenant boundary", () => {
     );
     expect(invitations).toEqual([]);
   });
+
+  it("completes an authorized Organization lifecycle through HTTP and PostgreSQL", async () => {
+    const app = express();
+    app.use(express.json());
+    app.use("/api/v1/organizations", createOrganizationRouter(application!));
+    const server = app.listen(0);
+    await once(server, "listening");
+
+    let organizationId: string | undefined;
+    try {
+      const address = server.address() as AddressInfo;
+      const baseUrl = `http://127.0.0.1:${address.port}/api/v1/organizations`;
+      const headers = { authorization: "Bearer integration-access-token", "content-type": "application/json" };
+
+      const createdResponse = await fetch(baseUrl, {
+        method: "POST", headers, body: JSON.stringify({ name: "HTTP lifecycle original" })
+      });
+      expect(createdResponse.status).toBe(201);
+      const createdPayload = await createdResponse.json() as { data: { id: string; updatedAt: string; role: string } };
+      organizationId = createdPayload.data.id;
+      expect(createdPayload.data.role).toBe("owner");
+
+      const seededMember = await persistence!.query({
+        text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, \'member\')',
+        values: [organizationId, otherOwnerId]
+      });
+      if (!seededMember.ok) throw new Error(seededMember.error.message);
+
+      const renamedResponse = await fetch(`${baseUrl}/${organizationId}`, {
+        method: "PATCH", headers,
+        body: JSON.stringify({ name: "HTTP lifecycle renamed", expectedUpdatedAt: createdPayload.data.updatedAt })
+      });
+      expect(renamedResponse.status).toBe(200);
+      expect(await renamedResponse.json()).toMatchObject({ data: { name: "HTTP lifecycle renamed" } });
+
+      const invitationResponse = await fetch(`${baseUrl}/${organizationId}/invitations`, {
+        method: "POST", headers, body: JSON.stringify({ email: "lifecycle-invite@example.com", role: "member" })
+      });
+      expect(invitationResponse.status).toBe(201);
+      const invitationPayload = await invitationResponse.json() as { data: { id: string } };
+      expect(invitationPayload.data.id).toMatch(/^[0-9a-f-]{36}$/i);
+
+      const revokedResponse = await fetch(`${baseUrl}/${organizationId}/invitations/${invitationPayload.data.id}`, {
+        method: "DELETE", headers
+      });
+      expect(revokedResponse.status).toBe(200);
+      expect(await query<{ status: string }>(
+        'SELECT "status" FROM "organization_invitations" WHERE "id" = $1',
+        [invitationPayload.data.id]
+      )).toEqual([{ status: "revoked" }]);
+
+      const promotedResponse = await fetch(`${baseUrl}/${organizationId}/members/${otherOwnerId}/role`, {
+        method: "POST", headers,
+        body: JSON.stringify({ currentRole: "member", nextRole: "admin" })
+      });
+      expect(promotedResponse.status).toBe(200);
+
+      const transferResponse = await fetch(`${baseUrl}/${organizationId}/ownership`, {
+        method: "POST", headers, body: JSON.stringify({ nextOwnerId: otherOwnerId })
+      });
+      expect(transferResponse.status).toBe(200);
+      expect(await query<{ user_id: string; role: string }>(
+        'SELECT "user_id", "role" FROM "organization_memberships" WHERE "organization_id" = $1 ORDER BY "user_id"',
+        [organizationId]
+      )).toEqual([
+        { user_id: actorId, role: "admin" },
+        { user_id: otherOwnerId, role: "owner" }
+      ].sort((a, b) => a.user_id.localeCompare(b.user_id)));
+
+      authenticatedActorId = otherOwnerId;
+      const removedResponse = await fetch(`${baseUrl}/${organizationId}/members/${actorId}`, {
+        method: "DELETE", headers, body: JSON.stringify({ targetRole: "admin" })
+      });
+      expect(removedResponse.status).toBe(200);
+      expect(await query<{ user_id: string; role: string }>(
+        'SELECT "user_id", "role" FROM "organization_memberships" WHERE "organization_id" = $1',
+        [organizationId]
+      )).toEqual([{ user_id: otherOwnerId, role: "owner" }]);
+
+      const deletedResponse = await fetch(`${baseUrl}/${organizationId}`, {
+        method: "DELETE", headers
+      });
+      expect(deletedResponse.status).toBe(200);
+      expect(await query<{ id: string }>(
+        'SELECT "id" FROM "organizations" WHERE "id" = $1',
+        [organizationId]
+      )).toEqual([]);
+    } finally {
+      authenticatedActorId = actorId;
+      server.close();
+      await once(server, "close");
+      if (organizationId) {
+        await query('DELETE FROM "organizations" WHERE "id" = $1', [organizationId]);
+      }
+    }
+  });
+
 });

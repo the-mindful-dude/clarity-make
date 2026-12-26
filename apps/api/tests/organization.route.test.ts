@@ -78,6 +78,22 @@ describe("Organization HTTP transport", () => {
     expect(deleteOrganization).toHaveBeenCalledWith(expect.objectContaining({ organizationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }));
   });
 
+
+  it("rejects malformed ownership targets before invoking the application", async () => {
+    const transferOrganizationOwnership = vi.fn();
+    const application = { transferOrganizationOwnership } as unknown as ApiApplication;
+    await withOrganizationApi(application, async baseUrl => {
+      const response = await fetch(`${baseUrl}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/ownership`, {
+        method: "POST",
+        headers: { authorization: "Bearer verified-access-token", "content-type": "application/json" },
+        body: JSON.stringify({ nextOwnerId: "not-a-uuid" })
+      });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: { code: "INVALID_OWNERSHIP_TRANSFER" } });
+    });
+    expect(transferOrganizationOwnership).not.toHaveBeenCalled();
+  });
+
   afterEach(() => vi.restoreAllMocks());
 
   it("forwards independent keyset cursors to the application", async () => {

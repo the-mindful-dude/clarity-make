@@ -207,11 +207,11 @@ export function createOrganizationRouter(application: ApiApplication): Router {
   router.post("/:organizationId/ownership", async (req, res) => {
     const authentication = requireAuthentication(req, res);
     if (!authentication) return;
-    const body = z.object({ nextOwnerId: z.string().trim().min(1).max(128) }).strict().safeParse(req.body);
+    const body = z.object({ nextOwnerId: z.string().uuid() }).strict().safeParse(req.body);
     if (!body.success) {
       return res.status(400).json({ error: {
         code: "INVALID_OWNERSHIP_TRANSFER",
-        message: "A valid nextOwnerId is required.",
+        message: "A valid nextOwnerId UUID is required.",
         retryable: false
       } });
     }
