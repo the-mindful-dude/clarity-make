@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { failure, success } from "@repo/core/client";
-import type { DomainEvent, EventOutboxPort } from "@repo/core/client";
+import type { ActorContext, DomainEvent, EventOutboxPort, PersistencePort, PersistenceSession, Result } from "@repo/core/client";
 import { createPostgresEventOutboxTransactionAdapter } from "@repo/core/server";
 import { PROJECT_CREATED_EVENT, PROJECT_LIFECYCLE_TRANSITIONED_EVENT, PROJECT_METADATA_UPDATED_EVENT } from "./events.js";
 import type { ProjectCreatedPayload, ProjectLifecycleTransitionedPayload, ProjectMetadataUpdatedPayload } from "./events.js";
-import type { ActorContext, PersistencePort, PersistenceSession, Result } from "@repo/core/client";
 import type { ProjectCommandPort, ProjectLifecycleStatus, ProjectMutationResult } from "./contracts.js";
 
 interface ProjectRow extends Record<string, unknown> {
@@ -58,7 +57,11 @@ const PROJECT_ARCHIVED = {
 } as const;
 
 function validActor(actor: ActorContext): boolean {
-  return typeof actor?.actorId === "string" && UUID.test(actor.actorId) && typeof actor.correlationId === "string" && actor.correlationId.trim().length > 0 && actor.correlationId.length <= 256;
+  return typeof actor?.actorId === "string" &&
+    UUID.test(actor.actorId) &&
+    typeof actor.correlationId === "string" &&
+    actor.correlationId.trim().length > 0 &&
+    actor.correlationId.length <= 256;
 }
 
 function validName(name: unknown): name is string {
@@ -193,10 +196,10 @@ export function createPostgresProjectCommandAdapter(
           values: [actor.actorId, input.workspaceId, name, description]
         });
 
-        const created = rows[0] ? decode(rows[0]) : failure<ProjectMutationResult>({
+        const created = rows[0] ? decode(rows[0]) : failure({
           code: "PROJECT_CREATE_FAILED", message: "The project could not be created.", retryable: false
         });
-        if (!created.ok) return created;
+        if (!created.ok) throw new Error(created.error.code);
         const payload: ProjectCreatedPayload = {
           projectId: created.value.id, workspaceId: created.value.workspaceId, actorId: actor.actorId, name: created.value.name
         };
@@ -261,7 +264,7 @@ export function createPostgresProjectCommandAdapter(
 
         if (!rows[0]) return failure(VERSION_CONFLICT);
         const updated = decode(rows[0]);
-        if (!updated.ok) return updated;
+        if (!updated.ok) throw new Error(updated.error.code);
         const changedFields: ("name" | "description")[] = [];
         if (input.name !== undefined) changedFields.push("name");
         if (input.description !== undefined) changedFields.push("description");
@@ -318,7 +321,7 @@ export function createPostgresProjectCommandAdapter(
 
         if (!rows[0]) return failure(VERSION_CONFLICT);
         const transitioned = decode(rows[0]);
-        if (!transitioned.ok) return transitioned;
+        if (!transitioned.ok) throw new Error(transitioned.error.code);
         const payload: ProjectLifecycleTransitionedPayload = {
           projectId: transitioned.value.id, workspaceId: transitioned.value.workspaceId, actorId: actor.actorId,
           previousStatus: current.status as ProjectLifecycleStatus, status: transitioned.value.status
