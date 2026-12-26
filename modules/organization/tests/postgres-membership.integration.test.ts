@@ -361,7 +361,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
     expect([memberB, memberC]).toContain(owners[0]?.user_id);
 
     const transferEvents = await query<{ event_type: string; payload: Record<string, unknown> }>(
-      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb',
+      'SELECT "event_type", "payload" FROM "event_log" WHERE "event_type" = \'organization.ownership-transferred.v1\' AND "payload" @> $1::jsonb',
       [{ organizationId: organizationB }]
     );
     expect(transferEvents).toHaveLength(1);
