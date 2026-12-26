@@ -210,6 +210,17 @@ describeWithDatabase("Organization HTTP-to-PostgreSQL tenant boundary", () => {
       const createdPayload = await createdResponse.json() as { data: { id: string; updatedAt: string; role: string } };
       organizationId = createdPayload.data.id;
       expect(createdPayload.data.role).toBe("owner");
+      expect(createdPayload.data.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
+      const exactTimestampMatch = await query<{ matches: boolean; databaseTimestamp: string }>(
+        `SELECT "updated_at" = $2::timestamptz AS "matches",
+          to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "databaseTimestamp"
+          FROM "organizations" WHERE "id" = $1`,
+        [organizationId, createdPayload.data.updatedAt]
+      );
+      expect(exactTimestampMatch).toEqual([{
+        matches: true,
+        databaseTimestamp: createdPayload.data.updatedAt
+      }]);
 
       const seededMember = await persistence!.query({
         text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, \'member\')',
@@ -225,16 +236,6 @@ describeWithDatabase("Organization HTTP-to-PostgreSQL tenant boundary", () => {
       const renamedPayload = await renamedResponse.json() as { data: { name: string; updatedAt: string } };
       expect(renamedPayload.data).toMatchObject({ name: "HTTP lifecycle renamed" });
       expect(renamedPayload.data.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
-      const exactTimestampMatch = await query<{ matches: boolean; databaseTimestamp: string }>(
-        `SELECT "updated_at" = $2::timestamptz AS "matches",
-          to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "databaseTimestamp"
-          FROM "organizations" WHERE "id" = $1`,
-        [organizationId, createdPayload.data.updatedAt]
-      );
-      expect(exactTimestampMatch).toEqual([{
-        matches: true,
-        databaseTimestamp: createdPayload.data.updatedAt
-      }]);
 
       const staleRenameResponse = await fetch(`${baseUrl}/${organizationId}`, {
         method: "PATCH", headers,
