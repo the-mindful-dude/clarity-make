@@ -246,13 +246,20 @@ export function createPostgresOrganizationInvitationRepository(
             RETURNING "invitation"."id", "invitation"."organization_id", "invitation"."role"`,
           values: [input.limit, lockedOrganizationIds]
         });
+        if (deliveryIntents?.cancelMany && expired.length > 0) {
+          const cancelled = await deliveryIntents.cancelMany(session, {
+            resourceType: "organization",
+            resourceIds: expired.map(invitation => invitation.id)
+          });
+          if (!cancelled.ok) throw new Error(cancelled.error.code);
+        }
         for (const invitation of expired) {
           if (typeof invitation.id !== "string" ||
             typeof invitation.organization_id !== "string" ||
             (invitation.role !== "admin" && invitation.role !== "member")) {
             throw new Error("Expired Organization invitation returned invalid audit data");
           }
-          await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
+          if (!deliveryIntents?.cancelMany) await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
           await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
             organizationId: invitation.organization_id,
             invitationId: invitation.id,

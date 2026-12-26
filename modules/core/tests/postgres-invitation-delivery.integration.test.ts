@@ -82,6 +82,40 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     expect(rolledBackRows).toMatchObject({ ok: true, value: [] });
   });
 
+  it("cancels a batch of delivery intents and erases their ciphertext in one transaction", async () => {
+    const organizationResourceIds = [randomUUID(), randomUUID()];
+    const workspaceResourceId = randomUUID();
+    const created = await persistence!.transaction(async session => {
+      for (const resourceId of organizationResourceIds) {
+        const result = await repository!.create(session, {
+          tenantId, resourceType: "organization", resourceId,
+          expiresAt: new Date(Date.now() + 24 * 60 * 60_000).toISOString(), envelope
+        });
+        if (!result.ok || !result.value.ok) throw new Error("Organization delivery intent creation failed");
+      }
+      const workspace = await repository!.create(session, {
+        tenantId, resourceType: "workspace", resourceId: workspaceResourceId,
+        expiresAt: new Date(Date.now() + 24 * 60 * 60_000).toISOString(), envelope
+      });
+      if (!workspace.ok || !workspace.value.ok) throw new Error("Workspace delivery intent creation failed");
+      return repository!.cancelMany!(session, {
+        resourceType: "organization", resourceIds: organizationResourceIds
+      });
+    });
+    expect(created).toMatchObject({ ok: true, value: { ok: true, value: 2 } });
+    const rows = await persistence!.query<{ resource_type: string; resource_id: string; status: string; encrypted_payload: unknown }>({
+      text: 'SELECT "resource_type", "resource_id", "status", "encrypted_payload" FROM "invitation_delivery_intents" WHERE "resource_id" = ANY($1::uuid[])',
+      values: [[...organizationResourceIds, workspaceResourceId]]
+    });
+    expect(rows.ok).toBe(true);
+    if (!rows.ok) throw new Error("Delivery intent lookup failed");
+    expect(rows.value.filter(row => row.resource_type === "organization")).toHaveLength(2);
+    expect(rows.value.filter(row => row.resource_type === "organization").every(row =>
+      row.status === "cancelled" && JSON.stringify(row.encrypted_payload) === "{}"
+    )).toBe(true);
+    expect(rows.value.find(row => row.resource_id === workspaceResourceId)?.status).toBe("pending");
+  });
+
   it("persists ciphertext only, claims atomically, fences stale leases and supports cancellation", async () => {
     const created = await persistence!.transaction(async session =>
       repository!.create(session, {

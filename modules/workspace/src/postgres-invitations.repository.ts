@@ -299,6 +299,13 @@ export function createPostgresWorkspaceInvitationRepository(
               "invitation"."organization_id", "invitation"."role"`,
           values: [input.limit, lockedOrganizationIds, lockedWorkspaceIds]
         });
+        if (deliveryIntents?.cancelMany && expired.length > 0) {
+          const cancelled = await deliveryIntents.cancelMany(session, {
+            resourceType: "workspace",
+            resourceIds: expired.map(invitation => invitation.id)
+          });
+          if (!cancelled.ok) throw new Error(cancelled.error.code);
+        }
         for (const invitation of expired) {
           if (typeof invitation.id !== "string" ||
             typeof invitation.workspace_id !== "string" ||
@@ -306,7 +313,7 @@ export function createPostgresWorkspaceInvitationRepository(
             (invitation.role !== "admin" && invitation.role !== "editor" && invitation.role !== "viewer")) {
             throw new Error("Expired Workspace invitation returned invalid audit data");
           }
-          await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
+          if (!deliveryIntents?.cancelMany) await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
           await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
             workspaceId: invitation.workspace_id,
             organizationId: invitation.organization_id,

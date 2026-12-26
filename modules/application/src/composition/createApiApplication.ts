@@ -426,12 +426,20 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
           text: `SELECT "id" FROM "organization_invitations" WHERE "organization_id" = $1`,
           values: [input.organizationId]
         });
-        for (const invitation of invitations) {
-          const cancelled = await invitationDeliveryIntents.cancel(session, {
+        if (invitationDeliveryIntents.cancelMany && invitations.length > 0) {
+          const cancelled = await invitationDeliveryIntents.cancelMany(session, {
             resourceType: "organization",
-            resourceId: invitation.id
+            resourceIds: invitations.map(invitation => invitation.id)
           });
           if (!cancelled.ok) throw new Error(cancelled.error.code);
+        } else {
+          for (const invitation of invitations) {
+            const cancelled = await invitationDeliveryIntents.cancel(session, {
+              resourceType: "organization",
+              resourceId: invitation.id
+            });
+            if (!cancelled.ok) throw new Error(cancelled.error.code);
+          }
         }
         // Invitation rows restrict deletion of their inviter membership. Remove
         // invitations first, then memberships, before deleting the parent row.

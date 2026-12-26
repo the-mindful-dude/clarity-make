@@ -880,3 +880,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 - Status: **Implemented; CI verification pending**. Added deferred PostgreSQL constraint triggers on Organization insertion and membership writes. Every surviving Organization must have exactly one Owner at transaction commit: the partial unique index enforces at most one, while the triggers enforce at least one, including direct SQL inserts and membership moves/demotions/deletions. Deferral preserves atomic Organization creation with its initial Owner, ownership transfer, and cascading Organization deletion.
 - Added PostgreSQL integration coverage proving Owner-less Organization creation, direct Owner demotion and deletion fail at commit and roll back; membership moves cannot orphan the source Organization, while existing transfer flows continue to preserve one Owner.
+
+
+### Batched invitation delivery cancellation
+
+- Add a transaction-bound bulk cancellation operation that updates all pending/leased intents for a bounded set of invitation IDs in one PostgreSQL statement, erasing ciphertext and lease ownership atomically.
+- Use bulk cancellation in Organization and Workspace expiry batches and Organization deletion; retain single-resource cancellation for individual invitation transitions and compatibility with custom repository adapters.
+- Verify mixed resource types are isolated and every cancelled payload is erased.
