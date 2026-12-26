@@ -899,6 +899,7 @@ The invitation delivery repository now supports token-fenced release of claimed 
 ### TEN-011 — Verify Organization removal versus Workspace Admin promotion
 
 - Added an application-level PostgreSQL integration race using the real Organization and Workspace membership repositories. A concurrent Workspace mutation holds the Organization key-share lock while a removal attempts to take the exclusive Organization lock; the test verifies promotion completes first, removal then observes the replacement Admin, and both audit events commit exactly once.
-- Verify the inverse lock-winner outcome as follow-up coverage: when Organization removal obtains the exclusive parent lock first, the cascade must reject removal of the final Workspace Admin, after which a replacement promotion may proceed.
-- Keep teardown dependency ordered (Workspace before Organization) so the fixture cannot leak or fail due to restrictive tenant foreign keys.
-- Status: **First race implemented; CI verification pending**.
+- The inverse lock-winner case is now covered: removal obtains the exclusive Organization lock first, rejects the final-Admin cascade without deleting the Organization membership or writing a removal event, then releases the lock so the queued replacement promotion can complete. The resulting Workspace retains both the departing Admin and replacement Admin.
+- Both lock-winner orders are tested against the real repositories and PostgreSQL lock manager, including exactly-once audit assertions.
+- Keep teardown dependency ordered (Workspace before Organization) and await in-flight repository operations before fixture cleanup.
+- Status: **Both race outcomes implemented; CI verification pending**.
