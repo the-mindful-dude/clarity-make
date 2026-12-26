@@ -12,12 +12,13 @@
     "start:web": "dotenv -e .env -- turbo run start --filter=frontend",
     "start": "dotenv -e .env -- turbo run start",
     "check-boundaries": "bash scripts/check-module-boundaries.sh",
+    "check-client-boundaries": "node --test scripts/next-client-boundary-plugin.test.mjs",
     "check-db-migrations": "node scripts/check-db-migrations.mjs"
   },
   "devDependencies": {
     "dotenv-cli": "^11.0.0",
     "prettier": "^3.7.4",
-    "tsup": "^8.0.1",
+    "tsup": "^8.0.0",
     "turbo": "^2.9.6",
     "typescript": "5.9.2",
     "vitest": "^5.1.1"

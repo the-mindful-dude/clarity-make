@@ -59,6 +59,9 @@ jobs:
       - name: Check dependency graph
         run: node scripts/check-module-graphs.mjs
 
+      - name: Check generated client boundary guard
+        run: pnpm check-client-boundaries
+
       - name: Check database migration history
         run: pnpm check-db-migrations
 

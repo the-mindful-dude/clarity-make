@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { installClientBundleBoundaryPlugin } from '../../scripts/next-client-boundary-plugin.mjs';
 
 const nextConfig: NextConfig = {
     /* config options here */
@@ -6,6 +7,9 @@ const nextConfig: NextConfig = {
         ignoreBuildErrors: true,
     },
     transpilePackages: ["@neuron/auth", "@neuron/shared"],
+    webpack(config, { isServer }) {
+        return installClientBundleBoundaryPlugin(config, isServer);
+    },
     images: {
         remotePatterns: [
             {
