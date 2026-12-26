@@ -88,11 +88,29 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
     });
 
     const metadataActor = { ...actor, correlationId: prefix + "-metadata" };
+    const staleMetadata = await commands.update(
+      { ...metadataActor, correlationId: prefix + "-stale-metadata" },
+      {
+        projectId: created.value.id,
+        expectedUpdatedAt: "2020-01-01T00:00:00.000000Z",
+        description: "Must not be persisted"
+      }
+    );
+    expect(staleMetadata).toMatchObject({
+      ok: false,
+      error: { code: "PROJECT_VERSION_CONFLICT" }
+    });
+    expect(await query(
+      'SELECT "event_id" FROM "event_log" WHERE "correlation_id" = $1',
+      [prefix + "-stale-metadata"]
+    )).toEqual([]);
+
     const updated = await commands.update(metadataActor, {
       projectId: created.value.id,
       expectedUpdatedAt: created.value.updatedAt,
       description: "Updated description"
     });
+    if (!updated.ok) throw new Error("Project metadata update failed: " + updated.error.code + " — " + updated.error.message);
     expect(updated.ok).toBe(true);
     if (!updated.ok) throw new Error(updated.error.message);
     expect(updated.value.description).toBe("Updated description");
