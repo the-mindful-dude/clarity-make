@@ -238,10 +238,9 @@ describeWithDatabase("PostgreSQL Organization/Workspace membership concurrency",
       );
       // The rejected removal leaves the departing Admin's membership intact;
       // the queued promotion then adds the replacement without stranding the Workspace.
-      expect(survivingAdmins).toEqual([
-        { user_id: inverseDepartingAdminId },
-        { user_id: inverseReplacementAdminId }
-      ]);
+      expect(survivingAdmins.map(row => row.user_id)).toEqual(
+        [inverseDepartingAdminId, inverseReplacementAdminId].sort()
+      );
 
       const retainedOrganizationMembership = await query<{ count: number }>(
         'SELECT count(*)::int AS "count" FROM "organization_memberships" WHERE "organization_id" = $1 AND "user_id" = $2',
