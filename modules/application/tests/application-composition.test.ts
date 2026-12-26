@@ -60,6 +60,29 @@ describe("application module composition", () => {
     }));
   });
 
+  it("binds Organization discovery cursors to the normalized search filter", async () => {
+    const authenticate = vi.fn(async () => success({ actorId: "member-1", correlationId: "org-page-cursor" }));
+    const authentication: AuthenticationPort = { authenticate };
+    const rows = [
+      { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Acme North", is_personal: false, role: "member", updated_at: "2026-12-21T12:00:00.000Z" },
+      { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", name: "Acme South", is_personal: false, role: "admin", updated_at: "2026-12-21T12:00:00.000Z" }
+    ];
+    const { persistence, query } = createPersistence(statement => statement.text.includes('FROM "organization_memberships"') ? rows : []);
+    const application = await createApiApplication({ authentication, workspaceAccess: createWorkspaceAccess(), persistence });
+    const first = await application.listOrganizationsPage({
+      authentication: { credentials: {}, context: { correlationId: "org-page-cursor" } },
+      limit: 1, search: "  ACME "
+    });
+    expect(first).toMatchObject({ ok: true, value: { organizations: [{ id: rows[0]!.id }], nextCursor: expect.any(String) } });
+    if (!first.ok || !first.value.nextCursor) throw new Error("Expected a continuation cursor");
+    await expect(application.listOrganizationsPage({
+      authentication: { credentials: {}, context: { correlationId: "org-page-cursor" } },
+      limit: 1, search: "South", cursor: first.value.nextCursor
+    })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_LIST_PAGE" } });
+    expect(authenticate).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects blank Organization discovery search before authentication or persistence", async () => {
     const authenticate = vi.fn(async () => success({ actorId: "member-1", correlationId: "org-page" }));
     const authentication: AuthenticationPort = { authenticate };

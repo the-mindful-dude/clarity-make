@@ -156,3 +156,8 @@ A supervised worker entering a terminal failed state invalidates the maintenance
 ## Organization and Workspace membership concurrency
 
 Organization membership removal and Workspace membership mutations share a PostgreSQL parent-lock hierarchy. Organization removal takes an exclusive lock on the Organization row before checking affected Workspaces and deleting the membership; Workspace membership mutations acquire a compatible Organization lock before locking the Workspace and changing child memberships. This ordering serializes a removal cascade against a concurrent Workspace Admin promotion or demotion, so the final-Admin check observes the committed membership state rather than racing a stale snapshot. The application PostgreSQL integration suite exercises both lock-winner orders with the real Organization and Workspace repositories in one database. If promotion wins, removal observes the replacement and succeeds; if removal wins, the final-Admin guard rejects the cascade without deleting the Organization membership or emitting a removal event, and the queued promotion proceeds afterward. The tests verify resulting Admin membership and transactional audit counts. Fixture teardown removes the dependent Workspace before deleting its Organization and waits for in-flight operations before cleanup.
+
+
+## Organization discovery cursor consistency
+
+Organization discovery continuation cursors carry the normalized literal search filter used to produce the page. Reusing a cursor with a different filter is rejected before authentication or database access, preventing a client from silently mixing result sets or skipping rows after changing its search term. Cursors issued before search support remain accepted for unfiltered requests only.
