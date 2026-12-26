@@ -987,3 +987,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Events preserve the authenticated request correlation ID and actor/project/workspace identity. Metadata events record changed field names rather than potentially sensitive project metadata values.
 - An outbox failure aborts the surrounding transaction so project mutations cannot commit without their audit records. Project command tests cover all three event contracts, request correlation, and audit-enqueue rollback.
 - Status: implementation committed; CI verification pending.
+
+
+### Project optimistic-concurrency token normalization
+
+- Project create, metadata update, and lifecycle transition now return and compare one canonical UTC timestamp token with PostgreSQL microsecond precision.
+- Metadata and lifecycle writes compare the token against the locked row before mutation, then update by primary key and Workspace while retaining the row lock as the serialization point. This avoids session-dependent timestamp text/cast equality failures and preserves stale-write rejection.
+- PostgreSQL integration coverage verifies a stale metadata token is rejected without persisting a project audit event before the valid update proceeds.
+- Status: implementation committed; CI verification pending.
