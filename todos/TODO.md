@@ -939,6 +939,6 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 ### Organization optimistic-concurrency lock refinement
 
-- Evaluate the expected PostgreSQL timestamp against the Organization row while holding its exclusive row lock, then update the locked row by primary key. This makes the compare-and-write boundary explicit and avoids relying on a second timestamp predicate after lock acquisition.
-- In the HTTP lifecycle, obtain the current version token from the persisted directory after seeding the additional member; setup writes must not silently make the creation response token appear current. The subsequent stale-token attempt reuses the exact pre-update token and must leave persisted metadata unchanged.
+- Evaluate the expected token by comparing the canonical UTC microsecond string produced by PostgreSQL with the exact request string while holding the Organization row lock, then update that locked row by primary key. The token comparison now uses the same representation used by create, directory reads, and metadata-update responses; it avoids a timestamp-cast equality path that failed despite identical formatted values.
+- In the HTTP lifecycle, obtain the current version token from the persisted directory after seeding the additional member, and verify canonical timestamp text equality against PostgreSQL. The subsequent stale-token attempt reuses the exact pre-update token and must leave persisted metadata unchanged.
 - Status: implementation committed; awaiting CI verification.

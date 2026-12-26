@@ -212,7 +212,7 @@ describeWithDatabase("Organization HTTP-to-PostgreSQL tenant boundary", () => {
       expect(createdPayload.data.role).toBe("owner");
       expect(createdPayload.data.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
       const exactTimestampMatch = await query<{ matches: boolean; databaseTimestamp: string }>(
-        `SELECT "updated_at" = $2::timestamptz AS "matches",
+        `SELECT to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') = $2::text AS "matches",
           to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "databaseTimestamp"
           FROM "organizations" WHERE "id" = $1`,
         [organizationId, createdPayload.data.updatedAt]
@@ -237,7 +237,7 @@ describeWithDatabase("Organization HTTP-to-PostgreSQL tenant boundary", () => {
         data: { organization: { updatedAt: string } };
       };
       const currentUpdatedAt = currentDirectoryPayload.data.organization.updatedAt;
-      expect(currentUpdatedAt).toMatch(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}\\.\\d{6}Z$/);
+      expect(currentUpdatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
 
       const renamedResponse = await fetch(`${baseUrl}/${organizationId}`, {
         method: "PATCH", headers,

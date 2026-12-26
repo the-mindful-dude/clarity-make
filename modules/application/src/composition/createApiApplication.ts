@@ -846,7 +846,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         }>({
           text: `SELECT "id", "name",
               to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at",
-              "updated_at" = $2::timestamptz AS "expected_updated_at_matches"
+              to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') = $2::text AS "expected_updated_at_matches"
             FROM "organizations" WHERE "id" = $1 FOR UPDATE`,
           values: [input.organizationId, input.expectedUpdatedAt]
         });
