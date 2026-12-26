@@ -39,7 +39,8 @@ describe("PostgreSQL project access adapter", () => {
     expect(query.mock.calls[0]?.[0]?.text).toContain('organization_membership."user_id" = $2::uuid');
     expect(query.mock.calls[0]?.[0]?.text).toContain('membership."user_id" = $2::uuid');
     expect(query.mock.calls[0]?.[0]?.text).toContain("membership.\"role\" IN ('admin', 'editor', 'viewer')");
-    expect(query.mock.calls[0]?.[0]?.text).toContain('"updated_at"::text AS "updated_at"');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('to_char(workflow."updated_at" AT TIME ZONE \'UTC\'');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('YYYY-MM-DD"T"HH24:MI:SS.US"Z"');
   });
 
   it("binds the authenticated actor to the live membership check, not only the caller-supplied Workspace scope", async () => {
@@ -138,6 +139,8 @@ describe("PostgreSQL project access adapter", () => {
     expect(query.mock.calls[0]?.[0]?.text).toContain("membership.\"role\" IN ('admin', 'editor', 'viewer')");
     expect(query.mock.calls[0]?.[0]?.text).toContain('INNER JOIN "organization_memberships" AS organization_membership');
     expect(query.mock.calls[0]?.[0]?.text).toContain('organization_membership."user_id" = $2::uuid');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('to_char(workflow."created_at" AT TIME ZONE \'UTC\'');
+    expect(query.mock.calls[0]?.[0]?.text).toContain('to_char(workflow."updated_at" AT TIME ZONE \'UTC\'');
   });
 
   it("does not distinguish missing projects from projects outside the actor's Workspace memberships", async () => {
