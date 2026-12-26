@@ -127,6 +127,23 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
     expect(JSON.stringify(metadataEvents[0]?.payload)).not.toContain("Updated description");
 
     const lifecycleActor = { ...actor, correlationId: prefix + "-lifecycle" };
+    const staleLifecycle = await commands.transition(
+      { ...lifecycleActor, correlationId: prefix + "-stale-lifecycle" },
+      {
+        projectId: created.value.id,
+        expectedUpdatedAt: created.value.updatedAt,
+        status: "active"
+      }
+    );
+    expect(staleLifecycle).toMatchObject({
+      ok: false,
+      error: { code: "PROJECT_VERSION_CONFLICT" }
+    });
+    expect(await query(
+      'SELECT "event_id" FROM "event_log" WHERE "correlation_id" = $1',
+      [prefix + "-stale-lifecycle"]
+    )).toEqual([]);
+
     const transitioned = await commands.transition(lifecycleActor, {
       projectId: created.value.id,
       expectedUpdatedAt: updated.value.updatedAt,
