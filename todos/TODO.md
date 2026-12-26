@@ -1003,8 +1003,8 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 - Project create, metadata update, and lifecycle transitions now acquire tenant locks in deterministic Organization → Workspace → Project → membership order. Update/transition first resolve the Project's Workspace scope without a row lock, then lock the Organization and Workspace parents in separate statements before taking the Project row lock and revalidating actor membership.
 - Separate parent-lock statements are intentional: a joined `FOR SHARE` query does not guarantee PostgreSQL will acquire relation locks in the desired tenant hierarchy order. Parent locks serialize Project writes against Organization deletion and Workspace lifecycle/membership mutations before child locks are taken.
-- Added command-adapter coverage asserting the exact lock sequence for metadata writes and create authorization coverage for parent locks. Existing PostgreSQL membership-revocation race coverage remains in place.
-- Status: implementation and unit coverage committed; PostgreSQL CI verification pending.
+- Added command-adapter coverage asserting the exact lock sequence for metadata writes and create authorization coverage for parent locks. PostgreSQL integration now holds the Organization parent lock, verifies the Project mutation blocks there, and proves the Project row remains independently lockable until the parent lock is released. The separate membership-revocation race continues to verify stale actors cannot write or emit audit events.
+- Status: implementation, unit coverage, and PostgreSQL race coverage committed; CI verification pending.
 
 ### Project mutation versus membership-revocation serialization
 
