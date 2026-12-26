@@ -159,6 +159,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       organizationId: organizationA,
       userId: ownerA,
       actorId: memberA,
+     correlationId: "membership-integration",
       correlationId: "membership-integration",
       expectedRole: "admin",
       nextRole: "member"
@@ -167,6 +168,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       organizationId: organizationA,
       userId: ownerA,
       actorId: memberA,
+     correlationId: "membership-integration",
       correlationId: "membership-integration",
       expectedRole: "member"
     })).resolves.toMatchObject({ ok: true, value: true });
@@ -203,6 +205,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       organizationId: organizationB,
       userId: memberD,
       actorId: ownerB,
+     correlationId: "membership-integration",
       correlationId: "membership-integration",
       expectedRole: "member"
     })).resolves.toMatchObject({
@@ -224,6 +227,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       organizationId: organizationB,
       userId: memberD,
       actorId: ownerB,
+     correlationId: "membership-integration",
       correlationId: "membership-integration",
       expectedRole: "member"
     })).resolves.toEqual({ ok: true, value: true });
@@ -266,6 +270,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       organizationId: organizationA,
       userId: memberB,
       actorId: ownerA,
+     correlationId: "membership-integration",
       correlationId: "membership-integration",
       expectedRole: "member",
       nextRole: "admin"
@@ -274,6 +279,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       organizationId: organizationA,
       userId: memberB,
       actorId: ownerA,
+     correlationId: "membership-integration",
       correlationId: "membership-integration",
       expectedRole: "member"
     })).resolves.toMatchObject({ ok: true, value: false });
