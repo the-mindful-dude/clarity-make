@@ -61,6 +61,7 @@ describeWithDatabase("PostgreSQL Organization/Workspace membership concurrency",
       if (persistence) {
         await query('DELETE FROM "event_outbox" WHERE "id" IN (SELECT "event_id" FROM "event_log" WHERE "payload"->>\'organizationId\' = $1)', [organizationId]);
         await query('DELETE FROM "event_log" WHERE "payload"->>\'organizationId\' = $1', [organizationId]);
+        await query('DELETE FROM "workspaces" WHERE "id" = $1', [workspaceId]);
         await query('DELETE FROM "organizations" WHERE "id" = $1', [organizationId]);
         await query('DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])', [[ownerId, departingAdminId, replacementAdminId]]);
       }
