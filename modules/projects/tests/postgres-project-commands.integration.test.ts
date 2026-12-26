@@ -48,7 +48,7 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
         values: [workspaceId, organizationId, prefix + "-workspace", ownerId]
       });
       await session.query({
-        text: 'INSERT INTO "workspace_memberships" ("workspace_id", "organization_id", "user_id", "role") VALUES ($1, $2, $3, \'editor\')',
+        text: 'INSERT INTO "workspace_memberships" ("workspace_id", "organization_id", "user_id", "role") VALUES ($1, $2, $3, \'editor\'), ($1, $2, $4, \'viewer\')',
         values: [workspaceId, organizationId, actorId]
       });
       return true;
