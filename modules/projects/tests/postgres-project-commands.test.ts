@@ -34,14 +34,15 @@ describe("PostgreSQL project command adapter", () => {
     await expect(adapter.create(actor, { workspaceId, name: "  New project  ", description: "A project" })).resolves.toEqual(success({
       id: projectId, name: "New project", workspaceId, description: "A project", status: "draft", updatedAt: "2026-12-20T12:00:00.000000Z"
     }));
-    expect(query).toHaveBeenNthCalledWith(1, expect.objectContaining({
-      text: expect.stringContaining("FOR SHARE OF membership, organization_membership"), values: [workspaceId, actor.actorId]
-    }));
-    expect(query.mock.calls[0]?.[0].text).toContain('INNER JOIN "organization_memberships" AS organization_membership');
-    expect(statements[0]?.text).toContain('organization_membership."user_id" = $2::uuid');
-    expect(statements[1]?.values).toEqual([actor.actorId, workspaceId, "New project", "A project"]);
-    expect(statements[1]?.text).toContain("'draft', false, 0");
-    expect(statements[1]?.text).toContain('RETURNING "id", "name", "workspace_id", "description"');
+    expect(statements[0]?.text).toContain('FROM "workspaces" AS workspace');
+    expect(statements[0]?.text).toContain('FOR SHARE OF organization, workspace');
+    expect(statements[1]?.text).toContain("FOR SHARE OF membership, organization_membership");
+    expect(statements[1]?.values).toEqual([workspaceId, actor.actorId]);
+    expect(statements[1]?.text).toContain('INNER JOIN "organization_memberships" AS organization_membership');
+    expect(statements[1]?.text).toContain('organization_membership."user_id" = $2::uuid');
+    expect(statements[2]?.values).toEqual([actor.actorId, workspaceId, "New project", "A project"]);
+    expect(statements[2]?.text).toContain("'draft', false, 0");
+    expect(statements[2]?.text).toContain('RETURNING "id", "name", "workspace_id", "description"');
     expect(recordedEvents.at(-1)).toMatchObject({
       type: "project.created.v1", correlationId: actor.correlationId,
       payload: { projectId, workspaceId, actorId: actor.actorId, name: "New project" }
@@ -74,13 +75,18 @@ describe("PostgreSQL project command adapter", () => {
 
   it("fails closed when no matching Organization and Workspace membership row exists", async () => {
     const { port, query } = persistence();
-    query.mockResolvedValueOnce([] as never);
+    query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
+      statements.push(statement);
+      if (statement.text.includes('FROM "workspace_memberships"')) return [] as readonly T[];
+      return [] as readonly T[];
+    });
     const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.create(actor, { workspaceId, name: "Denied" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_WORKSPACE_FORBIDDEN" }
     });
-    expect(query).toHaveBeenCalledTimes(1);
-    expect(query.mock.calls[0]?.[0].text).toContain('INNER JOIN "organization_memberships" AS organization_membership');
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[0]?.[0].text).toContain('FOR SHARE OF organization, workspace');
+    expect(query.mock.calls[1]?.[0].text).toContain('INNER JOIN "organization_memberships" AS organization_membership');
   });
 
   it("updates only supplied metadata and preserves explicit null descriptions", async () => {
