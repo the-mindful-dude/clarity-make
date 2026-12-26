@@ -911,3 +911,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Both lock-winner orders are tested against the real repositories and PostgreSQL lock manager, including exactly-once audit assertions.
 - Keep teardown dependency ordered (Workspace before Organization) and await in-flight repository operations before fixture cleanup.
 - Status: **Both race outcomes implemented; CI verification pending**.
+
+### Organization HTTP-to-PostgreSQL tenant boundary
+
+- Added the integration at the API package boundary, keeping Express and route dependencies out of `modules/application`.
+- Mounts the production Organization router over the real composed application and PostgreSQL adapter; exercises own-tenant directory reads and membership-scoped discovery.
+- Verifies cross-tenant HTTP denial for directory reads, metadata updates, invitation issuance, member role changes/removal, ownership transfer and deletion, plus missing-bearer rejection.
+- Re-reads both Organizations, owner memberships and target invitations after requests to prove denied mutations leave database state unchanged.
+- The integration is conditional on `DATABASE_URL`; CI must execute it with its PostgreSQL service enabled.
+- Status: **Implemented; CI verification pending**.

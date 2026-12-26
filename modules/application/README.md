@@ -161,3 +161,7 @@ Organization membership removal and Workspace membership mutations share a Postg
 ## Organization discovery cursor consistency
 
 Organization discovery continuation cursors carry the normalized literal search filter used to produce the page. Reusing a cursor with a different filter is rejected before authentication or database access, preventing a client from silently mixing result sets or skipping rows after changing its search term. Cursors issued before search support remain accepted for unfiltered requests only.
+
+## Organization HTTP-to-PostgreSQL tenant boundary
+
+The API package integration suite mounts the production Organization Express router over the composed application and a real PostgreSQL persistence adapter. It verifies authenticated access to the caller's Organization, membership-scoped discovery, and HTTP denial for cross-tenant directory reads, metadata updates, invitation issuance, membership role changes/removal, ownership transfer and deletion. It also checks missing bearer credentials and re-reads tenant rows, memberships and invitations to prove denied requests leave persisted state unchanged. The suite is skipped when `DATABASE_URL` is not configured; CI must provide its PostgreSQL service for this coverage to execute.
