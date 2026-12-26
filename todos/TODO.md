@@ -997,6 +997,15 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Status: implementation committed; CI verification pending.
 
 
+
+
+### Project mutation versus membership-revocation serialization
+
+- Added a PostgreSQL integration race using the real Project command adapter and PostgreSQL lock manager. A transaction holds the actor's Workspace membership row, a Project metadata mutation queues on the adapter's `FOR SHARE` authorization check, and the holder deletes both Workspace and Organization membership before committing.
+- The test waits for PostgreSQL to report the command blocked by the membership lock before releasing it, eliminating scheduler-dependent race assertions.
+- Acceptance: the queued Project mutation must re-evaluate persisted membership after the revocation commits, return the non-disclosing `PROJECT_NOT_FOUND_OR_FORBIDDEN` result, leave Project metadata unchanged, and emit no audit event.
+- Status: integration coverage committed; CI verification pending.
+
 ### Project access-token and read/write authorization consistency
 
 - Project list and detail queries now return the same canonical UTC timestamp token (including PostgreSQL microseconds) as Project mutation commands. A token read through the access port can be supplied directly to an optimistic-concurrency update without depending on the database session time zone.
