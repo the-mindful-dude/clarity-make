@@ -29,19 +29,27 @@ test("rejects server adapters and server source reached through workspace symlin
   }
 });
 
-test("rejects Node builtins represented as webpack externals", () => {
+test("rejects Node builtins represented by webpack external formats and subpaths", () => {
   for (const identity of [
     "external node:fs",
     'external commonjs "crypto"',
-    'external module "node:child_process"'
+    'external module "node:child_process"',
+    'external node-commonjs "fs/promises"',
+    'external commonjs2 "stream/promises"',
+    'external "dns/promises"',
+    'external import "node:timers/promises"',
+    'external commonjs "util/types"'
   ]) {
     assert.ok(findClientBundleBoundaryViolation(identity), identity);
   }
 });
 
-test("allows browser-safe modules and similarly named non-server paths", () => {
+test("does not reject similarly named userland packages or non-builtin externals", () => {
   for (const identity of [
-    "/repo/node_modules/react/index.js",
+    "/repo/node_modules/fs-extra/index.js",
+    "/repo/node_modules/path-browserify/index.js",
+    'external commonjs "not-a-node-builtin"',
+    'external commonjs "react"',
     "/repo/node_modules/@neuron/auth/dist/client.js",
     "/repo/modules/organization/src/client.ts",
     "/repo/modules/organization/src/domain/membership.ts",
@@ -52,13 +60,11 @@ test("allows browser-safe modules and similarly named non-server paths", () => {
 });
 
 test("installs only in the client webpack compiler", () => {
-  const plugin = {};
   const clientConfig = installClientBundleBoundaryPlugin({}, false);
   const serverConfig = installClientBundleBoundaryPlugin({}, true);
   assert.equal(clientConfig.plugins.length, 1);
   assert.ok(clientConfig.plugins[0] instanceof ClientBundleBoundaryPlugin);
   assert.equal(serverConfig.plugins, undefined);
-  assert.equal(plugin.constructor, Object);
 });
 
 test("reports forbidden modules from the actual compilation module graph", () => {
@@ -89,7 +95,7 @@ test("reports forbidden modules from the actual compilation module graph", () =>
   };
   const root = { resource: "/repo/apps/web/page.tsx" };
   const forbidden = {
-    resource: "/repo/modules/organization/src/adapters/postgres.repository.ts",
+    identifier: () => 'external node-commonjs "fs/promises"',
     parent: root
   };
 
@@ -97,6 +103,6 @@ test("reports forbidden modules from the actual compilation module graph", () =>
   finishModules(new Set([root, forbidden]));
 
   assert.equal(compilation.errors.length, 1);
-  assert.match(compilation.errors[0].message, /server-only workspace source/);
+  assert.match(compilation.errors[0].message, /Node.js builtin "fs\/promises"/);
   assert.match(compilation.errors[0].message, /imported through/);
 });
