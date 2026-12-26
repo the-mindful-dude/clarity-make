@@ -200,6 +200,73 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
     ]);
   });
 
+  it("serializes Project writes against concurrent Workspace membership revocation", async () => {
+    const raceUserId = randomUUID();
+    const raceCorrelation = prefix + "-membership-race";
+    await query('INSERT INTO "auth"."users" ("id") VALUES ($1)', [raceUserId]);
+    await query(
+      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, \'member\')',
+      [organizationId, raceUserId]
+    );
+    await query(
+      'INSERT INTO "workspace_memberships" ("workspace_id", "organization_id", "user_id", "role") VALUES ($1, $2, $3, \'editor\')',
+      [workspaceId, organizationId, raceUserId]
+    );
+
+    const raceActor: ActorContext = { actorId: raceUserId, correlationId: raceCorrelation + "-create" };
+    const commands = createPostgresProjectCommandAdapter(persistence!);
+    const created = await commands.create(raceActor, { workspaceId, name: raceCorrelation });
+    expect(created.ok).toBe(true);
+    if (!created.ok) throw new Error(created.error.message);
+
+    let releaseMembershipLock!: () => void;
+    let membershipLocked!: () => void;
+    const lockHeld = new Promise<void>(resolve => { membershipLocked = resolve; });
+    const release = new Promise<void>(resolve => { releaseMembershipLock = resolve; });
+    const lockTransaction = persistence!.transaction(async session => {
+      await session.query({
+        text: 'SELECT "user_id" FROM "workspace_memberships" WHERE "workspace_id" = $1::uuid AND "user_id" = $2::uuid FOR UPDATE',
+        values: [workspaceId, raceUserId]
+      });
+      membershipLocked();
+      await release;
+      await session.query({
+        text: 'DELETE FROM "workspace_memberships" WHERE "workspace_id" = $1::uuid AND "user_id" = $2::uuid',
+        values: [workspaceId, raceUserId]
+      });
+      await session.query({
+        text: 'DELETE FROM "organization_memberships" WHERE "organization_id" = $1::uuid AND "user_id" = $2::uuid',
+        values: [organizationId, raceUserId]
+      });
+      return true;
+    });
+
+    await lockHeld;
+    const pendingUpdate = commands.update(
+      { ...raceActor, correlationId: raceCorrelation + "-update" },
+      { projectId: created.value.id, expectedUpdatedAt: created.value.updatedAt, description: "must not commit" }
+    );
+    // The update has acquired the Project row and is queued behind the held membership lock.
+    // Releasing the lock after deleting membership forces its authorization recheck to observe revocation.
+    releaseMembershipLock();
+    const [updateResult, lockResult] = await Promise.all([pendingUpdate, lockTransaction]);
+    expect(lockResult.ok).toBe(true);
+    expect(updateResult).toMatchObject({
+      ok: false,
+      error: { code: "PROJECT_NOT_FOUND_OR_FORBIDDEN" }
+    });
+    expect(await query(
+      'SELECT "description" FROM "workflows" WHERE "id" = $1',
+      [created.value.id]
+    )).toEqual([{ description: "Initial" }]);
+    expect(await query(
+      'SELECT "event_id" FROM "event_log" WHERE "correlation_id" = $1',
+      [raceCorrelation + "-update"]
+    )).toEqual([]);
+    await query('DELETE FROM "workflows" WHERE "id" = $1', [created.value.id]);
+    await query('DELETE FROM "auth"."users" WHERE "id" = $1', [raceUserId]);
+  });
+
   it("rolls back the project write and the already-enqueued audit event when enqueue is rejected", async () => {
     const commands = createPostgresProjectCommandAdapter(persistence!, session => {
       const transactionOutbox = createPostgresEventOutboxTransactionAdapter(session);
