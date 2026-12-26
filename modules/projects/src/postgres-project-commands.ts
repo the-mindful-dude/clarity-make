@@ -257,7 +257,7 @@ export function createPostgresProjectCommandAdapter(
 
         const rows = await session.query<ProjectRow>({
           text: `UPDATE "workflows" SET ${assignments.join(", ")}
-            WHERE "id" = $1::uuid AND "workspace_id" = ${workspaceParameter}::uuid
+            WHERE "id" = $1::uuid AND "workspace_id" = $${workspaceParameter}::uuid
             RETURNING "id", "name", "workspace_id", "description", "status", to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at"`,
           values
         });
@@ -287,7 +287,8 @@ export function createPostgresProjectCommandAdapter(
 
       return runMutation(persistence, async session => {
         const existing = await session.query<ProjectRow>({
-          text: `SELECT "id", "name", "workspace_id", "status"
+          text: `SELECT "id", "name", "workspace_id", "status",
+              to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at"
             FROM "workflows" WHERE "id" = $1::uuid FOR UPDATE`,
           values: [input.projectId]
         });
@@ -316,7 +317,7 @@ export function createPostgresProjectCommandAdapter(
             SET "status" = $2::workflow_status, "is_active" = ($2 = 'active'), "updated_at" = now()
             WHERE "id" = $1::uuid AND "workspace_id" = $3::uuid
             RETURNING "id", "name", "workspace_id", "description", "status", to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at"`,
-          values: [input.projectId, input.status, current.workspace_id, input.expectedUpdatedAt]
+          values: [input.projectId, input.status, current.workspace_id]
         });
 
         if (!rows[0]) return failure(VERSION_CONFLICT);
