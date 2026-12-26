@@ -104,7 +104,12 @@ export interface GetOrganizationDirectoryOperation {
   readonly invitationRole?: OrganizationInvitationRole;
 }
 
-interface OrganizationDirectoryCursor { readonly createdAt: string; readonly id: string; }
+interface OrganizationDirectoryCursor {
+  readonly createdAt: string;
+  readonly id: string;
+  /** Stable normalized filter identity; absent only on legacy unfiltered cursors. */
+  readonly filter?: string;
+}
 
 const DIRECTORY_CURSOR_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -116,8 +121,13 @@ function decodeOrganizationDirectoryCursor(value: string | undefined): Organizat
     if (!decoded || typeof decoded !== "object") return false;
     const candidate = decoded as Record<string, unknown>;
     if (typeof candidate.createdAt !== "string" || !Number.isFinite(Date.parse(candidate.createdAt)) ||
-      typeof candidate.id !== "string" || !DIRECTORY_CURSOR_ID_PATTERN.test(candidate.id)) return false;
-    return { createdAt: candidate.createdAt, id: candidate.id };
+      typeof candidate.id !== "string" || !DIRECTORY_CURSOR_ID_PATTERN.test(candidate.id) ||
+      (candidate.filter !== undefined && (typeof candidate.filter !== "string" || candidate.filter.length > 512))) return false;
+    return {
+      createdAt: candidate.createdAt,
+      id: candidate.id,
+      ...(typeof candidate.filter === "string" ? { filter: candidate.filter } : {})
+    };
   } catch { return false; }
 }
 
@@ -144,6 +154,12 @@ function encodeOrganizationListCursor(id: string, search: string | null): string
 
 function encodeOrganizationDirectoryCursor(cursor: OrganizationDirectoryCursor): string {
   return Buffer.from(JSON.stringify(cursor)).toString("base64url");
+}
+
+function organizationDirectoryFilter(search: string | undefined, role: string | undefined): string | undefined {
+  return search === undefined && role === undefined
+    ? undefined
+    : JSON.stringify({ search: search ?? null, role: role ?? null });
 }
 
 export interface CreateOrganizationOperation {
@@ -602,8 +618,13 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         input.memberRole === "owner" || input.memberRole === "admin" || input.memberRole === "member";
       const validInvitationRole = input.invitationRole === undefined ||
         input.invitationRole === "admin" || input.invitationRole === "member";
+      const memberFilter = organizationDirectoryFilter(memberSearch, input.memberRole);
+      const invitationFilter = organizationDirectoryFilter(invitationSearch, input.invitationRole);
+      const canViewInvitations = resolved.value.role === "owner" || resolved.value.role === "admin";
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
         memberCursor === false || invitationCursor === false ||
+        (memberCursor !== null && memberCursor.filter !== memberFilter) ||
+        (canViewInvitations && invitationCursor !== null && invitationCursor.filter !== invitationFilter) ||
         (memberSearch !== undefined && (memberSearch.length < 1 || memberSearch.length > 320)) ||
         (invitationSearch !== undefined && (invitationSearch.length < 1 || invitationSearch.length > 320)) ||
         !validMemberRole || !validInvitationRole) {
@@ -723,7 +744,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         }
         const lastMember = memberRows.at(-1);
         const membersNextCursor = hasMoreMembers && lastMember
-          ? encodeOrganizationDirectoryCursor({ createdAt: String(lastMember.created_at), id: lastMember.user_id })
+          ? encodeOrganizationDirectoryCursor({ createdAt: String(lastMember.created_at), id: lastMember.user_id, ...(memberFilter ? { filter: memberFilter } : {}) })
           : null;
 
         const pendingInvitations: OrganizationInvitationSummary[] = [];
@@ -771,7 +792,8 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
           const lastInvitation = invitationRows.at(-1);
           if (hasMoreInvitations && lastInvitation) {
             invitationsNextCursor = encodeOrganizationDirectoryCursor({
-              createdAt: String(lastInvitation.created_at), id: lastInvitation.id
+              createdAt: String(lastInvitation.created_at), id: lastInvitation.id,
+              ...(invitationFilter ? { filter: invitationFilter } : {})
             });
           }
         }

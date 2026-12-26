@@ -230,6 +230,57 @@ describe("application module composition", () => {
   });
 
 
+  it("binds Organization directory cursors to member and invitation filters", async () => {
+    const authentication: AuthenticationPort = {
+      authenticate: vi.fn(async () => success({ actorId: "admin-1", correlationId: "org-directory-cursor" }))
+    };
+    const memberRows = [
+      { user_id: "11111111-1111-4111-8111-111111111111", role: "member", created_at: "2026-12-01T00:00:00.000Z" },
+      { user_id: "22222222-2222-4222-8222-222222222222", role: "member", created_at: "2026-12-02T00:00:00.000Z" }
+    ];
+    const invitationRows = [
+      { id: "33333333-3333-4333-8333-333333333333", normalized_email: "one@example.com", role: "member", created_at: "2026-12-02T00:00:00.000Z", expires_at: "2026-12-09T00:00:00.000Z" },
+      { id: "44444444-4444-4444-8444-444444444444", normalized_email: "two@example.com", role: "admin", created_at: "2026-12-01T00:00:00.000Z", expires_at: "2026-12-08T00:00:00.000Z" }
+    ];
+    const { persistence, sessionQuery } = createPersistence(statement => {
+      if (statement.text.includes('SELECT "role"') && statement.text.includes('"organization_memberships"')) return [{ role: "admin" }];
+      if (statement.text.includes('FROM "organizations"')) return [{ id: "org-1", name: "Acme", is_personal: false, updated_at: "2026-12-20 12:00:00+00" }];
+      if (statement.text.includes('SELECT "user_id", "role", "created_at"')) return memberRows;
+      if (statement.text.includes('FROM "organization_user_profiles"')) return [];
+      if (statement.text.includes('FROM "organization_invitations"')) return invitationRows;
+      return [];
+    });
+    const application = await createApiApplication({ authentication, workspaceAccess: createWorkspaceAccess(), persistence });
+    const auth = { credentials: {}, context: { correlationId: "org-directory-cursor" } };
+    const first = await application.getOrganizationDirectory({
+      authentication: auth, organizationId: "org-1", limit: 1,
+      memberSearch: "Alice", memberRole: "member",
+      invitationSearch: "example.com", invitationRole: "member"
+    });
+    expect(first).toMatchObject({
+      ok: true,
+      value: {
+        membersNextCursor: expect.any(String),
+        invitationsNextCursor: expect.any(String)
+      }
+    });
+    if (!first.ok) throw new Error("Expected filtered directory pages");
+    const { membersNextCursor, invitationsNextCursor } = first.value;
+    if (!membersNextCursor || !invitationsNextCursor) throw new Error("Expected both continuation cursors");
+    const callsAfterFirstPage = sessionQuery.mock.calls.length;
+    await expect(application.getOrganizationDirectory({
+      authentication: auth, organizationId: "org-1", limit: 1,
+      memberCursor: membersNextCursor, memberSearch: "Bob", memberRole: "member",
+      invitationSearch: "example.com", invitationRole: "member"
+    })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
+    await expect(application.getOrganizationDirectory({
+      authentication: auth, organizationId: "org-1", limit: 1,
+      memberSearch: "Alice", memberRole: "member",
+      invitationCursor: invitationsNextCursor, invitationSearch: "example.com", invitationRole: "admin"
+    })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
+    expect(sessionQuery).toHaveBeenCalledTimes(callsAfterFirstPage);
+  });
+
   it("filters Organization members without exposing email search to ordinary Members", async () => {
     const authentication: AuthenticationPort = {
       authenticate: vi.fn(async () => success({ actorId: "member-1", correlationId: "org-directory-search-member" }))
