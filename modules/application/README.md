@@ -147,3 +147,8 @@ A supervised worker entering a terminal failed state invalidates the maintenance
 ## Maintenance process fail-fast behavior
 
 A supervised worker entering a terminal failed state invalidates the maintenance process: the worker group requests shutdown of every peer, waits for all worker lifecycles to settle, and notifies the process runtime. The process runtime then disposes shared infrastructure through its idempotent shutdown path. Terminal worker health remains visible in the process snapshot but does not make otherwise successful cleanup reject; actual worker-stop and infrastructure-disposal failures remain observable as aggregated errors.
+
+
+## Organization and Workspace membership concurrency
+
+Organization membership removal and Workspace membership mutations share a PostgreSQL parent-lock hierarchy. Organization removal takes an exclusive lock on the Organization row before checking affected Workspaces and deleting the membership; Workspace membership mutations acquire a compatible Organization lock before locking the Workspace and changing child memberships. This ordering serializes a removal cascade against a concurrent Workspace Admin promotion or demotion, so the final-Admin check observes the committed membership state rather than racing a stale snapshot. The application PostgreSQL integration suite exercises the real Organization and Workspace repositories in one database and verifies the surviving Admin plus both transactional audit events. Fixture teardown removes the dependent Workspace before deleting its Organization.
