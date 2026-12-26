@@ -113,6 +113,14 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
       row.status === "cancelled" && JSON.stringify(row.encrypted_payload) === "{}"
     )).toBe(true);
     expect(rows.value.find(row => row.resource_id === workspaceResourceId)?.status).toBe("pending");
+
+    // Claims are global across tenants. Remove this deliberately untouched
+    // Workspace intent so it cannot be claimed by the following integration
+    // tests and make their lease/fairness assertions order-dependent.
+    await expect(repository!.cancelForResource({
+      resourceType: "workspace",
+      resourceId: workspaceResourceId
+    })).resolves.toEqual({ ok: true, value: 1 });
   });
 
   it("persists ciphertext only, claims atomically, fences stale leases and supports cancellation", async () => {
