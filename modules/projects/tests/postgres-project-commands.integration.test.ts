@@ -290,6 +290,76 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
     await query('DELETE FROM "auth"."users" WHERE "id" = $1', [raceUserId]);
   });
 
+  it("waits for Organization tenant locks before locking a Project row", async () => {
+    const raceCorrelation = prefix + "-parent-lock-order";
+    const commands = createPostgresProjectCommandAdapter(persistence!);
+    const created = await commands.create(actor, { workspaceId, name: raceCorrelation, description: "Before" });
+    expect(created.ok).toBe(true);
+    if (!created.ok) throw new Error(created.error.message);
+
+    let releaseParentLock!: () => void;
+    let parentLocked!: () => void;
+    const lockHeld = new Promise<void>(resolve => { parentLocked = resolve; });
+    const release = new Promise<void>(resolve => { releaseParentLock = resolve; });
+    const lockTransaction = persistence!.transaction(async session => {
+      await session.query({
+        text: 'SELECT "id" FROM "organizations" WHERE "id" = $1::uuid FOR UPDATE',
+        values: [organizationId]
+      });
+      parentLocked();
+      await release;
+      return true;
+    });
+
+    await lockHeld;
+    const updateActor = { ...actor, correlationId: raceCorrelation + "-update" };
+    const pendingUpdate = commands.update(updateActor, {
+      projectId: created.value.id,
+      expectedUpdatedAt: created.value.updatedAt,
+      description: "After"
+    });
+    let waitingOnOrganization = false;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const activity = await query<{ waiting: boolean }>(
+        `SELECT EXISTS (
+          SELECT 1 FROM pg_stat_activity
+          WHERE wait_event_type = 'Lock'
+            AND cardinality(pg_blocking_pids(pid)) > 0
+            AND query LIKE '%FROM "organizations" WHERE "id" = $1::uuid FOR SHARE%'
+        ) AS waiting`
+      );
+      if (activity[0]?.waiting) {
+        waitingOnOrganization = true;
+        break;
+      }
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+
+    // If the command is correctly blocked on the tenant parent, the Project
+    // row remains independently lockable: child locks have not been acquired.
+    let projectRowWasFree = false;
+    if (waitingOnOrganization) {
+      const probe = await query<{ id: string }>(
+        'SELECT "id" FROM "workflows" WHERE "id" = $1::uuid FOR UPDATE NOWAIT',
+        [created.value.id]
+      );
+      projectRowWasFree = probe.length === 1;
+    }
+    releaseParentLock();
+    if (!waitingOnOrganization) {
+      await lockTransaction;
+      throw new Error("Project mutation did not wait on the Organization parent lock");
+    }
+    const [updated, lockResult] = await Promise.all([pendingUpdate, lockTransaction]);
+    expect(lockResult.ok).toBe(true);
+    expect(projectRowWasFree).toBe(true);
+    expect(updated).toMatchObject({ ok: true, value: { description: "After" } });
+    expect(await query(
+      'SELECT "event_id" FROM "event_log" WHERE "correlation_id" = $1',
+      [updateActor.correlationId]
+    )).toHaveLength(1);
+  });
+
   it("rolls back the project write and the already-enqueued audit event when enqueue is rejected", async () => {
     const commands = createPostgresProjectCommandAdapter(persistence!, session => {
       const transactionOutbox = createPostgresEventOutboxTransactionAdapter(session);
