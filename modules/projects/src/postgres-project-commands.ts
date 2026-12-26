@@ -116,14 +116,22 @@ function decode(row: ProjectRow): Result<ProjectMutationResult> {
  * child-lock/parent-lock cycle with concurrent membership revocation.
  */
 async function lockWorkspaceParents(session: PersistenceSession, workspaceId: string): Promise<void> {
-  await session.query({
-    text: `SELECT organization."id" AS "organization_id", workspace."id" AS "workspace_id"
-      FROM "workspaces" AS workspace
-      INNER JOIN "organizations" AS organization
-        ON organization."id" = workspace."organization_id"
-      WHERE workspace."id" = $1::uuid
-      FOR SHARE OF organization, workspace`,
+  const scopes = await session.query<{ organization_id: string }>({
+    text: 'SELECT "organization_id" FROM "workspaces" WHERE "id" = $1::uuid',
     values: [workspaceId]
+  });
+  const organizationId = scopes[0]?.organization_id;
+  if (typeof organizationId !== "string" || !UUID.test(organizationId)) return;
+
+  // Separate statements make the lock acquisition order explicit; a joined
+  // SELECT does not guarantee which relation the PostgreSQL plan locks first.
+  await session.query({
+    text: 'SELECT "id" FROM "organizations" WHERE "id" = $1::uuid FOR SHARE',
+    values: [organizationId]
+  });
+  await session.query({
+    text: 'SELECT "id" FROM "workspaces" WHERE "id" = $1::uuid AND "organization_id" = $2::uuid FOR SHARE',
+    values: [workspaceId, organizationId]
   });
 }
 
