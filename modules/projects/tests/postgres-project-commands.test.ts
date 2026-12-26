@@ -122,7 +122,7 @@ describe("PostgreSQL project command adapter", () => {
   });
 
   it("fails closed when no matching Organization and Workspace membership row exists", async () => {
-    const { port, query } = persistence();
+    const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
       if (statement.text.includes('SELECT "organization_id" FROM "workspaces"')) {
