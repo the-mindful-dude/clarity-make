@@ -1,6 +1,6 @@
 {
-  "id": "00000000-0000-4000-8000-000000000020",
-  "prevId": "00000000-0000-4000-8000-000000000019",
+  "id": "00000000-0000-4000-8000-000000000019",
+  "prevId": "00000000-0000-4000-8000-000000000018",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2157,6 +2157,21 @@
           "method": "btree",
           "with": {}
         },
+        "organization_invitations_expires_at_idx": {
+          "name": "organization_invitations_expires_at_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "organization_invitations_pending_directory_cursor_idx": {
           "name": "organization_invitations_pending_directory_cursor_idx",
           "columns": [
@@ -2170,28 +2185,6 @@
               "expression": "created_at",
               "isExpression": false,
               "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {},
-          "where": "\"status\" = 'pending'"
-        },
-        "organization_invitations_pending_expiry_idx": {
-          "name": "organization_invitations_pending_expiry_idx",
-          "columns": [
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
               "nulls": "last"
             },
             {
@@ -2406,17 +2399,11 @@
           "method": "btree",
           "with": {}
         },
-        "workspace_invitations_pending_expiry_idx": {
-          "name": "workspace_invitations_pending_expiry_idx",
+        "workspace_invitations_expires_at_idx": {
+          "name": "workspace_invitations_expires_at_idx",
           "columns": [
             {
               "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2425,8 +2412,7 @@
           "isUnique": false,
           "concurrently": false,
           "method": "btree",
-          "with": {},
-          "where": "\"status\" = 'pending'"
+          "with": {}
         }
       },
       "foreignKeys": {
