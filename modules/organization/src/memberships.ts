@@ -43,6 +43,7 @@ export function createOrganizationMembershipService(
         organizationId: input.context.organizationId,
         userId: input.userId,
         actorId: input.context.actorId,
+        correlationId: input.correlationId,
         expectedRole: input.currentRole,
         nextRole: input.nextRole
       });
@@ -60,6 +61,7 @@ export function createOrganizationMembershipService(
         organizationId: input.context.organizationId,
         userId: input.userId,
         actorId: input.context.actorId,
+        correlationId: input.correlationId,
         expectedRole: input.targetRole
       });
       if (!removed.ok) return failure(removed.error);
@@ -78,7 +80,8 @@ export function createOrganizationMembershipService(
         organizationId: input.context.organizationId,
         currentOwnerId: input.context.actorId,
         nextOwnerId: input.nextOwnerId,
-        actorId: input.context.actorId
+        actorId: input.context.actorId,
+        correlationId: input.correlationId
       });
       if (!transferred.ok) return failure(transferred.error);
       return transferred.value ? success(undefined) : failure(NOT_FOUND_OR_CHANGED);

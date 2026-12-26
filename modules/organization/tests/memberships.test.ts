@@ -43,6 +43,7 @@ describe("Organization membership service", () => {
     const { service, repository } = setup();
     await expect(service.changeRole({
       context: owner,
+      correlationId: "membership-request",
       userId: "member-1",
       currentRole: "member",
       nextRole: "admin"
@@ -51,6 +52,7 @@ describe("Organization membership service", () => {
       organizationId: "organization-1",
       userId: "member-1",
       actorId: "owner-1",
+      correlationId: "membership-request",
       expectedRole: "member",
       nextRole: "admin"
     });
@@ -74,6 +76,7 @@ describe("Organization membership service", () => {
     const { service, repository } = setup();
     await expect(service.remove({
       context: owner,
+      correlationId: "membership-request",
       userId: "owner-1",
       targetRole: "owner"
     })).resolves.toMatchObject({
@@ -88,11 +91,13 @@ describe("Organization membership service", () => {
     const adminContext = { ...owner, actorId: "admin-1", role: "admin" as const };
     await expect(service.remove({
       context: adminContext,
+      correlationId: "membership-request",
       userId: "member-1",
       targetRole: "member"
     })).resolves.toEqual(success(undefined));
     await expect(service.remove({
       context: adminContext,
+      correlationId: "membership-request",
       userId: "admin-2",
       targetRole: "admin"
     })).resolves.toMatchObject({
@@ -106,6 +111,7 @@ describe("Organization membership service", () => {
     const { service, repository } = setup();
     await expect(service.transferOwnership({
       context: owner,
+      correlationId: "membership-request",
       nextOwnerId: "owner-1"
     })).resolves.toMatchObject({
       ok: false,
@@ -126,6 +132,7 @@ describe("Organization membership service", () => {
     const missingActor = { ...owner, actorId: " " };
     await expect(service.changeRole({
       context: missingActor,
+      correlationId: "membership-request",
       userId: "member-1",
       currentRole: "member",
       nextRole: "admin"
@@ -135,6 +142,7 @@ describe("Organization membership service", () => {
     });
     await expect(service.remove({
       context: missingActor,
+      correlationId: "membership-request",
       userId: "member-1",
       targetRole: "member"
     })).resolves.toMatchObject({
@@ -150,6 +158,7 @@ describe("Organization membership service", () => {
     vi.mocked(repository.changeRole).mockResolvedValue(success(false));
     await expect(service.changeRole({
       context: owner,
+      correlationId: "membership-request",
       userId: "member-1",
       currentRole: "member",
       nextRole: "admin"

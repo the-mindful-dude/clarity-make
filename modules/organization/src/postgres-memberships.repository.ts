@@ -120,7 +120,7 @@ export function createPostgresOrganizationMembershipRepository(
         });
         const row = changed[0];
         if (!row) return false;
-        await enqueueAuditEvent(session, roleChangedEvent(randomUUID(), {
+        await enqueueAuditEvent(session, roleChangedEvent(input.correlationId, {
           organizationId: input.organizationId,
           userId: row.user_id,
           previousRole,
@@ -190,7 +190,7 @@ export function createPostgresOrganizationMembershipRepository(
         });
         const row = removed[0];
         if (!row) return false;
-        await enqueueAuditEvent(session, removedEvent(randomUUID(), {
+        await enqueueAuditEvent(session, removedEvent(input.correlationId, {
           organizationId: input.organizationId,
           userId: row.user_id,
           previousRole: row.role as "admin" | "member",
@@ -212,7 +212,6 @@ export function createPostgresOrganizationMembershipRepository(
     async transferOwnership(input) {
       if (input.currentOwnerId === input.nextOwnerId || input.actorId !== input.currentOwnerId) return success(false);
       const transaction = await persistence.transaction(async (session) => {
-        const correlationId = randomUUID();
         // The Organization row is the serialization point for ownership changes.
         const organizations = await session.query<{ id: string }>({
           text: `SELECT "id" FROM "organizations" WHERE "id" = $1 FOR UPDATE`,
@@ -255,7 +254,7 @@ export function createPostgresOrganizationMembershipRepository(
         });
         if (promoted.length !== 1) throw new Error("Target Organization member changed during ownership transfer");
 
-        await enqueueAuditEvent(session, ownershipTransferredEvent(correlationId, {
+        await enqueueAuditEvent(session, ownershipTransferredEvent(input.correlationId, {
           organizationId: input.organizationId,
           previousOwnerId: input.currentOwnerId,
           nextOwnerId: input.nextOwnerId,

@@ -991,6 +991,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       if (!resolved.ok) return resolved;
       return organizationMembershipService.changeRole({
         context: resolved.value,
+        correlationId: input.authentication.context.correlationId,
         userId: input.userId,
         currentRole: input.currentRole,
         nextRole: input.nextRole
@@ -1002,6 +1003,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       if (!resolved.ok) return resolved;
       return organizationMembershipService.remove({
         context: resolved.value,
+        correlationId: input.authentication.context.correlationId,
         userId: input.userId,
         targetRole: input.targetRole
       });
@@ -1012,6 +1014,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       if (!resolved.ok) return resolved;
       return organizationMembershipService.transferOwnership({
         context: resolved.value,
+        correlationId: input.authentication.context.correlationId,
         nextOwnerId: input.nextOwnerId
       });
     },

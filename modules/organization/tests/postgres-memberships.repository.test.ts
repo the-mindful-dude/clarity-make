@@ -59,6 +59,7 @@ describe("PostgreSQL Organization membership repository", () => {
       organizationId: "organization-1",
       userId: "member-1",
       actorId: "owner-1",
+      correlationId: "membership-request",
       expectedRole: "member",
       nextRole: "admin"
     })).resolves.toEqual(success(true));
@@ -74,6 +75,7 @@ describe("PostgreSQL Organization membership repository", () => {
     expect(outboxForSession).toHaveBeenCalledWith(session);
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "organization.membership-role-changed.v1",
+      correlationId: "membership-request",
       payload: expect.objectContaining({
         organizationId: "organization-1",
         userId: "member-1",
@@ -90,6 +92,7 @@ describe("PostgreSQL Organization membership repository", () => {
       organizationId: "organization-1",
       userId: "owner-1",
       actorId: "owner-1",
+      correlationId: "membership-request",
       expectedRole: "owner"
     })).resolves.toEqual(success(false));
     expect(transactionQuery).not.toHaveBeenCalled();
@@ -109,6 +112,7 @@ describe("PostgreSQL Organization membership repository", () => {
       organizationId: "organization-1",
       userId: "member-1",
       actorId: "owner-1",
+      correlationId: "membership-request",
       expectedRole: "member"
     })).resolves.toEqual(success(true));
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
@@ -120,6 +124,7 @@ describe("PostgreSQL Organization membership repository", () => {
     expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('"role" = $3');
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "organization.membership-removed.v1",
+      correlationId: "membership-request",
       payload: expect.objectContaining({
         organizationId: "organization-1",
         userId: "member-1",
@@ -143,6 +148,7 @@ describe("PostgreSQL Organization membership repository", () => {
       organizationId: "organization-1",
       userId: "member-1",
       actorId: "owner-1",
+      correlationId: "membership-request",
       expectedRole: "member"
     })).resolves.toMatchObject({
       ok: false,
@@ -164,6 +170,7 @@ describe("PostgreSQL Organization membership repository", () => {
     });
     await expect(repository.changeRole({
       organizationId: "organization-1", userId: "member-1", actorId: "former-owner",
+      correlationId: "membership-request",
       expectedRole: "member", nextRole: "admin"
     })).resolves.toEqual(success(false));
     expect(transactionQuery).toHaveBeenCalledTimes(2);
@@ -191,7 +198,8 @@ describe("PostgreSQL Organization membership repository", () => {
       organizationId: "organization-1",
       currentOwnerId: "owner-1",
       nextOwnerId: "member-1",
-      actorId: "owner-1"
+      actorId: "owner-1",
+      correlationId: "membership-request",
     })).resolves.toEqual(success(true));
     expect(transaction).toHaveBeenCalledTimes(1);
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
@@ -201,6 +209,7 @@ describe("PostgreSQL Organization membership repository", () => {
     expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain("SET \"role\" = 'owner'");
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "organization.ownership-transferred.v1",
+      correlationId: "membership-request",
       payload: expect.objectContaining({
         organizationId: "organization-1",
         previousOwnerId: "owner-1",
@@ -222,7 +231,8 @@ describe("PostgreSQL Organization membership repository", () => {
       organizationId: "organization-1",
       currentOwnerId: "owner-1",
       nextOwnerId: "missing-user",
-      actorId: "owner-1"
+      actorId: "owner-1",
+      correlationId: "membership-request",
     })).resolves.toEqual(success(false));
     expect(transactionQuery).toHaveBeenCalledTimes(2);
     expect(enqueue).not.toHaveBeenCalled();
@@ -243,6 +253,7 @@ describe("PostgreSQL Organization membership repository", () => {
       organizationId: "organization-1",
       userId: "member-1",
       actorId: "owner-1",
+      correlationId: "membership-request",
       expectedRole: "member",
       nextRole: "admin"
     })).resolves.toMatchObject({

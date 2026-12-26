@@ -951,3 +951,6 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 
 - CI correction on `dade14c`: the Organization HTTP lifecycle test read `data.id` from the invitation receipt, while the public receipt contract correctly exposes `data.invitationId`. Updated the PostgreSQL-backed HTTP test to assert the complete receipt shape and use the contract field for revocation. The initial run had 969 passing tests and this single stale assertion failure; rerun required.
+
+
+- Organization membership audit events now inherit the request correlation ID supplied at the API boundary. Role changes, removals, and ownership transfers pass the ID through application composition and the membership service into the transactional PostgreSQL outbox; repository adapters no longer mint unrelated correlation IDs for these mutations. Repository event assertions verify the persisted correlation ID. CI verification is pending.

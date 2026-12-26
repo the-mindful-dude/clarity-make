@@ -131,6 +131,7 @@ export interface OrganizationMembershipRepositoryPort {
     readonly organizationId: string;
     readonly userId: string;
     readonly actorId: string;
+    readonly correlationId: string;
     readonly expectedRole: OrganizationRole;
     readonly nextRole: OrganizationRole;
   }): Promise<Result<boolean>>;
@@ -138,6 +139,7 @@ export interface OrganizationMembershipRepositoryPort {
     readonly organizationId: string;
     readonly userId: string;
     readonly actorId: string;
+    readonly correlationId: string;
     readonly expectedRole: OrganizationRole;
   }): Promise<Result<boolean>>;
   transferOwnership(input: {
@@ -145,23 +147,27 @@ export interface OrganizationMembershipRepositoryPort {
     readonly currentOwnerId: string;
     readonly nextOwnerId: string;
     readonly actorId: string;
+    readonly correlationId: string;
   }): Promise<Result<boolean>>;
 }
 
 export interface OrganizationMembershipPort {
   changeRole(input: {
     readonly context: OrganizationAuthorizationContext;
+    readonly correlationId: string;
     readonly userId: string;
     readonly currentRole: OrganizationRole;
     readonly nextRole: OrganizationRole;
   }): Promise<Result<void>>;
   remove(input: {
     readonly context: OrganizationAuthorizationContext;
+    readonly correlationId: string;
     readonly userId: string;
     readonly targetRole: OrganizationRole;
   }): Promise<Result<void>>;
   transferOwnership(input: {
     readonly context: OrganizationAuthorizationContext;
+    readonly correlationId: string;
     readonly nextOwnerId: string;
   }): Promise<Result<void>>;
 }
