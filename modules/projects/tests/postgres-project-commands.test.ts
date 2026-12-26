@@ -29,10 +29,10 @@ function persistence(rows: readonly Record<string, unknown>[] = []) {
 
 describe("PostgreSQL project command adapter", () => {
   it("creates a draft project only after locking an editor membership in the target Workspace", async () => {
-    const { port, statements, query } = persistence([{ id: projectId, name: "New project", workspace_id: workspaceId, description: "A project", status: "draft", updated_at: "2026-12-20 12:00:00+00" }]);
+    const { port, statements, query } = persistence([{ id: projectId, name: "New project", workspace_id: workspaceId, description: "A project", status: "draft", updated_at: "2026-12-20T12:00:00.000000Z" }]);
     const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.create(actor, { workspaceId, name: "  New project  ", description: "A project" })).resolves.toEqual(success({
-      id: projectId, name: "New project", workspaceId, description: "A project", status: "draft", updatedAt: "2026-12-20 12:00:00+00"
+      id: projectId, name: "New project", workspaceId, description: "A project", status: "draft", updatedAt: "2026-12-20T12:00:00.000000Z"
     }));
     expect(query).toHaveBeenNthCalledWith(1, expect.objectContaining({
       text: expect.stringContaining("FOR SHARE OF membership, organization_membership"), values: [workspaceId, actor.actorId]
@@ -51,7 +51,7 @@ describe("PostgreSQL project command adapter", () => {
   it("rolls back a write when PostgreSQL returns a malformed persisted description", async () => {
     const { port } = persistence([{
       id: projectId, name: "Malformed", workspace_id: workspaceId,
-      description: 17, status: "draft", updated_at: "2026-12-20 12:00:00+00"
+      description: 17, status: "draft", updated_at: "2026-12-20T12:00:00.000000Z"
     }]);
     const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.create(actor, { workspaceId, name: "Malformed" })).resolves.toMatchObject({
@@ -87,20 +87,20 @@ describe("PostgreSQL project command adapter", () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
-      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Old", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20 12:00:00+00" }] as readonly T[];
+      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Old", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "admin" }] as readonly T[];
-      return [{ id: projectId, name: "Renamed", workspace_id: workspaceId, description: null, status: "draft", updated_at: "2026-12-20 12:00:00+00" }] as readonly T[];
+      return [{ id: projectId, name: "Renamed", workspace_id: workspaceId, description: null, status: "draft", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
     });
     const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.update(actor, { projectId, expectedUpdatedAt: "2026-12-20T12:00:00.000Z", description: null })).resolves.toEqual(success({
-      id: projectId, name: "Renamed", workspaceId, description: null, status: "draft", updatedAt: "2026-12-20 12:00:00+00"
+      id: projectId, name: "Renamed", workspaceId, description: null, status: "draft", updatedAt: "2026-12-20T12:00:00.000000Z"
     }));
     const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
     expect(update?.text).toContain('"description" = $2');
     expect(update?.text).toContain('RETURNING "id", "name", "workspace_id", "description"');
     expect(update?.text).toContain('"workspace_id" = $3');
-    expect(update?.values).toEqual([projectId, null, workspaceId, "2026-12-20T12:00:00.000Z"]);
-    expect(update?.text).toContain('"updated_at" = $4::timestamptz');
+    expect(update?.values).toEqual([projectId, null, workspaceId]);
+    expect(update?.text).toContain('"updated_at" = now()');
     expect(recordedEvents.at(-1)).toMatchObject({
       type: "project.metadata-updated.v1", correlationId: actor.correlationId,
       payload: { projectId, workspaceId, actorId: actor.actorId, changedFields: ["description"] }
@@ -111,18 +111,18 @@ describe("PostgreSQL project command adapter", () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
-      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20 12:00:00+00" }] as readonly T[];
+      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
-      return [{ id: projectId, name: "Project", workspace_id: workspaceId, description: null, status: "active", updated_at: "2026-12-20 12:00:00+00" }] as readonly T[];
+      return [{ id: projectId, name: "Project", workspace_id: workspaceId, description: null, status: "active", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
     });
     const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.transition(actor, { projectId, status: "active", expectedUpdatedAt: "2026-12-20T12:00:00.000Z" })).resolves.toEqual(success({
-      id: projectId, name: "Project", workspaceId, description: null, status: "active", updatedAt: "2026-12-20 12:00:00+00"
+      id: projectId, name: "Project", workspaceId, description: null, status: "active", updatedAt: "2026-12-20T12:00:00.000000Z"
     }));
     const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
     expect(update?.text).toContain('"is_active" = ($2 = \'active\')');
-    expect(update?.values).toEqual([projectId, "active", workspaceId, "2026-12-20T12:00:00.000Z"]);
-    expect(update?.text).toContain('"updated_at" = $4::timestamptz');
+    expect(update?.values).toEqual([projectId, "active", workspaceId]);
+    expect(update?.text).toContain('"updated_at" = now()');
     expect(recordedEvents.at(-1)).toMatchObject({
       type: "project.lifecycle-transitioned.v1", correlationId: actor.correlationId,
       payload: { projectId, workspaceId, actorId: actor.actorId, previousStatus: "draft", status: "active" }
@@ -161,7 +161,7 @@ describe("PostgreSQL project command adapter", () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
-      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "active", updated_at: "2026-12-20 12:00:00+00" }] as readonly T[];
+      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "active", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) {
         return (statement.text.includes(`"role" = 'admin'`) ? [] : [{ role: "editor" }]) as readonly T[];
       }
@@ -181,7 +181,7 @@ describe("PostgreSQL project command adapter", () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
-      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Newer name", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20 12:00:05+00" }] as readonly T[];
+      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Newer name", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20T12:00:05.000000Z" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
       return [] as readonly T[];
     });
@@ -190,8 +190,8 @@ describe("PostgreSQL project command adapter", () => {
       ok: false, error: { code: "PROJECT_VERSION_CONFLICT", retryable: false }
     });
     const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
-    expect(update?.text).toContain('"updated_at" = $4::timestamptz');
-    expect(update?.values[3]).toBe("2026-12-20T12:00:00.000Z");
+    expect(update?.text).toContain('"updated_at" = now()');
+    expect(statements.some(statement => statement.text.includes('UPDATE "workflows"'))).toBe(false);
   });
 
   it("requires a parseable project version before lifecycle transitions", async () => {
@@ -208,7 +208,7 @@ describe("PostgreSQL project command adapter", () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
-      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20 12:00:05+00" }] as readonly T[];
+      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20T12:00:05.000000Z" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
       return [] as readonly T[];
     });
@@ -217,13 +217,13 @@ describe("PostgreSQL project command adapter", () => {
       ok: false, error: { code: "PROJECT_VERSION_CONFLICT", retryable: false }
     });
     const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
-    expect(update?.text).toContain('AND "updated_at" = $4::timestamptz');
-    expect(update?.values[3]).toBe("2026-12-20T12:00:00.000Z");
+    expect(update?.text).toContain('AND "updated_at" = now()');
+    expect(statements.some(statement => statement.text.includes('UPDATE "workflows"'))).toBe(false);
   });
 
 
   it("normalizes whitespace-only descriptions to null on creation", async () => {
-    const { port, statements } = persistence([{ id: projectId, name: "Project", workspace_id: workspaceId, description: null, status: "draft", updated_at: "2026-12-20 12:00:00+00" }]);
+    const { port, statements } = persistence([{ id: projectId, name: "Project", workspace_id: workspaceId, description: null, status: "draft", updated_at: "2026-12-20T12:00:00.000000Z" }]);
     const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.create(actor, { workspaceId, name: "Project", description: "   " })).resolves.toMatchObject({
       ok: true, value: { id: projectId }
@@ -238,10 +238,10 @@ describe("PostgreSQL project command adapter", () => {
       statements.push(statement);
       if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "draft" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
-      return [{ id: projectId, name: "Project", workspace_id: workspaceId, description: null, status: "draft", updated_at: "2026-12-20 12:00:00+00" }] as readonly T[];
+      return [{ id: projectId, name: "Project", workspace_id: workspaceId, description: null, status: "draft", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
     });
     const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
-    await adapter.update(actor, { projectId, expectedUpdatedAt: "2026-12-20 12:00:00+00", description: "   " });
+    await adapter.update(actor, { projectId, expectedUpdatedAt: "2026-12-20T12:00:00.000000Z", description: "   " });
     const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
     expect(update?.values[1]).toBeNull();
   });
@@ -259,7 +259,7 @@ describe("PostgreSQL project command adapter", () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
-      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Archived", workspace_id: workspaceId, status: "archived", updated_at: "2026-12-20 12:00:00+00" }] as readonly T[];
+      if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Archived", workspace_id: workspaceId, status: "archived", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "admin" }] as readonly T[];
       return [] as readonly T[];
     });
@@ -278,12 +278,12 @@ describe("PostgreSQL project command adapter", () => {
       statements.push(statement);
       if (statement.text.includes('FROM "workflows"')) return [{
         id: projectId, name: "Before", workspace_id: workspaceId, status: "draft",
-        updated_at: "2026-12-20 12:00:00+00"
+        updated_at: "2026-12-20T12:00:00.000000Z"
       }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
       return [{
         id: projectId, name: "After", workspace_id: workspaceId, description: null, status: "draft",
-        updated_at: "2026-12-20 12:00:01+00"
+        updated_at: "2026-12-20T12:00:01.000000Z"
       }] as readonly T[];
     });
     const adapter = createPostgresProjectCommandAdapter(port, () => ({
