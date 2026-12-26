@@ -57,19 +57,19 @@ export function findClientBundleBoundaryViolation(identity) {
 
 function describeModule(currentModule) {
   const identities = [];
-  if (typeof module.resource === "string") identities.push(module.resource);
-  if (typeof module.identifier === "function") identities.push(module.identifier());
-  if (typeof module.nameForCondition === "function") {
-    const conditionName = module.nameForCondition();
+  if (typeof currentModule.resource === "string") identities.push(currentModule.resource);
+  if (typeof currentModule.identifier === "function") identities.push(currentModule.identifier());
+  if (typeof currentModule.nameForCondition === "function") {
+    const conditionName = currentModule.nameForCondition();
     if (conditionName) identities.push(conditionName);
   }
   return identities;
 }
 
-function issuerChain(module, moduleGraph) {
+function issuerChain(currentModule, moduleGraph) {
   const chain = [];
-  const visited = new Set([module]);
-  let current = module;
+  const visited = new Set([currentModule]);
+  let current = currentModule;
 
   while (current && chain.length < 8) {
     const issuer = moduleGraph?.getIssuer?.(current);
