@@ -63,6 +63,13 @@ describe("PostgreSQL project command adapter", () => {
     const statements: SqlStatement[] = [];
     const query = vi.fn(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
+      if (statement.text.includes('SELECT "organization_id" FROM "workspaces"')) {
+        return [{ organization_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "organizations"')) {
+        return [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "workspaces"')) return [{ id: workspaceId }] as readonly T[];
       if (statement.text.includes('SELECT "workspace_id" FROM "workflows"')) {
         return [{ workspace_id: workspaceId }] as readonly T[];
       }
@@ -136,6 +143,13 @@ describe("PostgreSQL project command adapter", () => {
         return [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
       }
       if (statement.text.includes('FROM "workspaces"')) return [{ id: workspaceId }] as readonly T[];
+      if (statement.text.includes('SELECT "organization_id" FROM "workspaces"')) {
+        return [{ organization_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "organizations"')) {
+        return [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "workspaces"')) return [{ id: workspaceId }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [] as readonly T[];
       return [] as readonly T[];
     });
@@ -154,6 +168,13 @@ describe("PostgreSQL project command adapter", () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
+      if (statement.text.includes('SELECT "organization_id" FROM "workspaces"')) {
+        return [{ organization_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "organizations"')) {
+        return [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "workspaces"')) return [{ id: workspaceId }] as readonly T[];
       if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Old", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "admin" }] as readonly T[];
       return [{ id: projectId, name: "Renamed", workspace_id: workspaceId, description: null, status: "draft", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
@@ -178,6 +199,13 @@ describe("PostgreSQL project command adapter", () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
+      if (statement.text.includes('SELECT "organization_id" FROM "workspaces"')) {
+        return [{ organization_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "organizations"')) {
+        return [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "workspaces"')) return [{ id: workspaceId }] as readonly T[];
       if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
       return [{ id: projectId, name: "Project", workspace_id: workspaceId, description: null, status: "active", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
@@ -201,6 +229,13 @@ describe("PostgreSQL project command adapter", () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
+      if (statement.text.includes('SELECT "organization_id" FROM "workspaces"')) {
+        return [{ organization_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "organizations"')) {
+        return [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "workspaces"')) return [{ id: workspaceId }] as readonly T[];
       if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "archived", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "admin" }] as readonly T[];
       return [] as readonly T[];
@@ -228,6 +263,13 @@ describe("PostgreSQL project command adapter", () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
+      if (statement.text.includes('SELECT "organization_id" FROM "workspaces"')) {
+        return [{ organization_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "organizations"')) {
+        return [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "workspaces"')) return [{ id: workspaceId }] as readonly T[];
       if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "active", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) {
         return (statement.text.includes(`"role" = 'admin'`) ? [] : [{ role: "editor" }]) as readonly T[];
@@ -248,6 +290,13 @@ describe("PostgreSQL project command adapter", () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
+      if (statement.text.includes('SELECT "organization_id" FROM "workspaces"')) {
+        return [{ organization_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "organizations"')) {
+        return [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "workspaces"')) return [{ id: workspaceId }] as readonly T[];
       if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Newer name", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20T12:00:05.000000Z" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
       return [] as readonly T[];
@@ -273,6 +322,13 @@ describe("PostgreSQL project command adapter", () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
+      if (statement.text.includes('SELECT "organization_id" FROM "workspaces"')) {
+        return [{ organization_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "organizations"')) {
+        return [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "workspaces"')) return [{ id: workspaceId }] as readonly T[];
       if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20T12:00:05.000000Z" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
       return [] as readonly T[];
@@ -299,6 +355,13 @@ describe("PostgreSQL project command adapter", () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
+      if (statement.text.includes('SELECT "organization_id" FROM "workspaces"')) {
+        return [{ organization_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "organizations"')) {
+        return [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "workspaces"')) return [{ id: workspaceId }] as readonly T[];
       if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Project", workspace_id: workspaceId, status: "draft", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
       return [{ id: projectId, name: "Project", workspace_id: workspaceId, description: null, status: "draft", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
@@ -322,6 +385,13 @@ describe("PostgreSQL project command adapter", () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
+      if (statement.text.includes('SELECT "organization_id" FROM "workspaces"')) {
+        return [{ organization_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "organizations"')) {
+        return [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "workspaces"')) return [{ id: workspaceId }] as readonly T[];
       if (statement.text.includes('FROM "workflows"')) return [{ id: projectId, name: "Archived", workspace_id: workspaceId, status: "archived", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "admin" }] as readonly T[];
       return [] as readonly T[];
@@ -339,6 +409,13 @@ describe("PostgreSQL project command adapter", () => {
     const { port, statements, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
+      if (statement.text.includes('SELECT "organization_id" FROM "workspaces"')) {
+        return [{ organization_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "organizations"')) {
+        return [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "workspaces"')) return [{ id: workspaceId }] as readonly T[];
       if (statement.text.includes('FROM "workflows"')) return [{
         id: projectId, name: "Before", workspace_id: workspaceId, status: "draft",
         updated_at: "2026-12-20T12:00:00.000000Z"
