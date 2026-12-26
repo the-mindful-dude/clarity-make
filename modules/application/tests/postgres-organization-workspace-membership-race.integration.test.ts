@@ -187,9 +187,11 @@ describeWithDatabase("PostgreSQL Organization/Workspace membership concurrency",
       await holdParentLock;
     });
 
+    let removal: ReturnType<typeof organizationMemberships.remove> | undefined;
+    let promotion: ReturnType<typeof workspaceMemberships.changeRole> | undefined;
     try {
       await parentLockAcquired;
-      const removal = organizationMemberships.remove({
+      removal = organizationMemberships.remove({
         organizationId: inverseOrganizationId,
         userId: inverseDepartingAdminId,
         actorId: inverseOwnerId,
@@ -210,7 +212,7 @@ describeWithDatabase("PostgreSQL Organization/Workspace membership concurrency",
       }
 
       await waitForLockWait('FOR UPDATE');
-      const promotion = workspaceMemberships.changeRole({
+      promotion = workspaceMemberships.changeRole({
         workspaceId: inverseWorkspaceId,
         organizationId: inverseOrganizationId,
         userId: inverseReplacementAdminId,
@@ -234,7 +236,12 @@ describeWithDatabase("PostgreSQL Organization/Workspace membership concurrency",
         'SELECT "user_id" FROM "workspace_memberships" WHERE "workspace_id" = $1 AND "role" = \'admin\' ORDER BY "user_id"',
         [inverseWorkspaceId]
       );
-      expect(survivingAdmins).toEqual([{ user_id: inverseReplacementAdminId }]);
+      // The rejected removal leaves the departing Admin's membership intact;
+      // the queued promotion then adds the replacement without stranding the Workspace.
+      expect(survivingAdmins).toEqual([
+        { user_id: inverseDepartingAdminId },
+        { user_id: inverseReplacementAdminId }
+      ]);
 
       const removalEvents = await query<{ count: number }>(
         'SELECT count(*)::int AS "count" FROM "event_log" WHERE "event_type" = \'organization.membership-removed.v1\' AND "payload" @> $1::jsonb',
@@ -248,7 +255,11 @@ describeWithDatabase("PostgreSQL Organization/Workspace membership concurrency",
       expect(promotionEvents).toEqual([{ count: 1 }]);
     } finally {
       releaseParentLock();
-      await blocker;
+      await Promise.allSettled([
+        blocker,
+        ...(removal ? [removal] : []),
+        ...(promotion ? [promotion] : [])
+      ]);
       await query('DELETE FROM "event_outbox" WHERE "id" IN (SELECT "event_id" FROM "event_log" WHERE "payload"->>\'organizationId\' = $1)', [inverseOrganizationId]);
       await query('DELETE FROM "event_log" WHERE "payload"->>\'organizationId\' = $1', [inverseOrganizationId]);
       await query('DELETE FROM "workspaces" WHERE "id" = $1', [inverseWorkspaceId]);
