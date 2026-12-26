@@ -3,9 +3,6 @@ import { installClientBundleBoundaryPlugin } from '../../scripts/next-client-bou
 
 const nextConfig: NextConfig = {
     /* config options here */
-    typescript: {
-        ignoreBuildErrors: true,
-    },
     transpilePackages: ["@neuron/auth", "@neuron/shared"],
     webpack(config, { isServer }) {
         return installClientBundleBoundaryPlugin(config, isServer);
