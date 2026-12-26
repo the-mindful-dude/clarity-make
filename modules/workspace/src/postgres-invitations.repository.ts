@@ -107,7 +107,7 @@ export function createPostgresWorkspaceInvitationRepository(
   return {
     async createOrReplacePending(input: WorkspaceInvitationCreateInput) {
       const transaction = await persistence.transaction(async (session) => {
-        const correlationId = randomUUID();
+        const correlationId = input.correlationId;
         // Match tenant deletion's parent-first order before taking advisory or
         // invitation locks: Organization -> Workspace -> invitation.
         if (!await lockWorkspaceScope(session, input.organizationId, input.workspaceId)) {
@@ -333,7 +333,7 @@ export function createPostgresWorkspaceInvitationRepository(
 
     async acceptPending(input) {
       const transaction = await persistence.transaction(async (session): Promise<WorkspaceInvitationAcceptance> => {
-        const correlationId = randomUUID();
+        const correlationId = input.correlationId;
         // Resolve the tenant without locking the invitation row. Parent locks
         // serialize acceptance against Organization/Workspace deletion.
         const candidate = await session.query<{
@@ -524,7 +524,7 @@ export function createPostgresWorkspaceInvitationRepository(
           throw new Error("Revoked Workspace invitation returned invalid audit data");
         }
         await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
-        await enqueueAuditEvent(session, invitationStateEvent(randomUUID(), {
+        await enqueueAuditEvent(session, invitationStateEvent(input.correlationId, {
           workspaceId: input.workspaceId,
           organizationId: invitation.organization_id,
           invitationId: invitation.id,

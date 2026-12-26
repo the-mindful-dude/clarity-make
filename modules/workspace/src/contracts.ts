@@ -71,6 +71,7 @@ export type WorkspaceInvitationAcceptance =
   | { readonly kind: "already-member" };
 
 export interface WorkspaceInvitationCreateInput {
+  readonly correlationId: string;
   readonly id: string;
   readonly deliveryEnvelope?: SecretCiphertextEnvelope;
   readonly workspaceId: string;
@@ -88,11 +89,13 @@ export interface WorkspaceInvitationRepositoryPort {
   /** Expires a bounded batch using the database clock and appends audit events atomically. */
   expirePending(input: { readonly limit: number }): Promise<Result<number>>;
   acceptPending(input: {
+    readonly correlationId: string;
     readonly tokenHash: string;
     readonly normalizedEmail: string;
     readonly userId: string;
   }): Promise<Result<WorkspaceInvitationAcceptance>>;
   revokePending(input: {
+    readonly correlationId: string;
     readonly workspaceId: string;
     readonly invitationId: string;
     readonly revokedBy: string;
@@ -113,6 +116,7 @@ export interface WorkspaceInvitationReceipt {
 
 export interface WorkspaceInvitationPort {
   create(input: {
+    readonly correlationId: string;
     readonly workspaceId: string;
     readonly organizationId: string;
     readonly context: WorkspaceAuthorizationContext;
@@ -121,12 +125,14 @@ export interface WorkspaceInvitationPort {
     readonly role: WorkspaceRole;
   }): Promise<Result<WorkspaceInvitationReceipt>>;
   accept(input: {
+    readonly correlationId: string;
     readonly token: string;
     readonly userId: string;
     readonly verifiedEmail: string;
     readonly emailVerified: boolean;
   }): Promise<Result<{ readonly workspaceId: string; readonly organizationId: string; readonly role: WorkspaceRole }>>;
   revoke(input: {
+    readonly correlationId: string;
     readonly workspaceId: string;
     readonly context: WorkspaceAuthorizationContext;
     readonly actorId: string;

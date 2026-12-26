@@ -146,6 +146,7 @@ export function createWorkspaceInvitationService(
         deliveryEnvelope = encrypted.value;
       }
       const created = await dependencies.repository.createOrReplacePending({
+        correlationId: input.correlationId,
         id: invitationId,
         ...(deliveryEnvelope ? { deliveryEnvelope } : {}),
         workspaceId: input.workspaceId,
@@ -176,6 +177,7 @@ export function createWorkspaceInvitationService(
       const email = normalizeEmail(input.verifiedEmail);
       if (!email) return failure(INVALID);
       const accepted = await dependencies.repository.acceptPending({
+        correlationId: input.correlationId,
         tokenHash: digestToken(input.token),
         normalizedEmail: email,
         userId: input.userId
@@ -208,6 +210,7 @@ export function createWorkspaceInvitationService(
       );
       if (allowedRoles.length === 0) return failure(FORBIDDEN);
       const revoked = await dependencies.repository.revokePending({
+        correlationId: input.correlationId,
         workspaceId: input.workspaceId,
         invitationId: input.invitationId,
         revokedBy: input.actorId,

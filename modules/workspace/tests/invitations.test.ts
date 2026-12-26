@@ -78,7 +78,8 @@ describe("Workspace invitation service", () => {
     const envelope: SecretCiphertextEnvelope = { formatVersion: 1, algorithm: "AES-256-GCM", keyId: "test-key", nonce: "AAAAAAAAAAAAAAAA", authenticationTag: "AAAAAAAAAAAAAAAAAAAAAA", ciphertext: "encrypted" };
     const encryption: SecretEncryptionPort = { encrypt: vi.fn(async () => success(envelope)), decrypt: vi.fn(async () => success("")), rewrap: vi.fn(async () => success(envelope)) };
     const { service, getCreateInput } = setup({ deliveryEncryption: encryption });
-    const result = await service.create({ workspaceId: "workspace-1", organizationId: "organization-1", context, actorId: "workspace-admin-1", email: "Person@Example.com", role: "editor" });
+    const result = await service.create({
+      correlationId: "workspace-request", workspaceId: "workspace-1", organizationId: "organization-1", context, actorId: "workspace-admin-1", email: "Person@Example.com", role: "editor" });
     expect(result).toMatchObject({ ok: true, value: { deliveryQueued: true, invitationId: expect.any(String) } });
     if (result.ok) expect(result.value).not.toHaveProperty("token");
     expect(encryption.encrypt).toHaveBeenCalledWith(expect.objectContaining({ plaintext: JSON.stringify({ recipientEmail: "person@example.com", invitationToken: "T".repeat(43) }), context: expect.objectContaining({ purpose: "invitation-delivery", tenantId: "organization-1", resourceType: "workspace-invitation", expiresAt: "2026-12-23T10:00:00.000Z" }) }));
@@ -88,6 +89,7 @@ describe("Workspace invitation service", () => {
   it("normalizes email and returns a one-time bearer token while persisting only its digest", async () => {
     const { service, repository, getCreateInput } = setup();
     await expect(service.create({
+      correlationId: "workspace-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context,
@@ -119,6 +121,7 @@ describe("Workspace invitation service", () => {
   it("rejects an invalid clock before generating or persisting an invitation", async () => {
     const { service, repository } = setup({ now: () => new Date(Number.NaN) });
     await expect(service.create({
+      correlationId: "workspace-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context,
@@ -139,6 +142,7 @@ describe("Workspace invitation service", () => {
   ])("rejects a $name from the token generator before persistence", async generated => {
     const { service, repository } = setup({ generateToken: () => generated });
     await expect(service.create({
+      correlationId: "workspace-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context,
@@ -157,6 +161,7 @@ describe("Workspace invitation service", () => {
       generateToken: () => { throw new Error("entropy source unavailable"); }
     });
     await expect(service.create({
+      correlationId: "workspace-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context,
@@ -173,6 +178,7 @@ describe("Workspace invitation service", () => {
   it("does not let a Workspace Admin invite another Workspace Admin", async () => {
     const { service, repository } = setup();
     await expect(service.create({
+      correlationId: "workspace-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context,
@@ -189,6 +195,7 @@ describe("Workspace invitation service", () => {
   it("requires a verified matching email before accepting a token", async () => {
     const { service, repository } = setup();
     await expect(service.accept({
+      correlationId: "workspace-request",
       token: "T".repeat(43),
       userId: "invitee-1",
       verifiedEmail: "person@example.com",
@@ -203,6 +210,7 @@ describe("Workspace invitation service", () => {
   it("hashes the token and returns the Workspace and Organization identity after acceptance", async () => {
     const { service, repository } = setup();
     await expect(service.accept({
+      correlationId: "workspace-request",
       token: "T".repeat(43),
       userId: "invitee-1",
       verifiedEmail: "PERSON@example.com",
@@ -225,6 +233,7 @@ describe("Workspace invitation service", () => {
     const expired = setup();
     vi.mocked(expired.repository.acceptPending).mockResolvedValue(success({ kind: "expired" }));
     await expect(expired.service.accept({
+      correlationId: "workspace-request",
       token: "T".repeat(43),
       userId: "invitee-1",
       verifiedEmail: "person@example.com",
@@ -237,6 +246,7 @@ describe("Workspace invitation service", () => {
     const existing = setup();
     vi.mocked(existing.repository.acceptPending).mockResolvedValue(success({ kind: "already-member" }));
     await expect(existing.service.accept({
+      correlationId: "workspace-request",
       token: "T".repeat(43),
       userId: "invitee-1",
       verifiedEmail: "person@example.com",
@@ -250,6 +260,7 @@ describe("Workspace invitation service", () => {
   it("only permits Workspace administrators to revoke pending invitations", async () => {
     const { service, repository } = setup();
     await expect(service.revoke({
+      correlationId: "workspace-request",
       workspaceId: "workspace-1",
       context: { organizationMember: true, organizationAdministrator: false, role: "viewer" },
       actorId: "viewer-1",
@@ -264,6 +275,7 @@ describe("Workspace invitation service", () => {
   it("limits a Workspace Admin to revoking Editor and Viewer invitations", async () => {
     const { service, repository } = setup();
     await expect(service.revoke({
+      correlationId: "workspace-request",
       workspaceId: "workspace-1",
       context,
       actorId: "workspace-admin-1",

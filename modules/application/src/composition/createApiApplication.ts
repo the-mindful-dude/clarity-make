@@ -1087,6 +1087,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       const resolved = await resolveWorkspaceActor(input);
       if (!resolved.ok) return resolved;
       return workspaceInvitationService.create({
+        correlationId: input.authentication.context.correlationId,
         workspaceId: input.workspaceId,
         organizationId: input.organizationId,
         context: resolved.value.context,
@@ -1100,6 +1101,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       const resolved = await resolveWorkspaceActor(input);
       if (!resolved.ok) return resolved;
       return workspaceInvitationService.revoke({
+        correlationId: input.authentication.context.correlationId,
         workspaceId: input.workspaceId,
         context: resolved.value.context,
         actorId: resolved.value.actorId,
@@ -1115,6 +1117,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         return failure(VERIFIED_EMAIL_REQUIRED);
       }
       return workspaceInvitationService.accept({
+        correlationId: input.authentication.context.correlationId,
         token: input.token,
         userId: actor.actorId,
         verifiedEmail: actor.email,

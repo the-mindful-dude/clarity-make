@@ -55,6 +55,7 @@ function setup(options: {
 }
 
 const input = {
+  correlationId: "workspace-repository-request",
   workspaceId: "workspace-1",
   organizationId: "organization-1",
   normalizedEmail: "person@example.com",
@@ -122,6 +123,7 @@ describe("PostgreSQL Workspace invitation repository", () => {
     expect(enqueue).toHaveBeenCalledTimes(2);
     expect(enqueue.mock.calls[0]?.[0]).toMatchObject({
       type: "workspace.invitation-state-changed.v1",
+      correlationId: "workspace-repository-request",
       payload: {
         workspaceId: "workspace-1",
         organizationId: "organization-1",
@@ -162,6 +164,7 @@ describe("PostgreSQL Workspace invitation repository", () => {
       }
     });
     await expect(repository.acceptPending({
+      correlationId: "workspace-repository-request",
       tokenHash: "b".repeat(64),
       normalizedEmail: "person@example.com",
       userId: "invitee-1"
@@ -181,7 +184,8 @@ describe("PostgreSQL Workspace invitation repository", () => {
     expect(enqueue).toHaveBeenCalledTimes(2);
     expect(enqueue.mock.calls[0]?.[0]).toMatchObject({
       type: "workspace.membership-created.v1",
-      payload: {
+      correlationId: "workspace-repository-request",
+
         workspaceId: "workspace-1",
         organizationId: "organization-1",
         userId: "invitee-1",
@@ -208,6 +212,7 @@ describe("PostgreSQL Workspace invitation repository", () => {
       }]
     });
     await expect(repository.acceptPending({
+      correlationId: "workspace-repository-request",
       tokenHash: "b".repeat(64),
       normalizedEmail: "person@example.com",
       userId: "invitee-1"
@@ -235,6 +240,7 @@ describe("PostgreSQL Workspace invitation repository", () => {
         : []
     });
     await expect(repository.acceptPending({
+      correlationId: "workspace-repository-request",
       tokenHash: "b".repeat(64),
       normalizedEmail: "person@example.com",
       userId: "invitee-1"
@@ -262,6 +268,7 @@ describe("PostgreSQL Workspace invitation repository", () => {
       }
     });
     await expect(repository.acceptPending({
+      correlationId: "workspace-repository-request",
       tokenHash: "b".repeat(64),
       normalizedEmail: "person@example.com",
       userId: "invitee-1"
@@ -280,6 +287,7 @@ describe("PostgreSQL Workspace invitation repository", () => {
         : []
     });
     await expect(repository.revokePending({
+      correlationId: "workspace-repository-request",
       workspaceId: "workspace-1",
       invitationId: "workspace-invitation-1",
       revokedBy: "workspace-admin-1",
@@ -308,6 +316,7 @@ describe("PostgreSQL Workspace invitation repository", () => {
       }
     });
     await expect(repository.revokePending({
+      correlationId: "workspace-repository-request",
       workspaceId: "workspace-1",
       invitationId: "workspace-invitation-1",
       revokedBy: "former-admin",

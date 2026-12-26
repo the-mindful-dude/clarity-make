@@ -838,6 +838,7 @@ describe("application module composition", () => {
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
       text: expect.stringContaining("pg_advisory_xact_lock")
     }));
+    expect(sessionQuery.mock.calls.some(([statement]) => statement.values.includes("request-10"))).toBe(true);
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
       text: expect.stringContaining('INSERT INTO "workspace_invitations"'),
       values: expect.arrayContaining(["workspace-1", "organization-1", "admin@example.com", "admin"])
@@ -889,6 +890,7 @@ describe("application module composition", () => {
       text: expect.stringContaining('INSERT INTO "organization_memberships"'),
       values: ["organization-1", "verified-user"]
     }));
+    expect(sessionQuery.mock.calls.some(([statement]) => statement.values.includes("request-11"))).toBe(true);
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
       text: expect.stringContaining('INSERT INTO "workspace_memberships"'),
       values: ["workspace-1", "organization-1", "verified-user", "editor"]
@@ -980,6 +982,7 @@ describe("application module composition", () => {
       invitationId: "invitation-1"
     })).resolves.toEqual(success(undefined));
 
+    expect(sessionQuery.mock.calls.some(([statement]) => statement.values.includes("request-14"))).toBe(true);
     expect(sessionQuery.mock.calls.some(([statement]) =>
       statement.text.includes('UPDATE "workspace_invitations"') &&
       JSON.stringify(statement.values) === JSON.stringify(["invitation-1", "workspace-1", ["admin", "editor", "viewer"], "organization-1"])

@@ -962,3 +962,7 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Organization invitation request correlation is now propagated from authenticated API context through issuance/replacement, verified acceptance, and revocation service contracts into PostgreSQL audit/outbox events. Scheduled batch expiry remains independently correlated as a system operation. Repository and service tests now supply explicit request IDs and assert audit event envelopes preserve them; CI verification is pending.
 
 - Fixed PostgreSQL invitation lifecycle integration fixtures to pass request correlation IDs through direct repository calls, and assert persisted event-log correlation for acceptance and revocation. CI had passed build, type-check, lint, and migrations; the PostgreSQL suite exposed missing correlation IDs in direct test setup. Corrected pending rerun.
+
+## Workspace invitation audit correlation
+
+- Status: **In progress**. Propagate the authenticated request correlation ID through invitation issuance, acceptance, and revocation into transactional audit/outbox events. Keep batch expiry system-correlated. Verify service contracts, repository event metadata, application composition, and PostgreSQL lifecycle behavior before marking complete.

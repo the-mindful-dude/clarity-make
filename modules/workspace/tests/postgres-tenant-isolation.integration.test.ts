@@ -111,7 +111,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
     const envelope = { formatVersion: 1 as const, algorithm: "AES-256-GCM", keyId: "integration-key", nonce: "AAAAAAAAAAAAAAAA", authenticationTag: "AAAAAAAAAAAAAAAAAAAAAA", ciphertext: "encrypted-recipient-and-token" };
     const firstId = randomUUID();
     const secondId = randomUUID();
-    const input = { workspaceId: workspaceA, organizationId: organizationA, normalizedEmail: email, role: "editor" as const, tokenHash: randomUUID().replaceAll("-", "").padEnd(64, "0"), invitedBy: ownerA, createdAt: new Date(), expiresAt: new Date(Date.now() + 60_000), deliveryEnvelope: envelope };
+    const input = { correlationId: "workspace-invitation-integration-request", workspaceId: workspaceA, organizationId: organizationA, normalizedEmail: email, role: "editor" as const, tokenHash: randomUUID().replaceAll("-", "").padEnd(64, "0"), invitedBy: ownerA, createdAt: new Date(), expiresAt: new Date(Date.now() + 60_000), deliveryEnvelope: envelope };
     const first = await repository.createOrReplacePending({ ...input, id: firstId });
     expect(first).toEqual({ ok: true, value: { id: firstId } });
     const second = await repository.createOrReplacePending({ ...input, id: secondId, tokenHash: randomUUID().replaceAll("-", "").padEnd(64, "0") });
@@ -242,6 +242,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
   it("rejects a Workspace invitation whose Organization does not own that Workspace", async () => {
     const invitations = createPostgresWorkspaceInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     const result = await invitations.createOrReplacePending({
+      correlationId: "workspace-invitation-integration-request",
             id: randomUUID(),
 workspaceId: workspaceA,
       organizationId: organizationB,
@@ -258,6 +259,7 @@ workspaceId: workspaceA,
   it("cannot revoke an invitation through a different Workspace scope", async () => {
     const invitations = createPostgresWorkspaceInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     const created = await invitations.createOrReplacePending({
+      correlationId: "workspace-invitation-integration-request",
             id: randomUUID(),
 workspaceId: workspaceB,
       organizationId: organizationB,
@@ -272,6 +274,7 @@ workspaceId: workspaceB,
     if (!created.ok) throw new Error("Workspace invitation fixture could not be created");
 
     await expect(invitations.revokePending({
+      correlationId: "workspace-invitation-integration-request",
       workspaceId: workspaceA,
       invitationId: created.value.id,
       revokedBy: ownerA,
@@ -288,6 +291,7 @@ workspaceId: workspaceB,
   it("accepts a valid Workspace invitation with atomic Organization and Workspace membership creation", async () => {
     const invitations = createPostgresWorkspaceInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     const created = await invitations.createOrReplacePending({
+      correlationId: "workspace-invitation-integration-request",
             id: randomUUID(),
 workspaceId: workspaceA,
       organizationId: organizationA,
@@ -302,6 +306,7 @@ workspaceId: workspaceA,
     if (!created.ok) throw new Error("Workspace invitation fixture could not be created");
 
     await expect(invitations.acceptPending({
+      correlationId: "workspace-invitation-integration-request",
       tokenHash: "c".repeat(64),
       normalizedEmail: prefix + "-accept@example.com",
       userId: inviteeC
@@ -377,6 +382,7 @@ workspaceId: workspaceA,
       [workspaceId, organizationId, prefix + "-expiry-race", ownerA]
     );
     const created = await invitations.createOrReplacePending({
+      correlationId: "workspace-invitation-integration-request",
       id: invitationId,
       workspaceId,
       organizationId,
@@ -477,6 +483,7 @@ workspaceId: workspaceA,
       createPostgresEventOutboxTransactionAdapter
     );
     await expect(invitations.createOrReplacePending({
+      correlationId: "workspace-invitation-integration-request",
       id: randomUUID(),
       workspaceId: workspaceA,
       organizationId: organizationA,
@@ -491,6 +498,7 @@ workspaceId: workspaceA,
       error: { code: "WORKSPACE_INVITATION_FORBIDDEN", retryable: false }
     });
     await expect(invitations.revokePending({
+      correlationId: "workspace-invitation-integration-request",
       workspaceId: workspaceA,
       invitationId,
       revokedBy: userA,
@@ -518,6 +526,7 @@ workspaceId: workspaceA,
     );
     const createExpired = async (suffix: string, expiresAt: Date) => {
       const result = await invitations.createOrReplacePending({
+      correlationId: "workspace-invitation-integration-request",
               id: randomUUID(),
 workspaceId: workspaceA,
         organizationId: organizationA,

@@ -158,6 +158,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     const service = createOrganizationInvitationService({ authorization, repository, deliveryEncryption: encryption });
     const email = prefix + "-service-delivery@example.com";
     const issued = await service.create({
+      correlationId,
       context: { organizationId: organizationA, actorId: ownerA, role: "owner" },
       email: "  " + email.toUpperCase() + "  ",
       role: "member"
@@ -568,7 +569,8 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
       `SELECT "correlation_id" FROM "event_log" WHERE "payload" @> $1::jsonb AND "event_type" = $2`,
       [{ organizationId: organizationA, invitationId: invitation.id }, "organization.invitation-state-changed.v1"]
     );
-    expect(audit).toEqual([expect.objectContaining({ correlation_id: correlationId })]);
+    expect(audit).toHaveLength(2);
+    expect(audit.every(row => row.correlation_id === correlationId)).toBe(true);
   });
 
   it("scopes revocation to the requested Organization and pending state", async () => {
