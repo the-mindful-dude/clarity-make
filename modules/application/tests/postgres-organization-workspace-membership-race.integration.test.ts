@@ -1,0 +1,138 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDatabaseClient } from "@neuron/db/server";
+import { createPostgresEventOutboxTransactionAdapter, createPostgresPersistenceAdapter } from "@repo/core/server";
+import type { PersistencePort } from "@repo/core/client";
+import { createPostgresOrganizationMembershipRepository } from "@repo/organization/server";
+import { createPostgresWorkspaceMembershipRepository } from "@repo/workspace/server";
+
+const databaseUrl = process.env.DATABASE_URL;
+const describeWithDatabase = databaseUrl ? describe : describe.skip;
+
+describeWithDatabase("PostgreSQL Organization/Workspace membership concurrency", () => {
+  const client = databaseUrl ? createDatabaseClient(databaseUrl) : undefined;
+  const persistence: PersistencePort | undefined = client
+    ? createPostgresPersistenceAdapter(client)
+    : undefined;
+  const suffix = randomUUID();
+  const ownerId = randomUUID();
+  const departingAdminId = randomUUID();
+  const replacementAdminId = randomUUID();
+  const organizationId = randomUUID();
+  const workspaceId = randomUUID();
+
+  async function query<T extends Record<string, unknown> = Record<string, unknown>>(
+    text: string,
+    values: readonly unknown[] = []
+  ): Promise<readonly T[]> {
+    const result = await persistence!.query<T>({ text, values });
+    if (!result.ok) throw new Error(result.error.message);
+    return result.value;
+  }
+
+  beforeAll(async () => {
+    await query(
+      'INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3)',
+      [ownerId, departingAdminId, replacementAdminId]
+    );
+    const setup = await persistence!.transaction(async session => {
+      await session.query({
+        text: 'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
+        values: [organizationId, `membership-race-${suffix}`, ownerId]
+      });
+      await session.query({
+        text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, \'owner\'), ($1, $3, \'member\'), ($1, $4, \'member\')',
+        values: [organizationId, ownerId, departingAdminId, replacementAdminId]
+      });
+      await session.query({
+        text: 'INSERT INTO "workspaces" ("id", "organization_id", "name", "user_id") VALUES ($1, $2, $3, $4)',
+        values: [workspaceId, organizationId, `membership-race-workspace-${suffix}`, ownerId]
+      });
+      await session.query({
+        text: 'INSERT INTO "workspace_memberships" ("workspace_id", "organization_id", "user_id", "role") VALUES ($1, $2, $3, \'admin\'), ($1, $2, $4, \'editor\')',
+        values: [workspaceId, organizationId, departingAdminId, replacementAdminId]
+      });
+    });
+    if (!setup.ok) throw new Error(setup.error.message);
+  });
+
+  afterAll(async () => {
+    try {
+      if (persistence) {
+        await query('DELETE FROM "event_outbox" WHERE "id" IN (SELECT "event_id" FROM "event_log" WHERE "payload"->>\'organizationId\' = $1)', [organizationId]);
+        await query('DELETE FROM "event_log" WHERE "payload"->>\'organizationId\' = $1', [organizationId]);
+        await query('DELETE FROM "organizations" WHERE "id" = $1', [organizationId]);
+        await query('DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])', [[ownerId, departingAdminId, replacementAdminId]]);
+      }
+    } finally {
+      if (client) await client.end({ timeout: 5 });
+    }
+  });
+
+  it("serializes Organization removal behind a concurrent Workspace Admin promotion", async () => {
+    const organizationMemberships = createPostgresOrganizationMembershipRepository(
+      persistence!, createPostgresEventOutboxTransactionAdapter
+    );
+    const workspaceMemberships = createPostgresWorkspaceMembershipRepository(
+      persistence!, createPostgresEventOutboxTransactionAdapter
+    );
+
+    let releaseOrganizationLock!: () => void;
+    let signalOrganizationLock!: () => void;
+    const organizationLockAcquired = new Promise<void>(resolve => {
+      signalOrganizationLock = resolve;
+    });
+    const holdOrganizationLock = new Promise<void>(resolve => {
+      releaseOrganizationLock = resolve;
+    });
+
+    const lockTransaction = persistence!.transaction(async session => {
+      await session.query({
+        text: 'SELECT "id" FROM "organizations" WHERE "id" = $1 FOR KEY SHARE',
+        values: [organizationId]
+      });
+      signalOrganizationLock();
+      await holdOrganizationLock;
+    });
+    await organizationLockAcquired;
+
+    const removal = organizationMemberships.remove({
+      organizationId,
+      userId: departingAdminId,
+      actorId: ownerId,
+      expectedRole: "member"
+    });
+    const promotion = await workspaceMemberships.changeRole({
+      workspaceId,
+      organizationId,
+      userId: replacementAdminId,
+      actorId: ownerId,
+      expectedRole: "editor",
+      nextRole: "admin",
+      allowedRoles: ["admin", "editor", "viewer"]
+    });
+
+    expect(promotion).toEqual({ ok: true, value: "changed" });
+    releaseOrganizationLock();
+    const lockResult = await lockTransaction;
+    expect(lockResult.ok).toBe(true);
+    await expect(removal).resolves.toEqual({ ok: true, value: true });
+
+    const survivingAdmins = await query<{ user_id: string }>(
+      'SELECT "user_id" FROM "workspace_memberships" WHERE "workspace_id" = $1 AND "role" = \'admin\' ORDER BY "user_id"',
+      [workspaceId]
+    );
+    expect(survivingAdmins).toEqual([{ user_id: replacementAdminId }]);
+
+    const removalEvents = await query<{ count: number }>(
+      'SELECT count(*)::int AS "count" FROM "event_log" WHERE "event_type" = \'organization.membership-removed.v1\' AND "payload" @> $1::jsonb',
+      [{ organizationId, userId: departingAdminId }]
+    );
+    const promotionEvents = await query<{ count: number }>(
+      'SELECT count(*)::int AS "count" FROM "event_log" WHERE "event_type" = \'workspace.membership-role-changed.v1\' AND "payload" @> $1::jsonb',
+      [{ organizationId, workspaceId, userId: replacementAdminId, role: "admin" }]
+    );
+    expect(removalEvents).toEqual([{ count: 1 }]);
+    expect(promotionEvents).toEqual([{ count: 1 }]);
+  });
+});
