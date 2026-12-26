@@ -15,6 +15,9 @@ function persistence(rows: readonly Record<string, unknown>[] = []) {
   const statements: SqlStatement[] = [];
   const query = vi.fn(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
     statements.push(statement);
+    if (statement.text.includes('SELECT "organization_id" FROM "workspaces"')) {
+      return [{ organization_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+    }
     if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
     return rows as readonly T[];
   });
@@ -80,6 +83,9 @@ describe("PostgreSQL project command adapter", () => {
     const { port, query } = persistence();
     query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       statements.push(statement);
+      if (statement.text.includes('SELECT "organization_id" FROM "workspaces"')) {
+        return [{ organization_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
       if (statement.text.includes('FROM "workspace_memberships"')) return [] as readonly T[];
       return [] as readonly T[];
     });
