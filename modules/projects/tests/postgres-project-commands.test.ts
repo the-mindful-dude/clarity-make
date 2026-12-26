@@ -92,7 +92,7 @@ describe("PostgreSQL project command adapter", () => {
       return [{ id: projectId, name: "Renamed", workspace_id: workspaceId, description: null, status: "draft", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
     });
     const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
-    await expect(adapter.update(actor, { projectId, expectedUpdatedAt: "2026-12-20T12:00:00.000Z", description: null })).resolves.toEqual(success({
+    await expect(adapter.update(actor, { projectId, expectedUpdatedAt: "2026-12-20T12:00:00.000000Z", description: null })).resolves.toEqual(success({
       id: projectId, name: "Renamed", workspaceId, description: null, status: "draft", updatedAt: "2026-12-20T12:00:00.000000Z"
     }));
     const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
@@ -116,7 +116,7 @@ describe("PostgreSQL project command adapter", () => {
       return [{ id: projectId, name: "Project", workspace_id: workspaceId, description: null, status: "active", updated_at: "2026-12-20T12:00:00.000000Z" }] as readonly T[];
     });
     const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
-    await expect(adapter.transition(actor, { projectId, status: "active", expectedUpdatedAt: "2026-12-20T12:00:00.000Z" })).resolves.toEqual(success({
+    await expect(adapter.transition(actor, { projectId, status: "active", expectedUpdatedAt: "2026-12-20T12:00:00.000000Z" })).resolves.toEqual(success({
       id: projectId, name: "Project", workspaceId, description: null, status: "active", updatedAt: "2026-12-20T12:00:00.000000Z"
     }));
     const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
@@ -139,7 +139,7 @@ describe("PostgreSQL project command adapter", () => {
       return [] as readonly T[];
     });
     const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
-    await expect(adapter.transition(actor, { projectId, status: "active", expectedUpdatedAt: "2026-12-20T12:00:00.000Z" })).resolves.toMatchObject({
+    await expect(adapter.transition(actor, { projectId, status: "active", expectedUpdatedAt: "2026-12-20T12:00:00.000000Z" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_TRANSITION_INVALID" }
     });
     expect(statements.some(statement => statement.text.includes('UPDATE "workflows"'))).toBe(false);
@@ -168,7 +168,7 @@ describe("PostgreSQL project command adapter", () => {
       return [] as readonly T[];
     });
     const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
-    await expect(adapter.transition(actor, { projectId, status: "archived", expectedUpdatedAt: "2026-12-20T12:00:00.000Z" })).resolves.toMatchObject({
+    await expect(adapter.transition(actor, { projectId, status: "archived", expectedUpdatedAt: "2026-12-20T12:00:00.000000Z" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_WORKSPACE_FORBIDDEN" }
     });
     expect(statements.some(statement => statement.text.includes('UPDATE "workflows"'))).toBe(false);
@@ -186,11 +186,9 @@ describe("PostgreSQL project command adapter", () => {
       return [] as readonly T[];
     });
     const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
-    await expect(adapter.update(actor, { projectId, expectedUpdatedAt: "2026-12-20T12:00:00.000Z", name: "Stale name" })).resolves.toMatchObject({
+    await expect(adapter.update(actor, { projectId, expectedUpdatedAt: "2026-12-20T12:00:00.000000Z", name: "Stale name" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_VERSION_CONFLICT", retryable: false }
     });
-    const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
-    expect(update?.text).toContain('"updated_at" = now()');
     expect(statements.some(statement => statement.text.includes('UPDATE "workflows"'))).toBe(false);
   });
 
@@ -213,7 +211,7 @@ describe("PostgreSQL project command adapter", () => {
       return [] as readonly T[];
     });
     const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
-    await expect(adapter.transition(actor, { projectId, status: "active", expectedUpdatedAt: "2026-12-20T12:00:00.000Z" })).resolves.toMatchObject({
+    await expect(adapter.transition(actor, { projectId, status: "active", expectedUpdatedAt: "2026-12-20T12:00:00.000000Z" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_VERSION_CONFLICT", retryable: false }
     });
     const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
@@ -265,7 +263,7 @@ describe("PostgreSQL project command adapter", () => {
     });
     const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.update(actor, {
-      projectId, expectedUpdatedAt: "2026-12-20T12:00:00.000Z", name: "Changed after archive"
+      projectId, expectedUpdatedAt: "2026-12-20T12:00:00.000000Z", name: "Changed after archive"
     })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_ARCHIVED", retryable: false }
     });
@@ -290,7 +288,7 @@ describe("PostgreSQL project command adapter", () => {
       enqueue: async () => failure({ code: "OUTBOX_UNAVAILABLE", message: "Unavailable", retryable: true })
     }));
     await expect(adapter.update(actor, {
-      projectId, expectedUpdatedAt: "2026-12-20T12:00:00.000Z", name: "After"
+      projectId, expectedUpdatedAt: "2026-12-20T12:00:00.000000Z", name: "After"
     })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_PERSISTENCE_UNAVAILABLE", retryable: false }
     });
