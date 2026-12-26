@@ -115,24 +115,27 @@ function decode(row: ProjectRow): Result<ProjectMutationResult> {
  * child-row ordering; Project mutations must join that hierarchy to avoid a
  * child-lock/parent-lock cycle with concurrent membership revocation.
  */
-async function lockWorkspaceParents(session: PersistenceSession, workspaceId: string): Promise<void> {
+async function lockWorkspaceParents(session: PersistenceSession, workspaceId: string): Promise<boolean> {
   const scopes = await session.query<{ organization_id: string }>({
     text: 'SELECT "organization_id" FROM "workspaces" WHERE "id" = $1::uuid',
     values: [workspaceId]
   });
   const organizationId = scopes[0]?.organization_id;
-  if (typeof organizationId !== "string" || !UUID.test(organizationId)) return;
+  if (typeof organizationId !== "string" || !UUID.test(organizationId)) return false;
 
   // Separate statements make the lock acquisition order explicit; a joined
   // SELECT does not guarantee which relation the PostgreSQL plan locks first.
-  await session.query({
+  const organizations = await session.query<{ id: string }>({
     text: 'SELECT "id" FROM "organizations" WHERE "id" = $1::uuid FOR SHARE',
     values: [organizationId]
   });
-  await session.query({
+  if (organizations.length !== 1 || organizations[0]?.id !== organizationId) return false;
+
+  const workspaces = await session.query<{ id: string }>({
     text: 'SELECT "id" FROM "workspaces" WHERE "id" = $1::uuid AND "organization_id" = $2::uuid FOR SHARE',
     values: [workspaceId, organizationId]
   });
+  return workspaces.length === 1 && workspaces[0]?.id === workspaceId;
 }
 
 async function requireEditor(
@@ -211,7 +214,7 @@ export function createPostgresProjectCommandAdapter(
 
       const description = normalizeDescription(input.description);
       return runMutation(persistence, async session => {
-        await lockWorkspaceParents(session, input.workspaceId);
+        if (!await lockWorkspaceParents(session, input.workspaceId)) return failure(FORBIDDEN);
         if (!await requireEditor(session, input.workspaceId, actor.actorId)) {
           return failure(FORBIDDEN);
         }
@@ -254,7 +257,7 @@ export function createPostgresProjectCommandAdapter(
         });
         const workspaceId = scope[0]?.workspace_id;
         if (typeof workspaceId !== "string" || !UUID.test(workspaceId)) return failure(NOT_FOUND);
-        await lockWorkspaceParents(session, workspaceId);
+        if (!await lockWorkspaceParents(session, workspaceId)) return failure(NOT_FOUND);
         const existing = await session.query<ProjectRow>({
           text: `SELECT "id", "name", "workspace_id", "status",
               to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at"
