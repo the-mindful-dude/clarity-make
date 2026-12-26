@@ -18,6 +18,10 @@ function persistence(rows: readonly Record<string, unknown>[] = []) {
     if (statement.text.includes('SELECT "organization_id" FROM "workspaces"')) {
       return [{ organization_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
     }
+    if (statement.text.includes('FROM "organizations"')) {
+      return [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+    }
+    if (statement.text.includes('FROM "workspaces"')) return [{ id: workspaceId }] as readonly T[];
     if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
     return rows as readonly T[];
   });
@@ -128,6 +132,10 @@ describe("PostgreSQL project command adapter", () => {
       if (statement.text.includes('SELECT "organization_id" FROM "workspaces"')) {
         return [{ organization_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
       }
+      if (statement.text.includes('FROM "organizations"')) {
+        return [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] as readonly T[];
+      }
+      if (statement.text.includes('FROM "workspaces"')) return [{ id: workspaceId }] as readonly T[];
       if (statement.text.includes('FROM "workspace_memberships"')) return [] as readonly T[];
       return [] as readonly T[];
     });
