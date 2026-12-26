@@ -264,10 +264,14 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
       }
       await new Promise(resolve => setTimeout(resolve, 10));
     }
-    expect(waitingOnMembership).toBe(true);
-    // Deleting the membership before releasing the lock forces the queued authorization
-    // check to observe revocation; no project write or audit event may escape.
+    // Always release the lock holder, including on a failed wait assertion, so a
+    // regression reports a bounded test failure instead of leaving an open transaction.
     releaseMembershipLock();
+    if (!waitingOnMembership) {
+      await lockTransaction;
+      throw new Error("Project authorization query did not block on the held Workspace membership row");
+    }
+    // The queued authorization check now resumes only after membership deletion commits.
     const [updateResult, lockResult] = await Promise.all([pendingUpdate, lockTransaction]);
     expect(lockResult.ok).toBe(true);
     expect(updateResult).toMatchObject({
