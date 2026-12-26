@@ -12,7 +12,7 @@
     "start:web": "dotenv -e .env -- turbo run start --filter=frontend",
     "start": "dotenv -e .env -- turbo run start",
     "check-boundaries": "bash scripts/check-module-boundaries.sh",
-    "check-client-boundaries": "node --test scripts/next-client-boundary-plugin.test.mjs",
+    "check-client-boundaries": "node --test apps/web/scripts/next-client-boundary-plugin.test.mjs",
     "check-db-migrations": "node scripts/check-db-migrations.mjs"
   },
   "devDependencies": {
