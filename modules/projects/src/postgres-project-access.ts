@@ -64,7 +64,7 @@ export function createPostgresProjectAccessAdapter(
       if (workspaceIds.length === 0) return success([]);
       const result = await persistence.query<ProjectRow>({
         text: `SELECT workflow."id", workflow."name", workflow."workspace_id",
-            workflow."updated_at"::text AS "updated_at"
+            to_char(workflow."updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at"
           FROM "workflows" AS workflow
           INNER JOIN "workspaces" AS workspace
             ON workspace."id" = workflow."workspace_id"
@@ -98,8 +98,8 @@ export function createPostgresProjectAccessAdapter(
       const result = await persistence.query<ProjectRow>({
         text: `SELECT workflow."id", workflow."name", workflow."workspace_id",
             workflow."description", workflow."status",
-            workflow."created_at"::text AS "created_at",
-            workflow."updated_at"::text AS "updated_at"
+            to_char(workflow."created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "created_at",
+            to_char(workflow."updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at"
           FROM "workflows" AS workflow
           INNER JOIN "workspaces" AS workspace
             ON workspace."id" = workflow."workspace_id"
