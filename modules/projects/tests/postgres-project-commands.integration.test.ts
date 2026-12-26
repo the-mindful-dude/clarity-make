@@ -4,6 +4,7 @@ import { createDatabaseClient } from "@neuron/db/server";
 import { failure } from "@repo/core/client";
 import type { ActorContext, PersistencePort } from "@repo/core/client";
 import { createPostgresEventOutboxTransactionAdapter, createPostgresPersistenceAdapter } from "@repo/core/server";
+import { createPostgresProjectAccessAdapter } from "../src/postgres-project-access.js";
 import { createPostgresProjectCommandAdapter } from "../src/postgres-project-commands.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -17,6 +18,7 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
   const prefix = "project-audit-" + randomUUID();
   const ownerId = randomUUID();
   const actorId = randomUUID();
+  const viewerId = randomUUID();
   const organizationId = randomUUID();
   const workspaceId = randomUUID();
   const actor: ActorContext = { actorId, correlationId: prefix + "-create" };
@@ -31,7 +33,7 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
   }
 
   beforeAll(async () => {
-    await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2)', [ownerId, actorId]);
+    await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3)', [ownerId, actorId]);
     const setup = await persistence!.transaction(async session => {
       await session.query({
         text: 'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
@@ -62,7 +64,7 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
         await query('DELETE FROM "workflows" WHERE "workspace_id" = $1', [workspaceId]);
         await query('DELETE FROM "workspaces" WHERE "id" = $1', [workspaceId]);
         await query('DELETE FROM "organizations" WHERE "id" = $1', [organizationId]);
-        await query('DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])', [[ownerId, actorId]]);
+        await query('DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])', [[ownerId, actorId, viewerId]]);
       }
     } finally {
       if (client) await client.end({ timeout: 5 });
@@ -75,6 +77,32 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
     expect(created.ok).toBe(true);
     if (!created.ok) throw new Error(created.error.message);
     expect(created.value.status).toBe("draft");
+
+    const access = createPostgresProjectAccessAdapter(persistence!);
+    const readableProject = await access.getAccessibleProject(actor, created.value.id);
+    expect(readableProject.ok).toBe(true);
+    if (!readableProject.ok) throw new Error(readableProject.error.message);
+    expect(readableProject.value.updatedAt).toBe(created.value.updatedAt);
+    const accessibleProjects = await access.listAccessibleProjects(actor, [workspaceId]);
+    expect(accessibleProjects.ok).toBe(true);
+    if (!accessibleProjects.ok) throw new Error(accessibleProjects.error.message);
+    expect(accessibleProjects.value.find(project => project.id === created.value.id)?.updatedAt).toBe(created.value.updatedAt);
+
+    const viewerActor: ActorContext = { actorId: viewerId, correlationId: prefix + "-viewer" };
+    const viewerRead = await access.getAccessibleProject(viewerActor, created.value.id);
+    expect(viewerRead.ok).toBe(true);
+    const viewerUpdate = await commands.update(viewerActor, {
+      projectId: created.value.id,
+      expectedUpdatedAt: created.value.updatedAt,
+      description: "Viewer must not update"
+    });
+    expect(viewerUpdate).toMatchObject({ ok: false, error: { code: "PROJECT_NOT_FOUND_OR_FORBIDDEN" } });
+    const viewerArchive = await commands.transition(viewerActor, {
+      projectId: created.value.id,
+      expectedUpdatedAt: created.value.updatedAt,
+      status: "archived"
+    });
+    expect(viewerArchive).toMatchObject({ ok: false, error: { code: "PROJECT_WORKSPACE_FORBIDDEN" } });
 
     const createdEvents = await query<{ event_type: string; correlation_id: string; payload: Record<string, unknown> }>(
       'SELECT "event_type", "correlation_id", "payload" FROM "event_log" WHERE "payload"->>$1 = $2',
@@ -107,7 +135,7 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
 
     const updated = await commands.update(metadataActor, {
       projectId: created.value.id,
-      expectedUpdatedAt: created.value.updatedAt,
+      expectedUpdatedAt: readableProject.value.updatedAt,
       description: "Updated description"
     });
     if (!updated.ok) throw new Error("Project metadata update failed: " + updated.error.code + " — " + updated.error.message);
