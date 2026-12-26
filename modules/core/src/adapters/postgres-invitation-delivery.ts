@@ -157,15 +157,19 @@ export function createPostgresInvitationDeliveryIntentRepository(persistence:Per
    if(!input||typeof input.tenantId!=="string"||!input.tenantId.trim()||
       (input.resourceType!=="organization"&&input.resourceType!=="workspace"))return failure(INVALID_INPUT);
    try{
-    const rows=await session.query<{id:string}>({
-     text:`UPDATE "invitation_delivery_intents"
+    const rows=await session.query<{count:string|number}>({
+     text:`WITH "cancelled" AS (
+       UPDATE "invitation_delivery_intents"
        SET "status"='cancelled',"encrypted_payload"='{}'::jsonb,"lease_token"=NULL,
          "lease_expires_at"=NULL,"updated_at"=clock_timestamp()
        WHERE "resource_type"=$1 AND "tenant_id"=$2
-         AND "status" IN ('pending','leased') RETURNING "id"`,
+         AND "status" IN ('pending','leased') RETURNING 1
+     )
+     SELECT COUNT(*)::text AS "count" FROM "cancelled"`,
      values:[input.resourceType,input.tenantId]
     });
-    return success(rows.length);
+    const count=Number(rows[0]?.count);
+    return Number.isSafeInteger(count)&&count>=0?success(count):failure(STORAGE_FAILED);
    }catch{return failure(STORAGE_FAILED);}
   },
   async cancelForResource(input){

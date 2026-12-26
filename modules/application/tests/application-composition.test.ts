@@ -8,6 +8,7 @@ import { createApiApplication } from "../src/api.js";
 
 function createPersistence(queryRows: (statement: SqlStatement) => readonly Record<string, unknown>[] = () => []) {
   const rowsFor = (statement: SqlStatement) => {
+    if (statement.text.includes('WITH "cancelled"')) return [{ count: "1" }];
     if (statement.text.includes('WITH "event_clock"')) {
       return [{ accepted: true, history_recorded: true }];
     }
