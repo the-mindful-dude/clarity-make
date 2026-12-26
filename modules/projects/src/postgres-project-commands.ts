@@ -109,6 +109,24 @@ function decode(row: ProjectRow): Result<ProjectMutationResult> {
   });
 }
 
+/**
+ * Acquire tenant parent locks before any membership or Project row locks.
+ * Tenant deletion and membership cascades use Organization -> Workspace ->
+ * child-row ordering; Project mutations must join that hierarchy to avoid a
+ * child-lock/parent-lock cycle with concurrent membership revocation.
+ */
+async function lockWorkspaceParents(session: PersistenceSession, workspaceId: string): Promise<void> {
+  await session.query({
+    text: `SELECT organization."id" AS "organization_id", workspace."id" AS "workspace_id"
+      FROM "workspaces" AS workspace
+      INNER JOIN "organizations" AS organization
+        ON organization."id" = workspace."organization_id"
+      WHERE workspace."id" = $1::uuid
+      FOR SHARE OF organization, workspace`,
+    values: [workspaceId]
+  });
+}
+
 async function requireEditor(
   session: PersistenceSession,
   workspaceId: string,
@@ -185,6 +203,7 @@ export function createPostgresProjectCommandAdapter(
 
       const description = normalizeDescription(input.description);
       return runMutation(persistence, async session => {
+        await lockWorkspaceParents(session, input.workspaceId);
         if (!await requireEditor(session, input.workspaceId, actor.actorId)) {
           return failure(FORBIDDEN);
         }
@@ -219,6 +238,15 @@ export function createPostgresProjectCommandAdapter(
       ) return failure(INVALID_INPUT);
 
       return runMutation(persistence, async session => {
+        // Resolve the immutable tenant scope first, then lock Organization and
+        // Workspace parents before the Project row and membership child rows.
+        const scope = await session.query<{ workspace_id: string }>({
+          text: 'SELECT "workspace_id" FROM "workflows" WHERE "id" = $1::uuid',
+          values: [input.projectId]
+        });
+        const workspaceId = scope[0]?.workspace_id;
+        if (typeof workspaceId !== "string" || !UUID.test(workspaceId)) return failure(NOT_FOUND);
+        await lockWorkspaceParents(session, workspaceId);
         const existing = await session.query<ProjectRow>({
           text: `SELECT "id", "name", "workspace_id", "status",
               to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at"
@@ -227,8 +255,8 @@ export function createPostgresProjectCommandAdapter(
         });
         const current = existing[0];
 
-        if (!current || !UUID.test(String(current.workspace_id))) return failure(NOT_FOUND);
-        if (!await requireEditor(session, current.workspace_id, actor.actorId)) return failure(NOT_FOUND);
+        if (!current || current.workspace_id !== workspaceId) return failure(NOT_FOUND);
+        if (!await requireEditor(session, workspaceId, actor.actorId)) return failure(NOT_FOUND);
         if (current.status === "archived") return failure(PROJECT_ARCHIVED);
         if (current.updated_at !== input.expectedUpdatedAt) return failure(VERSION_CONFLICT);
         if (current.status !== "draft" && current.status !== "active") {
@@ -286,6 +314,13 @@ export function createPostgresProjectCommandAdapter(
       ) return failure(INVALID_INPUT);
 
       return runMutation(persistence, async session => {
+        const scope = await session.query<{ workspace_id: string }>({
+          text: 'SELECT "workspace_id" FROM "workflows" WHERE "id" = $1::uuid',
+          values: [input.projectId]
+        });
+        const workspaceId = scope[0]?.workspace_id;
+        if (typeof workspaceId !== "string" || !UUID.test(workspaceId)) return failure(NOT_FOUND);
+        await lockWorkspaceParents(session, workspaceId);
         const existing = await session.query<ProjectRow>({
           text: `SELECT "id", "name", "workspace_id", "status",
               to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at"
@@ -294,11 +329,11 @@ export function createPostgresProjectCommandAdapter(
         });
         const current = existing[0];
 
-        if (!current || !UUID.test(String(current.workspace_id))) return failure(NOT_FOUND);
+        if (!current || current.workspace_id !== workspaceId) return failure(NOT_FOUND);
 
         const authorized = input.status === "archived"
-          ? await requireWorkspaceAdmin(session, current.workspace_id, actor.actorId)
-          : await requireEditor(session, current.workspace_id, actor.actorId);
+          ? await requireWorkspaceAdmin(session, workspaceId, actor.actorId)
+          : await requireEditor(session, workspaceId, actor.actorId);
         if (!authorized) return failure(input.status === "archived" ? FORBIDDEN : NOT_FOUND);
         if (current.updated_at !== input.expectedUpdatedAt) return failure(VERSION_CONFLICT);
 
