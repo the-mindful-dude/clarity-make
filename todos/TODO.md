@@ -928,3 +928,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Preserve PostgreSQL's full microsecond timestamp precision in Organization create and metadata-update API responses. JavaScript Date serialization truncates PostgreSQL microseconds to milliseconds; feeding that truncated token back into an exact timestamp compare caused every subsequent metadata update to return a false conflict.
 - Return a canonical UTC timestamp string directly from PostgreSQL for both create and update, and use that exact value for audit occurrence timestamps and optimistic-concurrency tokens.
 - Extend the HTTP-to-PostgreSQL lifecycle integration to assert six-digit fractional precision, reject a stale update with the stable conflict response, and verify the rejected write leaves the latest Organization name unchanged.
+
+
+### Organization timestamp precision regression follow-up
+
+- Align application-composition persistence fixtures with PostgreSQL's text-formatted microsecond timestamps for Organization create and metadata update.
+- In the real HTTP/PostgreSQL lifecycle, compare the exact creation response token to the persisted timestamp before issuing the optimistic update. This distinguishes database token mismatch from route/application handling and keeps stale-token rejection as a separate assertion.
+- Correct the six-digit timestamp regex to assert digit classes rather than literal backslash characters.
+- CI on commit 6eb8695 found the fixture mismatches and the lifecycle still returned 409; the precise root cause remains under investigation until the direct equality assertion and rerun pass.

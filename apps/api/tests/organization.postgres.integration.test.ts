@@ -224,7 +224,17 @@ describeWithDatabase("Organization HTTP-to-PostgreSQL tenant boundary", () => {
       expect(renamedResponse.status).toBe(200);
       const renamedPayload = await renamedResponse.json() as { data: { name: string; updatedAt: string } };
       expect(renamedPayload.data).toMatchObject({ name: "HTTP lifecycle renamed" });
-      expect(renamedPayload.data.updatedAt).toMatch(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$/);
+      expect(renamedPayload.data.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
+      const exactTimestampMatch = await query<{ matches: boolean; databaseTimestamp: string }>(
+        `SELECT "updated_at" = $2::timestamptz AS "matches",
+          to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "databaseTimestamp"
+          FROM "organizations" WHERE "id" = $1`,
+        [organizationId, createdPayload.data.updatedAt]
+      );
+      expect(exactTimestampMatch).toEqual([{
+        matches: true,
+        databaseTimestamp: createdPayload.data.updatedAt
+      }]);
 
       const staleRenameResponse = await fetch(`${baseUrl}/${organizationId}`, {
         method: "PATCH", headers,

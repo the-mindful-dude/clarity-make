@@ -97,14 +97,14 @@ describe("application module composition", () => {
     const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success({ actorId: "creator-1", correlationId: "org-create" })) };
     const { persistence, sessionQuery } = createPersistence();
     sessionQuery.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
-      if (statement.text.includes('INSERT INTO "organizations"')) return [{ id: "org-created", name: "Acme", is_personal: false, updated_at: new Date("2026-12-21T12:00:00.000Z") }] as readonly T[];
+      if (statement.text.includes('INSERT INTO "organizations"')) return [{ id: "org-created", name: "Acme", is_personal: false, updated_at: "2026-12-21T12:00:00.000000Z" }] as readonly T[];
       if (statement.text.includes('INSERT INTO "organization_memberships"')) return [{ user_id: "creator-1" }] as readonly T[];
       if (statement.text.includes('WITH "event_clock"')) return [{ accepted: true, history_recorded: true }] as readonly T[];
       return [] as readonly T[];
     });
     const application = await createApiApplication({ authentication, workspaceAccess: createWorkspaceAccess(), persistence });
     await expect(application.createOrganization({ authentication: { credentials: { accessToken: "verified" }, context: { correlationId: "org-create" } }, name: "  Acme  " }))
-      .resolves.toEqual(success({ id: "org-created", name: "Acme", isPersonal: false, role: "owner", updatedAt: "2026-12-21T12:00:00.000Z" }));
+      .resolves.toEqual(success({ id: "org-created", name: "Acme", isPersonal: false, role: "owner", updatedAt: "2026-12-21T12:00:00.000000Z" }));
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('INSERT INTO "organizations"'), values: ["Acme", "creator-1"] }));
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('INSERT INTO "organization_memberships"'), values: ["org-created", "creator-1"] }));
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('WITH "event_clock"') }));
@@ -401,7 +401,7 @@ describe("application module composition", () => {
       if (statement.text.includes('FROM "organizations"')) return [{ id: "org-1", name: "Acme" }] as readonly T[];
       if (statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR SHARE")) return [{ role: "owner" }] as readonly T[];
       if (statement.text.includes('UPDATE "organizations"')) return [{
-        id: "org-1", name: "Renamed", updated_at: new Date("2026-12-20T13:00:00.000Z")
+        id: "org-1", name: "Renamed", updated_at: "2026-12-20T13:00:00.000000Z"
       }] as readonly T[];
       if (statement.text.includes('WITH "event_clock"')) return [{ accepted: true, history_recorded: true }] as readonly T[];
       return [];
@@ -412,7 +412,7 @@ describe("application module composition", () => {
       organizationId: "org-1", name: "  Renamed  ",
       expectedUpdatedAt: "2026-12-20T12:00:00.000Z"
     })).resolves.toEqual(success({
-      id: "org-1", name: "Renamed", updatedAt: "2026-12-20T13:00:00.000Z"
+      id: "org-1", name: "Renamed", updatedAt: "2026-12-20T13:00:00.000000Z"
     }));
     expect(sessionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
     expect(sessionQuery.mock.calls[0]?.[0]?.text).toContain("FOR UPDATE");
