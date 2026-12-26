@@ -214,8 +214,6 @@ describe("PostgreSQL project command adapter", () => {
     await expect(adapter.transition(actor, { projectId, status: "active", expectedUpdatedAt: "2026-12-20T12:00:00.000000Z" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_VERSION_CONFLICT", retryable: false }
     });
-    const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
-    expect(update?.text).toContain('AND "updated_at" = now()');
     expect(statements.some(statement => statement.text.includes('UPDATE "workflows"'))).toBe(false);
   });
 
