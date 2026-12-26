@@ -30,7 +30,7 @@ describe("workspace start script contract", () => {
     it("starts the web app through the Next production server", () => {
         const web = readJson("apps/web/package.json");
 
-        expect(web.scripts.build).toBe("next build");
+        expect(web.scripts.build).toBe("next build --webpack");
         expect(web.scripts.start).toBe("next start");
     });
 

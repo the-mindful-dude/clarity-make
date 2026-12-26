@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { failure, success } from "@repo/core/client";
-import type { ActorContext, PersistencePort, PersistenceSession, SqlStatement } from "@repo/core/client";
+import type { ActorContext, DomainEvent, PersistencePort, PersistenceSession, SqlStatement } from "@repo/core/client";
 import { createPostgresProjectCommandAdapter } from "../src/postgres-project-commands.js";
 
 const actor: ActorContext = { actorId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", correlationId: "project-command-test" };
 const workspaceId = "11111111-1111-4111-8111-111111111111";
 const projectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const recordedEvents: DomainEvent[] = [];
+const outboxForSession = () => ({
+  enqueue: async (event: DomainEvent) => { recordedEvents.push(event); return success(undefined); }
+});
 
 function persistence(rows: readonly Record<string, unknown>[] = []) {
   const statements: SqlStatement[] = [];
@@ -15,7 +19,10 @@ function persistence(rows: readonly Record<string, unknown>[] = []) {
     return rows as readonly T[];
   });
   const session: PersistenceSession = { query };
-  const transaction = vi.fn(async <T>(work: (session: PersistenceSession) => Promise<T>) => success(await work(session)));
+  const transaction = vi.fn(async <T>(work: (session: PersistenceSession) => Promise<T>) => {
+    try { return success(await work(session)); }
+    catch { return failure({ code: "PERSISTENCE_TRANSACTION_FAILED", message: "The transaction was rolled back.", retryable: false }); }
+  });
   const port = { query, transaction } as unknown as PersistencePort;
   return { port, statements, query };
 }
@@ -23,7 +30,7 @@ function persistence(rows: readonly Record<string, unknown>[] = []) {
 describe("PostgreSQL project command adapter", () => {
   it("creates a draft project only after locking an editor membership in the target Workspace", async () => {
     const { port, statements, query } = persistence([{ id: projectId, name: "New project", workspace_id: workspaceId, description: "A project", status: "draft", updated_at: "2026-12-20 12:00:00+00" }]);
-    const adapter = createPostgresProjectCommandAdapter(port);
+    const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.create(actor, { workspaceId, name: "  New project  ", description: "A project" })).resolves.toEqual(success({
       id: projectId, name: "New project", workspaceId, description: "A project", status: "draft", updatedAt: "2026-12-20 12:00:00+00"
     }));
@@ -35,6 +42,10 @@ describe("PostgreSQL project command adapter", () => {
     expect(statements[1]?.values).toEqual([actor.actorId, workspaceId, "New project", "A project"]);
     expect(statements[1]?.text).toContain("'draft', false, 0");
     expect(statements[1]?.text).toContain('RETURNING "id", "name", "workspace_id", "description"');
+    expect(recordedEvents.at(-1)).toMatchObject({
+      type: "project.created.v1", correlationId: actor.correlationId,
+      payload: { projectId, workspaceId, actorId: actor.actorId, name: "New project" }
+    });
   });
 
   it("fails closed when PostgreSQL returns a malformed persisted description", async () => {
@@ -42,7 +53,7 @@ describe("PostgreSQL project command adapter", () => {
       id: projectId, name: "Malformed", workspace_id: workspaceId,
       description: 17, status: "draft", updated_at: "2026-12-20 12:00:00+00"
     }]);
-    const adapter = createPostgresProjectCommandAdapter(port);
+    const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.create(actor, { workspaceId, name: "Malformed" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_ROW_INVALID", retryable: false }
     });
@@ -50,7 +61,7 @@ describe("PostgreSQL project command adapter", () => {
 
   it("rejects invalid description types before opening a create transaction", async () => {
     const { port } = persistence();
-    const adapter = createPostgresProjectCommandAdapter(port);
+    const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.create(actor, {
       workspaceId,
       name: "Invalid description",
@@ -64,7 +75,7 @@ describe("PostgreSQL project command adapter", () => {
   it("fails closed when no matching Organization and Workspace membership row exists", async () => {
     const { port, query } = persistence();
     query.mockResolvedValueOnce([] as never);
-    const adapter = createPostgresProjectCommandAdapter(port);
+    const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.create(actor, { workspaceId, name: "Denied" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_WORKSPACE_FORBIDDEN" }
     });
@@ -80,7 +91,7 @@ describe("PostgreSQL project command adapter", () => {
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "admin" }] as readonly T[];
       return [{ id: projectId, name: "Renamed", workspace_id: workspaceId, description: null, status: "draft", updated_at: "2026-12-20 12:00:00+00" }] as readonly T[];
     });
-    const adapter = createPostgresProjectCommandAdapter(port);
+    const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.update(actor, { projectId, expectedUpdatedAt: "2026-12-20T12:00:00.000Z", description: null })).resolves.toEqual(success({
       id: projectId, name: "Renamed", workspaceId, description: null, status: "draft", updatedAt: "2026-12-20 12:00:00+00"
     }));
@@ -90,6 +101,10 @@ describe("PostgreSQL project command adapter", () => {
     expect(update?.text).toContain('"workspace_id" = $3');
     expect(update?.values).toEqual([projectId, null, workspaceId, "2026-12-20T12:00:00.000Z"]);
     expect(update?.text).toContain('"updated_at" = $4::timestamptz');
+    expect(recordedEvents.at(-1)).toMatchObject({
+      type: "project.metadata-updated.v1", correlationId: actor.correlationId,
+      payload: { projectId, workspaceId, actorId: actor.actorId, changedFields: ["description"] }
+    });
   });
 
   it("enforces lifecycle transitions and synchronizes the legacy is_active flag", async () => {
@@ -100,7 +115,7 @@ describe("PostgreSQL project command adapter", () => {
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
       return [{ id: projectId, name: "Project", workspace_id: workspaceId, description: null, status: "active", updated_at: "2026-12-20 12:00:00+00" }] as readonly T[];
     });
-    const adapter = createPostgresProjectCommandAdapter(port);
+    const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.transition(actor, { projectId, status: "active", expectedUpdatedAt: "2026-12-20T12:00:00.000Z" })).resolves.toEqual(success({
       id: projectId, name: "Project", workspaceId, description: null, status: "active", updatedAt: "2026-12-20 12:00:00+00"
     }));
@@ -108,6 +123,10 @@ describe("PostgreSQL project command adapter", () => {
     expect(update?.text).toContain('"is_active" = ($2 = \'active\')');
     expect(update?.values).toEqual([projectId, "active", workspaceId, "2026-12-20T12:00:00.000Z"]);
     expect(update?.text).toContain('"updated_at" = $4::timestamptz');
+    expect(recordedEvents.at(-1)).toMatchObject({
+      type: "project.lifecycle-transitioned.v1", correlationId: actor.correlationId,
+      payload: { projectId, workspaceId, actorId: actor.actorId, previousStatus: "draft", status: "active" }
+    });
     expect(update?.text).toContain('RETURNING "id", "name", "workspace_id", "description"');
   });
 
@@ -119,7 +138,7 @@ describe("PostgreSQL project command adapter", () => {
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "admin" }] as readonly T[];
       return [] as readonly T[];
     });
-    const adapter = createPostgresProjectCommandAdapter(port);
+    const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.transition(actor, { projectId, status: "active", expectedUpdatedAt: "2026-12-20T12:00:00.000Z" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_TRANSITION_INVALID" }
     });
@@ -131,7 +150,7 @@ describe("PostgreSQL project command adapter", () => {
     vi.mocked(port.transaction).mockResolvedValueOnce(failure({
       code: "DATABASE_SECRET", message: "sensitive connection details", retryable: true
     }) as never);
-    const adapter = createPostgresProjectCommandAdapter(port);
+    const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.create(actor, { workspaceId, name: "Project" })).resolves.toEqual({
       ok: false,
       error: { code: "PROJECT_PERSISTENCE_UNAVAILABLE", message: "The project change could not be completed.", retryable: true }
@@ -148,7 +167,7 @@ describe("PostgreSQL project command adapter", () => {
       }
       return [] as readonly T[];
     });
-    const adapter = createPostgresProjectCommandAdapter(port);
+    const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.transition(actor, { projectId, status: "archived", expectedUpdatedAt: "2026-12-20T12:00:00.000Z" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_WORKSPACE_FORBIDDEN" }
     });
@@ -166,7 +185,7 @@ describe("PostgreSQL project command adapter", () => {
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
       return [] as readonly T[];
     });
-    const adapter = createPostgresProjectCommandAdapter(port);
+    const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.update(actor, { projectId, expectedUpdatedAt: "2026-12-20T12:00:00.000Z", name: "Stale name" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_VERSION_CONFLICT", retryable: false }
     });
@@ -177,7 +196,7 @@ describe("PostgreSQL project command adapter", () => {
 
   it("requires a parseable project version before lifecycle transitions", async () => {
     const { port, query } = persistence();
-    const adapter = createPostgresProjectCommandAdapter(port);
+    const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.transition(actor, { projectId, status: "active", expectedUpdatedAt: "not-a-date" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_INPUT_INVALID" }
     });
@@ -193,7 +212,7 @@ describe("PostgreSQL project command adapter", () => {
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
       return [] as readonly T[];
     });
-    const adapter = createPostgresProjectCommandAdapter(port);
+    const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.transition(actor, { projectId, status: "active", expectedUpdatedAt: "2026-12-20T12:00:00.000Z" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_VERSION_CONFLICT", retryable: false }
     });
@@ -205,7 +224,7 @@ describe("PostgreSQL project command adapter", () => {
 
   it("normalizes whitespace-only descriptions to null on creation", async () => {
     const { port, statements } = persistence([{ id: projectId, name: "Project", workspace_id: workspaceId, description: null, status: "draft", updated_at: "2026-12-20 12:00:00+00" }]);
-    const adapter = createPostgresProjectCommandAdapter(port);
+    const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.create(actor, { workspaceId, name: "Project", description: "   " })).resolves.toMatchObject({
       ok: true, value: { id: projectId }
     });
@@ -221,7 +240,7 @@ describe("PostgreSQL project command adapter", () => {
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
       return [{ id: projectId, name: "Project", workspace_id: workspaceId, description: null, status: "draft", updated_at: "2026-12-20 12:00:00+00" }] as readonly T[];
     });
-    const adapter = createPostgresProjectCommandAdapter(port);
+    const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await adapter.update(actor, { projectId, expectedUpdatedAt: "2026-12-20 12:00:00+00", description: "   " });
     const update = statements.find(statement => statement.text.includes('UPDATE "workflows"'));
     expect(update?.values[1]).toBeNull();
@@ -229,7 +248,7 @@ describe("PostgreSQL project command adapter", () => {
 
   it("rejects parseable but non-database timestamp tokens before opening a transaction", async () => {
     const { port, query } = persistence();
-    const adapter = createPostgresProjectCommandAdapter(port);
+    const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.update(actor, { projectId, expectedUpdatedAt: "2026-12-20", name: "Invalid token" })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_INPUT_INVALID" }
     });
@@ -244,13 +263,48 @@ describe("PostgreSQL project command adapter", () => {
       if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "admin" }] as readonly T[];
       return [] as readonly T[];
     });
-    const adapter = createPostgresProjectCommandAdapter(port);
+    const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.update(actor, {
       projectId, expectedUpdatedAt: "2026-12-20T12:00:00.000Z", name: "Changed after archive"
     })).resolves.toMatchObject({
       ok: false, error: { code: "PROJECT_ARCHIVED", retryable: false }
     });
     expect(statements.some(statement => statement.text.includes('UPDATE "workflows"'))).toBe(false);
+  });
+
+  it("rolls back a project write when the transactional audit enqueue fails", async () => {
+    const { port, statements, query } = persistence();
+    query.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
+      statements.push(statement);
+      if (statement.text.includes('FROM "workflows"')) return [{
+        id: projectId, name: "Before", workspace_id: workspaceId, status: "draft",
+        updated_at: "2026-12-20 12:00:00+00"
+      }] as readonly T[];
+      if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }] as readonly T[];
+      return [{
+        id: projectId, name: "After", workspace_id: workspaceId, description: null, status: "draft",
+        updated_at: "2026-12-20 12:00:01+00"
+      }] as readonly T[];
+    });
+    const adapter = createPostgresProjectCommandAdapter(port, () => ({
+      enqueue: async () => failure({ code: "OUTBOX_UNAVAILABLE", message: "Unavailable", retryable: true })
+    }));
+    await expect(adapter.update(actor, {
+      projectId, expectedUpdatedAt: "2026-12-20T12:00:00.000Z", name: "After"
+    })).resolves.toMatchObject({
+      ok: false, error: { code: "PROJECT_PERSISTENCE_UNAVAILABLE", retryable: false }
+    });
+    expect(statements.some(statement => statement.text.includes('UPDATE "workflows"'))).toBe(true);
+    expect(port.transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects missing request correlation before opening a mutation transaction", async () => {
+    const { port } = persistence();
+    const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
+    await expect(adapter.create({ actorId: actor.actorId, correlationId: "" }, {
+      workspaceId, name: "Uncorrelated"
+    })).resolves.toMatchObject({ ok: false, error: { code: "PROJECT_INPUT_INVALID" } });
+    expect(port.transaction).not.toHaveBeenCalled();
   });
 
 });

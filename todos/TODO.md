@@ -979,3 +979,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Service and repository fixtures supply explicit correlation IDs, application-composition tests verify the authenticated ID reaches event persistence, and PostgreSQL tenant-isolation integration coverage asserts both persisted role-change and removal audit rows retain the request ID.
 - Existing Organization/Workspace lock ordering, persisted actor-role revalidation, target-role compare-and-set, final-Admin protection, and atomic outbox writes are unchanged.
 - Status: implementation committed; CI verification pending.
+
+
+### Project mutation audit trail
+
+- Project creation, metadata updates, and lifecycle transitions append versioned domain events to the durable event log and delivery outbox in the same PostgreSQL transaction as each project mutation.
+- Events preserve the authenticated request correlation ID and actor/project/workspace identity. Metadata events record changed field names rather than potentially sensitive project metadata values.
+- An outbox failure aborts the surrounding transaction so project mutations cannot commit without their audit records. Project command tests cover all three event contracts, request correlation, and audit-enqueue rollback.
+- Status: implementation committed; CI verification pending.

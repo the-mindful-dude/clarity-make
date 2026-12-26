@@ -1,4 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { failure, success } from "@repo/core/client";
+import type { DomainEvent, EventOutboxPort } from "@repo/core/client";
+import { createPostgresEventOutboxTransactionAdapter } from "@repo/core/server";
+import { PROJECT_CREATED_EVENT, PROJECT_LIFECYCLE_TRANSITIONED_EVENT, PROJECT_METADATA_UPDATED_EVENT } from "./events.js";
+import type { ProjectCreatedPayload, ProjectLifecycleTransitionedPayload, ProjectMetadataUpdatedPayload } from "./events.js";
 import type { ActorContext, PersistencePort, PersistenceSession, Result } from "@repo/core/client";
 import type { ProjectCommandPort, ProjectLifecycleStatus, ProjectMutationResult } from "./contracts.js";
 
@@ -13,6 +18,14 @@ interface ProjectRow extends Record<string, unknown> {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STATUSES: readonly ProjectLifecycleStatus[] = ["draft", "active", "archived"];
+type TransactionalOutboxFactory = (session: PersistenceSession) => Pick<EventOutboxPort, "enqueue">;
+async function enqueueAuditEvent(session: PersistenceSession, event: DomainEvent, outboxForSession: TransactionalOutboxFactory): Promise<void> {
+  const result = await outboxForSession(session).enqueue(event);
+  if (!result.ok) throw new Error(result.error.code);
+}
+function projectEvent<T>(type: string, actor: ActorContext, payload: T): DomainEvent<string, T> {
+  return { id: randomUUID(), type, version: 1, occurredAt: new Date().toISOString(), correlationId: actor.correlationId, payload };
+}
 const INVALID_INPUT = {
   code: "PROJECT_INPUT_INVALID",
   message: "A valid actor and project input are required.",
@@ -45,7 +58,7 @@ const PROJECT_ARCHIVED = {
 } as const;
 
 function validActor(actor: ActorContext): boolean {
-  return typeof actor?.actorId === "string" && UUID.test(actor.actorId);
+  return typeof actor?.actorId === "string" && UUID.test(actor.actorId) && typeof actor.correlationId === "string" && actor.correlationId.trim().length > 0 && actor.correlationId.length <= 256;
 }
 
 function validName(name: unknown): name is string {
@@ -154,7 +167,8 @@ async function runMutation(
 
 /** Workspace membership is checked and locked inside the same transaction as every project write. */
 export function createPostgresProjectCommandAdapter(
-  persistence: PersistencePort
+  persistence: PersistencePort,
+  outboxForSession: TransactionalOutboxFactory = createPostgresEventOutboxTransactionAdapter
 ): ProjectCommandPort {
   return {
     async create(actor, input) {
@@ -179,13 +193,15 @@ export function createPostgresProjectCommandAdapter(
           values: [actor.actorId, input.workspaceId, name, description]
         });
 
-        return rows[0]
-          ? decode(rows[0])
-          : failure({
-              code: "PROJECT_CREATE_FAILED",
-              message: "The project could not be created.",
-              retryable: false
-            });
+        const created = rows[0] ? decode(rows[0]) : failure<ProjectMutationResult>({
+          code: "PROJECT_CREATE_FAILED", message: "The project could not be created.", retryable: false
+        });
+        if (!created.ok) return created;
+        const payload: ProjectCreatedPayload = {
+          projectId: created.value.id, workspaceId: created.value.workspaceId, actorId: actor.actorId, name: created.value.name
+        };
+        await enqueueAuditEvent(session, projectEvent(PROJECT_CREATED_EVENT, actor, payload), outboxForSession);
+        return created;
       });
     },
 
@@ -243,7 +259,17 @@ export function createPostgresProjectCommandAdapter(
           values
         });
 
-        return rows[0] ? decode(rows[0]) : failure(VERSION_CONFLICT);
+        if (!rows[0]) return failure(VERSION_CONFLICT);
+        const updated = decode(rows[0]);
+        if (!updated.ok) return updated;
+        const changedFields: ("name" | "description")[] = [];
+        if (input.name !== undefined) changedFields.push("name");
+        if (input.description !== undefined) changedFields.push("description");
+        const payload: ProjectMetadataUpdatedPayload = {
+          projectId: updated.value.id, workspaceId: updated.value.workspaceId, actorId: actor.actorId, changedFields
+        };
+        await enqueueAuditEvent(session, projectEvent(PROJECT_METADATA_UPDATED_EVENT, actor, payload), outboxForSession);
+        return updated;
       });
     },
 
@@ -290,7 +316,15 @@ export function createPostgresProjectCommandAdapter(
           values: [input.projectId, input.status, current.workspace_id, input.expectedUpdatedAt]
         });
 
-        return rows[0] ? decode(rows[0]) : failure(VERSION_CONFLICT);
+        if (!rows[0]) return failure(VERSION_CONFLICT);
+        const transitioned = decode(rows[0]);
+        if (!transitioned.ok) return transitioned;
+        const payload: ProjectLifecycleTransitionedPayload = {
+          projectId: transitioned.value.id, workspaceId: transitioned.value.workspaceId, actorId: actor.actorId,
+          previousStatus: current.status as ProjectLifecycleStatus, status: transitioned.value.status
+        };
+        await enqueueAuditEvent(session, projectEvent(PROJECT_LIFECYCLE_TRANSITIONED_EVENT, actor, payload), outboxForSession);
+        return transitioned;
       });
     }
   };
