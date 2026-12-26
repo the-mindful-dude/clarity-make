@@ -282,6 +282,7 @@ describe("Workspace invitation service", () => {
       invitationId: "workspace-invitation-1"
     })).resolves.toEqual(success(undefined));
     expect(repository.revokePending).toHaveBeenCalledWith({
+      correlationId: "workspace-request",
       workspaceId: "workspace-1",
       invitationId: "workspace-invitation-1",
       revokedBy: "workspace-admin-1",

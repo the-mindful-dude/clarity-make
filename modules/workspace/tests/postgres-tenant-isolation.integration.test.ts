@@ -124,6 +124,13 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
     expect(intents.find(row => row.resource_id === firstId)?.status).toBe("cancelled");
     expect(intents.find(row => row.resource_id === secondId)?.status).toBe("pending");
     expect(JSON.stringify(intents.map(row => row.encrypted_payload))).not.toContain(email);
+    const audit = await query<{ correlation_id: string; payload: Record<string, unknown> }>(
+      'SELECT "correlation_id", "payload" FROM "event_log" WHERE "payload"->>$2 = ANY($1::text[]) ORDER BY "recorded_sequence"',
+      [[firstId, secondId], "invitationId"]
+    );
+    expect(audit).toHaveLength(3);
+    expect(audit.every(event => event.correlation_id === input.correlationId)).toBe(true);
+    expect(audit.map(event => event.payload.reason)).toEqual(["issued", "replaced", "issued"]);
   });
   it("resolves Project authorization only through the owning Workspace and Organization", async () => {
     const access = createPostgresWorkspaceAccessAdapter(persistence!);
@@ -286,6 +293,20 @@ workspaceId: workspaceB,
       [created.value.id]
     );
     expect(rows).toEqual([{ status: "pending" }]);
+    await expect(invitations.revokePending({
+      correlationId: "workspace-invitation-integration-request",
+      workspaceId: workspaceB,
+      invitationId: created.value.id,
+      revokedBy: ownerB,
+      allowedRoles: ["admin", "editor", "viewer"]
+    })).resolves.toMatchObject({ ok: true, value: true });
+    const audit = await query<{ correlation_id: string; payload: Record<string, unknown> }>(
+      'SELECT "correlation_id", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb ORDER BY "recorded_sequence"',
+      [{ workspaceId: workspaceB, invitationId: created.value.id }]
+    );
+    expect(audit).toHaveLength(2);
+    expect(audit.every(event => event.correlation_id === "workspace-invitation-integration-request")).toBe(true);
+    expect(audit.map(event => event.payload.reason)).toEqual(["issued", "revoked"]);
   });
 
   it("accepts a valid Workspace invitation with atomic Organization and Workspace membership creation", async () => {
@@ -340,8 +361,8 @@ workspaceId: workspaceA,
     );
     expect(invitation).toEqual([{ status: "accepted", accepted_by: inviteeC }]);
 
-    const auditEvents = await query<{ event_type: string; payload: Record<string, unknown> }>(
-      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb',
+    const auditEvents = await query<{ event_type: string; correlation_id: string; payload: Record<string, unknown> }>(
+      'SELECT "event_type", "correlation_id", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb',
       [{ workspaceId: workspaceA, invitationId: created.value.id }]
     );
     expect(auditEvents.map(event => event.event_type)).toEqual(expect.arrayContaining([
@@ -349,6 +370,7 @@ workspaceId: workspaceA,
       "workspace.membership-created.v1"
     ]));
     expect(auditEvents).toHaveLength(3);
+    expect(auditEvents.every(event => event.correlation_id === "workspace-invitation-integration-request")).toBe(true);
     expect(auditEvents.filter(event => event.event_type === "workspace.invitation-state-changed.v1")).toHaveLength(2);
     expect(auditEvents.filter(event => event.event_type === "workspace.membership-created.v1")).toHaveLength(1);
 
