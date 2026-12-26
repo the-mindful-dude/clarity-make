@@ -246,8 +246,27 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
       { ...raceActor, correlationId: raceCorrelation + "-update" },
       { projectId: created.value.id, expectedUpdatedAt: created.value.updatedAt, description: "must not commit" }
     );
-    // The update has acquired the Project row and is queued behind the held membership lock.
-    // Releasing the lock after deleting membership forces its authorization recheck to observe revocation.
+    // Wait until PostgreSQL confirms the command is blocked on the held membership row;
+    // this makes the lock-winner order deterministic rather than relying on scheduler timing.
+    let waitingOnMembership = false;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const activity = await query<{ waiting: boolean }>(
+        `SELECT EXISTS (
+          SELECT 1 FROM pg_stat_activity
+          WHERE wait_event_type = 'Lock'
+            AND cardinality(pg_blocking_pids(pid)) > 0
+            AND query LIKE '%FROM "workspace_memberships" AS membership%'
+        ) AS waiting`
+      );
+      if (activity[0]?.waiting) {
+        waitingOnMembership = true;
+        break;
+      }
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    expect(waitingOnMembership).toBe(true);
+    // Deleting the membership before releasing the lock forces the queued authorization
+    // check to observe revocation; no project write or audit event may escape.
     releaseMembershipLock();
     const [updateResult, lockResult] = await Promise.all([pendingUpdate, lockTransaction]);
     expect(lockResult.ok).toBe(true);
