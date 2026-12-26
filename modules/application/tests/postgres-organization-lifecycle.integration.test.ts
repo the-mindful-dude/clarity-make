@@ -1,4 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
+import express from "express";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createDatabaseClient } from "@neuron/db/server";
 import { success } from "@repo/core/client";
@@ -7,6 +10,7 @@ import { createPostgresPersistenceAdapter } from "@repo/core/server";
 import type { AuthenticationPort } from "@repo/authentication/client";
 import type { WorkspaceAccessPort } from "@repo/workspace/client";
 import { createApiApplication } from "../src/api.js";
+import { createOrganizationRouter } from "../../../apps/api/src/routes/organization.route.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describeWithDatabase = databaseUrl ? describe : describe.skip;
@@ -332,6 +336,59 @@ describeWithDatabase("PostgreSQL Organization lifecycle", () => {
     expect(persistedOrganization).toEqual([{ name: `Isolated ${otherOrganizationId.slice(0, 8)}` }]);
     expect(persistedOwner).toEqual([{ user_id: otherOwnerId, role: "owner" }]);
     expect(invitations).toEqual([]);
+
+    // Exercise the real Express transport over the same PostgreSQL-backed application.
+    // This catches route/auth/HTTP mapping regressions that direct facade tests cannot.
+    const httpApp = express();
+    httpApp.use(express.json());
+    httpApp.use("/api/v1/organizations", createOrganizationRouter(application!));
+    const server = httpApp.listen(0);
+    await once(server, "listening");
+    try {
+      const address = server.address() as AddressInfo;
+      const baseUrl = `http://127.0.0.1:${address.port}/api/v1/organizations`;
+      const ownerHeaders = { authorization: "Bearer integration-access-token" };
+
+      const ownDirectory = await fetch(`${baseUrl}/${organizationId}`, { headers: ownerHeaders });
+      expect(ownDirectory.status).toBe(200);
+      expect(await ownDirectory.json()).toMatchObject({
+        data: { members: expect.arrayContaining([expect.objectContaining({ userId, role: "owner" })]) }
+      });
+
+      const crossTenantDirectory = await fetch(`${baseUrl}/${otherOrganizationId}`, { headers: ownerHeaders });
+      expect(crossTenantDirectory.status).toBe(403);
+      expect(await crossTenantDirectory.json()).toMatchObject({
+        error: { code: "ORGANIZATION_ACCESS_DENIED" }
+      });
+
+      const crossTenantRename = await fetch(`${baseUrl}/${otherOrganizationId}`, {
+        method: "PATCH",
+        headers: { ...ownerHeaders, "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "HTTP unauthorized rename",
+          expectedUpdatedAt: "2026-12-20T12:00:00.000Z"
+        })
+      });
+      expect(crossTenantRename.status).toBe(403);
+      expect(await crossTenantRename.json()).toMatchObject({
+        error: { code: "ORGANIZATION_ACCESS_DENIED" }
+      });
+
+      const missingCredentials = await fetch(`${baseUrl}/${organizationId}`);
+      expect(missingCredentials.status).toBe(401);
+      expect(await missingCredentials.json()).toMatchObject({
+        error: { code: "AUTH_CREDENTIALS_MISSING" }
+      });
+    } finally {
+      server.close();
+      await once(server, "close");
+    }
+
+    const organizationAfterHttpAttempts = await query<{ name: string }>(
+      'SELECT "name" FROM "organizations" WHERE "id" = $1',
+      [otherOrganizationId]
+    );
+    expect(organizationAfterHttpAttempts).toEqual([{ name: `Isolated ${otherOrganizationId.slice(0, 8)}` }]);
   });
 
 });

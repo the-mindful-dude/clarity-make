@@ -161,3 +161,5 @@ Organization membership removal and Workspace membership mutations share a Postg
 ## Organization discovery cursor consistency
 
 Organization discovery continuation cursors carry the normalized literal search filter used to produce the page. Reusing a cursor with a different filter is rejected before authentication or database access, preventing a client from silently mixing result sets or skipping rows after changing its search term. Cursors issued before search support remain accepted for unfiltered requests only.
+
+The PostgreSQL Organization lifecycle integration suite also mounts the production Express Organization router over the real composed application. It exercises Owner directory reads and cross-Organization read/mutation denial over HTTP, checks missing bearer credentials, and verifies denied requests leave the other tenant's persisted metadata unchanged. This complements facade-level tenant-isolation tests with transport-to-database coverage.
