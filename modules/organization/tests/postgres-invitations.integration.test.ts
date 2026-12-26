@@ -231,12 +231,18 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
   });
 
   it("serializes invitation expiry behind Organization deletion using the parent-first lock order", async () => {
-    await query('INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)', [
-      organizationC, prefix + "-expiry-delete-race", ownerC
-    ]);
-    await query('INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3)', [
-      organizationC, ownerC, "owner"
-    ]);
+    const organizationSetup = await persistence!.transaction(async session => {
+      await session.query({
+        text: 'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
+        values: [organizationC, prefix + "-expiry-delete-race", ownerC]
+      });
+      await session.query({
+        text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3)',
+        values: [organizationC, ownerC, "owner"]
+      });
+      return true;
+    });
+    if (!organizationSetup.ok) throw new Error(organizationSetup.error.message);
     const email = prefix + "-expiry-delete-race@example.com";
     const invitation = await createInvitation({
       organizationId: organizationC,
