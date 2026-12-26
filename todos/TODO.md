@@ -887,3 +887,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Add a transaction-bound bulk cancellation operation that updates all pending/leased intents for a bounded set of invitation IDs in one PostgreSQL statement, erasing ciphertext and lease ownership atomically.
 - Use bulk cancellation in Organization and Workspace expiry batches and Organization deletion; retain single-resource cancellation for individual invitation transitions and compatibility with custom repository adapters.
 - Verify mixed resource types are isolated and every cancelled payload is erased.
+
+
+### TEN-010 — Preserve Workspace administrator continuity during Organization removal
+
+- Status: **Implemented; CI verification pending**. Organization membership removal checks every Workspace where the target is an explicit Admin and refuses the cascade if any such Workspace has no other Admin. The Organization parent lock serializes the check against Workspace membership mutations; affected Workspace rows are locked in deterministic order before deletion.
+- The failure is explicit (`ORGANIZATION_MEMBER_IS_LAST_WORKSPACE_ADMIN`) and directs operators to promote a replacement Workspace Admin first.
+- Unit and PostgreSQL integration coverage verify that a sole Workspace Admin cannot be removed through Organization membership deletion, that promoting a replacement permits removal, and that only the successful removal is audited.
