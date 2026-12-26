@@ -48,7 +48,7 @@ The server-only maintenance facade exposes `createPostgresEventConsumerRebuildWo
 
 ## Bounded Organization discovery
 
-The additive `GET /api/v1/organizations/page` endpoint provides keyset-paginated discovery while retaining the existing list contract. Pages are scoped to the authenticated actor's persisted memberships, ordered by immutable Organization UUID, and use a validated opaque cursor with one-row lookahead. Page sizes default to 50 and are capped at 100. UUID ordering avoids cursor drift when Organization names or personal flags change between requests.
+The additive `GET /api/v1/organizations/page` endpoint provides keyset-paginated discovery while retaining the existing list contract. It accepts an optional literal, case-insensitive Organization-name substring filter; `%` and `_` are treated as ordinary characters rather than SQL wildcard syntax. Pages are scoped to the authenticated actor's persisted memberships, ordered by immutable Organization UUID, and use a validated opaque cursor with one-row lookahead. Page sizes default to 50 and are capped at 100. UUID ordering avoids cursor drift when Organization names or personal flags change between requests.
 
 ## Organization read operations
 

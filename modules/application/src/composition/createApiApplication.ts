@@ -61,6 +61,8 @@ export interface OrganizationListPage {
 export interface OrganizationListPageOperation extends AuthenticationInput {
   readonly limit?: number;
   readonly cursor?: string;
+  /** Literal case-insensitive substring of Organization name. */
+  readonly search?: string;
 }
 export interface OrganizationMemberSummary {
   readonly userId: string;
@@ -511,8 +513,10 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
     async listOrganizationsPage(input) {
       const limit = input.limit ?? 50;
       const cursor = decodeOrganizationListCursor(input.cursor);
-      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || cursor === false) {
-        return failure({ code: "INVALID_ORGANIZATION_LIST_PAGE", message: "Organization discovery pages require a limit from 1 to 100 and a valid opaque cursor.", retryable: false });
+      const search = input.search?.trim();
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || cursor === false ||
+        (search !== undefined && (search.length === 0 || search.length > 255))) {
+        return failure({ code: "INVALID_ORGANIZATION_LIST_PAGE", message: "Organization discovery pages require a limit from 1 to 100, a valid opaque cursor, and a search term of at most 255 characters.", retryable: false });
       }
       const authenticated = await authentication.authenticate(input);
       if (!authenticated.ok) return authenticated;
@@ -520,9 +524,11 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         text: `SELECT "organizations"."id", "organizations"."name", "organizations"."is_personal", "organization_memberships"."role", "organizations"."updated_at"::text AS "updated_at"
           FROM "organization_memberships"
           INNER JOIN "organizations" ON "organizations"."id" = "organization_memberships"."organization_id"
-          WHERE "organization_memberships"."user_id" = $1 AND ($2::uuid IS NULL OR "organizations"."id" > $2::uuid)
+          WHERE "organization_memberships"."user_id" = $1
+            AND ($2::uuid IS NULL OR "organizations"."id" > $2::uuid)
+            AND ($4::text IS NULL OR strpos(lower("organizations"."name"), lower($4)) > 0)
           ORDER BY "organizations"."id" ASC LIMIT $3`,
-        values: [authenticated.value.actorId, cursor, limit + 1]
+        values: [authenticated.value.actorId, cursor, limit + 1, search ?? null]
       });
       if (!result.ok) return result;
       const hasMore = result.value.length > limit;

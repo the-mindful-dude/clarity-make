@@ -900,7 +900,8 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 - Added an additive paginated Organization discovery operation and `GET /api/v1/organizations/page` endpoint while preserving the existing list contract.
 - Queries only the authenticated actor's persisted Organization memberships, orders by immutable Organization UUID, validates an opaque UUID cursor, caps pages at 100, and uses one-row lookahead to emit a next cursor only when another page exists.
-- Added HTTP coverage for page forwarding and invalid page rejection. CI verification is pending.
+- Added literal, case-insensitive Organization-name substring filtering; SQL wildcard characters in search text remain literal.
+- Added HTTP validation and application-composition coverage for search forwarding, literal matching semantics, and rejection before authentication/persistence for blank input. CI verification is pending.
 - Status: **Implemented; CI verification pending**.
 
 ### TEN-011 — Verify Organization removal versus Workspace Admin promotion

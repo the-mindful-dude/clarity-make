@@ -47,6 +47,29 @@ function createWorkspaceAccess(): WorkspaceAccessPort {
 }
 
 describe("application module composition", () => {
+  it("searches only the authenticated actor's Organizations with a literal substring filter", async () => {
+    const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success({ actorId: "member-1", correlationId: "org-page" })) };
+    const row = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "A%_cme", is_personal: false, role: "member", updated_at: "2026-12-21T12:00:00.000Z" };
+    const { persistence, query } = createPersistence(statement => statement.text.includes('FROM "organization_memberships"') ? [row] : []);
+    const application = await createApiApplication({ authentication, workspaceAccess: createWorkspaceAccess(), persistence });
+    await expect(application.listOrganizationsPage({ authentication: { credentials: {}, context: { correlationId: "org-page" } }, limit: 10, search: " A%_cme " }))
+      .resolves.toEqual(success({ organizations: [{ id: row.id, name: row.name, isPersonal: false, role: "member", updatedAt: row.updated_at }], nextCursor: null }));
+    expect(query).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('strpos(lower("organizations"."name"), lower($4)) > 0'),
+      values: ["member-1", null, 11, "A%_cme"]
+    }));
+  });
+
+  it("rejects blank Organization discovery search before authentication or persistence", async () => {
+    const authenticate = vi.fn(async () => success({ actorId: "member-1", correlationId: "org-page" }));
+    const authentication: AuthenticationPort = { authenticate };
+    const { persistence, query } = createPersistence();
+    const application = await createApiApplication({ authentication, workspaceAccess: createWorkspaceAccess(), persistence });
+    await expect(application.listOrganizationsPage({ authentication: { credentials: {}, context: { correlationId: "org-page" } }, search: "   " }))
+      .resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_LIST_PAGE" } });
+    expect(authenticate).not.toHaveBeenCalled();
+    expect(query).not.toHaveBeenCalled();
+  });
   it("creates an Organization with its initial Owner membership and audit event atomically", async () => {
     const authentication: AuthenticationPort = { authenticate: vi.fn(async () => success({ actorId: "creator-1", correlationId: "org-create" })) };
     const { persistence, sessionQuery } = createPersistence();

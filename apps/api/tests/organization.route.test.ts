@@ -38,11 +38,22 @@ describe("Organization HTTP transport", () => {
     const listOrganizationsPage = vi.fn(async () => ({ ok: true as const, value: { organizations: [], nextCursor: null } }));
     const application = { listOrganizationsPage } as unknown as ApiApplication;
     await withOrganizationApi(application, async baseUrl => {
-      const response = await fetch(baseUrl + "/page?limit=1", { headers: { authorization: "Bearer verified-access-token" } });
+      const response = await fetch(baseUrl + "/page?limit=1&search=Acme", { headers: { authorization: "Bearer verified-access-token" } });
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ data: { organizations: [], nextCursor: null } });
     });
-    expect(listOrganizationsPage).toHaveBeenCalledWith(expect.objectContaining({ limit: 1 }));
+    expect(listOrganizationsPage).toHaveBeenCalledWith(expect.objectContaining({ limit: 1, search: "Acme" }));
+  });
+
+  it("rejects invalid Organization discovery search terms", async () => {
+    const listOrganizationsPage = vi.fn();
+    const application = { listOrganizationsPage } as unknown as ApiApplication;
+    await withOrganizationApi(application, async baseUrl => {
+      const response = await fetch(baseUrl + "/page?search=%20%20", { headers: { authorization: "Bearer verified-access-token" } });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: { code: "INVALID_ORGANIZATION_LIST_PAGE" } });
+    });
+    expect(listOrganizationsPage).not.toHaveBeenCalled();
   });
 
   it("rejects invalid Organization discovery pagination", async () => {
