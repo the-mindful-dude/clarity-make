@@ -1018,3 +1018,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Project list and detail queries now return the same canonical UTC timestamp token (including PostgreSQL microseconds) as Project mutation commands. A token read through the access port can be supplied directly to an optimistic-concurrency update without depending on the database session time zone.
 - PostgreSQL integration coverage now exercises the read-to-update token round trip and verifies Workspace viewer permissions: viewers can read, but cannot update metadata or archive Projects.
 - Status: implementation and regression coverage committed; CI verification pending.
+
+### Project lifecycle parent-lock fail-closed correction
+
+- Lifecycle transitions now stop with the non-disclosing Project-not-found/forbidden result when Organization or Workspace parent validation/locking fails; they no longer proceed to lock the Project row or authorize membership against an unprotected tenant scope.
+- Unit coverage asserts the lifecycle lock sequence (Organization → Workspace → Project → membership) and verifies a missing Organization prevents Project row locks, writes, and audit events.
+- PostgreSQL integration coverage races a lifecycle transition against an exclusive Organization lock, verifies the transition waits on the parent before the Project row is locked, then verifies the transition and exactly one correlated audit event after release.
+- Status: implementation and regression coverage committed; CI verification pending.
