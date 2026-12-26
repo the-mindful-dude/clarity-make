@@ -85,24 +85,23 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
   it("cancels a batch of delivery intents and erases their ciphertext in one transaction", async () => {
     const organizationResourceIds = [randomUUID(), randomUUID()];
     const workspaceResourceId = randomUUID();
-    const created = await persistence!.transaction(async session => {
-      for (const resourceId of organizationResourceIds) {
-        const result = await repository!.create(session, {
-          tenantId, resourceType: "organization", resourceId,
-          expiresAt: new Date(Date.now() + 24 * 60 * 60_000).toISOString(), envelope
-        });
-        if (!result.ok || !result.value.ok) throw new Error("Organization delivery intent creation failed");
-      }
-      const workspace = await repository!.create(session, {
-        tenantId, resourceType: "workspace", resourceId: workspaceResourceId,
+    for (const resourceId of organizationResourceIds) {
+      const created = await persistence!.transaction(session => repository!.create(session, {
+        tenantId, resourceType: "organization", resourceId,
         expiresAt: new Date(Date.now() + 24 * 60 * 60_000).toISOString(), envelope
-      });
-      if (!workspace.ok || !workspace.value.ok) throw new Error("Workspace delivery intent creation failed");
-      return repository!.cancelMany!(session, {
-        resourceType: "organization", resourceIds: organizationResourceIds
-      });
-    });
-    expect(created).toMatchObject({ ok: true, value: { ok: true, value: 2 } });
+      }));
+      expect(created).toMatchObject({ ok: true, value: { ok: true } });
+    }
+    const workspaceCreated = await persistence!.transaction(session => repository!.create(session, {
+      tenantId, resourceType: "workspace", resourceId: workspaceResourceId,
+      expiresAt: new Date(Date.now() + 24 * 60 * 60_000).toISOString(), envelope
+    }));
+    expect(workspaceCreated).toMatchObject({ ok: true, value: { ok: true } });
+
+    const cancelled = await persistence!.transaction(session => repository!.cancelMany!(session, {
+      resourceType: "organization", resourceIds: organizationResourceIds
+    }));
+    expect(cancelled).toMatchObject({ ok: true, value: { ok: true, value: 2 } });
     const rows = await persistence!.query<{ resource_type: string; resource_id: string; status: string; encrypted_payload: unknown }>({
       text: 'SELECT "resource_type", "resource_id", "status", "encrypted_payload" FROM "invitation_delivery_intents" WHERE "resource_id" = ANY($1::uuid[])',
       values: [[...organizationResourceIds, workspaceResourceId]]
