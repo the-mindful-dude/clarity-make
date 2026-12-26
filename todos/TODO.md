@@ -921,3 +921,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Ownership transfer now validates the target user identifier as a UUID at the HTTP boundary, consistent with the persisted UUID schema; malformed targets fail before application/database access.
 - The integration is conditional on `DATABASE_URL`; CI executes it with the PostgreSQL service enabled.
 - Status: **Implemented; latest CI passed for the preceding tenant-isolation slice; expanded lifecycle coverage pending CI**.
+
+
+### Exact PostgreSQL timestamps for Organization optimistic concurrency
+
+- Preserve PostgreSQL's full microsecond timestamp precision in Organization create and metadata-update API responses. JavaScript Date serialization truncates PostgreSQL microseconds to milliseconds; feeding that truncated token back into an exact timestamp compare caused every subsequent metadata update to return a false conflict.
+- Return a canonical UTC timestamp string directly from PostgreSQL for both create and update, and use that exact value for audit occurrence timestamps and optimistic-concurrency tokens.
+- Extend the HTTP-to-PostgreSQL lifecycle integration to assert six-digit fractional precision, reject a stale update with the stable conflict response, and verify the rejected write leaves the latest Organization name unchanged.

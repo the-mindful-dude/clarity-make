@@ -420,25 +420,29 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       if (!authenticated.ok) return authenticated;
       const actorId = authenticated.value.actorId;
       const transaction = await options.persistence.transaction(async session => {
-        const inserted = await session.query<{ id: string; name: string; is_personal: boolean; updated_at: Date | string }>({
-          text: `INSERT INTO "organizations" ("name", "created_by", "is_personal") VALUES ($1, $2, false) RETURNING "id", "name", "is_personal", "updated_at"`,
+        const inserted = await session.query<{ id: string; name: string; is_personal: boolean; updated_at: string }>({
+          text: `INSERT INTO "organizations" ("name", "created_by", "is_personal")
+            VALUES ($1, $2, false)
+            RETURNING "id", "name", "is_personal",
+              to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at"`,
           values: [name, actorId]
         });
         const organization = inserted[0];
         if (!organization || typeof organization.id !== "string" || organization.name !== name || organization.is_personal !== false) throw new Error("ORGANIZATION_CREATE_ROW_INVALID");
-        const updatedAt = organization.updated_at instanceof Date ? organization.updated_at : new Date(organization.updated_at);
-        if (!Number.isFinite(updatedAt.getTime())) throw new Error("ORGANIZATION_CREATE_TIMESTAMP_INVALID");
+        if (typeof organization.updated_at !== "string" || !Number.isFinite(Date.parse(organization.updated_at))) {
+          throw new Error("ORGANIZATION_CREATE_TIMESTAMP_INVALID");
+        }
         const owner = await session.query<{ user_id: string }>({
           text: `INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, 'owner') RETURNING "user_id"`,
           values: [organization.id, actorId]
         });
         if (owner.length !== 1 || owner[0]?.user_id !== actorId) throw new Error("ORGANIZATION_OWNER_MEMBERSHIP_CREATE_FAILED");
         const audit = await createPostgresEventOutboxTransactionAdapter(session).enqueue({
-          id: randomUUID(), type: ORGANIZATION_CREATED_EVENT, version: 1, occurredAt: updatedAt.toISOString(),
+          id: randomUUID(), type: ORGANIZATION_CREATED_EVENT, version: 1, occurredAt: organization.updated_at,
           correlationId: input.authentication.context.correlationId, payload: { organizationId: organization.id, name, createdBy: actorId }
         });
         if (!audit.ok) throw new Error(audit.error.code);
-        return { id: organization.id, name, isPersonal: false, role: "owner" as const, updatedAt: updatedAt.toISOString() };
+        return { id: organization.id, name, isPersonal: false, role: "owner" as const, updatedAt: organization.updated_at };
       });
       if (!transaction.ok) return failure({ code: "ORGANIZATION_PERSISTENCE_UNAVAILABLE", message: "The Organization could not be created.", retryable: transaction.error.retryable });
       return { ok: true as const, value: transaction.value };
@@ -854,26 +858,27 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
           return { kind: "forbidden" as const };
         }
         const updated = await session.query<{
-          id: string; name: string; updated_at: Date | string;
+          id: string; name: string; updated_at: string;
         }>({
           text: `UPDATE "organizations"
             SET "name" = $2, "updated_at" = clock_timestamp()
             WHERE "id" = $1 AND "updated_at" = $3::timestamptz
-            RETURNING "id", "name", "updated_at"`,
+            RETURNING "id", "name",
+              to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at"`,
           values: [input.organizationId, name, input.expectedUpdatedAt]
         });
         const row = updated[0];
         if (!row) return { kind: "conflict" as const };
-        const updatedAt = row.updated_at instanceof Date ? row.updated_at : new Date(row.updated_at);
         if (typeof row.id !== "string" || row.name !== name ||
-          typeof organization.name !== "string" || !Number.isFinite(updatedAt.getTime())) {
+          typeof organization.name !== "string" || typeof row.updated_at !== "string" ||
+          !Number.isFinite(Date.parse(row.updated_at))) {
           throw new Error("ORGANIZATION_METADATA_ROW_INVALID");
         }
         const audit = await createPostgresEventOutboxTransactionAdapter(session).enqueue({
           id: randomUUID(),
           type: ORGANIZATION_METADATA_UPDATED_EVENT,
           version: 1,
-          occurredAt: updatedAt.toISOString(),
+          occurredAt: row.updated_at,
           correlationId: input.authentication.context.correlationId,
           payload: {
             organizationId: input.organizationId,
@@ -885,7 +890,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         if (!audit.ok) throw new Error(audit.error.code);
         return {
           kind: "updated" as const,
-          value: { id: row.id, name: row.name, updatedAt: updatedAt.toISOString() }
+          value: { id: row.id, name: row.name, updatedAt: row.updated_at }
         };
       });
       if (!transaction.ok) return failure({

@@ -222,7 +222,19 @@ describeWithDatabase("Organization HTTP-to-PostgreSQL tenant boundary", () => {
         body: JSON.stringify({ name: "HTTP lifecycle renamed", expectedUpdatedAt: createdPayload.data.updatedAt })
       });
       expect(renamedResponse.status).toBe(200);
-      expect(await renamedResponse.json()).toMatchObject({ data: { name: "HTTP lifecycle renamed" } });
+      const renamedPayload = await renamedResponse.json() as { data: { name: string; updatedAt: string } };
+      expect(renamedPayload.data).toMatchObject({ name: "HTTP lifecycle renamed" });
+      expect(renamedPayload.data.updatedAt).toMatch(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$/);
+
+      const staleRenameResponse = await fetch(`${baseUrl}/${organizationId}`, {
+        method: "PATCH", headers,
+        body: JSON.stringify({ name: "Stale HTTP rename", expectedUpdatedAt: createdPayload.data.updatedAt })
+      });
+      expect(staleRenameResponse.status).toBe(409);
+      expect(await staleRenameResponse.json()).toMatchObject({ error: { code: "ORGANIZATION_CONFLICT", retryable: true } });
+      expect(await query<{ name: string }>(
+        'SELECT "name" FROM "organizations" WHERE "id" = $1', [organizationId]
+      )).toEqual([{ name: "HTTP lifecycle renamed" }]);
 
       const invitationResponse = await fetch(`${baseUrl}/${organizationId}/invitations`, {
         method: "POST", headers, body: JSON.stringify({ email: "lifecycle-invite@example.com", role: "member" })
