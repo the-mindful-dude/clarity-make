@@ -620,6 +620,62 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     expect(acceptanceEvents.filter(event => event.event_type === "organization.invitation-state-changed.v1" && event.payload.status === "accepted")).toHaveLength(1);
   });
 
+  it("serializes concurrent invitation acceptance and revocation into exactly one terminal transition", async () => {
+    const email = prefix + "-accept-revoke-race@example.com";
+    const invitation = await createInvitation({ email, role: "member" });
+    const repository = createPostgresOrganizationInvitationRepository(
+      persistence!, createPostgresEventOutboxTransactionAdapter
+    );
+
+    const [acceptance, revocation] = await Promise.all([
+      repository.acceptPending({
+        tokenHash: invitation.hash,
+        normalizedEmail: email,
+        userId: inviteeD
+      }),
+      repository.revokePending({
+        organizationId: organizationA,
+        invitationId: invitation.id,
+        revokedBy: ownerA,
+        allowedRoles: ["admin", "member"]
+      })
+    ]);
+
+    expect(acceptance.ok).toBe(true);
+    expect(revocation.ok).toBe(true);
+    if (!acceptance.ok || !revocation.ok) throw new Error("Concurrent invitation transition failed");
+    const accepted = acceptance.value.kind === "accepted";
+    expect(accepted).not.toBe(revocation.value);
+
+    const invitationRows = await query<{ status: string; accepted_by: string | null }>(
+      'SELECT "status", "accepted_by" FROM "organization_invitations" WHERE "id" = $1',
+      [invitation.id]
+    );
+    expect(invitationRows).toHaveLength(1);
+    expect(invitationRows[0]?.status).toBe(accepted ? "accepted" : "revoked");
+    expect(invitationRows[0]?.accepted_by).toBe(accepted ? inviteeD : null);
+
+    const memberships = await query<{ user_id: string; role: string }>(
+      'SELECT "user_id", "role" FROM "organization_memberships" WHERE "organization_id" = $1 AND "user_id" = $2',
+      [organizationA, inviteeD]
+    );
+    expect(memberships).toEqual(accepted ? [{ user_id: inviteeD, role: "member" }] : []);
+
+    const terminalEvents = await query<{ event_type: string; payload: Record<string, unknown> }>(
+      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb',
+      [{ organizationId: organizationA, invitationId: invitation.id }]
+    );
+    const stateEvents = terminalEvents.filter(event =>
+      event.event_type === "organization.invitation-state-changed.v1" &&
+      event.payload.previousStatus === "pending"
+    );
+    expect(stateEvents).toHaveLength(1);
+    expect(stateEvents[0]?.payload.status).toBe(accepted ? "accepted" : "revoked");
+    expect(stateEvents[0]?.payload.reason).toBe(accepted ? "accepted" : "revoked");
+    expect(terminalEvents.filter(event => event.event_type === "organization.membership-created.v1"))
+      .toHaveLength(accepted ? 1 : 0);
+  });
+
   it("uses a partial expiry-order index for pending Organization invitations", async () => {
     const indexes = await query<{ indexname: string; indexdef: string }>(
       'SELECT "indexname", "indexdef" FROM "pg_indexes" WHERE "schemaname" = $1 AND "indexname" = $2',

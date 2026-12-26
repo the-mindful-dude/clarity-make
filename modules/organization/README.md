@@ -64,7 +64,9 @@ The profile projection reads display metadata directly from the provider identit
 
 ### Legacy provider metadata column compatibility
 
-Migration `0014` normalizes any pre-existing text-backed `auth.users.raw_user_meta_data` column to JSONB before installing the profile synchronization trigger. This preserves valid JSON payloads, gives missing values an empty-object default, and leaves already-JSONB Supabase installations semantically unchanged. The PostgreSQL integration suite asserts the resulting database type as well as the synchronized metadata values.
+Migration `0014` normalizes any pre-existing text-backed `auth.users.raw_user_meta_data` column to JSONB before installing the profile synchronization trigger. This preserves valid JSON payloads, gives missing values an empty-object default, and leaves already-JSONB Supabase installations semantically unchanged. The Concurrent acceptance/revocation is serialized on the invitation row; the integration suite verifies exactly one terminal transition, membership consistency, and exactly-once audit events.
+
+PostgreSQL integration suite asserts the resulting database type as well as the synchronized metadata values.
 
  
 ## Organization lifecycle

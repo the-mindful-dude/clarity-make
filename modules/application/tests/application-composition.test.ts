@@ -352,10 +352,9 @@ describe("application module composition", () => {
     await expect(application.getOrganizationDirectory({ authentication: authInput, organizationId: "org-1", memberSearch: "x".repeat(321) })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
     await expect(application.getOrganizationDirectory({ authentication: authInput, organizationId: "org-1", invitationSearch: "x".repeat(321) })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
     await expect(application.getOrganizationDirectory({ authentication: authInput, organizationId: "org-1", memberRole: "superadmin" as never })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
-    // Each invalid request still authenticates and resolves the persisted role;
-    // none proceeds to the Organization, profile, membership-directory or invitation reads.
-    expect(query).toHaveBeenCalledTimes(4);
-    expect(query.mock.calls.every(([statement]) => statement.text.includes('SELECT "role"'))).toBe(true);
+    // Invalid page state is rejected before authentication and before every persistence query.
+    expect(authentication.authenticate).not.toHaveBeenCalled();
+    expect(query).not.toHaveBeenCalled();
   });
 
   it("fails closed when the persisted Organization role changes before the directory read transaction", async () => {
