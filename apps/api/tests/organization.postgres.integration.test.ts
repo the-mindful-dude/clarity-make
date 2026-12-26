@@ -228,9 +228,20 @@ describeWithDatabase("Organization HTTP-to-PostgreSQL tenant boundary", () => {
       });
       if (!seededMember.ok) throw new Error(seededMember.error.message);
 
+      // Membership lifecycle writes may advance the Organization version. Read
+      // the authoritative token after setup instead of assuming the create
+      // response remains current across an intervening write.
+      const currentDirectoryResponse = await fetch(`${baseUrl}/${organizationId}`, { headers });
+      expect(currentDirectoryResponse.status).toBe(200);
+      const currentDirectoryPayload = await currentDirectoryResponse.json() as {
+        data: { organization: { updatedAt: string } };
+      };
+      const currentUpdatedAt = currentDirectoryPayload.data.organization.updatedAt;
+      expect(currentUpdatedAt).toMatch(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}\\.\\d{6}Z$/);
+
       const renamedResponse = await fetch(`${baseUrl}/${organizationId}`, {
         method: "PATCH", headers,
-        body: JSON.stringify({ name: "HTTP lifecycle renamed", expectedUpdatedAt: createdPayload.data.updatedAt })
+        body: JSON.stringify({ name: "HTTP lifecycle renamed", expectedUpdatedAt: currentUpdatedAt })
       });
       expect(renamedResponse.status).toBe(200);
       const renamedPayload = await renamedResponse.json() as { data: { name: string; updatedAt: string } };
@@ -239,7 +250,7 @@ describeWithDatabase("Organization HTTP-to-PostgreSQL tenant boundary", () => {
 
       const staleRenameResponse = await fetch(`${baseUrl}/${organizationId}`, {
         method: "PATCH", headers,
-        body: JSON.stringify({ name: "Stale HTTP rename", expectedUpdatedAt: createdPayload.data.updatedAt })
+        body: JSON.stringify({ name: "Stale HTTP rename", expectedUpdatedAt: currentUpdatedAt })
       });
       expect(staleRenameResponse.status).toBe(409);
       expect(await staleRenameResponse.json()).toMatchObject({ error: { code: "ORGANIZATION_CONFLICT", retryable: true } });

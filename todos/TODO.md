@@ -936,3 +936,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - In the real HTTP/PostgreSQL lifecycle, compare the exact creation response token to the persisted timestamp before issuing the optimistic update. This distinguishes database token mismatch from route/application handling and keeps stale-token rejection as a separate assertion.
 - Correct the six-digit timestamp regex to assert digit classes rather than literal backslash characters.
 - CI on commit 8d50da1 confirmed the fixture and regex corrections; the authorized metadata PATCH still returns 409. The database equality assertion was initially placed after the PATCH and therefore could not diagnose the precondition. It now runs immediately after creation, before the first update, and also verifies the create response carries six fractional digits.
+
+### Organization optimistic-concurrency lock refinement
+
+- Evaluate the expected PostgreSQL timestamp against the Organization row while holding its exclusive row lock, then update the locked row by primary key. This makes the compare-and-write boundary explicit and avoids relying on a second timestamp predicate after lock acquisition.
+- In the HTTP lifecycle, obtain the current version token from the persisted directory after seeding the additional member; setup writes must not silently make the creation response token appear current. The subsequent stale-token attempt reuses the exact pre-update token and must leave persisted metadata unchanged.
+- Status: implementation committed; awaiting CI verification.

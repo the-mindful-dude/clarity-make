@@ -841,12 +841,21 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       const transaction = await options.persistence.transaction(async session => {
         // Parent-before-child locking serializes this write against deletion and
         // ownership transfer, then freezes the actor's current role for the write.
-        const organizations = await session.query<{ id: string; name: string }>({
-          text: `SELECT "id", "name" FROM "organizations" WHERE "id" = $1 FOR UPDATE`,
-          values: [input.organizationId]
+        const organizations = await session.query<{
+          id: string; name: string; updated_at: string; expected_updated_at_matches: boolean;
+        }>({
+          text: `SELECT "id", "name",
+              to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at",
+              "updated_at" = $2::timestamptz AS "expected_updated_at_matches"
+            FROM "organizations" WHERE "id" = $1 FOR UPDATE`,
+          values: [input.organizationId, input.expectedUpdatedAt]
         });
         const organization = organizations[0];
         if (!organization) return { kind: "not-found" as const };
+        // The row lock makes this compare-and-write atomic. Compare the exact
+        // PostgreSQL token while holding the lock, then update that same row
+        // by its primary key; do not re-parse or round the token in JavaScript.
+        if (organization.expected_updated_at_matches !== true) return { kind: "conflict" as const };
         const actorMembership = await session.query<{ role: string }>({
           text: `SELECT "role" FROM "organization_memberships"
             WHERE "organization_id" = $1 AND "user_id" = $2
@@ -862,10 +871,10 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         }>({
           text: `UPDATE "organizations"
             SET "name" = $2, "updated_at" = clock_timestamp()
-            WHERE "id" = $1 AND "updated_at" = $3::timestamptz
+            WHERE "id" = $1
             RETURNING "id", "name",
               to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at"`,
-          values: [input.organizationId, name, input.expectedUpdatedAt]
+          values: [input.organizationId, name]
         });
         const row = updated[0];
         if (!row) return { kind: "conflict" as const };
