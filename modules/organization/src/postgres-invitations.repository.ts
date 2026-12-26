@@ -188,7 +188,7 @@ export function createPostgresOrganizationInvitationRepository(
         });
       }
       const transaction = await persistence.transaction(async (session) => {
-        const correlationId = input.correlationId;
+        const correlationId = randomUUID();
         // Discover a bounded set of affected Organizations without locking
         // child rows, then lock parents in deterministic order before claiming
         // invitations. This preserves the parent-first lock order used by
@@ -399,7 +399,7 @@ export function createPostgresOrganizationInvitationRepository(
 
     async revokePending(input) {
       const transaction = await persistence.transaction(async (session) => {
-        const correlationId = randomUUID();
+        const correlationId = input.correlationId;
         const organizations = await session.query<{ id: string }>({
           text: `SELECT "id" FROM "organizations" WHERE "id" = $1 FOR KEY SHARE`,
           values: [input.organizationId]

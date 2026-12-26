@@ -177,7 +177,6 @@ describe("Organization invitation service", () => {
     vi.mocked(expired.repository.acceptPending).mockResolvedValue(success({ kind: "expired" }));
     await expect(expired.service.accept({
       correlationId: "invitation-request",
-      correlationId: "invitation-request",
       token: "A".repeat(43),
       userId: "invitee-1",
       verifiedEmail: "person@example.com",

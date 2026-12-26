@@ -110,6 +110,7 @@ describe("PostgreSQL Organization invitation repository", () => {
     });
     expect(enqueue.mock.calls[1]?.[0]).toMatchObject({
       type: "organization.invitation-state-changed.v1",
+      correlationId: "invitation-request",
       payload: { invitationId: "invitation-2", status: "pending", reason: "issued" }
     });
   });
@@ -188,6 +189,7 @@ describe("PostgreSQL Organization invitation repository", () => {
       }
     });
     await expect(repository.acceptPending({
+      correlationId: "invitation-request",
       tokenHash: "b".repeat(64),
       normalizedEmail: "person@example.com",
       userId: "invitee-1"
@@ -215,6 +217,7 @@ describe("PostgreSQL Organization invitation repository", () => {
       }
     });
     await expect(repository.acceptPending({
+      correlationId: "invitation-request",
       tokenHash: "b".repeat(64),
       normalizedEmail: "person@example.com",
       userId: "invitee-1"
@@ -247,6 +250,7 @@ describe("PostgreSQL Organization invitation repository", () => {
       }
     });
     await expect(repository.acceptPending({
+      correlationId: "invitation-request",
       tokenHash: "b".repeat(64),
       normalizedEmail: "person@example.com",
       userId: "invitee-1"
@@ -328,6 +332,7 @@ describe("PostgreSQL Organization invitation repository", () => {
           : []
     });
     await expect(denied.repository.revokePending({
+      correlationId: "invitation-request",
       organizationId: "organization-1", invitationId: "invitation-1", revokedBy: "member-1",
       allowedRoles: ["member"]
     })).resolves.toMatchObject({ ok: false, error: { code: "ORGANIZATION_INVITATION_REVOKE_FORBIDDEN" } });
