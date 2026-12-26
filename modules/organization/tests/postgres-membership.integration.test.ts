@@ -226,6 +226,13 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       [{ organizationId: organizationB, userId: memberB }]
     );
     expect(removalEvents).toEqual([{ count: 1 }]);
+
+    // Restore the Organization-only fixture used by later cross-scope tests.
+    // The promoted Workspace Admin remains the sole explicit Admin.
+    await query(
+      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, \'member\')',
+      [organizationB, memberB]
+    );
   });
 
   it("rechecks the actor's persisted role before membership mutations", async () => {
