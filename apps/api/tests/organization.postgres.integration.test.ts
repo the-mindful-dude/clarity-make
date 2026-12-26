@@ -262,10 +262,17 @@ describeWithDatabase("Organization HTTP-to-PostgreSQL tenant boundary", () => {
         method: "POST", headers, body: JSON.stringify({ email: "lifecycle-invite@example.com", role: "member" })
       });
       expect(invitationResponse.status).toBe(201);
-      const invitationPayload = await invitationResponse.json() as { data: { id: string } };
-      expect(invitationPayload.data.id).toMatch(/^[0-9a-f-]{36}$/i);
+      const invitationPayload = await invitationResponse.json() as { data: { invitationId: string; normalizedEmail: string; role: string; expiresAt: string; deliveryQueued: boolean; token?: string } };
+      expect(invitationPayload.data).toMatchObject({
+        normalizedEmail: "lifecycle-invite@example.com",
+        role: "member",
+        deliveryQueued: false
+      });
+      expect(invitationPayload.data.invitationId).toMatch(/^[0-9a-f-]{36}$/i);
+      expect(invitationPayload.data.expiresAt).toEqual(expect.any(String));
+      expect(invitationPayload.data.token).toEqual(expect.any(String));
 
-      const revokedResponse = await fetch(`${baseUrl}/${organizationId}/invitations/${invitationPayload.data.id}`, {
+      const revokedResponse = await fetch(`${baseUrl}/${organizationId}/invitations/${invitationPayload.data.invitationId}`, {
         method: "DELETE", headers
       });
       expect(revokedResponse.status).toBe(200);
