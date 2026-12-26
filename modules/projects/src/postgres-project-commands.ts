@@ -331,7 +331,7 @@ export function createPostgresProjectCommandAdapter(
         });
         const workspaceId = scope[0]?.workspace_id;
         if (typeof workspaceId !== "string" || !UUID.test(workspaceId)) return failure(NOT_FOUND);
-        await lockWorkspaceParents(session, workspaceId);
+        if (!await lockWorkspaceParents(session, workspaceId)) return failure(NOT_FOUND);
         const existing = await session.query<ProjectRow>({
           text: `SELECT "id", "name", "workspace_id", "status",
               to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at"
