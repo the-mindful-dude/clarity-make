@@ -78,7 +78,9 @@ describe("Node secret encryption adapter", () => {
   });
 
   it("rejects changes to tenant, resource, purpose, and expiry context", async () => {
-    const adapter = createNodeSecretEncryptionAdapter(createKeyProvider());
+    const adapter = createNodeSecretEncryptionAdapter(createKeyProvider(), {
+      now: () => new Date("2026-01-01T00:00:00.000Z")
+    });
     const encrypted = await adapter.encrypt({ plaintext: "secret", context });
     expect(encrypted.ok).toBe(true);
     if (!encrypted.ok) return;
