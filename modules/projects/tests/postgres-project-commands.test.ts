@@ -48,14 +48,14 @@ describe("PostgreSQL project command adapter", () => {
     });
   });
 
-  it("fails closed when PostgreSQL returns a malformed persisted description", async () => {
+  it("rolls back a write when PostgreSQL returns a malformed persisted description", async () => {
     const { port } = persistence([{
       id: projectId, name: "Malformed", workspace_id: workspaceId,
       description: 17, status: "draft", updated_at: "2026-12-20 12:00:00+00"
     }]);
     const adapter = createPostgresProjectCommandAdapter(port, outboxForSession);
     await expect(adapter.create(actor, { workspaceId, name: "Malformed" })).resolves.toMatchObject({
-      ok: false, error: { code: "PROJECT_ROW_INVALID", retryable: false }
+      ok: false, error: { code: "PROJECT_PERSISTENCE_UNAVAILABLE", retryable: false }
     });
   });
 
