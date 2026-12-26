@@ -51,6 +51,8 @@ function setup(options: {
 }
 
 const createInput = {
+  correlationId: "invitation-request",
+  id: "invitation-new",
   organizationId: "organization-1",
   normalizedEmail: "person@example.com",
   role: "member" as const,
@@ -103,6 +105,7 @@ describe("PostgreSQL Organization invitation repository", () => {
     expect(enqueue).toHaveBeenCalledTimes(2);
     expect(enqueue.mock.calls[0]?.[0]).toMatchObject({
       type: "organization.invitation-state-changed.v1",
+      correlationId: "invitation-request",
       payload: { invitationId: "invitation-1", status: "revoked", reason: "replaced" }
     });
     expect(enqueue.mock.calls[1]?.[0]).toMatchObject({
@@ -136,6 +139,7 @@ describe("PostgreSQL Organization invitation repository", () => {
       }
     });
     await expect(repository.acceptPending({
+      correlationId: "invitation-request",
       tokenHash: "b".repeat(64),
       normalizedEmail: "person@example.com",
       userId: "invitee-1"
@@ -156,6 +160,7 @@ describe("PostgreSQL Organization invitation repository", () => {
     expect(enqueue).toHaveBeenCalledTimes(2);
     expect(enqueue.mock.calls[0]?.[0]).toMatchObject({
       type: "organization.membership-created.v1",
+      correlationId: "invitation-request",
       payload: { userId: "invitee-1", invitationId: "invitation-1" }
     });
     expect(enqueue.mock.calls[1]?.[0]).toMatchObject({
@@ -218,6 +223,7 @@ describe("PostgreSQL Organization invitation repository", () => {
     expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('SET "status" = \'expired\'');
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "organization.invitation-state-changed.v1",
+      correlationId: "invitation-request",
       payload: expect.objectContaining({ status: "expired", actorId: null, subjectUserId: null, reason: "expired" })
     }));
   });
@@ -264,6 +270,7 @@ describe("PostgreSQL Organization invitation repository", () => {
             : []
     });
     await expect(repository.revokePending({
+      correlationId: "invitation-request",
       organizationId: "organization-1",
       invitationId: "invitation-1",
       revokedBy: "owner-1",
@@ -307,7 +314,7 @@ describe("PostgreSQL Organization invitation repository", () => {
             : []
     });
     await expect(repository.revokePending({
-      organizationId: "organization-1", invitationId: "invitation-1", revokedBy: "admin-1",
+      correlationId: "invitation-request", organizationId: "organization-1", invitationId: "invitation-1", revokedBy: "admin-1",
       allowedRoles: ["admin", "member"]
     })).resolves.toEqual(success(true));
     expect(transactionQuery.mock.calls[2]?.[0]?.values).toEqual(["invitation-1", "organization-1", ["member"]]);

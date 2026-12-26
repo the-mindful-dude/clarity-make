@@ -59,6 +59,7 @@ export const organizationAccessPort =
   createPortToken<OrganizationAccessPort>("organization.access");
 
 export interface OrganizationInvitationCreateInput {
+  readonly correlationId: string;
   readonly id: string;
   readonly deliveryEnvelope?: SecretCiphertextEnvelope;
   readonly organizationId: string;
@@ -81,11 +82,13 @@ export interface OrganizationInvitationRepositoryPort {
   /** Expires a bounded batch using the database clock and appends audit events atomically. */
   expirePending(input: { readonly limit: number }): Promise<Result<number>>;
   acceptPending(input: {
+    readonly correlationId: string;
     readonly tokenHash: string;
     readonly normalizedEmail: string;
     readonly userId: string;
   }): Promise<Result<OrganizationInvitationAcceptance>>;
   revokePending(input: {
+    readonly correlationId: string;
     readonly organizationId: string;
     readonly invitationId: string;
     readonly revokedBy: string;
@@ -106,10 +109,12 @@ export interface OrganizationInvitationReceipt {
 export interface OrganizationInvitationPort {
   create(input: {
     readonly context: OrganizationAuthorizationContext;
+    readonly correlationId: string;
     readonly email: string;
     readonly role: OrganizationInvitationRole;
   }): Promise<Result<OrganizationInvitationReceipt>>;
   accept(input: {
+    readonly correlationId: string;
     readonly token: string;
     readonly userId: string;
     readonly verifiedEmail: string;
@@ -117,6 +122,7 @@ export interface OrganizationInvitationPort {
   }): Promise<Result<{ readonly organizationId: string; readonly role: OrganizationInvitationRole }>>;
   revoke(input: {
     readonly context: OrganizationAuthorizationContext;
+    readonly correlationId: string;
     readonly invitationId: string;
   }): Promise<Result<void>>;
 }

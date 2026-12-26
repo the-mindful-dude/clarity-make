@@ -70,7 +70,8 @@ describe("Organization invitation service", () => {
     const envelope: SecretCiphertextEnvelope = { formatVersion: 1, algorithm: "AES-256-GCM", keyId: "test-key", nonce: "AAAAAAAAAAAAAAAA", authenticationTag: "AAAAAAAAAAAAAAAAAAAAAA", ciphertext: "encrypted" };
     const encryption: SecretEncryptionPort = { encrypt: vi.fn(async () => success(envelope)), decrypt: vi.fn(async () => success("")), rewrap: vi.fn(async () => success(envelope)) };
     const { service, getCreateInput } = setup("owner", { deliveryEncryption: encryption });
-    const result = await service.create({ context, email: "Person@Example.com", role: "member" });
+    const result = await service.create({
+      correlationId: "invitation-request", context, email: "Person@Example.com", role: "member" });
     expect(result).toMatchObject({ ok: true, value: { deliveryQueued: true, invitationId: expect.any(String) } });
     if (result.ok) expect(result.value).not.toHaveProperty("token");
     expect(encryption.encrypt).toHaveBeenCalledWith(expect.objectContaining({ plaintext: JSON.stringify({ recipientEmail: "person@example.com", invitationToken: "A".repeat(43) }), context: expect.objectContaining({ purpose: "invitation-delivery", tenantId: "organization-1", resourceType: "organization-invitation", expiresAt: "2026-12-21T10:00:00.000Z" }) }));
@@ -80,6 +81,7 @@ describe("Organization invitation service", () => {
   it("normalizes email, persists only the token digest and applies a seven-day expiry", async () => {
     const { service, repository, getCreateInput } = setup();
     const result = await service.create({
+      correlationId: "invitation-request",
       context,
       email: "  Person@Example.COM ",
       role: "member"
@@ -107,6 +109,7 @@ describe("Organization invitation service", () => {
   it("does not allow an Organization Admin to invite another Admin", async () => {
     const { service, repository } = setup("admin");
     await expect(service.create({
+      correlationId: "invitation-request",
       context: { ...context, role: "admin" },
       email: "admin@example.com",
       role: "admin"
@@ -120,6 +123,7 @@ describe("Organization invitation service", () => {
   it("rejects invalid or unnormalized email input before persistence", async () => {
     const { service, repository } = setup();
     await expect(service.create({
+      correlationId: "invitation-request",
       context,
       email: "not-an-email",
       role: "member"
@@ -133,6 +137,7 @@ describe("Organization invitation service", () => {
   it("requires a verified email before accepting a bearer token", async () => {
     const { service, repository } = setup();
     await expect(service.accept({
+      correlationId: "invitation-request",
       token: "A".repeat(43),
       userId: "invitee-1",
       verifiedEmail: "person@example.com",
@@ -147,6 +152,7 @@ describe("Organization invitation service", () => {
   it("hashes the bearer token before repository acceptance", async () => {
     const { service, repository } = setup();
     await expect(service.accept({
+      correlationId: "invitation-request",
       token: "A".repeat(43),
       userId: "invitee-1",
       verifiedEmail: "PERSON@example.com",
@@ -158,7 +164,8 @@ describe("Organization invitation service", () => {
     expect(repository.acceptPending).toHaveBeenCalledWith({
       tokenHash: invitationTokenDigest("A".repeat(43)),
       normalizedEmail: "person@example.com",
-      userId: "invitee-1"
+      userId: "invitee-1",
+      correlationId: "invitation-request"
     });
     expect(repository.acceptPending).toHaveBeenCalledWith(expect.objectContaining({
       tokenHash: expect.not.stringMatching(/^A{43}$/)
@@ -169,6 +176,8 @@ describe("Organization invitation service", () => {
     const expired = setup();
     vi.mocked(expired.repository.acceptPending).mockResolvedValue(success({ kind: "expired" }));
     await expect(expired.service.accept({
+      correlationId: "invitation-request",
+      correlationId: "invitation-request",
       token: "A".repeat(43),
       userId: "invitee-1",
       verifiedEmail: "person@example.com",
@@ -181,6 +190,8 @@ describe("Organization invitation service", () => {
     const existing = setup();
     vi.mocked(existing.repository.acceptPending).mockResolvedValue(success({ kind: "already-member" }));
     await expect(existing.service.accept({
+      correlationId: "invitation-request",
+      correlationId: "invitation-request",
       token: "A".repeat(43),
       userId: "invitee-1",
       verifiedEmail: "person@example.com",
@@ -194,6 +205,7 @@ describe("Organization invitation service", () => {
   it("only allows Organization administrators to revoke pending invitations", async () => {
     const { service, repository } = setup("member");
     await expect(service.revoke({
+      correlationId: "invitation-request",
       context: { ...context, role: "member" },
       invitationId: "invitation-1"
     })).resolves.toMatchObject({
@@ -206,6 +218,7 @@ describe("Organization invitation service", () => {
   it("limits an Organization Admin to revoking Member invitations", async () => {
     const { service, repository } = setup("admin");
     await expect(service.revoke({
+      correlationId: "invitation-request",
       context: { ...context, role: "admin" },
       invitationId: "invitation-1"
     })).resolves.toEqual(success(undefined));
@@ -213,6 +226,7 @@ describe("Organization invitation service", () => {
       organizationId: "organization-1",
       invitationId: "invitation-1",
       revokedBy: "owner-1",
+      correlationId: "invitation-request",
       allowedRoles: ["member"]
     });
   });
@@ -220,6 +234,7 @@ describe("Organization invitation service", () => {
   it("rejects an invalid clock before generating or persisting an invitation", async () => {
     const { service, repository } = setup("owner", { now: () => new Date(Number.NaN) });
     await expect(service.create({
+      correlationId: "invitation-request",
       context,
       email: "person@example.com",
       role: "member"
@@ -237,6 +252,7 @@ describe("Organization invitation service", () => {
   ])("rejects a $name from the token generator before persistence", async generated => {
     const { service, repository } = setup("owner", { generateToken: () => generated });
     await expect(service.create({
+      correlationId: "invitation-request",
       context,
       email: "person@example.com",
       role: "member"
@@ -252,6 +268,7 @@ describe("Organization invitation service", () => {
       generateToken: () => { throw new Error("entropy source unavailable"); }
     });
     await expect(service.create({
+      correlationId: "invitation-request",
       context,
       email: "person@example.com",
       role: "member"

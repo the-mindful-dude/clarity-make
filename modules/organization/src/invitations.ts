@@ -161,6 +161,7 @@ export function createOrganizationInvitationService(
       }
       const persisted = await dependencies.repository.createOrReplacePending({
         id: invitationId,
+        correlationId: input.correlationId,
         ...(deliveryEnvelope ? { deliveryEnvelope } : {}),
         organizationId: input.context.organizationId,
         normalizedEmail,
@@ -192,6 +193,7 @@ export function createOrganizationInvitationService(
       ) return failure(INVITATION_INVALID);
 
       const accepted = await dependencies.repository.acceptPending({
+        correlationId: input.correlationId,
         tokenHash: digestInvitationToken(input.token),
         normalizedEmail,
         userId: input.userId
@@ -223,6 +225,7 @@ export function createOrganizationInvitationService(
       );
       if (allowedRoles.length === 0) return failure(INVITATION_REVOKE_FORBIDDEN);
       const revoked = await dependencies.repository.revokePending({
+        correlationId: input.correlationId,
         organizationId: input.context.organizationId,
         invitationId: input.invitationId,
         revokedBy: input.context.actorId,

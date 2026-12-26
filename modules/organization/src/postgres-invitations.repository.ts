@@ -87,7 +87,7 @@ export function createPostgresOrganizationInvitationRepository(
   return {
     async createOrReplacePending(input: OrganizationInvitationCreateInput) {
       const transaction = await persistence.transaction(async (session) => {
-        const correlationId = randomUUID();
+        const correlationId = input.correlationId;
         const organizations = await session.query<{ id: string }>({
           text: `SELECT "id" FROM "organizations" WHERE "id" = $1 FOR KEY SHARE`,
           values: [input.organizationId]
@@ -188,7 +188,7 @@ export function createPostgresOrganizationInvitationRepository(
         });
       }
       const transaction = await persistence.transaction(async (session) => {
-        const correlationId = randomUUID();
+        const correlationId = input.correlationId;
         // Discover a bounded set of affected Organizations without locking
         // child rows, then lock parents in deterministic order before claiming
         // invitations. This preserves the parent-first lock order used by
@@ -278,7 +278,7 @@ export function createPostgresOrganizationInvitationRepository(
 
     async acceptPending(input) {
       const transaction = await persistence.transaction(async (session): Promise<OrganizationInvitationAcceptance> => {
-        const correlationId = randomUUID();
+        const correlationId = input.correlationId;
         // Discover the tenant without taking a child-row lock. Acquiring the
         // parent lock first gives acceptance the same lock order as Organization
         // deletion (Organization -> invitation -> membership), preventing a

@@ -1024,6 +1024,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       if (!resolved.ok) return resolved;
       return organizationInvitationService.create({
         context: resolved.value,
+        correlationId: input.authentication.context.correlationId,
         email: input.email,
         role: input.role
       });
@@ -1034,6 +1035,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       if (!resolved.ok) return resolved;
       return organizationInvitationService.revoke({
         context: resolved.value,
+        correlationId: input.authentication.context.correlationId,
         invitationId: input.invitationId
       });
     },
@@ -1046,6 +1048,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         return failure(VERIFIED_EMAIL_REQUIRED);
       }
       return organizationInvitationService.accept({
+        correlationId: input.authentication.context.correlationId,
         token: input.token,
         userId: actor.actorId,
         verifiedEmail: actor.email,
