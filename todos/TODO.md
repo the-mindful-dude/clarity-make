@@ -942,3 +942,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Evaluate the expected token by comparing the canonical UTC microsecond string produced by PostgreSQL with the exact request string while holding the Organization row lock, then update that locked row by primary key. The token comparison now uses the same representation used by create, directory reads, and metadata-update responses; it avoids a timestamp-cast equality path that failed despite identical formatted values.
 - In the HTTP lifecycle, obtain the current version token from the persisted directory after seeding the additional member, and verify canonical timestamp text equality against PostgreSQL. The subsequent stale-token attempt reuses the exact pre-update token and must leave persisted metadata unchanged.
 - Status: implementation committed; awaiting CI verification.
+
+### Organization canonical version tokens across read surfaces
+
+- Normalize Organization timestamps returned by the membership list, paginated list, and transactional detail/directory read to the same UTC microsecond string used by create and metadata update. PostgreSQL's default timestamptz text representation is session-dependent (for example, a space separator and +00 offset) and cannot be reused as the optimistic-concurrency token.
+- Keep the row lock as the compare-and-write serialization point, but revalidate the actor's persisted role before returning a stale-token conflict so unauthorized callers do not receive concurrency-state information.
+- Update composition tests to model the explicit canonical-token match result and assert the two-parameter update query. CI previously found three failures: directory timestamp representation, the success fixture's missing match result, and authorization precedence. These changes address those concrete causes; CI verification remains outstanding.

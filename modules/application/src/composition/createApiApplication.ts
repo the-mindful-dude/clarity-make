@@ -548,7 +548,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       const authenticated = await authentication.authenticate(input);
       if (!authenticated.ok) return authenticated;
       const result = await options.persistence.query<{ id: string; name: string; is_personal: boolean; role: string; updated_at: string }>({
-        text: `SELECT "organizations"."id", "organizations"."name", "organizations"."is_personal", "organization_memberships"."role", "organizations"."updated_at"::text AS "updated_at"
+        text: `SELECT "organizations"."id", "organizations"."name", "organizations"."is_personal", "organization_memberships"."role", to_char("organizations"."updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at"
           FROM "organization_memberships"
           INNER JOIN "organizations" ON "organizations"."id" = "organization_memberships"."organization_id"
           WHERE "organization_memberships"."user_id" = $1
@@ -581,7 +581,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       }>({
         text: `SELECT "organizations"."id", "organizations"."name",
             "organizations"."is_personal", "organization_memberships"."role",
-            "organizations"."updated_at"::text AS "updated_at"
+            to_char("organizations"."updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at"
           FROM "organization_memberships"
           INNER JOIN "organizations"
             ON "organizations"."id" = "organization_memberships"."organization_id"
@@ -643,7 +643,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         const organizationResult = await session.query<{
           id: string; name: string; is_personal: boolean; updated_at: string;
         }>({
-          text: `SELECT "id", "name", "is_personal", "updated_at"::text AS "updated_at"
+          text: `SELECT "id", "name", "is_personal", to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at"
             FROM "organizations" WHERE "id" = $1 FOR KEY SHARE`,
           values: [input.organizationId]
         });
@@ -852,10 +852,6 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         });
         const organization = organizations[0];
         if (!organization) return { kind: "not-found" as const };
-        // The row lock makes this compare-and-write atomic. Compare the exact
-        // PostgreSQL token while holding the lock, then update that same row
-        // by its primary key; do not re-parse or round the token in JavaScript.
-        if (organization.expected_updated_at_matches !== true) return { kind: "conflict" as const };
         const actorMembership = await session.query<{ role: string }>({
           text: `SELECT "role" FROM "organization_memberships"
             WHERE "organization_id" = $1 AND "user_id" = $2
@@ -866,6 +862,10 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         if (actorRole !== "owner" && actorRole !== "admin") {
           return { kind: "forbidden" as const };
         }
+        // The row lock makes this compare-and-write atomic. Compare the exact
+        // canonical PostgreSQL token only after revalidating the actor's role,
+        // then update that same row by its primary key.
+        if (organization.expected_updated_at_matches !== true) return { kind: "conflict" as const };
         const updated = await session.query<{
           id: string; name: string; updated_at: string;
         }>({

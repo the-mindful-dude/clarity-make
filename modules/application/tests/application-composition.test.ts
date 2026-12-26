@@ -398,7 +398,9 @@ describe("application module composition", () => {
       return [];
     });
     sessionQuery.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
-      if (statement.text.includes('FROM "organizations"')) return [{ id: "org-1", name: "Acme" }] as readonly T[];
+      if (statement.text.includes('FROM "organizations"')) return [{
+        id: "org-1", name: "Acme", expected_updated_at_matches: true
+      }] as readonly T[];
       if (statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR SHARE")) return [{ role: "owner" }] as readonly T[];
       if (statement.text.includes('UPDATE "organizations"')) return [{
         id: "org-1", name: "Renamed", updated_at: "2026-12-20T13:00:00.000000Z"
@@ -419,7 +421,8 @@ describe("application module composition", () => {
     expect(sessionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "organization_memberships"');
     expect(sessionQuery.mock.calls[1]?.[0]?.text).toContain("FOR SHARE");
     expect(sessionQuery.mock.calls[2]?.[0]?.text).toContain('UPDATE "organizations"');
-    expect(sessionQuery.mock.calls[2]?.[0]?.values).toEqual(["org-1", "Renamed", "2026-12-20T12:00:00.000Z"]);
+    expect(sessionQuery.mock.calls[0]?.[0]?.values).toEqual(["org-1", "2026-12-20T12:00:00.000Z"]);
+    expect(sessionQuery.mock.calls[2]?.[0]?.values).toEqual(["org-1", "Renamed"]);
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
       text: expect.stringContaining('WITH "event_clock"')
     }));
@@ -434,7 +437,9 @@ describe("application module composition", () => {
       return [];
     });
     sessionQuery.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
-      if (statement.text.includes('FROM "organizations"')) return [{ id: "org-1", name: "Acme" }] as readonly T[];
+      if (statement.text.includes('FROM "organizations"')) return [{
+        id: "org-1", name: "Acme", expected_updated_at_matches: true
+      }] as readonly T[];
       if (statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR SHARE")) return [{ role: "member" }] as readonly T[];
       return [];
     });
