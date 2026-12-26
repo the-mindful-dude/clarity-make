@@ -243,6 +243,12 @@ describeWithDatabase("PostgreSQL Organization/Workspace membership concurrency",
         { user_id: inverseReplacementAdminId }
       ]);
 
+      const retainedOrganizationMembership = await query<{ count: number }>(
+        'SELECT count(*)::int AS "count" FROM "organization_memberships" WHERE "organization_id" = $1 AND "user_id" = $2',
+        [inverseOrganizationId, inverseDepartingAdminId]
+      );
+      expect(retainedOrganizationMembership).toEqual([{ count: 1 }]);
+
       const removalEvents = await query<{ count: number }>(
         'SELECT count(*)::int AS "count" FROM "event_log" WHERE "event_type" = \'organization.membership-removed.v1\' AND "payload" @> $1::jsonb',
         [{ organizationId: inverseOrganizationId, userId: inverseDepartingAdminId }]
