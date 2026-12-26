@@ -121,25 +121,19 @@ function decodeOrganizationDirectoryCursor(value: string | undefined): Organizat
   } catch { return false; }
 }
 
-interface OrganizationListCursor { readonly id: string; readonly search: string | null; }
-
-function decodeOrganizationListCursor(value: string | undefined): OrganizationListCursor | null | false {
+function decodeOrganizationListCursor(value: string | undefined): string | null | false {
   if (value === undefined) return null;
-  if (value.length > 512 || !/^[A-Za-z0-9_-]+$/.test(value)) return false;
+  if (value.length > 128 || !/^[A-Za-z0-9_-]+$/.test(value)) return false;
   try {
     const decoded: unknown = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
     if (!decoded || typeof decoded !== "object") return false;
-    const candidate = decoded as Record<string, unknown>;
-    if (typeof candidate.id !== "string" || !DIRECTORY_CURSOR_ID_PATTERN.test(candidate.id)) return false;
-    // Cursors issued before search was introduced remain valid only for an unfiltered page.
-    const search = candidate.search === undefined ? null : candidate.search;
-    return search === null || (typeof search === "string" && search.length > 0 && search.length <= 255)
-      ? { id: candidate.id, search } : false;
+    const id = (decoded as Record<string, unknown>).id;
+    return typeof id === "string" && DIRECTORY_CURSOR_ID_PATTERN.test(id) ? id : false;
   } catch { return false; }
 }
 
-function encodeOrganizationListCursor(id: string, search: string | null): string {
-  return Buffer.from(JSON.stringify({ id, search })).toString("base64url");
+function encodeOrganizationListCursor(id: string): string {
+  return Buffer.from(JSON.stringify({ id })).toString("base64url");
 }
 
 function encodeOrganizationDirectoryCursor(cursor: OrganizationDirectoryCursor): string {
@@ -521,7 +515,6 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       const cursor = decodeOrganizationListCursor(input.cursor);
       const search = input.search?.trim();
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || cursor === false ||
-        (cursor !== null && cursor.search !== (search ?? null)) ||
         (search !== undefined && (search.length === 0 || search.length > 255))) {
         return failure({ code: "INVALID_ORGANIZATION_LIST_PAGE", message: "Organization discovery pages require a limit from 1 to 100, a valid opaque cursor, and a search term of at most 255 characters.", retryable: false });
       }
@@ -535,7 +528,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
             AND ($2::uuid IS NULL OR "organizations"."id" > $2::uuid)
             AND ($4::text IS NULL OR strpos(lower("organizations"."name"), lower($4)) > 0)
           ORDER BY "organizations"."id" ASC LIMIT $3`,
-        values: [authenticated.value.actorId, cursor?.id ?? null, limit + 1, search ?? null]
+        values: [authenticated.value.actorId, cursor, limit + 1, search ?? null]
       });
       if (!result.ok) return result;
       const hasMore = result.value.length > limit;
@@ -550,7 +543,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         organizations.push({ id: row.id, name: row.name, isPersonal: row.is_personal, role: row.role, updatedAt: row.updated_at });
       }
       const last = rows.at(-1);
-      return { ok: true as const, value: { organizations, nextCursor: hasMore && last ? encodeOrganizationListCursor(last.id, search ?? null) : null } };
+      return { ok: true as const, value: { organizations, nextCursor: hasMore && last ? encodeOrganizationListCursor(last.id) : null } };
     },
 
     async listOrganizations(input) {

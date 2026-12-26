@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabaseClient } from "@neuron/db/server";
-import { createPostgresEventOutboxTransactionAdapter, createPostgresPersistenceAdapter, createPostgresInvitationDeliveryIntentRepository } from "@repo/core/server";
+import { createNodeSecretEncryptionAdapter, createPostgresEventOutboxTransactionAdapter, createPostgresPersistenceAdapter, createPostgresInvitationDeliveryIntentRepository } from "@repo/core/server";
 import type { PersistencePort, PersistenceSession, SqlStatement } from "@repo/core/client";
+import type { OrganizationAuthorizationPort } from "../src/contracts.js";
+import { createOrganizationInvitationService, invitationTokenDigest } from "../src/invitations.js";
 import { createPostgresOrganizationInvitationRepository } from "../src/postgres-invitations.repository.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -131,6 +133,82 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     expect(intents.find(row => row.resource_id === secondId)?.status).toBe("pending");
     expect(JSON.stringify(intents.map(row => row.encrypted_payload))).not.toContain(email);
   });
+  it("issues a real encrypted invitation through the domain service into the transactional delivery queue", async () => {
+    const delivery = createPostgresInvitationDeliveryIntentRepository(persistence!);
+    const repository = createPostgresOrganizationInvitationRepository(
+      persistence!, createPostgresEventOutboxTransactionAdapter, delivery
+    );
+    const key = Buffer.alloc(32, 19);
+    const encryption = createNodeSecretEncryptionAdapter({
+      getActiveKey: async () => ({ keyId: "organization-invitation-integration", material: key }),
+      getKey: async keyId => keyId === "organization-invitation-integration" ? key : null
+    });
+    const authorization: OrganizationAuthorizationPort = {
+      authorize: ({ context }) => context.role === "owner",
+      canInviteRole: ({ context }) => context.role === "owner",
+      canChangeMemberRole: () => false,
+      canRemoveMember: () => false,
+      canTransferOwnership: () => false
+    };
+    const service = createOrganizationInvitationService({ authorization, repository, deliveryEncryption: encryption });
+    const email = prefix + "-service-delivery@example.com";
+    const issued = await service.create({
+      context: { organizationId: organizationA, actorId: ownerA, role: "owner" },
+      email: "  " + email.toUpperCase() + "  ",
+      role: "member"
+    });
+    expect(issued.ok).toBe(true);
+    if (!issued.ok) throw new Error("Encrypted Organization invitation issuance failed");
+    expect(issued.value).toMatchObject({
+      normalizedEmail: email,
+      role: "member",
+      deliveryQueued: true
+    });
+    expect(issued.value.token).toBeUndefined();
+
+    const rows = await query<{ token_hash: string; expires_at: Date | string }>(
+      'SELECT "token_hash", "expires_at" FROM "organization_invitations" WHERE "id" = $1 AND "organization_id" = $2',
+      [issued.value.invitationId, organizationA]
+    );
+    expect(rows).toHaveLength(1);
+    const intentRows = await query<{ id: string; resource_type: string; resource_id: string; expires_at: Date | string; encrypted_payload: unknown; status: string }>(
+      'SELECT "id", "resource_type", "resource_id", "expires_at", "encrypted_payload", "status" FROM "invitation_delivery_intents" WHERE "tenant_id" = $1 AND "resource_id" = $2',
+      [organizationA, issued.value.invitationId]
+    );
+    expect(intentRows).toHaveLength(1);
+    const intent = intentRows[0]!;
+    expect(intent).toMatchObject({ resource_type: "organization", resource_id: issued.value.invitationId, status: "pending" });
+    const envelope = typeof intent.encrypted_payload === "string"
+      ? JSON.parse(intent.encrypted_payload) as import("@repo/core/client").SecretCiphertextEnvelope
+      : intent.encrypted_payload as import("@repo/core/client").SecretCiphertextEnvelope;
+    const expiresAt = rows[0]!.expires_at instanceof Date
+      ? rows[0]!.expires_at.toISOString()
+      : new Date(rows[0]!.expires_at).toISOString();
+    expect(intent.expires_at instanceof Date ? intent.expires_at.toISOString() : new Date(intent.expires_at).toISOString())
+      .toBe(expiresAt);
+    const decrypted = await encryption.decrypt({
+      envelope,
+      context: {
+        purpose: "invitation-delivery",
+        tenantId: organizationA,
+        resourceType: "organization-invitation",
+        resourceId: issued.value.invitationId,
+        expiresAt
+      }
+    });
+    expect(decrypted.ok).toBe(true);
+    if (!decrypted.ok) throw new Error("Persisted invitation payload could not be authenticated");
+    const payload = JSON.parse(decrypted.value) as { recipientEmail: string; invitationToken: string };
+    expect(payload.recipientEmail).toBe(email);
+    expect(payload.invitationToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(rows[0]!.token_hash).toBe(invitationTokenDigest(payload.invitationToken));
+    expect(JSON.stringify(intent.encrypted_payload)).not.toContain(email);
+    expect(JSON.stringify(intent.encrypted_payload)).not.toContain(payload.invitationToken);
+    expect(JSON.stringify(await query('SELECT "payload" FROM "event_log" WHERE "payload"->>$2 = $1', [issued.value.invitationId, "invitationId"])))
+      .not.toContain(payload.invitationToken);
+    key.fill(0);
+  });
+
   it("replaces a pending invitation for the same normalized email atomically", async () => {
     const email = prefix + "-replace@example.com";
     const first = await createInvitation({ email });
