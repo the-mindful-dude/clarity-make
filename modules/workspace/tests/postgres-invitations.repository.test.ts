@@ -185,7 +185,7 @@ describe("PostgreSQL Workspace invitation repository", () => {
     expect(enqueue.mock.calls[0]?.[0]).toMatchObject({
       type: "workspace.membership-created.v1",
       correlationId: "workspace-repository-request",
-
+      payload: {
         workspaceId: "workspace-1",
         organizationId: "organization-1",
         userId: "invitee-1",
