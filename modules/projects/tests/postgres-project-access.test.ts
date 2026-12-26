@@ -20,12 +20,12 @@ function persistence(rows: readonly Record<string, unknown>[] = []) {
 describe("PostgreSQL project access adapter", () => {
   it("lists workflow-backed projects only within the supplied Workspace membership scope", async () => {
     const { port, query } = persistence([
-      { id: projectId, name: "Workflow project", workspace_id: workspaceA, updated_at: "2026-12-20 12:00:00+00" }
+      { id: projectId, name: "Workflow project", workspace_id: workspaceA, updated_at: "2026-12-20T12:00:00.000000Z" }
     ]);
     const adapter = createPostgresProjectAccessAdapter(port);
 
     await expect(adapter.listAccessibleProjects(actor, [workspaceA, workspaceB])).resolves.toEqual(
-      success([{ id: projectId, name: "Workflow project", workspaceId: workspaceA, updatedAt: "2026-12-20 12:00:00+00" }])
+      success([{ id: projectId, name: "Workflow project", workspaceId: workspaceA, updatedAt: "2026-12-20T12:00:00.000000Z" }])
     );
     expect(query).toHaveBeenCalledWith({
       text: expect.stringContaining('WHERE workflow."workspace_id" = ANY($1::uuid[])'),
@@ -78,7 +78,7 @@ describe("PostgreSQL project access adapter", () => {
 
   it("fails closed when persisted project rows contain malformed identifiers or names", async () => {
     const { port } = persistence([
-      { id: projectId, name: " ", workspace_id: workspaceA, updated_at: "2026-12-20 12:00:00+00" }
+      { id: projectId, name: " ", workspace_id: workspaceA, updated_at: "2026-12-20T12:00:00.000000Z" }
     ]);
     const adapter = createPostgresProjectAccessAdapter(port);
 
@@ -122,14 +122,14 @@ describe("PostgreSQL project access adapter", () => {
     const detail = {
       id: projectId, name: "Workflow project", workspace_id: workspaceA,
       description: "Saved configuration", status: "active",
-      created_at: "2026-12-19 10:00:00+00", updated_at: "2026-12-20 12:00:00+00"
+      created_at: "2026-12-19T10:00:00.000000Z", updated_at: "2026-12-20T12:00:00.000000Z"
     };
     const query = vi.fn(async (_statement: SqlStatement) => success([detail]));
     const adapter = createPostgresProjectAccessAdapter({ query, transaction: vi.fn() } as unknown as PersistencePort);
     await expect(adapter.getAccessibleProject({ actorId: projectId, correlationId: "detail" }, projectId)).resolves.toEqual(success({
       id: projectId, name: "Workflow project", workspaceId: workspaceA,
       description: "Saved configuration", status: "active",
-      createdAt: "2026-12-19 10:00:00+00", updatedAt: "2026-12-20 12:00:00+00"
+      createdAt: "2026-12-19T10:00:00.000000Z", updatedAt: "2026-12-20T12:00:00.000000Z"
     }));
     expect(query).toHaveBeenCalledWith(expect.objectContaining({
       values: [projectId, projectId],
