@@ -6,6 +6,8 @@ export type {
   DeleteOrganizationOperation,
   GetOrganizationDirectoryOperation,
   OrganizationSummary,
+  OrganizationListPage,
+  OrganizationListPageOperation,
   OrganizationMemberSummary,
   OrganizationInvitationSummary,
   OrganizationDirectory,

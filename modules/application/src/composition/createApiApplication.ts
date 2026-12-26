@@ -54,6 +54,14 @@ export interface OrganizationSummary {
   /** Exact persisted PostgreSQL timestamp token used for optimistic concurrency. */
   readonly updatedAt: string;
 }
+export interface OrganizationListPage {
+  readonly organizations: readonly OrganizationSummary[];
+  readonly nextCursor: string | null;
+}
+export interface OrganizationListPageOperation extends AuthenticationInput {
+  readonly limit?: number;
+  readonly cursor?: string;
+}
 export interface OrganizationMemberSummary {
   readonly userId: string;
   readonly role: OrganizationRole;
@@ -109,6 +117,21 @@ function decodeOrganizationDirectoryCursor(value: string | undefined): Organizat
       typeof candidate.id !== "string" || !DIRECTORY_CURSOR_ID_PATTERN.test(candidate.id)) return false;
     return { createdAt: candidate.createdAt, id: candidate.id };
   } catch { return false; }
+}
+
+function decodeOrganizationListCursor(value: string | undefined): string | null | false {
+  if (value === undefined) return null;
+  if (value.length > 128 || !/^[A-Za-z0-9_-]+$/.test(value)) return false;
+  try {
+    const decoded: unknown = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+    if (!decoded || typeof decoded !== "object") return false;
+    const id = (decoded as Record<string, unknown>).id;
+    return typeof id === "string" && DIRECTORY_CURSOR_ID_PATTERN.test(id) ? id : false;
+  } catch { return false; }
+}
+
+function encodeOrganizationListCursor(id: string): string {
+  return Buffer.from(JSON.stringify({ id })).toString("base64url");
 }
 
 function encodeOrganizationDirectoryCursor(cursor: OrganizationDirectoryCursor): string {
@@ -228,6 +251,7 @@ export interface CreateApiApplicationOptions {
 
 export interface ApiApplication {
   listOrganizations(input: AuthenticationInput): Promise<Result<readonly OrganizationSummary[]>>;
+  listOrganizationsPage(input: OrganizationListPageOperation): Promise<Result<OrganizationListPage>>;
   createOrganization(input: CreateOrganizationOperation): Promise<Result<OrganizationSummary>>;
   deleteOrganization(input: DeleteOrganizationOperation): Promise<Result<void>>;
   getOrganizationDirectory(input: GetOrganizationDirectoryOperation): Promise<Result<OrganizationDirectory>>;
@@ -484,6 +508,38 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         case "forbidden": return failure({ code: "ORGANIZATION_FORBIDDEN", message: "The authenticated actor is no longer the Organization Owner.", retryable: false });
       }
     },
+    async listOrganizationsPage(input) {
+      const limit = input.limit ?? 50;
+      const cursor = decodeOrganizationListCursor(input.cursor);
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || cursor === false) {
+        return failure({ code: "INVALID_ORGANIZATION_LIST_PAGE", message: "Organization discovery pages require a limit from 1 to 100 and a valid opaque cursor.", retryable: false });
+      }
+      const authenticated = await authentication.authenticate(input);
+      if (!authenticated.ok) return authenticated;
+      const result = await options.persistence.query<{ id: string; name: string; is_personal: boolean; role: string; updated_at: string }>({
+        text: `SELECT "organizations"."id", "organizations"."name", "organizations"."is_personal", "organization_memberships"."role", "organizations"."updated_at"::text AS "updated_at"
+          FROM "organization_memberships"
+          INNER JOIN "organizations" ON "organizations"."id" = "organization_memberships"."organization_id"
+          WHERE "organization_memberships"."user_id" = $1 AND ($2::uuid IS NULL OR "organizations"."id" > $2::uuid)
+          ORDER BY "organizations"."id" ASC LIMIT $3`,
+        values: [authenticated.value.actorId, cursor, limit + 1]
+      });
+      if (!result.ok) return result;
+      const hasMore = result.value.length > limit;
+      const rows = result.value.slice(0, limit);
+      const organizations: OrganizationSummary[] = [];
+      for (const row of rows) {
+        if (typeof row.id !== "string" || !DIRECTORY_CURSOR_ID_PATTERN.test(row.id) || typeof row.name !== "string" ||
+          typeof row.is_personal !== "boolean" || typeof row.updated_at !== "string" || !Number.isFinite(Date.parse(row.updated_at)) ||
+          (row.role !== "owner" && row.role !== "admin" && row.role !== "member")) {
+          return failure({ code: "ORGANIZATION_DIRECTORY_ROW_INVALID", message: "An Organization membership record could not be decoded.", retryable: false });
+        }
+        organizations.push({ id: row.id, name: row.name, isPersonal: row.is_personal, role: row.role, updatedAt: row.updated_at });
+      }
+      const last = rows.at(-1);
+      return { ok: true as const, value: { organizations, nextCursor: hasMore && last ? encodeOrganizationListCursor(last.id) : null } };
+    },
+
     async listOrganizations(input) {
       const authenticated = await authentication.authenticate(input);
       if (!authenticated.ok) return authenticated;

@@ -34,6 +34,28 @@ describe("Organization HTTP transport", () => {
     expect(createOrganization).toHaveBeenCalledWith(expect.objectContaining({ name: "Acme" }));
   });
 
+  it("serves bounded Organization discovery pages", async () => {
+    const listOrganizationsPage = vi.fn(async () => ({ ok: true as const, value: { organizations: [], nextCursor: null } }));
+    const application = { listOrganizationsPage } as unknown as ApiApplication;
+    await withOrganizationApi(application, async baseUrl => {
+      const response = await fetch(baseUrl + "/page?limit=1", { headers: { authorization: "Bearer verified-access-token" } });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ data: { organizations: [], nextCursor: null } });
+    });
+    expect(listOrganizationsPage).toHaveBeenCalledWith(expect.objectContaining({ limit: 1 }));
+  });
+
+  it("rejects invalid Organization discovery pagination", async () => {
+    const listOrganizationsPage = vi.fn();
+    const application = { listOrganizationsPage } as unknown as ApiApplication;
+    await withOrganizationApi(application, async baseUrl => {
+      const response = await fetch(baseUrl + "/page?limit=101", { headers: { authorization: "Bearer verified-access-token" } });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: { code: "INVALID_ORGANIZATION_LIST_PAGE" } });
+    });
+    expect(listOrganizationsPage).not.toHaveBeenCalled();
+  });
+
   it("delegates authenticated Organization deletion", async () => {
     const deleteOrganization = vi.fn(async () => ({ ok: true as const, value: undefined }));
     const application = { deleteOrganization } as unknown as ApiApplication;

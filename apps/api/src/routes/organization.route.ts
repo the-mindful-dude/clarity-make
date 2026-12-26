@@ -100,6 +100,17 @@ export function createOrganizationRouter(application: ApiApplication): Router {
     return sendResult(res, await application.deleteOrganization({ authentication, organizationId: req.params.organizationId }));
   });
 
+  router.get("/page", async (req, res) => {
+    const authentication = requireAuthentication(req, res);
+    if (!authentication) return;
+    const query = z.object({
+      limit: z.coerce.number().int().min(1).max(100).optional(),
+      cursor: z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/).optional()
+    }).strict().safeParse(req.query);
+    if (!query.success) return res.status(400).json({ error: { code: "INVALID_ORGANIZATION_LIST_PAGE", message: "Organization discovery pagination is invalid.", retryable: false } });
+    return sendResult(res, await application.listOrganizationsPage({ ...authentication, ...query.data }));
+  });
+
   router.get("/", async (req, res) => {
     const authentication = requireAuthentication(req, res);
     if (!authentication) return;

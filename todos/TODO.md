@@ -896,6 +896,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Unit and PostgreSQL integration coverage verify that a sole Workspace Admin cannot be removed through Organization membership deletion, that promoting a replacement permits removal, and that only the successful removal is audited.
 
 
+### Organization discovery keyset pagination
+
+- Added an additive paginated Organization discovery operation and `GET /api/v1/organizations/page` endpoint while preserving the existing list contract.
+- Queries only the authenticated actor's persisted Organization memberships, orders by immutable Organization UUID, validates an opaque UUID cursor, caps pages at 100, and uses one-row lookahead to emit a next cursor only when another page exists.
+- Added HTTP coverage for page forwarding and invalid page rejection. CI verification is pending.
+- Status: **Implemented; CI verification pending**.
+
 ### TEN-011 — Verify Organization removal versus Workspace Admin promotion
 
 - Added an application-level PostgreSQL integration race using the real Organization and Workspace membership repositories. A concurrent Workspace mutation holds the Organization key-share lock while a removal attempts to take the exclusive Organization lock; the test verifies promotion completes first, removal then observes the replacement Admin, and both audit events commit exactly once.
