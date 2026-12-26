@@ -35,6 +35,20 @@ describe("runWithLeaseHeartbeat", () => {
     await expect(run).resolves.toEqual({ value: undefined, leaseLost: true });
   });
 
+  it("does not start overlapping renewals while a timed-out database request remains in flight", async () => {
+    vi.useFakeTimers();
+    let finishAction!: () => void;
+    const action = new Promise<void>(resolve => { finishAction = resolve; });
+    const renewLease = vi.fn(() => new Promise<ReturnType<typeof success<void>>>(() => undefined));
+    const run = runWithLeaseHeartbeat({ leaseDurationMs: 900, renewLease, action: () => action });
+
+    await vi.advanceTimersByTimeAsync(1_800);
+    expect(renewLease).toHaveBeenCalledTimes(1);
+    finishAction();
+    await expect(run).resolves.toEqual({ value: undefined, leaseLost: true });
+    expect(renewLease).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps a successful renewal from fencing a still-running action", async () => {
     vi.useFakeTimers();
     let finishAction!: () => void;
