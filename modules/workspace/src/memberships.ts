@@ -39,6 +39,7 @@ export function createWorkspaceMembershipService(
         input.currentRole === input.nextRole) return failure(FORBIDDEN);
       if (!input.actorId.trim()) return failure(FORBIDDEN);
       const changed = await dependencies.repository.changeRole({
+        correlationId: input.correlationId,
         workspaceId: input.workspaceId,
         organizationId: input.organizationId,
         userId: input.userId,
@@ -61,6 +62,7 @@ export function createWorkspaceMembershipService(
       if (!allowedRoles.includes(input.targetRole)) return failure(FORBIDDEN);
       if (!input.actorId.trim()) return failure(FORBIDDEN);
       const removed = await dependencies.repository.remove({
+        correlationId: input.correlationId,
         workspaceId: input.workspaceId,
         organizationId: input.organizationId,
         userId: input.userId,

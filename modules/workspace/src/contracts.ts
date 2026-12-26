@@ -150,6 +150,7 @@ export type WorkspaceMembershipMutationOutcome = "changed" | "last-admin" | "for
 
 export interface WorkspaceMembershipRepositoryPort {
   changeRole(input: {
+    readonly correlationId: string;
     readonly workspaceId: string;
     readonly organizationId: string;
     readonly userId: string;
@@ -159,6 +160,7 @@ export interface WorkspaceMembershipRepositoryPort {
     readonly allowedRoles: readonly WorkspaceRole[];
   }): Promise<Result<WorkspaceMembershipMutationOutcome>>;
   remove(input: {
+    readonly correlationId: string;
     readonly workspaceId: string;
     readonly organizationId: string;
     readonly userId: string;
@@ -170,6 +172,7 @@ export interface WorkspaceMembershipRepositoryPort {
 
 export interface WorkspaceMembershipPort {
   changeRole(input: {
+    readonly correlationId: string;
     readonly workspaceId: string;
     readonly organizationId: string;
     readonly context: WorkspaceAuthorizationContext;
@@ -179,6 +182,7 @@ export interface WorkspaceMembershipPort {
     readonly nextRole: WorkspaceRole;
   }): Promise<Result<void>>;
   remove(input: {
+    readonly correlationId: string;
     readonly workspaceId: string;
     readonly organizationId: string;
     readonly context: WorkspaceAuthorizationContext;

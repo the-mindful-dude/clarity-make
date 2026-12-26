@@ -45,6 +45,7 @@ describe("Workspace membership service", () => {
   it("allows a Workspace Admin to change Editor and Viewer roles", async () => {
     const { service, repository } = setup();
     await expect(service.changeRole({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,
@@ -67,6 +68,7 @@ describe("Workspace membership service", () => {
   it("does not allow a Workspace Admin to promote or change a Workspace Admin", async () => {
     const { service, repository } = setup();
     await expect(service.changeRole({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,
@@ -79,6 +81,7 @@ describe("Workspace membership service", () => {
       error: { code: "WORKSPACE_MEMBERSHIP_FORBIDDEN" }
     });
     await expect(service.changeRole({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,
@@ -96,6 +99,7 @@ describe("Workspace membership service", () => {
   it("allows Organization administration to assign Workspace Admin", async () => {
     const { service, repository } = setup();
     await expect(service.changeRole({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: organizationAdmin,
@@ -115,6 +119,7 @@ describe("Workspace membership service", () => {
     const { service, repository } = setup();
     vi.mocked(repository.remove).mockResolvedValue(success("last-admin"));
     await expect(service.remove({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1", organizationId: "organization-1",
       context: organizationAdmin, actorId: "organization-admin-1",
       userId: "only-admin", targetRole: "admin"
@@ -126,6 +131,7 @@ describe("Workspace membership service", () => {
   it("allows a Workspace Admin to remove an Editor but not another Admin", async () => {
     const { service, repository } = setup();
     await expect(service.remove({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,
@@ -134,6 +140,7 @@ describe("Workspace membership service", () => {
       targetRole: "editor"
     })).resolves.toEqual(success(undefined));
     await expect(service.remove({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,
@@ -151,6 +158,7 @@ describe("Workspace membership service", () => {
     const { service, repository } = setup();
     vi.mocked(repository.changeRole).mockResolvedValue(success("not-found-or-changed"));
     await expect(service.changeRole({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,

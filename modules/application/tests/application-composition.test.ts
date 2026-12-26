@@ -733,6 +733,10 @@ describe("application module composition", () => {
       text: expect.stringContaining('UPDATE "workspace_memberships"'),
       values: ["workspace-1", "organization-1", "member-1", "viewer", "editor", ["editor", "viewer"]]
     }));
+    expect(sessionQuery.mock.calls.some(([statement]) =>
+      statement.text.includes('INSERT INTO "event_log"') &&
+      statement.values.includes("request-8")
+    )).toBe(true);
   });
 
   it("rejects a Workspace membership mutation paired with a different Organization through application composition", async () => {
@@ -954,6 +958,10 @@ describe("application module composition", () => {
       text: expect.stringContaining('DELETE FROM "workspace_memberships"'),
       values: ["workspace-1", "organization-1", "member-1", "viewer", ["admin", "editor", "viewer"]]
     }));
+    expect(sessionQuery.mock.calls.some(([statement]) =>
+      statement.text.includes('INSERT INTO "event_log"') &&
+      statement.values.includes("request-13")
+    )).toBe(true);
   });
 
   it("revokes Workspace invitations only after persisted membership authorization", async () => {

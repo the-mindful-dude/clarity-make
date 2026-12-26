@@ -61,6 +61,7 @@ describe("PostgreSQL Workspace membership repository", () => {
       rows: [{ user_id: "viewer-1", role: "editor" }]
     });
     await expect(repository.changeRole({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       userId: "viewer-1",
@@ -99,6 +100,7 @@ describe("PostgreSQL Workspace membership repository", () => {
   it("refuses a role change outside the caller's assignable role set before SQL", async () => {
     const { repository, transactionQuery } = setup();
     await expect(repository.changeRole({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       userId: "member-1",
@@ -115,6 +117,7 @@ describe("PostgreSQL Workspace membership repository", () => {
       rows: [{ user_id: "viewer-1", role: "viewer" }]
     });
     await expect(repository.remove({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       userId: "viewer-1",
@@ -146,6 +149,7 @@ describe("PostgreSQL Workspace membership repository", () => {
   it("does not remove a Workspace Admin when the actor cannot assign that role", async () => {
     const { repository, transactionQuery } = setup();
     await expect(repository.remove({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       userId: "admin-1",
@@ -169,6 +173,7 @@ describe("PostgreSQL Workspace membership repository", () => {
       ]
     });
     await expect(repository.changeRole({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1", organizationId: "organization-1",
       userId: "admin-1", actorId: "org-admin",
       expectedRole: "admin", nextRole: "editor",
@@ -199,6 +204,7 @@ describe("PostgreSQL Workspace membership repository", () => {
       ]
     });
     await expect(repository.remove({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1", organizationId: "organization-1",
       userId: "admin-1", actorId: "org-admin",
       expectedRole: "admin", allowedRoles: ["admin", "editor", "viewer"]
@@ -219,12 +225,14 @@ describe("PostgreSQL Workspace membership repository", () => {
       rows: [{ user_id: "target-1", role: "viewer" }]
     });
     await expect(repository.changeRole({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1", organizationId: "organization-1",
       userId: "target-1", actorId: "former-admin",
       expectedRole: "viewer", nextRole: "editor",
       allowedRoles: ["admin", "editor", "viewer"]
     })).resolves.toEqual(success("forbidden"));
     await expect(repository.remove({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1", organizationId: "organization-1",
       userId: "target-1", actorId: "former-admin",
       expectedRole: "viewer", allowedRoles: ["admin", "editor", "viewer"]
@@ -242,6 +250,7 @@ describe("PostgreSQL Workspace membership repository", () => {
       actorWorkspaceRole: "admin"
     });
     await expect(repository.remove({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1", organizationId: "organization-1",
       userId: "target-admin", actorId: "workspace-admin",
       expectedRole: "admin", allowedRoles: ["admin", "editor", "viewer"]
@@ -255,6 +264,7 @@ describe("PostgreSQL Workspace membership repository", () => {
       outboxFails: true
     });
     await expect(repository.changeRole({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       userId: "viewer-1",

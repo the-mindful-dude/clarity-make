@@ -1060,6 +1060,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       const resolved = await resolveWorkspaceActor(input);
       if (!resolved.ok) return resolved;
       return workspaceMembershipService.changeRole({
+        correlationId: input.authentication.context.correlationId,
         workspaceId: input.workspaceId,
         organizationId: input.organizationId,
         context: resolved.value.context,
@@ -1074,6 +1075,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       const resolved = await resolveWorkspaceActor(input);
       if (!resolved.ok) return resolved;
       return workspaceMembershipService.remove({
+        correlationId: input.authentication.context.correlationId,
         workspaceId: input.workspaceId,
         organizationId: input.organizationId,
         context: resolved.value.context,

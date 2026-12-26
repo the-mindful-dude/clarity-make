@@ -191,6 +191,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
   it("does not change a membership when the supplied Organization scope is wrong", async () => {
     const memberships = createPostgresWorkspaceMembershipRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     await expect(memberships.changeRole({
+      correlationId: "workspace-membership-request",
       workspaceId: workspaceA,
       organizationId: organizationB,
       userId: userA,
@@ -210,6 +211,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
   it("writes role-change and membership-removal audit events in the same PostgreSQL transactions", async () => {
     const memberships = createPostgresWorkspaceMembershipRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     await expect(memberships.changeRole({
+      correlationId: "workspace-membership-request",
       workspaceId: workspaceA,
       organizationId: organizationA,
       userId: userA,
@@ -219,6 +221,7 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
       allowedRoles: ["admin", "editor", "viewer"]
     })).resolves.toMatchObject({ ok: true, value: "changed" });
     await expect(memberships.remove({
+      correlationId: "workspace-membership-request",
       workspaceId: workspaceA,
       organizationId: organizationA,
       userId: userA,
@@ -227,13 +230,17 @@ describeWithDatabase("PostgreSQL Workspace tenant isolation", () => {
       allowedRoles: ["admin", "editor", "viewer"]
     })).resolves.toMatchObject({ ok: true, value: "changed" });
 
-    const events = await query<{ event_type: string; payload: Record<string, unknown> }>(
-      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb ORDER BY "recorded_sequence"',
+    const events = await query<{ event_type: string; correlation_id: string; payload: Record<string, unknown> }>(
+      'SELECT "event_type", "correlation_id", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb ORDER BY "recorded_sequence"',
       [{ workspaceId: workspaceA, userId: userA }]
     );
     expect(events.map(event => event.event_type)).toEqual([
       "workspace.membership-role-changed.v1",
       "workspace.membership-removed.v1"
+    ]);
+    expect(events.map(event => event.correlation_id)).toEqual([
+      "workspace-membership-request",
+      "workspace-membership-request"
     ]);
     expect(events[0]?.payload).toMatchObject({
       previousRole: "editor",
@@ -637,11 +644,13 @@ workspaceId: workspaceA,
       );
       const outcomes = await Promise.all([
         memberships.changeRole({
+      correlationId: "workspace-membership-request",
           workspaceId, organizationId, userId: firstAdminId, actorId,
           expectedRole: "admin", nextRole: "editor",
           allowedRoles: ["admin", "editor", "viewer"]
         }),
         memberships.changeRole({
+      correlationId: "workspace-membership-request",
           workspaceId, organizationId, userId: secondAdminId, actorId,
           expectedRole: "admin", nextRole: "editor",
           allowedRoles: ["admin", "editor", "viewer"]

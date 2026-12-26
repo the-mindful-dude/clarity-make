@@ -968,3 +968,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Request correlation is propagated from authenticated application context through the invitation service and PostgreSQL repository for issuance/replacement, acceptance (including membership creation), and revocation. Batch expiry intentionally retains a system-generated correlation ID.
 - Application-composition tests verify request IDs reach repository SQL/outbox work; repository contract tests verify event envelopes; PostgreSQL tenant-isolation integration tests now assert persisted IDs for replacement, successful revocation, and acceptance's membership plus invitation events.
 - CI verification pending.
+
+
+## Workspace membership audit correlation
+
+- Authenticated request correlation IDs now flow through Workspace membership role changes and removals from API composition, through the membership service and repository contracts, into the transactional PostgreSQL audit event envelopes.
+- Repository-generated event IDs remain independent UUIDs; user-initiated audit correlation no longer uses an unrelated repository-generated UUID.
+- Service and repository fixtures supply explicit correlation IDs, application-composition tests verify the authenticated ID reaches event persistence, and PostgreSQL tenant-isolation integration coverage asserts both persisted role-change and removal audit rows retain the request ID.
+- Existing Organization/Workspace lock ordering, persisted actor-role revalidation, target-role compare-and-set, final-Admin protection, and atomic outbox writes are unchanged.
+- Status: implementation committed; CI verification pending.

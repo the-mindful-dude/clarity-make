@@ -150,8 +150,7 @@ export function createPostgresWorkspaceMembershipRepository(
         });
         const row = changed[0];
         if (!row) return "not-found-or-changed";
-        const correlationId = randomUUID();
-        await enqueueAuditEvent(session, roleChangedEvent(correlationId, {
+        await enqueueAuditEvent(session, roleChangedEvent(input.correlationId, {
           workspaceId: input.workspaceId,
           organizationId: input.organizationId,
           userId: row.user_id,
@@ -198,7 +197,7 @@ export function createPostgresWorkspaceMembershipRepository(
         });
         const row = removed[0];
         if (!row) return "not-found-or-changed";
-        await enqueueAuditEvent(session, removedEvent(randomUUID(), {
+        await enqueueAuditEvent(session, removedEvent(input.correlationId, {
           workspaceId: input.workspaceId,
           organizationId: input.organizationId,
           userId: row.user_id,
