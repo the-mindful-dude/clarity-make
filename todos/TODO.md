@@ -995,3 +995,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Metadata and lifecycle writes compare the token against the locked row before mutation, then update by primary key and Workspace while retaining the row lock as the serialization point. This avoids session-dependent timestamp text/cast equality failures and preserves stale-write rejection.
 - PostgreSQL integration coverage verifies a stale metadata token is rejected without persisting a project audit event before the valid update proceeds.
 - Status: implementation committed; CI verification pending.
+
+
+### Project access-token and read/write authorization consistency
+
+- Project list and detail queries now return the same canonical UTC timestamp token (including PostgreSQL microseconds) as Project mutation commands. A token read through the access port can be supplied directly to an optimistic-concurrency update without depending on the database session time zone.
+- PostgreSQL integration coverage now exercises the read-to-update token round trip and verifies Workspace viewer permissions: viewers can read, but cannot update metadata or archive Projects.
+- Status: implementation and regression coverage committed; CI verification pending.
