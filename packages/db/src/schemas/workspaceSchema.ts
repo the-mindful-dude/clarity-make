@@ -85,7 +85,9 @@ export const workspaceInvitations = pgTable("workspace_invitations", {
     .on(table.workspaceId, table.normalizedEmail)
     .where(sql`${table.status} = 'pending'`),
   tokenHashUnique: uniqueIndex("workspace_invitations_token_hash_unique").on(table.tokenHash),
-  expiryIdx: index("workspace_invitations_expires_at_idx").on(table.expiresAt),
+  pendingExpiryIdx: index("workspace_invitations_pending_expiry_idx")
+    .on(table.expiresAt, table.id)
+    .where(sql`${table.status} = 'pending'`),
   emailCheck: check(
     "workspace_invitations_normalized_email_check",
     sql`${table.normalizedEmail} = lower(btrim(${table.normalizedEmail})) AND position(' ' in ${table.normalizedEmail}) = 0`

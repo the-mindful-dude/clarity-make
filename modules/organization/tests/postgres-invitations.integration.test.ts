@@ -507,6 +507,16 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     expect(acceptanceEvents.filter(event => event.event_type === "organization.invitation-state-changed.v1" && event.payload.status === "accepted")).toHaveLength(1);
   });
 
+  it("uses a partial expiry-order index for pending Organization invitations", async () => {
+    const indexes = await query<{ indexname: string; indexdef: string }>(
+      'SELECT "indexname", "indexdef" FROM "pg_indexes" WHERE "schemaname" = $1 AND "indexname" = $2',
+      ["public", "organization_invitations_pending_expiry_idx"]
+    );
+    expect(indexes).toHaveLength(1);
+    expect(indexes[0]?.indexdef).toContain("(expires_at, id)");
+    expect(indexes[0]?.indexdef).toContain("status = 'pending'");
+  });
+
   it("expires invitations in bounded expiry order and records system-attributed audit events", async () => {
     const oldest = await createInvitation({
       email: prefix + "-expiry-oldest@example.com",

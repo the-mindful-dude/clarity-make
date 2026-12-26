@@ -86,7 +86,9 @@ export const organizationInvitations = pgTable("organization_invitations", {
     .on(table.organizationId, table.normalizedEmail)
     .where(sql`${table.status} = 'pending'`),
   tokenHashUnique: uniqueIndex("organization_invitations_token_hash_unique").on(table.tokenHash),
-  expiryIdx: index("organization_invitations_expires_at_idx").on(table.expiresAt),
+  pendingExpiryIdx: index("organization_invitations_pending_expiry_idx")
+    .on(table.expiresAt, table.id)
+    .where(sql`${table.status} = 'pending'`),
   pendingDirectoryCursorIdx: index("organization_invitations_pending_directory_cursor_idx")
     .on(table.organizationId, table.createdAt.desc(), table.id)
     .where(sql`${table.status} = 'pending'`),

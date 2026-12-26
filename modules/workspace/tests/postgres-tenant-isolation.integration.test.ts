@@ -501,6 +501,16 @@ workspaceId: workspaceA,
     });
   });
 
+  it("uses a partial expiry-order index for pending Workspace invitations", async () => {
+    const indexes = await query<{ indexname: string; indexdef: string }>(
+      'SELECT "indexname", "indexdef" FROM "pg_indexes" WHERE "schemaname" = $1 AND "indexname" = $2',
+      ["public", "workspace_invitations_pending_expiry_idx"]
+    );
+    expect(indexes).toHaveLength(1);
+    expect(indexes[0]?.indexdef).toContain("(expires_at, id)");
+    expect(indexes[0]?.indexdef).toContain("status = 'pending'");
+  });
+
   it("expires Workspace invitations in bounded expiry order with atomic system audit records", async () => {
     const invitations = createPostgresWorkspaceInvitationRepository(
       persistence!,
