@@ -55,7 +55,7 @@ export function findClientBundleBoundaryViolation(identity) {
   return null;
 }
 
-function describeModule(module) {
+function describeModule(currentModule) {
   const identities = [];
   if (typeof module.resource === "string") identities.push(module.resource);
   if (typeof module.identifier === "function") identities.push(module.identifier());
@@ -89,8 +89,8 @@ export class ClientBundleBoundaryPlugin {
       compilation.hooks.finishModules.tap(PLUGIN_NAME, modules => {
         const reported = new Set();
 
-        for (const module of modules) {
-          const identities = describeModule(module);
+        for (const currentModule of modules) {
+          const identities = describeModule(currentModule);
           for (const identity of identities) {
             const violation = findClientBundleBoundaryViolation(identity);
             if (!violation) continue;
@@ -99,7 +99,7 @@ export class ClientBundleBoundaryPlugin {
             if (reported.has(resource)) continue;
             reported.add(resource);
 
-            const chain = issuerChain(module, compilation.moduleGraph);
+            const chain = issuerChain(currentModule, compilation.moduleGraph);
             const trace = chain.length ? `\\n  imported through: ${chain.join(" <- ")}` : "";
             compilation.errors.push(new Error(
               `[${PLUGIN_NAME}] ${violation}: ${resource}${trace}`
