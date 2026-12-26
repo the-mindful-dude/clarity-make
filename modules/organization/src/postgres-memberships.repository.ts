@@ -152,6 +152,33 @@ export function createPostgresOrganizationMembershipRepository(
         });
         const actorRole = actorMembership[0]?.role;
         if (actorRole !== "owner" && !(actorRole === "admin" && input.expectedRole === "member")) return false;
+        // Organization membership deletion cascades to every Workspace membership.
+        // Refuse the cascade if it would strand any Workspace without an explicit
+        // Admin. The Organization FOR UPDATE lock above conflicts with the
+        // Organization FOR KEY SHARE lock used by Workspace membership mutations,
+        // so this check cannot race a concurrent promotion or demotion.
+        const strandedWorkspaces = await session.query<{ id: string }>({
+          text: `SELECT "workspace"."id"
+            FROM "workspaces" AS "workspace"
+            INNER JOIN "workspace_memberships" AS "target"
+              ON "target"."workspace_id" = "workspace"."id"
+              AND "target"."organization_id" = "workspace"."organization_id"
+            WHERE "workspace"."organization_id" = $1
+              AND "target"."user_id" = $2
+              AND "target"."role" = 'admin'
+              AND NOT EXISTS (
+                SELECT 1 FROM "workspace_memberships" AS "other"
+                WHERE "other"."workspace_id" = "workspace"."id"
+                  AND "other"."organization_id" = "workspace"."organization_id"
+                  AND "other"."role" = 'admin'
+                  AND "other"."user_id" <> $2
+              )
+            ORDER BY "workspace"."id" ASC
+            FOR UPDATE OF "workspace"`,
+          values: [input.organizationId, input.userId]
+        });
+        if (strandedWorkspaces.length > 0) return "last-workspace-admin" as const;
+
         const removed = await session.query<MembershipRow>({
           text: `DELETE FROM "organization_memberships"
             WHERE "organization_id" = $1
@@ -171,7 +198,15 @@ export function createPostgresOrganizationMembershipRepository(
         }), outboxForSession);
         return true;
       });
-      return transaction.ok ? success(transaction.value) : failure(transaction.error);
+      if (!transaction.ok) return failure(transaction.error);
+      if (transaction.value === "last-workspace-admin") {
+        return failure({
+          code: "ORGANIZATION_MEMBER_IS_LAST_WORKSPACE_ADMIN",
+          message: "Promote another Workspace Admin before removing this Organization member.",
+          retryable: false
+        });
+      }
+      return success(transaction.value);
     },
 
     async transferOwnership(input) {
