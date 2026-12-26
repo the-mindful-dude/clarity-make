@@ -105,6 +105,7 @@ describeWithDatabase("PostgreSQL Organization/Workspace membership concurrency",
       expectedRole: "member"
     });
     const promotion = await workspaceMemberships.changeRole({
+      correlationId: "membership-race-integration",
       workspaceId,
       organizationId,
       userId: replacementAdminId,
@@ -215,6 +216,7 @@ describeWithDatabase("PostgreSQL Organization/Workspace membership concurrency",
 
       await waitForLockWait('FOR UPDATE');
       promotion = workspaceMemberships.changeRole({
+        correlationId: "membership-race-integration",
         workspaceId: inverseWorkspaceId,
         organizationId: inverseOrganizationId,
         userId: inverseReplacementAdminId,

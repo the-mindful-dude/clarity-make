@@ -55,6 +55,7 @@ describe("Workspace membership service", () => {
       nextRole: "editor"
     })).resolves.toEqual(success(undefined));
     expect(repository.changeRole).toHaveBeenCalledWith({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       userId: "viewer-1",
