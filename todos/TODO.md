@@ -894,3 +894,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Status: **Implemented; CI verification pending**. Organization membership removal checks every Workspace where the target is an explicit Admin and refuses the cascade if any such Workspace has no other Admin. The Organization parent lock serializes the check against Workspace membership mutations; affected Workspace rows are locked in deterministic order before deletion.
 - The failure is explicit (`ORGANIZATION_MEMBER_IS_LAST_WORKSPACE_ADMIN`) and directs operators to promote a replacement Workspace Admin first.
 - Unit and PostgreSQL integration coverage verify that a sole Workspace Admin cannot be removed through Organization membership deletion, that promoting a replacement permits removal, and that only the successful removal is audited.
+
+
+### TEN-011 — Verify Organization removal versus Workspace Admin promotion
+
+- Added an application-level PostgreSQL integration race using the real Organization and Workspace membership repositories. A concurrent Workspace mutation holds the Organization key-share lock while a removal attempts to take the exclusive Organization lock; the test verifies promotion completes first, removal then observes the replacement Admin, and both audit events commit exactly once.
+- Verify the inverse lock-winner outcome as follow-up coverage: when Organization removal obtains the exclusive parent lock first, the cascade must reject removal of the final Workspace Admin, after which a replacement promotion may proceed.
+- Keep teardown dependency ordered (Workspace before Organization) so the fixture cannot leak or fail due to restrictive tenant foreign keys.
+- Status: **First race implemented; CI verification pending**.
