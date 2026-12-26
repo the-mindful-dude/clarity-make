@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabaseClient } from "@neuron/db/server";
-import { createNodeSecretEncryptionAdapter, createPostgresEventOutboxTransactionAdapter, createPostgresPersistenceAdapter, createPostgresInvitationDeliveryIntentRepository } from "@repo/core/server";
-import type { PersistencePort, PersistenceSession, SqlStatement } from "@repo/core/client";
+import { createInvitationDeliveryDispatcher, createNodeSecretEncryptionAdapter, createPostgresEventOutboxTransactionAdapter, createPostgresPersistenceAdapter, createPostgresInvitationDeliveryIntentRepository } from "@repo/core/server";
+import { success } from "@repo/core/client";
+import type { PersistencePort, PersistenceSession, SqlStatement, InvitationDeliveryTransportPort } from "@repo/core/client";
 import type { OrganizationAuthorizationPort } from "../src/contracts.js";
 import { createOrganizationInvitationService, invitationTokenDigest } from "../src/invitations.js";
 import { createPostgresOrganizationInvitationRepository } from "../src/postgres-invitations.repository.js";
@@ -132,6 +133,8 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     expect(intents.find(row => row.resource_id === firstId)?.status).toBe("cancelled");
     expect(intents.find(row => row.resource_id === secondId)?.status).toBe("pending");
     expect(JSON.stringify(intents.map(row => row.encrypted_payload))).not.toContain(email);
+    await expect(delivery.cancelForResource({ resourceType: "organization", resourceId: secondId }))
+      .resolves.toEqual({ ok: true, value: 1 });
   });
   it("issues a real encrypted invitation through the domain service into the transactional delivery queue", async () => {
     const delivery = createPostgresInvitationDeliveryIntentRepository(persistence!);
@@ -206,6 +209,38 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     expect(JSON.stringify(intent.encrypted_payload)).not.toContain(payload.invitationToken);
     expect(JSON.stringify(await query('SELECT "payload" FROM "event_log" WHERE "payload"->>$2 = $1', [issued.value.invitationId, "invitationId"])))
       .not.toContain(payload.invitationToken);
+
+    const sent: Parameters<InvitationDeliveryTransportPort["send"]>[0][] = [];
+    const transport: InvitationDeliveryTransportPort = {
+      async send(input) {
+        sent.push(input);
+        return success(undefined);
+      }
+    };
+    const dispatcher = createInvitationDeliveryDispatcher({
+      repository: delivery,
+      encryption,
+      transport,
+      concurrency: 1,
+      retryJitterRatio: 0
+    });
+    await expect(dispatcher.run({ limit: 1 })).resolves.toEqual(success({
+      claimed: 1, delivered: 1, retried: 0, failed: 0, skipped: 0
+    }));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      idempotencyKey: intent.id,
+      recipientEmail: email,
+      invitationToken: payload.invitationToken,
+      resourceType: "organization",
+      resourceId: issued.value.invitationId,
+      expiresAt
+    });
+    const delivered = await query<{ status: string; encrypted_payload: unknown }>(
+      'SELECT "status", "encrypted_payload" FROM "invitation_delivery_intents" WHERE "id" = $1',
+      [intent.id]
+    );
+    expect(delivered).toEqual([{ status: "delivered", encrypted_payload: {} }]);
     key.fill(0);
   });
 
