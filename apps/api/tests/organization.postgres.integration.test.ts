@@ -278,7 +278,7 @@ describeWithDatabase("Organization HTTP-to-PostgreSQL tenant boundary", () => {
       expect(revokedResponse.status).toBe(200);
       expect(await query<{ status: string }>(
         'SELECT "status" FROM "organization_invitations" WHERE "id" = $1',
-        [invitationPayload.data.id]
+        [invitationPayload.data.invitationId]
       )).toEqual([{ status: "revoked" }]);
 
       const promotedResponse = await fetch(`${baseUrl}/${organizationId}/members/${otherOwnerId}/role`, {

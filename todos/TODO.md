@@ -954,3 +954,6 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 
 - Organization membership audit events now inherit the request correlation ID supplied at the API boundary. Role changes, removals, and ownership transfers pass the ID through application composition and the membership service into the transactional PostgreSQL outbox; repository adapters no longer mint unrelated correlation IDs for these mutations. Repository event assertions verify the persisted correlation ID. CI verification is pending.
+
+
+- Organization membership audit correlation now propagates the authenticated request correlation ID through role changes, removals, and ownership transfers. PostgreSQL integration callers and assertions cover the correlation ID on persisted event envelopes. CI run #51982682905 exposed stale direct-repository integration callers missing the newly required correlation ID and a lifecycle test querying a nonexistent invitation `id` field; both test defects are corrected, with CI re-verification pending.

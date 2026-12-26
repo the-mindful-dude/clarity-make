@@ -98,13 +98,14 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       actorId: ownerA
     })).resolves.toMatchObject({ ok: true, value: true });
 
-    const transferEvents = await query<{ event_type: string; payload: Record<string, unknown> }>(
-      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb',
+    const transferEvents = await query<{ event_type: string; correlation_id: string; payload: Record<string, unknown> }>(
+      'SELECT "event_type", "payload", "correlation_id" FROM "event_log" WHERE "payload" @> $1::jsonb',
       [{ organizationId: organizationA, previousOwnerId: ownerA, nextOwnerId: memberA }]
     );
     expect(transferEvents).toHaveLength(1);
     expect(transferEvents[0]).toMatchObject({
       event_type: "organization.ownership-transferred.v1",
+      correlation_id: "membership-integration",
       payload: { actorId: ownerA, previousOwnerId: ownerA, nextOwnerId: memberA }
     });
 
@@ -158,6 +159,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       organizationId: organizationA,
       userId: ownerA,
       actorId: memberA,
+      correlationId: "membership-integration",
       expectedRole: "admin",
       nextRole: "member"
     })).resolves.toMatchObject({ ok: true, value: true });
@@ -165,6 +167,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       organizationId: organizationA,
       userId: ownerA,
       actorId: memberA,
+      correlationId: "membership-integration",
       expectedRole: "member"
     })).resolves.toMatchObject({ ok: true, value: true });
     const retainedInvitation = await query<{ invited_by: string; status: string }>(
@@ -173,14 +176,16 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
     );
     expect(retainedInvitation).toEqual([{ invited_by: ownerA, status: "pending" }]);
 
-    const events = await query<{ event_type: string; payload: Record<string, unknown> }>(
-      'SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb ORDER BY "recorded_sequence"',
+    const events = await query<{ event_type: string; correlation_id: string; payload: Record<string, unknown> }>(
+      'SELECT "event_type", "payload", "correlation_id" FROM "event_log" WHERE "payload" @> $1::jsonb ORDER BY "recorded_sequence"',
       [{ organizationId: organizationA, userId: ownerA }]
     );
     expect(events.map(event => event.event_type)).toEqual([
       "organization.membership-role-changed.v1",
       "organization.membership-removed.v1"
     ]);
+    expect(events[0]).toMatchObject({ correlation_id: "membership-integration" });
+    expect(events[1]).toMatchObject({ correlation_id: "membership-integration" });
     expect(events[0]?.payload).toMatchObject({
       previousRole: "admin",
       role: "member",
@@ -198,6 +203,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       organizationId: organizationB,
       userId: memberD,
       actorId: ownerB,
+      correlationId: "membership-integration",
       expectedRole: "member"
     })).resolves.toMatchObject({
       ok: false,
@@ -218,6 +224,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       organizationId: organizationB,
       userId: memberD,
       actorId: ownerB,
+      correlationId: "membership-integration",
       expectedRole: "member"
     })).resolves.toEqual({ ok: true, value: true });
 
@@ -241,6 +248,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
     })).resolves.toMatchObject({ ok: true, value: false });
     await expect(memberships.changeRole({
       organizationId: organizationB, userId: memberB, actorId: memberB,
+      correlationId: "membership-integration",
       expectedRole: "member", nextRole: "admin"
     })).resolves.toMatchObject({ ok: true, value: false });
     const rows = await query<{ user_id: string; role: string }>(
@@ -258,6 +266,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       organizationId: organizationA,
       userId: memberB,
       actorId: ownerA,
+      correlationId: "membership-integration",
       expectedRole: "member",
       nextRole: "admin"
     })).resolves.toMatchObject({ ok: true, value: false });
@@ -265,6 +274,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       organizationId: organizationA,
       userId: memberB,
       actorId: ownerA,
+      correlationId: "membership-integration",
       expectedRole: "member"
     })).resolves.toMatchObject({ ok: true, value: false });
 
@@ -360,12 +370,13 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
     expect(owners).toHaveLength(1);
     expect([memberB, memberC]).toContain(owners[0]?.user_id);
 
-    const transferEvents = await query<{ event_type: string; payload: Record<string, unknown> }>(
-      'SELECT "event_type", "payload" FROM "event_log" WHERE "event_type" = \'organization.ownership-transferred.v1\' AND "payload" @> $1::jsonb',
+    const transferEvents = await query<{ event_type: string; correlation_id: string; payload: Record<string, unknown> }>(
+      'SELECT "event_type", "payload", "correlation_id" FROM "event_log" WHERE "event_type" = \'organization.ownership-transferred.v1\' AND "payload" @> $1::jsonb',
       [{ organizationId: organizationB }]
     );
     expect(transferEvents).toHaveLength(1);
     expect(transferEvents[0]?.event_type).toBe("organization.ownership-transferred.v1");
+    expect(transferEvents[0]?.correlation_id).toBe("membership-integration");
     expect([memberB, memberC]).toContain(transferEvents[0]?.payload.nextOwnerId);
   });
 
