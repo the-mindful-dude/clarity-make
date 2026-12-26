@@ -40,7 +40,7 @@ export async function runWithLeaseHeartbeat<T>(input: {
     value = await input.action();
   } finally {
     clearInterval(timer);
-    if (renewal) {
+    if (renewal && !leaseLost) {
       const inFlight = renewal;
       let deadline: ReturnType<typeof setTimeout> | undefined;
       await Promise.race([

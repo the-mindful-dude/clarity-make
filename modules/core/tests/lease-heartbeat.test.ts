@@ -30,8 +30,9 @@ describe("runWithLeaseHeartbeat", () => {
       action: () => action
     });
 
-    await vi.advanceTimersByTimeAsync(600);
+    await vi.advanceTimersByTimeAsync(300);
     finishAction();
+    await vi.advanceTimersByTimeAsync(300);
     await expect(run).resolves.toEqual({ value: undefined, leaseLost: true });
   });
 
