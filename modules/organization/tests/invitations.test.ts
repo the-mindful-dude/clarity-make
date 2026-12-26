@@ -95,6 +95,7 @@ describe("Organization invitation service", () => {
       deliveryQueued: false
     }));
     expect(getCreateInput()).toMatchObject({
+      correlationId: "invitation-request",
       organizationId: "organization-1",
       normalizedEmail: "person@example.com",
       role: "member",
@@ -221,6 +222,7 @@ describe("Organization invitation service", () => {
       invitationId: "invitation-1"
     })).resolves.toEqual(success(undefined));
     expect(repository.revokePending).toHaveBeenCalledWith({
+      correlationId: "invitation-request",
       organizationId: "organization-1",
       invitationId: "invitation-1",
       revokedBy: "owner-1",
