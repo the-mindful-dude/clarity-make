@@ -1,0 +1,176 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDatabaseClient } from "@neuron/db/server";
+import { failure } from "@repo/core/client";
+import type { ActorContext, PersistencePort } from "@repo/core/client";
+import { createPostgresEventOutboxTransactionAdapter, createPostgresPersistenceAdapter } from "@repo/core/server";
+import { createPostgresProjectCommandAdapter } from "../src/postgres-project-commands.js";
+
+const databaseUrl = process.env.DATABASE_URL;
+const describeWithDatabase = databaseUrl ? describe : describe.skip;
+
+describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
+  const client = databaseUrl ? createDatabaseClient(databaseUrl) : undefined;
+  const persistence: PersistencePort | undefined = client
+    ? createPostgresPersistenceAdapter(client)
+    : undefined;
+  const prefix = "project-audit-" + randomUUID();
+  const ownerId = randomUUID();
+  const actorId = randomUUID();
+  const organizationId = randomUUID();
+  const workspaceId = randomUUID();
+  const actor: ActorContext = { actorId, correlationId: prefix + "-create" };
+
+  async function query<T extends Record<string, unknown> = Record<string, unknown>>(
+    text: string,
+    values: readonly unknown[] = []
+  ): Promise<readonly T[]> {
+    const result = await persistence!.query<T>({ text, values });
+    if (!result.ok) throw new Error(result.error.message);
+    return result.value;
+  }
+
+  beforeAll(async () => {
+    await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2)', [ownerId, actorId]);
+    const setup = await persistence!.transaction(async session => {
+      await session.query({
+        text: 'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
+        values: [organizationId, prefix + "-organization", ownerId]
+      });
+      await session.query({
+        text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, \'owner\'), ($1, $3, \'member\')',
+        values: [organizationId, ownerId, actorId]
+      });
+      await session.query({
+        text: 'INSERT INTO "workspaces" ("id", "organization_id", "name", "user_id") VALUES ($1, $2, $3, $4)',
+        values: [workspaceId, organizationId, prefix + "-workspace", ownerId]
+      });
+      await session.query({
+        text: 'INSERT INTO "workspace_memberships" ("workspace_id", "organization_id", "user_id", "role") VALUES ($1, $2, $3, \'editor\')',
+        values: [workspaceId, organizationId, actorId]
+      });
+      return true;
+    });
+    if (!setup.ok) throw new Error(setup.error.message);
+  });
+
+  afterAll(async () => {
+    try {
+      if (persistence) {
+        await query('DELETE FROM "event_outbox" WHERE "correlation_id" LIKE $1', [prefix + "%"]);
+        await query('DELETE FROM "event_log" WHERE "correlation_id" LIKE $1', [prefix + "%"]);
+        await query('DELETE FROM "workflows" WHERE "workspace_id" = $1', [workspaceId]);
+        await query('DELETE FROM "workspaces" WHERE "id" = $1', [workspaceId]);
+        await query('DELETE FROM "organizations" WHERE "id" = $1', [organizationId]);
+        await query('DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])', [[ownerId, actorId]]);
+      }
+    } finally {
+      if (client) await client.end({ timeout: 5 });
+    }
+  });
+
+  it("persists create, metadata, and lifecycle audit events with the authenticated correlation ID", async () => {
+    const commands = createPostgresProjectCommandAdapter(persistence!);
+    const created = await commands.create(actor, { workspaceId, name: prefix + "-project", description: "Initial" });
+    expect(created.ok).toBe(true);
+    if (!created.ok) throw new Error(created.error.message);
+    expect(created.value.status).toBe("draft");
+
+    const createdEvents = await query<{ event_type: string; correlation_id: string; payload: Record<string, unknown> }>(
+      'SELECT "event_type", "correlation_id", "payload" FROM "event_log" WHERE "payload"->>$1 = $2',
+      ["projectId", created.value.id]
+    );
+    expect(createdEvents).toHaveLength(1);
+    expect(createdEvents[0]).toMatchObject({
+      event_type: "project.created.v1",
+      correlation_id: actor.correlationId,
+      payload: { projectId: created.value.id, workspaceId, actorId, name: prefix + "-project" }
+    });
+
+    const metadataActor = { ...actor, correlationId: prefix + "-metadata" };
+    const updated = await commands.update(metadataActor, {
+      projectId: created.value.id,
+      expectedUpdatedAt: created.value.updatedAt,
+      description: "Updated description"
+    });
+    expect(updated.ok).toBe(true);
+    if (!updated.ok) throw new Error(updated.error.message);
+    expect(updated.value.description).toBe("Updated description");
+
+    const metadataEvents = await query<{ event_type: string; correlation_id: string; payload: Record<string, unknown> }>(
+      'SELECT "event_type", "correlation_id", "payload" FROM "event_log" WHERE "payload"->>$1 = $2 AND "event_type" = $3',
+      ["projectId", created.value.id, "project.metadata-updated.v1"]
+    );
+    expect(metadataEvents).toHaveLength(1);
+    expect(metadataEvents[0]).toMatchObject({
+      correlation_id: metadataActor.correlationId,
+      payload: { changedFields: ["description"], actorId, workspaceId }
+    });
+    expect(JSON.stringify(metadataEvents[0]?.payload)).not.toContain("Updated description");
+
+    const lifecycleActor = { ...actor, correlationId: prefix + "-lifecycle" };
+    const transitioned = await commands.transition(lifecycleActor, {
+      projectId: created.value.id,
+      expectedUpdatedAt: updated.value.updatedAt,
+      status: "active"
+    });
+    expect(transitioned.ok).toBe(true);
+    if (!transitioned.ok) throw new Error(transitioned.error.message);
+    expect(transitioned.value.status).toBe("active");
+
+    const lifecycleEvents = await query<{ event_type: string; correlation_id: string; payload: Record<string, unknown> }>(
+      'SELECT "event_type", "correlation_id", "payload" FROM "event_log" WHERE "payload"->>$1 = $2 AND "event_type" = $3',
+      ["projectId", created.value.id, "project.lifecycle-transitioned.v1"]
+    );
+    expect(lifecycleEvents).toHaveLength(1);
+    expect(lifecycleEvents[0]).toMatchObject({
+      correlation_id: lifecycleActor.correlationId,
+      payload: { previousStatus: "draft", status: "active", actorId, workspaceId }
+    });
+
+    const outboxEvents = await query<{ id: string; event_type: string }>(
+      'SELECT "id", "event_type" FROM "event_outbox" WHERE "correlation_id" LIKE $1 ORDER BY "event_type"',
+      [prefix + "%"]
+    );
+    expect(outboxEvents.map(row => row.event_type).sort()).toEqual([
+      "project.created.v1", "project.lifecycle-transitioned.v1", "project.metadata-updated.v1"
+    ]);
+  });
+
+  it("rolls back the project write and the already-enqueued audit event when enqueue is rejected", async () => {
+    const commands = createPostgresProjectCommandAdapter(persistence!, session => {
+      const transactionOutbox = createPostgresEventOutboxTransactionAdapter(session);
+      return {
+        async enqueue(event) {
+          const enqueued = await transactionOutbox.enqueue(event);
+          if (!enqueued.ok) return enqueued;
+          return failure({
+            code: "PROJECT_AUDIT_REJECTED",
+            message: "Force an audit failure after the event has been staged.",
+            retryable: false
+          });
+        }
+      };
+    });
+    const rollbackActor = { ...actor, correlationId: prefix + "-rollback" };
+    await expect(commands.create(rollbackActor, {
+      workspaceId,
+      name: prefix + "-must-rollback"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "PROJECT_PERSISTENCE_UNAVAILABLE", retryable: false }
+    });
+    expect(await query(
+      'SELECT "id" FROM "workflows" WHERE "workspace_id" = $1 AND "name" = $2',
+      [workspaceId, prefix + "-must-rollback"]
+    )).toEqual([]);
+    expect(await query(
+      'SELECT "event_id" FROM "event_log" WHERE "correlation_id" = $1',
+      [rollbackActor.correlationId]
+    )).toEqual([]);
+    expect(await query(
+      'SELECT "id" FROM "event_outbox" WHERE "correlation_id" = $1',
+      [rollbackActor.correlationId]
+    )).toEqual([]);
+  });
+});
