@@ -71,6 +71,7 @@ describe("application module composition", () => {
     sessionQuery.mockImplementation(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
       if (statement.text.includes('FROM "organizations"') && statement.text.includes("FOR UPDATE")) return [{ id: "org-1", name: "Acme", is_personal: isPersonal }] as readonly T[];
       if (statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR UPDATE")) return [{ user_id: "owner-1" }] as readonly T[];
+      if (statement.text.includes('WITH "cancelled"')) return [{ count: "1" }] as readonly T[];
       if (statement.text.includes('FROM "workspaces"')) return (hasWorkspace ? [{ id: "workspace-1" }] : []) as readonly T[];
       if (statement.text.includes('FROM "organization_invitations"') && statement.text.startsWith('SELECT')) return [{ id: "invitation-1" }] as readonly T[];
       if (statement.text.startsWith('DELETE FROM "organizations"')) return [{ id: "org-1" }] as readonly T[];
