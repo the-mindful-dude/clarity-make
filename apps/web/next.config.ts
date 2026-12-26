@@ -1,5 +1,5 @@
 import type { NextConfig } from 'next';
-import { installClientBundleBoundaryPlugin } from '../../scripts/next-client-boundary-plugin.mjs';
+import { installClientBundleBoundaryPlugin } from './scripts/next-client-boundary-plugin.mjs';
 
 const nextConfig: NextConfig = {
     /* config options here */
