@@ -22,6 +22,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
   const organizationA = randomUUID();
   const organizationB = randomUUID();
   const organizationC = randomUUID();
+  const workspaceB = randomUUID();
 
   async function query<T extends Record<string, unknown> = Record<string, unknown>>(
     text: string,
@@ -44,6 +45,14 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       await session.query({
         text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3), ($1, $4, $5), ($6, $7, $8), ($6, $9, $10), ($6, $11, $12), ($13, $14, $15)',
         values: [organizationA, ownerA, "owner", memberA, "member", organizationB, ownerB, "owner", memberB, "member", memberC, "member", organizationC, ownerA, "owner"]
+      });
+      await session.query({
+        text: 'INSERT INTO "workspaces" ("id", "organization_id", "name", "user_id") VALUES ($1, $2, $3, $4)',
+        values: [workspaceB, organizationB, prefix + "-workspace-b", ownerB]
+      });
+      await session.query({
+        text: 'INSERT INTO "workspace_memberships" ("workspace_id", "organization_id", "user_id", "role") VALUES ($1, $2, $3, \'admin\')',
+        values: [workspaceB, organizationB, memberB]
       });
       return true;
     });
@@ -176,6 +185,47 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       previousRole: "member",
       actorId: memberA
     });
+  });
+
+  it("preserves the final Workspace Admin across Organization membership cascades", async () => {
+    const memberships = createPostgresOrganizationMembershipRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
+    await expect(memberships.remove({
+      organizationId: organizationB,
+      userId: memberB,
+      actorId: ownerB,
+      expectedRole: "member"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "ORGANIZATION_MEMBER_IS_LAST_WORKSPACE_ADMIN" }
+    });
+
+    const retained = await query<{ organization_role: string; workspace_role: string }>(
+      'SELECT om."role" AS "organization_role", wm."role" AS "workspace_role" FROM "organization_memberships" om INNER JOIN "workspace_memberships" wm ON wm."organization_id" = om."organization_id" AND wm."user_id" = om."user_id" WHERE om."organization_id" = $1 AND om."user_id" = $2 AND wm."workspace_id" = $3',
+      [organizationB, memberB, workspaceB]
+    );
+    expect(retained).toEqual([{ organization_role: "member", workspace_role: "admin" }]);
+
+    await query(
+      'INSERT INTO "workspace_memberships" ("workspace_id", "organization_id", "user_id", "role") VALUES ($1, $2, $3, \'admin\')',
+      [workspaceB, organizationB, memberC]
+    );
+    await expect(memberships.remove({
+      organizationId: organizationB,
+      userId: memberB,
+      actorId: ownerB,
+      expectedRole: "member"
+    })).resolves.toEqual({ ok: true, value: true });
+
+    const remainingAdmins = await query<{ user_id: string }>(
+      'SELECT "user_id" FROM "workspace_memberships" WHERE "workspace_id" = $1 AND "role" = \'admin\' ORDER BY "user_id"',
+      [workspaceB]
+    );
+    expect(remainingAdmins).toEqual([{ user_id: memberC }]);
+    const removalEvents = await query<{ count: number }>(
+      'SELECT count(*)::int AS "count" FROM "event_log" WHERE "event_type" = \'organization.membership-removed.v1\' AND "payload" @> $1::jsonb',
+      [{ organizationId: organizationB, userId: memberB }]
+    );
+    expect(removalEvents).toEqual([{ count: 1 }]);
   });
 
   it("rechecks the actor's persisted role before membership mutations", async () => {

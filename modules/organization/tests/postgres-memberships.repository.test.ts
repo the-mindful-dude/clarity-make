@@ -114,8 +114,10 @@ describe("PostgreSQL Organization membership repository", () => {
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
     expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("FOR UPDATE");
     expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain("FOR SHARE");
-    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('DELETE FROM "organization_memberships"');
-    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('"role" = $3');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('FROM "workspaces"');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('NOT EXISTS');
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('DELETE FROM "organization_memberships"');
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('"role" = $3');
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "organization.membership-removed.v1",
       payload: expect.objectContaining({
@@ -125,6 +127,31 @@ describe("PostgreSQL Organization membership repository", () => {
         actorId: "owner-1"
       })
     }));
+  });
+
+  it("refuses an Organization cascade that would remove the last Workspace Admin", async () => {
+    const { repository, transactionQuery, enqueue } = setup({
+      transactionQuery: statement => statement.text.includes('FROM "organizations"')
+        ? [{ id: "organization-1" }]
+        : statement.text.includes('FROM "organization_memberships"') && statement.text.includes("FOR SHARE")
+          ? [{ role: "owner" }]
+          : statement.text.includes('FROM "workspaces"')
+            ? [{ id: "workspace-1" }]
+            : []
+    });
+    await expect(repository.remove({
+      organizationId: "organization-1",
+      userId: "member-1",
+      actorId: "owner-1",
+      expectedRole: "member"
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "ORGANIZATION_MEMBER_IS_LAST_WORKSPACE_ADMIN", retryable: false }
+    });
+    expect(transactionQuery.mock.calls.some(([statement]) =>
+      statement.text.includes('DELETE FROM "organization_memberships"')
+    )).toBe(false);
+    expect(enqueue).not.toHaveBeenCalled();
   });
 
   it("rejects a stale non-Owner actor inside the transaction before changing another member", async () => {
