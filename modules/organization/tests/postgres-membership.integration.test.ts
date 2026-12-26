@@ -95,7 +95,8 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       organizationId: organizationA,
       currentOwnerId: ownerA,
       nextOwnerId: memberA,
-      actorId: ownerA
+      actorId: ownerA,
+      correlationId: "membership-integration"
     })).resolves.toMatchObject({ ok: true, value: true });
 
     const transferEvents = await query<{ event_type: string; correlation_id: string; payload: Record<string, unknown> }>(
@@ -133,7 +134,8 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       organizationId: organizationA,
       currentOwnerId: memberA,
       nextOwnerId: memberB,
-      actorId: memberA
+      actorId: memberA,
+      correlationId: "membership-integration"
     })).resolves.toMatchObject({ ok: true, value: false });
 
     const rows = await query<{ user_id: string; role: string }>(
@@ -350,7 +352,8 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
       organizationId: organizationB,
       currentOwnerId: ownerB,
       nextOwnerId: memberB,
-      actorId: memberB
+      actorId: memberB,
+      correlationId: "membership-integration"
     })).resolves.toMatchObject({ ok: true, value: false });
 
     const results = await Promise.all([
@@ -358,13 +361,15 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
         organizationId: organizationB,
         currentOwnerId: ownerB,
         nextOwnerId: memberB,
-        actorId: ownerB
+        actorId: ownerB,
+      correlationId: "membership-integration"
       }),
       memberships.transferOwnership({
         organizationId: organizationB,
         currentOwnerId: ownerB,
         nextOwnerId: memberC,
-        actorId: ownerB
+        actorId: ownerB,
+      correlationId: "membership-integration"
       })
     ]);
     expect(results.filter(result => result.ok && result.value)).toHaveLength(1);
