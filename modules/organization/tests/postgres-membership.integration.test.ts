@@ -19,6 +19,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
   const ownerB = randomUUID();
   const memberB = randomUUID();
   const memberC = randomUUID();
+  const memberD = randomUUID();
   const organizationA = randomUUID();
   const organizationB = randomUUID();
   const organizationC = randomUUID();
@@ -34,8 +35,8 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
   }
 
   beforeAll(async () => {
-    await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3), ($4), ($5)', [
-      ownerA, memberA, ownerB, memberB, memberC
+    await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2), ($3), ($4), ($5), ($6)', [
+      ownerA, memberA, ownerB, memberB, memberC, memberD
     ]);
     const setup = await persistence!.transaction(async session => {
       await session.query({
@@ -47,12 +48,16 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
         values: [organizationA, ownerA, "owner", memberA, "member", organizationB, ownerB, "owner", memberB, "member", memberC, "member", organizationC, ownerA, "owner"]
       });
       await session.query({
+        text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3)',
+        values: [organizationB, memberD, "member"]
+      });
+      await session.query({
         text: 'INSERT INTO "workspaces" ("id", "organization_id", "name", "user_id") VALUES ($1, $2, $3, $4)',
         values: [workspaceB, organizationB, prefix + "-workspace-b", ownerB]
       });
       await session.query({
         text: 'INSERT INTO "workspace_memberships" ("workspace_id", "organization_id", "user_id", "role") VALUES ($1, $2, $3, \'admin\')',
-        values: [workspaceB, organizationB, memberB]
+        values: [workspaceB, organizationB, memberD]
       });
       return true;
     });
@@ -76,7 +81,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
         });
         await persistence.query({
           text: 'DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])',
-          values: [[ownerA, memberA, ownerB, memberB, memberC]]
+          values: [[ownerA, memberA, ownerB, memberB, memberC, memberD]]
         });
       }
     } finally {
@@ -191,7 +196,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
     const memberships = createPostgresOrganizationMembershipRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
     await expect(memberships.remove({
       organizationId: organizationB,
-      userId: memberB,
+      userId: memberD,
       actorId: ownerB,
       expectedRole: "member"
     })).resolves.toMatchObject({
@@ -201,7 +206,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
 
     const retained = await query<{ organization_role: string; workspace_role: string }>(
       'SELECT om."role" AS "organization_role", wm."role" AS "workspace_role" FROM "organization_memberships" om INNER JOIN "workspace_memberships" wm ON wm."organization_id" = om."organization_id" AND wm."user_id" = om."user_id" WHERE om."organization_id" = $1 AND om."user_id" = $2 AND wm."workspace_id" = $3',
-      [organizationB, memberB, workspaceB]
+      [organizationB, memberD, workspaceB]
     );
     expect(retained).toEqual([{ organization_role: "member", workspace_role: "admin" }]);
 
@@ -211,7 +216,7 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
     );
     await expect(memberships.remove({
       organizationId: organizationB,
-      userId: memberB,
+      userId: memberD,
       actorId: ownerB,
       expectedRole: "member"
     })).resolves.toEqual({ ok: true, value: true });
@@ -223,16 +228,10 @@ describeWithDatabase("PostgreSQL Organization membership lifecycle", () => {
     expect(remainingAdmins).toEqual([{ user_id: memberC }]);
     const removalEvents = await query<{ count: number }>(
       'SELECT count(*)::int AS "count" FROM "event_log" WHERE "event_type" = \'organization.membership-removed.v1\' AND "payload" @> $1::jsonb',
-      [{ organizationId: organizationB, userId: memberB }]
+      [{ organizationId: organizationB, userId: memberD }]
     );
     expect(removalEvents).toEqual([{ count: 1 }]);
 
-    // Restore the Organization-only fixture used by later cross-scope tests.
-    // The promoted Workspace Admin remains the sole explicit Admin.
-    await query(
-      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, \'member\')',
-      [organizationB, memberB]
-    );
   });
 
   it("rechecks the actor's persisted role before membership mutations", async () => {
