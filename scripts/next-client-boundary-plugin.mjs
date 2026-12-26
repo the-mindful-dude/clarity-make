@@ -1,3 +1,5 @@
+import { builtinModules } from "node:module";
+
 const PLUGIN_NAME = "ClarityClientBundleBoundaryPlugin";
 
 const forbiddenPackagePatterns = [
@@ -13,14 +15,11 @@ const forbiddenWorkspacePatterns = [
   /(?:^|\/)modules\/[^/]+\/(?:src\/)?server\.(?:[cm]?[jt]sx?)(?:$|\?)/,
 ];
 
-const nodeBuiltins = new Set([
-  "assert", "buffer", "child_process", "cluster", "console", "constants",
-  "crypto", "dgram", "diagnostics_channel", "dns", "domain", "events",
-  "fs", "http", "http2", "https", "module", "net", "os", "path",
-  "perf_hooks", "process", "punycode", "querystring", "readline",
-  "repl", "stream", "string_decoder", "sys", "timers", "tls", "tty",
-  "url", "util", "v8", "vm", "wasi", "worker_threads", "zlib"
-]);
+// Use Node's runtime list so newer builtins and subpath exports (for example
+// fs/promises and stream/promises) cannot silently fall outside this guard.
+const nodeBuiltins = new Set(
+  builtinModules.flatMap(name => [name, name.replace(/^node:/, "")])
+);
 
 function cleanIdentity(value) {
   if (typeof value !== "string") return "";
@@ -29,10 +28,14 @@ function cleanIdentity(value) {
 }
 
 function nodeBuiltinFromIdentity(identity) {
-  const match = identity.match(/\bnode:([a-z0-9_/-]+)\b/i)
-    ?? identity.match(/\b(?:commonjs|module|amd|root)\s+["']([a-z0-9_/-]+)["']/i);
-  if (!match) return null;
-  const name = match[1].replace(/^node:/, "").replace(/^node_modules\//, "");
+  const directNodeSpecifier = identity.match(/\bnode:([a-z0-9_./-]+)\b/i);
+  const externalSpecifier = identity.match(
+    /\bexternal(?:\s+[a-z0-9_-]+)?\s+["']([a-z0-9_./-]+)["']/i
+  );
+  const specifier = directNodeSpecifier?.[1] ?? externalSpecifier?.[1];
+  if (!specifier) return null;
+
+  const name = specifier.replace(/^node:/, "").replace(/^node_modules\//, "");
   return nodeBuiltins.has(name) ? name : null;
 }
 
@@ -97,7 +100,7 @@ export class ClientBundleBoundaryPlugin {
             reported.add(resource);
 
             const chain = issuerChain(module, compilation.moduleGraph);
-            const trace = chain.length ? `\n  imported through: ${chain.join(" <- ")}` : "";
+            const trace = chain.length ? `\\n  imported through: ${chain.join(" <- ")}` : "";
             compilation.errors.push(new Error(
               `[${PLUGIN_NAME}] ${violation}: ${resource}${trace}`
             ));
