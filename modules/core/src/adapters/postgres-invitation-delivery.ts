@@ -153,6 +153,21 @@ export function createPostgresInvitationDeliveryIntentRepository(persistence:Per
     return success(rows.length);
    }catch{return failure(STORAGE_FAILED);}
   },
+  async cancelForTenant(session,input){
+   if(!input||typeof input.tenantId!=="string"||!input.tenantId.trim()||
+      (input.resourceType!=="organization"&&input.resourceType!=="workspace"))return failure(INVALID_INPUT);
+   try{
+    const rows=await session.query<{id:string}>({
+     text:`UPDATE "invitation_delivery_intents"
+       SET "status"='cancelled',"encrypted_payload"='{}'::jsonb,"lease_token"=NULL,
+         "lease_expires_at"=NULL,"updated_at"=clock_timestamp()
+       WHERE "resource_type"=$1 AND "tenant_id"=$2
+         AND "status" IN ('pending','leased') RETURNING "id"`,
+     values:[input.resourceType,input.tenantId]
+    });
+    return success(rows.length);
+   }catch{return failure(STORAGE_FAILED);}
+  },
   async cancelForResource(input){
    if(!input||typeof input.resourceId!=="string"||!input.resourceId.trim()||(input.resourceType!=="organization"&&input.resourceType!=="workspace"))return failure(INVALID_INPUT);
    const result=await persistence.transaction(async session=>{

@@ -123,6 +123,46 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     })).resolves.toEqual({ ok: true, value: 1 });
   });
 
+  it("cancels every matching tenant intent without touching other resource types or tenants", async () => {
+    const otherTenantId = randomUUID();
+    const organizationIds = [randomUUID(), randomUUID()];
+    const workspaceId = randomUUID();
+    const otherTenantOrganizationId = randomUUID();
+    const createIntent = async (tenant: string, type: "organization" | "workspace", resourceId: string) => {
+      const result = await persistence!.transaction(session => repository!.create(session, {
+        tenantId: tenant, resourceType: type, resourceId,
+        expiresAt: "2099-01-01T00:00:00.000Z", envelope
+      }));
+      expect(result).toMatchObject({ ok: true, value: { ok: true } });
+    };
+    for (const id of organizationIds) await createIntent(tenantId, "organization", id);
+    await createIntent(tenantId, "workspace", workspaceId);
+    await createIntent(otherTenantId, "organization", otherTenantOrganizationId);
+
+    await expect(persistence!.transaction(session => repository!.cancelForTenant!(session, {
+      resourceType: "organization", tenantId
+    }))).resolves.toMatchObject({ ok: true, value: { ok: true, value: 2 } });
+
+    const rows = await persistence!.query<{ resource_id: string; resource_type: string; status: string; encrypted_payload: unknown }>({
+      text: 'SELECT "resource_id", "resource_type", "status", "encrypted_payload" FROM "invitation_delivery_intents" WHERE "resource_id" = ANY($1::uuid[])',
+      values: [[...organizationIds, workspaceId, otherTenantOrganizationId]]
+    });
+    expect(rows.ok).toBe(true);
+    if (!rows.ok) throw new Error("Tenant cancellation lookup failed");
+    for (const id of organizationIds) {
+      expect(rows.value.find(row => row.resource_id === id)).toMatchObject({
+        resource_type: "organization", status: "cancelled", encrypted_payload: {}
+      });
+    }
+    expect(rows.value.find(row => row.resource_id === workspaceId)?.status).toBe("pending");
+    expect(rows.value.find(row => row.resource_id === otherTenantOrganizationId)?.status).toBe("pending");
+
+    await expect(repository!.cancelForResource({ resourceType: "workspace", resourceId: workspaceId }))
+      .resolves.toEqual({ ok: true, value: 1 });
+    await expect(repository!.cancelForResource({ resourceType: "organization", resourceId: otherTenantOrganizationId }))
+      .resolves.toEqual({ ok: true, value: 1 });
+  });
+
   it("persists ciphertext only, claims atomically, fences stale leases and supports cancellation", async () => {
     const created = await persistence!.transaction(async session =>
       repository!.create(session, {

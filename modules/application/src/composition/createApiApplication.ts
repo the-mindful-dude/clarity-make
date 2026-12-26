@@ -422,23 +422,35 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         // Delivery intents deliberately have no FK to invitation rows: they are
         // leased by independent workers. Cancel and erase each encrypted payload
         // inside this transaction before deleting the invitation dependencies.
-        const invitations = await session.query<{ id: string }>({
-          text: `SELECT "id" FROM "organization_invitations" WHERE "organization_id" = $1`,
-          values: [input.organizationId]
-        });
-        if (invitationDeliveryIntents.cancelMany && invitations.length > 0) {
-          const cancelled = await invitationDeliveryIntents.cancelMany(session, {
+        if (invitationDeliveryIntents.cancelForTenant) {
+          // Tenant-scoped cancellation avoids loading every invitation ID into
+          // application memory or sending an unbounded UUID array to PostgreSQL.
+          const cancelled = await invitationDeliveryIntents.cancelForTenant(session, {
             resourceType: "organization",
-            resourceIds: invitations.map(invitation => invitation.id)
+            tenantId: input.organizationId
           });
           if (!cancelled.ok) throw new Error(cancelled.error.code);
         } else {
-          for (const invitation of invitations) {
-            const cancelled = await invitationDeliveryIntents.cancel(session, {
+          // Preserve compatibility with custom repositories that implement the
+          // original per-resource contract but not the optimized tenant scope.
+          const invitations = await session.query<{ id: string }>({
+            text: `SELECT "id" FROM "organization_invitations" WHERE "organization_id" = $1`,
+            values: [input.organizationId]
+          });
+          if (invitationDeliveryIntents.cancelMany && invitations.length > 0) {
+            const cancelled = await invitationDeliveryIntents.cancelMany(session, {
               resourceType: "organization",
-              resourceId: invitation.id
+              resourceIds: invitations.map(invitation => invitation.id)
             });
             if (!cancelled.ok) throw new Error(cancelled.error.code);
+          } else {
+            for (const invitation of invitations) {
+              const cancelled = await invitationDeliveryIntents.cancel(session, {
+                resourceType: "organization",
+                resourceId: invitation.id
+              });
+              if (!cancelled.ok) throw new Error(cancelled.error.code);
+            }
           }
         }
         // Invitation rows restrict deletion of their inviter membership. Remove

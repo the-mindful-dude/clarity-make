@@ -87,15 +87,16 @@ describe("application module composition", () => {
     await expect(application.deleteOrganization({ authentication: authenticationInput, organizationId: "org-1" })).resolves.toEqual(success(undefined));
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({
       text: expect.stringContaining('UPDATE "invitation_delivery_intents"'),
-      values: ["organization", ["invitation-1"]]
+      values: ["organization", "org-1"]
     }));
     const cancellationIndex = sessionQuery.mock.calls.findIndex(([statement]) =>
-      statement.text.includes('UPDATE "invitation_delivery_intents"')
+      statement.text.includes('UPDATE "invitation_delivery_intents"') && statement.text.includes('"tenant_id"')
     );
     const deletionIndex = sessionQuery.mock.calls.findIndex(([statement]) =>
       statement.text.startsWith('DELETE FROM "organizations"')
     );
     expect(cancellationIndex).toBeGreaterThanOrEqual(0);
+    expect(sessionQuery.mock.calls[cancellationIndex]?.[0].text).toContain('"tenant_id"');
     expect(deletionIndex).toBeGreaterThan(cancellationIndex);
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('DELETE FROM "organizations"') }));
     expect(sessionQuery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('WITH "event_clock"') }));

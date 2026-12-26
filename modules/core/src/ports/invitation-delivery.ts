@@ -18,6 +18,8 @@ export interface CreateInvitationDeliveryIntent {
 export interface InvitationDeliveryIntentRepositoryPort {
   create(session: PersistenceSession, input: CreateInvitationDeliveryIntent): Promise<Result<{ readonly id: string }>>;
   cancel(session: PersistenceSession, input: { readonly resourceType: InvitationDeliveryResourceType; readonly resourceId: string }): Promise<Result<number>>;
+  /** Cancels every pending/leased intent for one tenant and resource class in one transaction-bound statement. */
+  cancelForTenant?(session: PersistenceSession, input: { readonly resourceType: InvitationDeliveryResourceType; readonly tenantId: string }): Promise<Result<number>>;
   /** Cancels and erases multiple pending/leased intents in one transaction-bound statement. */
   cancelMany?(session: PersistenceSession, input: { readonly resourceType: InvitationDeliveryResourceType; readonly resourceIds: readonly string[] }): Promise<Result<number>>;
   claim(input: { readonly limit: number; readonly leaseDurationMs: number; readonly maxAttempts: number }): Promise<Result<readonly InvitationDeliveryIntent[]>>;
