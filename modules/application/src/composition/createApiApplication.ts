@@ -604,9 +604,8 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
     },
 
     async getOrganizationDirectory(input) {
-      const resolved = await resolveOrganizationActor(input);
-      if (!resolved.ok) return resolved;
-      if (!resolved.value.role) return failure(ORGANIZATION_ACCESS_DENIED);
+      // Validate opaque continuation state before authenticating or touching tenant data.
+      // A cursor is meaningful only for the exact normalized filters that produced it.
       const limit = input.limit ?? 50;
       const memberCursor = decodeOrganizationDirectoryCursor(input.memberCursor);
       const invitationCursor = decodeOrganizationDirectoryCursor(input.invitationCursor);
@@ -620,11 +619,10 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         input.invitationRole === "admin" || input.invitationRole === "member";
       const memberFilter = organizationDirectoryFilter(memberSearch, input.memberRole);
       const invitationFilter = organizationDirectoryFilter(invitationSearch, input.invitationRole);
-      const canViewInvitations = resolved.value.role === "owner" || resolved.value.role === "admin";
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
         memberCursor === false || invitationCursor === false ||
         (memberCursor !== null && memberCursor.filter !== memberFilter) ||
-        (canViewInvitations && invitationCursor !== null && invitationCursor.filter !== invitationFilter) ||
+        (invitationCursor !== null && invitationCursor.filter !== invitationFilter) ||
         (memberSearch !== undefined && (memberSearch.length < 1 || memberSearch.length > 320)) ||
         (invitationSearch !== undefined && (invitationSearch.length < 1 || invitationSearch.length > 320)) ||
         !validMemberRole || !validInvitationRole) {
@@ -634,6 +632,9 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
           retryable: false
         });
       }
+      const resolved = await resolveOrganizationActor(input);
+      if (!resolved.ok) return resolved;
+      if (!resolved.value.role) return failure(ORGANIZATION_ACCESS_DENIED);
       const transaction = await options.persistence.transaction(async session => {
         const organizationResult = await session.query<{
           id: string; name: string; is_personal: boolean; updated_at: string;

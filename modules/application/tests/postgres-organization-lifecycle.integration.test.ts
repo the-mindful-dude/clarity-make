@@ -17,6 +17,8 @@ describeWithDatabase("PostgreSQL Organization lifecycle", () => {
     ? createPostgresPersistenceAdapter(client)
     : undefined;
   const userId = randomUUID();
+  const otherOwnerId = randomUUID();
+  const otherOrganizationId = randomUUID();
   const directoryUserIds = [randomUUID(), randomUUID(), randomUUID()] as const;
   let authenticatedActorId = userId;
   const correlationId = `organization-lifecycle-${randomUUID()}`;
@@ -46,8 +48,8 @@ describeWithDatabase("PostgreSQL Organization lifecycle", () => {
 
   beforeAll(async () => {
     await query(
-      'INSERT INTO "auth"."users" ("id", "email", "email_confirmed_at", "raw_user_meta_data") VALUES ($1, $2, now(), $3)',
-      [userId, `owner-${userId}@example.com`, {}]
+      'INSERT INTO "auth"."users" ("id", "email", "email_confirmed_at", "raw_user_meta_data") VALUES ($1, $2, now(), $3), ($4, $5, now(), $6)',
+      [userId, `owner-${userId}@example.com`, {}, otherOwnerId, `owner-${otherOwnerId}@example.com`, {}]
     );
     application = await createApiApplication({ authentication, workspaceAccess, persistence: persistence! });
   });
@@ -55,6 +57,8 @@ describeWithDatabase("PostgreSQL Organization lifecycle", () => {
   afterAll(async () => {
     try {
       if (persistence) {
+        await query('DELETE FROM "invitation_delivery_intents" WHERE "tenant_id" = $1', [otherOrganizationId]);
+        await query('DELETE FROM "organizations" WHERE "id" = $1', [otherOrganizationId]);
         if (organizationId) {
           await query('DELETE FROM "invitation_delivery_intents" WHERE "tenant_id" = $1', [organizationId]);
           await query('DELETE FROM "organization_invitations" WHERE "organization_id" = $1', [organizationId]);
@@ -64,7 +68,7 @@ describeWithDatabase("PostgreSQL Organization lifecycle", () => {
         }
         await query('DELETE FROM "event_log" WHERE "correlation_id" = $1', [correlationId]);
         await query('DELETE FROM "event_outbox" WHERE "correlation_id" = $1', [correlationId]);
-        for (const cleanupUserId of [userId, ...directoryUserIds]) {
+        for (const cleanupUserId of [userId, otherOwnerId, ...directoryUserIds]) {
           await query('DELETE FROM "auth"."users" WHERE "id" = $1', [cleanupUserId]);
         }
       }
@@ -208,6 +212,11 @@ describeWithDatabase("PostgreSQL Organization lifecycle", () => {
     });
     expect(firstPage).toMatchObject({ ok: true, value: { members: [{ userId: directoryUserIds[0] }] } });
     if (!firstPage.ok || !firstPage.value.membersNextCursor) throw new Error("Expected a next member cursor");
+    await expect(application!.getOrganizationDirectory({
+      authentication: authenticationInput, organizationId,
+      memberSearch: "Alice", memberRole: "member", limit: 1,
+      memberCursor: firstPage.value.membersNextCursor
+    })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
     const secondPage = await application!.getOrganizationDirectory({
       authentication: authenticationInput, organizationId,
       memberSearch: "Example", memberRole: "member", limit: 1,
@@ -221,6 +230,30 @@ describeWithDatabase("PostgreSQL Organization lifecycle", () => {
       memberCursor: secondPage.value.membersNextCursor
     });
     expect(thirdPage).toMatchObject({ ok: true, value: { members: [{ userId: directoryUserIds[2] }], membersNextCursor: null } });
+    const firstInvitationPage = await application!.getOrganizationDirectory({
+      authentication: authenticationInput, organizationId,
+      invitationSearch: "pending-", limit: 1
+    });
+    expect(firstInvitationPage).toMatchObject({
+      ok: true, value: { pendingInvitations: [{ email: expect.stringContaining("pending-") }], invitationsNextCursor: expect.any(String) }
+    });
+    if (!firstInvitationPage.ok || !firstInvitationPage.value.invitationsNextCursor) {
+      throw new Error("Expected a next invitation cursor");
+    }
+    await expect(application!.getOrganizationDirectory({
+      authentication: authenticationInput, organizationId,
+      invitationSearch: "pending-member", limit: 1,
+      invitationCursor: firstInvitationPage.value.invitationsNextCursor
+    })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
+    const secondInvitationPage = await application!.getOrganizationDirectory({
+      authentication: authenticationInput, organizationId,
+      invitationSearch: "pending-", limit: 1,
+      invitationCursor: firstInvitationPage.value.invitationsNextCursor
+    });
+    expect(secondInvitationPage).toMatchObject({
+      ok: true, value: { pendingInvitations: [{ email: expect.stringContaining("pending-") }], invitationsNextCursor: null }
+    });
+
 
     authenticatedActorId = directoryUserIds[0];
     const memberDirectory = await application!.getOrganizationDirectory({
@@ -238,6 +271,67 @@ describeWithDatabase("PostgreSQL Organization lifecycle", () => {
     if (!memberNameDirectory.ok) throw new Error("Expected member directory result");
     expect(memberNameDirectory.value.members.every(member => !("email" in member))).toBe(true);
     authenticatedActorId = userId;
+  });
+
+  it("isolates Organization administration across tenants through the PostgreSQL application boundary", async () => {
+    if (!organizationId) throw new Error("Expected the primary Organization from the directory integration case");
+    const setup = await persistence!.transaction(async session => {
+      await session.query({
+        text: 'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
+        values: [otherOrganizationId, `Isolated ${otherOrganizationId.slice(0, 8)}`, otherOwnerId]
+      });
+      await session.query({
+        text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, \'owner\')',
+        values: [otherOrganizationId, otherOwnerId]
+      });
+    });
+    expect(setup.ok).toBe(true);
+
+    const listed = await application!.listOrganizations(authenticationInput);
+    expect(listed).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({ id: organizationId })]) });
+    if (listed.ok) expect(listed.value.some(item => item.id === otherOrganizationId)).toBe(false);
+
+    await expect(application!.getOrganizationDirectory({
+      authentication: authenticationInput, organizationId: otherOrganizationId
+    })).resolves.toMatchObject({ ok: false, error: { code: "ORGANIZATION_ACCESS_DENIED" } });
+    await expect(application!.updateOrganizationMetadata({
+      authentication: authenticationInput, organizationId: otherOrganizationId,
+      name: "Unauthorized rename", expectedUpdatedAt: "2026-12-20T12:00:00.000Z"
+    })).resolves.toMatchObject({ ok: false, error: { code: "ORGANIZATION_ACCESS_DENIED" } });
+    await expect(application!.createOrganizationInvitation({
+      authentication: authenticationInput, organizationId: otherOrganizationId,
+      email: "attacker@example.com", role: "member"
+    })).resolves.toMatchObject({ ok: false, error: { code: "ORGANIZATION_ACCESS_DENIED" } });
+    await expect(application!.changeOrganizationMemberRole({
+      authentication: authenticationInput, organizationId: otherOrganizationId,
+      userId: otherOwnerId, currentRole: "owner", nextRole: "admin"
+    })).resolves.toMatchObject({ ok: false, error: { code: "ORGANIZATION_ACCESS_DENIED" } });
+    await expect(application!.removeOrganizationMember({
+      authentication: authenticationInput, organizationId: otherOrganizationId,
+      userId: otherOwnerId, targetRole: "owner"
+    })).resolves.toMatchObject({ ok: false, error: { code: "ORGANIZATION_ACCESS_DENIED" } });
+    await expect(application!.transferOrganizationOwnership({
+      authentication: authenticationInput, organizationId: otherOrganizationId,
+      nextOwnerId: userId
+    })).resolves.toMatchObject({ ok: false, error: { code: "ORGANIZATION_ACCESS_DENIED" } });
+    await expect(application!.deleteOrganization({
+      authentication: authenticationInput, organizationId: otherOrganizationId
+    })).resolves.toMatchObject({ ok: false, error: { code: "ORGANIZATION_ACCESS_DENIED" } });
+
+    const persistedOrganization = await query<{ name: string }>(
+      'SELECT "name" FROM "organizations" WHERE "id" = $1', [otherOrganizationId]
+    );
+    const persistedOwner = await query<{ user_id: string; role: string }>(
+      'SELECT "user_id", "role" FROM "organization_memberships" WHERE "organization_id" = $1',
+      [otherOrganizationId]
+    );
+    const invitations = await query<{ id: string }>(
+      'SELECT "id" FROM "organization_invitations" WHERE "organization_id" = $1',
+      [otherOrganizationId]
+    );
+    expect(persistedOrganization).toEqual([{ name: `Isolated ${otherOrganizationId.slice(0, 8)}` }]);
+    expect(persistedOwner).toEqual([{ user_id: otherOwnerId, role: "owner" }]);
+    expect(invitations).toEqual([]);
   });
 
 });

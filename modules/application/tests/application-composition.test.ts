@@ -279,6 +279,7 @@ describe("application module composition", () => {
       invitationCursor: invitationsNextCursor, invitationSearch: "example.com", invitationRole: "admin"
     })).resolves.toMatchObject({ ok: false, error: { code: "INVALID_ORGANIZATION_DIRECTORY_PAGE" } });
     expect(sessionQuery).toHaveBeenCalledTimes(callsAfterFirstPage);
+    expect(authentication.authenticate).toHaveBeenCalledTimes(1);
   });
 
   it("filters Organization members without exposing email search to ordinary Members", async () => {
