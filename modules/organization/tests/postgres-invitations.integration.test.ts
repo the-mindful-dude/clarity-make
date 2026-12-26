@@ -17,6 +17,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     ? createPostgresPersistenceAdapter(client)
     : undefined;
   const prefix = randomUUID();
+  const correlationId = `invitation-integration-${prefix}`;
   const ownerA = randomUUID();
   const ownerB = randomUUID();
   const inviteeA = randomUUID();
@@ -53,6 +54,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     const hash = input.hash ?? tokenHash();
     const created = await createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter).createOrReplacePending({
       id: randomUUID(),
+      correlationId,
       organizationId: input.organizationId ?? organizationA,
       normalizedEmail: input.email,
       role: input.role ?? "member",
@@ -120,7 +122,7 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     const envelope = { formatVersion: 1 as const, algorithm: "AES-256-GCM", keyId: "integration-key", nonce: "AAAAAAAAAAAAAAAA", authenticationTag: "AAAAAAAAAAAAAAAAAAAAAA", ciphertext: "encrypted-recipient-and-token" };
     const firstId = randomUUID();
     const secondId = randomUUID();
-    const input = { organizationId: organizationA, normalizedEmail: email, role: "member" as const, tokenHash: tokenHash(), invitedBy: ownerA, createdAt: new Date(), expiresAt: new Date(Date.now() + 60_000), deliveryEnvelope: envelope };
+    const input = { correlationId, organizationId: organizationA, normalizedEmail: email, role: "member" as const, tokenHash: tokenHash(), invitedBy: ownerA, createdAt: new Date(), expiresAt: new Date(Date.now() + 60_000), deliveryEnvelope: envelope };
     const first = await repository.createOrReplacePending({ ...input, id: firstId });
     expect(first).toEqual({ ok: true, value: { id: firstId } });
     const second = await repository.createOrReplacePending({ ...input, id: secondId, tokenHash: tokenHash() });
@@ -318,7 +320,8 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
         text: 'SELECT "id" FROM "organizations" WHERE "id" = $1 FOR UPDATE',
         values: [organizationC]
       });
-      acceptance = repository.acceptPending({
+      acceptance = repository.acceptPending({ correlationId,
+
         tokenHash: invitation.hash,
         normalizedEmail: email,
         userId: inviteeD
@@ -413,7 +416,8 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     const invitation = await createInvitation({ email, role: "admin" });
     const repository = createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
 
-    await expect(repository.acceptPending({
+    await expect(repository.acceptPending({ correlationId,
+
       tokenHash: invitation.hash,
       normalizedEmail: email,
       userId: inviteeA
@@ -488,7 +492,8 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     const invitation = await createInvitation({ email });
     const repository = createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
 
-    await expect(repository.acceptPending({
+    await expect(repository.acceptPending({ correlationId,
+
       tokenHash: invitation.hash,
       normalizedEmail: prefix + "-different@example.com",
       userId: inviteeB
@@ -516,7 +521,8 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     });
     const repository = createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
 
-    await expect(repository.acceptPending({
+    await expect(repository.acceptPending({ correlationId,
+
       tokenHash: invitation.hash,
       normalizedEmail: email,
       userId: inviteeC
@@ -541,7 +547,8 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     const invitation = await createInvitation({ email });
     const repository = createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
 
-    await expect(repository.acceptPending({
+    await expect(repository.acceptPending({ correlationId,
+
       tokenHash: invitation.hash,
       normalizedEmail: email,
       userId: existingMember
@@ -557,6 +564,11 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
       [invitation.id]
     );
     expect(rows).toEqual([{ status: "revoked" }]);
+    const audit = await query<{ correlation_id: string }>(
+      `SELECT "correlation_id" FROM "event_log" WHERE "payload" @> $1::jsonb AND "event_type" = $2`,
+      [{ organizationId: organizationA, invitationId: invitation.id }, "organization.invitation-state-changed.v1"]
+    );
+    expect(audit).toEqual([expect.objectContaining({ correlation_id: correlationId })]);
   });
 
   it("scopes revocation to the requested Organization and pending state", async () => {
@@ -564,14 +576,16 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     const invitation = await createInvitation({ organizationId: organizationB, email });
     const repository = createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
 
-    await expect(repository.revokePending({
+    await expect(repository.revokePending({ correlationId,
+
       organizationId: organizationA,
       invitationId: invitation.id,
       revokedBy: ownerA,
       allowedRoles: ["member", "admin"]
     })).resolves.toMatchObject({ ok: true, value: false });
 
-    await expect(repository.revokePending({
+    await expect(repository.revokePending({ correlationId,
+
       organizationId: organizationB,
       invitationId: invitation.id,
       revokedBy: ownerB,
@@ -590,8 +604,10 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     const repository = createPostgresOrganizationInvitationRepository(persistence!, createPostgresEventOutboxTransactionAdapter);
 
     const results = await Promise.all([
-      repository.acceptPending({ tokenHash: invitation.hash, normalizedEmail: email, userId: inviteeB }),
-      repository.acceptPending({ tokenHash: invitation.hash, normalizedEmail: email, userId: inviteeC })
+      repository.acceptPending({ correlationId,
+ tokenHash: invitation.hash, normalizedEmail: email, userId: inviteeB }),
+      repository.acceptPending({ correlationId,
+ tokenHash: invitation.hash, normalizedEmail: email, userId: inviteeC })
     ]);
 
     expect(results.filter(result => result.ok && result.value.kind === "accepted")).toHaveLength(1);
@@ -612,11 +628,12 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     expect(invitationState[0]?.status).toBe("accepted");
     expect([inviteeB, inviteeC]).toContain(invitationState[0]?.accepted_by);
 
-    const acceptanceEvents = await query<{ event_type: string; payload: Record<string, unknown> }>(
-      `SELECT "event_type", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb`,
+    const acceptanceEvents = await query<{ event_type: string; correlation_id: string; payload: Record<string, unknown> }>(
+      `SELECT "event_type", "correlation_id", "payload" FROM "event_log" WHERE "payload" @> $1::jsonb`,
       [{ organizationId: organizationA, invitationId: invitation.id }]
     );
     expect(acceptanceEvents.filter(event => event.event_type === "organization.membership-created.v1")).toHaveLength(1);
+    expect(acceptanceEvents.every(event => event.correlation_id === correlationId)).toBe(true);
     expect(acceptanceEvents.filter(event => event.event_type === "organization.invitation-state-changed.v1" && event.payload.status === "accepted")).toHaveLength(1);
   });
 
@@ -628,12 +645,14 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     );
 
     const [acceptance, revocation] = await Promise.all([
-      repository.acceptPending({
+      repository.acceptPending({ correlationId,
+
         tokenHash: invitation.hash,
         normalizedEmail: email,
         userId: inviteeD
       }),
-      repository.revokePending({
+      repository.revokePending({ correlationId,
+
         organizationId: organizationA,
         invitationId: invitation.id,
         revokedBy: ownerA,
