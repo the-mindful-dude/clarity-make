@@ -40,13 +40,14 @@ export function createNodeLegacySecretDecryptor(
         return failure(DECRYPTION_FAILED);
       }
       let key: Buffer | null = null;
-      let material: Uint8Array;
+      let material: Uint8Array | null = null;
       try {
         material = await keyProvider.getLegacyKey();
       } catch {
         return failure(KEY_UNAVAILABLE);
       }
       if (!(material instanceof Uint8Array) || material.byteLength !== 32) {
+        if (material instanceof Uint8Array) material.fill(0);
         return failure(KEY_UNAVAILABLE);
       }
       try {
@@ -68,6 +69,9 @@ export function createNodeLegacySecretDecryptor(
         return failure(DECRYPTION_FAILED);
       } finally {
         key?.fill(0);
+        // The provider contract returns a caller-owned copy specifically so
+        // this adapter can erase it after copying into its working buffer.
+        material.fill(0);
       }
     }
   };
