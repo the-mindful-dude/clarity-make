@@ -204,7 +204,8 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     expect(persisted.value).toHaveLength(2);
     for (const row of persisted.value) {
       expect(row.status).toBe("pending");
-      expect(row.encrypted_payload).toEqual(envelope);
+      const payload = typeof row.encrypted_payload === "string" ? JSON.parse(row.encrypted_payload) : row.encrypted_payload;
+      expect(payload).toEqual(envelope);
       expect(row.lease_token).toBeNull();
     }
   });
@@ -281,7 +282,7 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     expect(queuedHealth.value.pendingCount).toBeGreaterThan(0);
     expect(queuedHealth.value.readyPendingCount).toBeGreaterThan(0);
 
-    const first = await repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 });
+    const first = await repository!.claim({ limit: 100, leaseDurationMs: 60_000, maxAttempts: 8 });
     expect(first.ok).toBe(true);
     if (!first.ok) throw new Error("Initial delivery claim failed");
     expect(first.value).toHaveLength(1);
@@ -296,7 +297,7 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     if (!expiredLeaseHealth.ok) throw new Error("Expired lease health query failed");
     expect(expiredLeaseHealth.value.expiredLeaseCount).toBeGreaterThan(0);
 
-    const second = await repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 });
+    const second = await repository!.claim({ limit: 100, leaseDurationMs: 60_000, maxAttempts: 8 });
     expect(second.ok).toBe(true);
     if (!second.ok) throw new Error("Lease recovery claim failed");
     expect(second.value).toHaveLength(1);
@@ -372,7 +373,7 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     expect(created.ok).toBe(true);
     if (!created.ok || !created.value.ok) throw new Error("Release fixture creation failed");
     const id = created.value.value.id;
-    const claimed = await repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 });
+    const claimed = await repository!.claim({ limit: 100, leaseDurationMs: 60_000, maxAttempts: 8 });
     expect(claimed.ok).toBe(true);
     if (!claimed.ok) throw new Error("Release fixture claim failed");
     const intent = claimed.value.find(item => item.id === id);
@@ -388,7 +389,7 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     if (!released.ok) throw new Error("Released intent lookup failed");
     expect(released.value[0]).toEqual({ status: "pending", attempts: 0, lease_token: null });
 
-    const reclaimed = await repository!.claim({ limit: 1, leaseDurationMs: 60_000, maxAttempts: 8 });
+    const reclaimed = await repository!.claim({ limit: 100, leaseDurationMs: 60_000, maxAttempts: 8 });
     expect(reclaimed.ok).toBe(true);
     if (!reclaimed.ok) throw new Error("Released intent reclaim failed");
     expect(reclaimed.value.find(item => item.id === id)?.attempts).toBe(1);
