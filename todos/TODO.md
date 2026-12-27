@@ -1060,3 +1060,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added supervisor lifecycle and health-reader tests for SQL eligibility, aggregate parsing, invalid configuration, normalized persistence failures and no-op empty batches. Added PostgreSQL integration coverage proving the health query excludes expired and active-key rows while counting historical-key pending ciphertext.
 - Deployment must still register the supervisor in the maintenance process worker group, supply the actual active key ID from deployment encryption configuration, and schedule the maintenance process. Historical-key retirement remains blocked until pending and leased ciphertext no longer depend on a key.
 - Status: implementation and unit coverage committed; CI verification pending.
+
+
+- Integrated invitation-delivery key-rotation health into the consolidated operational-health reader as an optional subsystem. When configured, the snapshot now includes pending rotation backlog, leased historical ciphertext, historical key count and oldest pending age.
+- Added configurable warning thresholds for pending rotation backlog and leased historical-key references. A nonzero leased historical count is visible as a warning by default; this is intentionally not treated as rotatable work because in-flight dispatchers may hold the old envelope.
+- Consolidated health fails closed if the configured rotation-health source is unavailable, and it omits the optional snapshot field when rotation health is not configured to preserve existing consumers.
+- Added regression coverage for backlog/leased-key signals, threshold validation and normalized health-source failures.
+- Remaining: wire the reader into the deployment's actual health endpoint/maintenance composition with the configured active key ID; this repository currently exposes the composition primitive but no dedicated API operational-health route was found in the inspected route set.
