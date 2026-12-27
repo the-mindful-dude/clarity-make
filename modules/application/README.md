@@ -175,3 +175,5 @@ This is intentionally not an automatic deletion or global key-retirement command
 
 
 The retirement assessment also treats structurally malformed live ciphertext as unknown, not merely envelopes with a missing key ID. It verifies the envelope object, format version, key ID, algorithm, nonce, authentication tag and ciphertext fields before allowing the unknown-envelope count to clear. Legacy JSONB string envelopes are decoded only when their contents are valid JSON; malformed or incomplete live envelopes remain blockers.
+
+The live-envelope validation matches the current Node AES-256-GCM envelope contract: algorithm identifier, 12-byte nonce and 16-byte authentication tag base64url lengths, and base64url ciphertext syntax. Empty ciphertext remains valid because encrypting an empty plaintext is supported.
