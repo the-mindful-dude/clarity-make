@@ -1,6 +1,6 @@
 import {executions, executionLogs, workflows, workflowVersions} from "../schemas/index.js";
 import {db} from "../client.js";
-import {and, eq} from "drizzle-orm";
+import {and, eq, inArray} from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import {workflowRuntimeBroadcast} from "../realtime/workflowBroadcast.js";
 import {RuntimeActionType} from "@neuron/shared";
@@ -125,7 +125,7 @@ export async function getExecutionById(userId: string, executionId: string) {
 export async function updateExecutionStatus(params: {
     executionId: string;
     userId: string;
-    status: "pending" | "running" | "success" | "failed";
+    status: "pending" | "running" | "success" | "failed" | "timeout" | "cancelled";
     finishedAt?: Date;
     result?: any;
 }, workflowId?: string) {
@@ -143,14 +143,18 @@ export async function updateExecutionStatus(params: {
     ];
     if (workflowId) ownershipConditions.push(eq(executions.workflowId, workflowId));
 
+    const isTerminal = ["success", "failed", "timeout", "cancelled"].includes(params.status);
     const [updated] = await db
         .update(executions)
         .set({
             status: params.status,
-            finishedAt: params.finishedAt,
+            finishedAt: isTerminal ? (params.finishedAt ?? new Date()) : params.finishedAt,
             result: params.result,
         })
-        .where(and(...ownershipConditions))
+        .where(and(
+            ...ownershipConditions,
+            ...(isTerminal ? [inArray(executions.status, ["pending", "running"])] : []),
+        ))
         .returning();
 
     if (!updated) {
