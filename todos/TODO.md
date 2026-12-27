@@ -1112,7 +1112,7 @@ The invitation delivery repository now supports token-fenced release of claimed 
 ## Invitation delivery deployment integration
 
 - [x] Add an application composition root that creates the PostgreSQL persistence runtime, environment-injected encryption keyring, Node AES-256-GCM adapter and HTTP gateway transport as one owned maintenance runtime.
-- [x] Add a dedicated API-package maintenance executable and build/start/dev scripts. It starts delivery and key-rotation supervisors outside API replicas, coordinates SIGTERM/SIGINT shutdown, monitors terminal worker failure, closes the database pool after workers stop and zeroizes provider-owned key material.
+- [x] Add a dedicated API-package maintenance executable and root/Turbo build/start/dev tasks. The production task builds its package dependency graph before launch. It starts delivery and key-rotation supervisors outside API replicas, coordinates SIGTERM/SIGINT shutdown, monitors terminal worker failure, closes the database pool after workers stop and zeroizes provider-owned key material.
 - [x] Add composition tests for dependency wiring, disposal order, keyring zeroization after database-close failure, invalid gateway configuration cleanup and aggregated startup/disposal errors.
 - [x] Document required secret-manager values, separate-process deployment, gateway idempotency contract and the current active-key-ID configuration constraint.
 - [ ] Run the new executable through CI build, type-check, lint and full test jobs; the first push run is not yet a verification result.
