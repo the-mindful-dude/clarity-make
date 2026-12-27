@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import type { OperationalHealthReader } from "@repo/application/api";
 
 export interface OperationalHealthRouterOptions {
@@ -29,6 +30,13 @@ export function createOperationalHealthRouter(options: OperationalHealthRouterOp
   }
 
   const router = Router();
+  router.use(rateLimit({
+    windowMs: 60_000,
+    limit: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: { code: "OPS_RATE_LIMITED", message: "Too many operations health requests." } }
+  }));
   router.get("/health", async (request, response) => {
     response.setHeader("Cache-Control", "no-store, max-age=0");
     response.setHeader("Pragma", "no-cache");
