@@ -9,6 +9,7 @@ import type {
   InvitationDeliveryHealthSnapshot
 } from "@repo/core/server";
 import { createOperationalHealthReader } from "../src/maintenance.js";
+import type { InvitationDeliveryKeyRotationHealthSnapshot } from "../src/maintenance.js";
 
 const outbox: EventOutboxHealthSnapshot = {
   pendingCount: 0, processingCount: 0, publishedCount: 10, failedCount: 0,
@@ -109,4 +110,55 @@ describe("consolidated operational health", () => {
       ...readers, clock: () => new Date(Number.NaN)
     }).read()).resolves.toMatchObject({ ok: false, error: { code: "OPERATIONAL_HEALTH_UNAVAILABLE" } });
   });
+
+  it("integrates rotation backlog and leased historical keys into the consolidated snapshot", async () => {
+    const readers = setup();
+    const rotation: InvitationDeliveryKeyRotationHealthSnapshot = {
+      pendingRotationCount: 125,
+      leasedHistoricalCount: 2,
+      historicalKeyCount: 3,
+      oldestPendingRotationAgeMs: 240_000
+    };
+    const readRotation = vi.fn(async () => success(rotation));
+    const result = await createOperationalHealthReader({
+      ...readers,
+      invitationDeliveryKeyRotation: { read: readRotation },
+      thresholds: { rotationBacklogWarningCount: 100, leasedHistoricalWarningCount: 0 },
+      clock: () => new Date("2026-12-27T12:00:00.000Z")
+    }).read();
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        status: "degraded",
+        invitationDeliveryKeyRotation: rotation,
+        signals: expect.arrayContaining([
+          expect.objectContaining({ component: "invitationDeliveryKeyRotation", code: "INVITATION_KEY_ROTATION_BACKLOG", observed: 125, threshold: 100, severity: "warning" }),
+          expect.objectContaining({ component: "invitationDeliveryKeyRotation", code: "INVITATION_KEY_ROTATION_LEASED_HISTORICAL_KEYS", observed: 2, threshold: 0, severity: "warning" })
+        ])
+      }
+    });
+    expect(readRotation).toHaveBeenCalledOnce();
+  });
+
+  it("fails closed when configured key-rotation health is unavailable", async () => {
+    const readers = setup();
+    const result = await createOperationalHealthReader({
+      ...readers,
+      invitationDeliveryKeyRotation: {
+        read: vi.fn(async () => failure({ code: "INVITATION_DELIVERY_ROTATION_HEALTH_UNAVAILABLE", message: "private database detail", retryable: true }))
+      }
+    }).read();
+    expect(result).toMatchObject({ ok: false, error: { code: "OPERATIONAL_HEALTH_UNAVAILABLE" } });
+    expect(JSON.stringify(result)).not.toContain("private database detail");
+  });
+
+  it("rejects invalid key-rotation thresholds", async () => {
+    const readers = setup();
+    await expect(createOperationalHealthReader({
+      ...readers,
+      thresholds: { rotationBacklogWarningCount: -1 }
+    }).read()).resolves.toMatchObject({ ok: false, error: { code: "OPERATIONAL_HEALTH_UNAVAILABLE" } });
+  });
+
 });
