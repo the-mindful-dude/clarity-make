@@ -263,6 +263,29 @@ describe("public execution audit", () => {
     });
 });
 
+describe("deployment secret reader enforcement", () => {
+    it("fails closed instead of falling back to legacy process-key decryption", async () => {
+        const service = new DeployedExecutionService({
+            executeWorkflow: mocks.executeWorkflow,
+            getDeploymentById: mocks.getDeploymentById,
+            createExecution: mocks.createExecution,
+            updateExecutionStatus: mocks.updateExecutionStatus,
+        } as any);
+        const response = makeResponse();
+        const request = {
+            headers: { "x-neuron-key": DEPLOYMENT.secretKey },
+            ip: "192.0.2.10",
+        };
+
+        await service.execute(request as any, response as any, DEPLOYMENT.id);
+
+        expect(response.statusCode).toBe(403);
+        expect(mocks.executeWorkflow).not.toHaveBeenCalled();
+        expect(mocks.createExecution).not.toHaveBeenCalled();
+        expect(mocks.decryptSecret).not.toHaveBeenCalled();
+    });
+});
+
 describe("private authentication lockout", () => {
     const LOCKED_DEPLOYMENT = { ...DEPLOYMENT, id: "deployment-lockout" };
 
