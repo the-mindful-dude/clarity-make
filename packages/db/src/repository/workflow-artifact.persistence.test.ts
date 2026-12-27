@@ -147,7 +147,7 @@ describe("workflow version canonical artifact persistence", () => {
 
     it("rejects malformed digests before opening a transaction", async () => {
         await expect(persistWorkflowVersionArtifact({ ...artifact, digest: "sha256:invalid" }))
-            .rejects.toThrow("Invalid workflow artifact format or SHA-256 digest");
+            .rejects.toThrow("Invalid workflow artifact identity, format, or SHA-256 digest");
         expect(mocks.transaction).not.toHaveBeenCalled();
     });
 });
