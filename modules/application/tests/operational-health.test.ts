@@ -205,7 +205,8 @@ describe("consolidated operational health", () => {
     expect(result).toMatchObject({ ok: false, error: { code: "OPERATIONAL_HEALTH_UNAVAILABLE" } });
     expect(JSON.stringify(result)).not.toContain("private db detail");
   });
-\n  it("composes all PostgreSQL health readers, including key rotation and legacy secret inventory, from one persistence adapter", async () => {
+
+  it("composes all PostgreSQL health readers, including key rotation and legacy secret inventory, from one persistence adapter", async () => {
     const query = vi.fn(async ({ text, values }: { text: string; values?: readonly unknown[] }) => {
       if (text.includes("pending_rotation_count")) expect(values).toEqual(["active-key"]);
       if (text.includes('FROM "event_outbox"')) return success([{
