@@ -1051,3 +1051,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - The first CI execution completed build, type-check, lint and migrations successfully but failed during the full test suite. One failure was a non-spy assertion in the new unit test and has been corrected. The same run also exposed failures in existing Project and core invitation-delivery integration tests; those remain to be isolated from this rotation change during the current CI run.
 - Status: PostgreSQL integration coverage committed; full-suite verification pending.
 
+
+
+### Invitation-delivery key-rotation operations
+
+- Added a worker-supervisor factory for bounded invitation ciphertext rotation. It reuses the process maintenance supervisor's serial execution, retry backoff, terminal-error handling and graceful stop behavior; deployment composition can now run rotation alongside existing maintenance workers without introducing an independent timer loop.
+- Added an aggregate PostgreSQL health reader parameterized by the configured active key ID. It reports pending unexpired ciphertext count still using a non-active key, distinct historical-key count and oldest pending rotation age. SQL returns no key IDs, tenant identifiers, ciphertext or plaintext.
+- Added supervisor lifecycle and health-reader tests for SQL eligibility, aggregate parsing, invalid configuration, normalized persistence failures and no-op empty batches.
+- Deployment must still register the supervisor in the maintenance process worker group, supply the actual active key ID from deployment encryption configuration, and schedule the maintenance process. Historical-key retirement remains blocked until pending and leased ciphertext no longer depend on a key.
+- Status: implementation and unit coverage committed; CI verification pending.
