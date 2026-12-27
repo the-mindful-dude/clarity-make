@@ -13,6 +13,56 @@ const envelope = {
 };
 
 describe("API dual-format credential reader", () => {
+  it("encrypts new vault values into serialized v1 envelopes with stable context", async () => {
+    const encrypt = vi.fn(async () => success(envelope));
+    const encryption = {encrypt} as unknown as SecretEncryptionPort;
+    const legacy = {decrypt: vi.fn()} as unknown as LegacySecretDecryptor;
+    const reader = createCredentialSecretReader({encryption, legacy});
+
+    await expect(reader.encryptVaultSecret("new-vault-secret", "tenant-1", "secret-new"))
+      .resolves.toBe(JSON.stringify(envelope));
+    expect(encrypt).toHaveBeenCalledWith({
+      plaintext: "new-vault-secret",
+      context: {
+        purpose: "vault-secret",
+        tenantId: "tenant-1",
+        resourceType: "vault-secret",
+        resourceId: "secret-new",
+        expiresAt: null
+      }
+    });
+  });
+
+  it("encrypts new deployment keys with deployment-specific authenticated context", async () => {
+    const encrypt = vi.fn(async () => success(envelope));
+    const encryption = {encrypt} as unknown as SecretEncryptionPort;
+    const legacy = {decrypt: vi.fn()} as unknown as LegacySecretDecryptor;
+    const reader = createCredentialSecretReader({encryption, legacy});
+
+    await expect(reader.encryptDeploymentSecret("deployment-key", "tenant-2", "deployment-new"))
+      .resolves.toBe(JSON.stringify(envelope));
+    expect(encrypt).toHaveBeenCalledWith({
+      plaintext: "deployment-key",
+      context: {
+        purpose: "workflow-deployment-secret",
+        tenantId: "tenant-2",
+        resourceType: "workflow-deployment",
+        resourceId: "deployment-new",
+        expiresAt: null
+      }
+    });
+  });
+
+  it("refuses new credential writes when the versioned keyring is unavailable", async () => {
+    const legacy = {decrypt: vi.fn()} as unknown as LegacySecretDecryptor;
+    const reader = createCredentialSecretReader({encryption: null, legacy});
+
+    await expect(reader.encryptVaultSecret("secret", "tenant-1", "secret-1"))
+      .rejects.toThrow("Versioned credential encryption is unavailable.");
+    await expect(reader.encryptDeploymentSecret("secret", "tenant-1", "deployment-1"))
+      .rejects.toThrow("Versioned credential encryption is unavailable.");
+  });
+
   it("decrypts a versioned vault envelope with its stable row context", async () => {
     const decrypt = vi.fn(async () => success("versioned-vault-secret"));
     const encryption = {decrypt} as unknown as SecretEncryptionPort;
