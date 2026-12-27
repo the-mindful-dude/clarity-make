@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
     updateWhere: undefined as unknown,
     metricsProjection: undefined as unknown,
     metricsResult: {total:8,success:2,failed:1,timeout:1,cancelled:1,pending:1,running:2},
+    insertValues: undefined as unknown,
 }));
 
 vi.mock("../client.js", () => ({
@@ -47,9 +48,11 @@ function createTransaction() {
             })),
         })),
         insert: vi.fn(() => ({
-            values: vi.fn(() => ({
+            values: vi.fn((values: unknown) => {
+                mocks.insertValues = values;
+                return {
                 returning: vi.fn(async () => mocks.insertedRows),
-            })),
+            }; }),
         })),
     };
     return tx;
@@ -75,6 +78,7 @@ describe("createExecution tenant ownership", () => {
         });
 
         expect(result).toEqual({ id: "execution-1" });
+        expect(mocks.insertValues).toMatchObject({status: "pending"});
         expect(mocks.transaction).toHaveBeenCalledOnce();
         expect(mocks.dispatch).toHaveBeenCalledOnce();
     });
