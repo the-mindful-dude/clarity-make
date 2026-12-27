@@ -47,7 +47,7 @@ export function createPostgresInvitationDeliveryMaintenanceRuntime(
     persistence: options.persistence,
     encryption: options.encryption,
     transport: options.transport,
-    options: options.delivery?.dispatcher
+    ...(options.delivery?.dispatcher ? { options: options.delivery.dispatcher } : {})
   });
 
   const delivery = createInvitationDeliveryWorkerSupervisor(
@@ -60,7 +60,7 @@ export function createPostgresInvitationDeliveryMaintenanceRuntime(
     {
       persistence: options.persistence,
       encryption: options.encryption,
-      limit: options.keyRotation?.limit
+      ...(options.keyRotation?.limit !== undefined ? { limit: options.keyRotation.limit } : {})
     },
     options.keyRotation?.supervisor ?? { pollIntervalMs: 60_000 }
   );
