@@ -1,4 +1,4 @@
-export { createPostgresInvitationDeliveryWorker, createInvitationDeliveryWorkerSupervisor, createPostgresInvitationDeliveryHealthReaderForApplication, createPostgresEventOutboxHealthReaderForApplication } from "./maintenance/invitation-delivery.js";
+export { createPostgresInvitationDeliveryWorker, createInvitationDeliveryWorkerSupervisor, createPostgresInvitationDeliveryHealthReaderForApplication, createPostgresEventOutboxHealthReaderForApplication, rotatePostgresInvitationDeliveryKeys } from "./maintenance/invitation-delivery.js";
 export { createInvitationExpiryMaintenance, createPostgresInvitationExpiryMaintenance } from "./maintenance/invitation-expiry.js";
 export type { InvitationExpiryMaintenance, InvitationExpiryMaintenanceResult, InvitationExpiryRepositories } from "./maintenance/invitation-expiry.js";
 export { createPostgresEventOutboxWorker, createEventOutboxWorkerSupervisor } from "./maintenance/outbox.js";
