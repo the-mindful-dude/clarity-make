@@ -1,4 +1,4 @@
-import { findSecretByName } from "../repository";
+import { findVaultSecretForResolution } from "../repository";
 import {SECRET_PREFIX} from "@neuron/shared/server";
 
 export class VaultService {
@@ -17,7 +17,7 @@ export class VaultService {
             return this.cache.get(name)!;
         }
 
-        const secret = await findSecretByName(name, this.userId);
+        const secret = await findVaultSecretForResolution(name, this.userId);
 
         if (!secret) {
             throw new Error(`Vault secret not found: ${name}`);
