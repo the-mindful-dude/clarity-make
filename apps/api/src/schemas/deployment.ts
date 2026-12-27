@@ -19,13 +19,38 @@ const edgeSchema = z.looseObject({
 });
 
 /**
- * Boundary validation for the body of a workflow deployment request.
- *
- * Graph objects are intentionally loose: the editor adds presentation fields
- * (positions, handles, React Flow metadata) that the runtime ignores but that
- * must survive persistence unchanged. Only the identity/structure required to
- * execute a graph is enforced here.
+ * Canonical graph contract shared by deployment writes and persisted reads.
+ * Graph objects remain loose to preserve editor metadata while bounding and
+ * validating every field the execution engine relies on.
  */
+export const deploymentGraphSchema = z.object({
+    nodes: z.array(nodeSchema).min(1).max(MAX_NODES),
+    edges: z.array(edgeSchema).max(MAX_EDGES),
+}).superRefine((graph, ctx) => {
+    const nodeIds = new Set<string>();
+    graph.nodes.forEach((node, index) => {
+        if (nodeIds.has(node.id)) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["nodes", index, "id"],
+                message: "Node IDs must be unique within a workflow graph",
+            });
+        }
+        nodeIds.add(node.id);
+    });
+
+    graph.edges.forEach((edge, index) => {
+        if (!nodeIds.has(edge.source) || !nodeIds.has(edge.target)) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["edges", index],
+                message: "Edge references a node that is not part of the graph",
+            });
+        }
+    });
+});
+
+/** Boundary validation for a workflow deployment request body. */
 export const deployPayloadSchema = z
     .object({
         name: z.string().min(1).max(200).optional(),
@@ -43,26 +68,11 @@ export const deployPayloadSchema = z
             });
         }
 
-        const nodeIds = new Set<string>();
-        payload.nodes.forEach((node, index) => {
-            if (nodeIds.has(node.id)) {
-                ctx.addIssue({
-                    code: "custom",
-                    path: ["nodes", index, "id"],
-                    message: "Node IDs must be unique within a workflow graph",
-                });
-            }
-            nodeIds.add(node.id);
-        });
-        payload.edges.forEach((edge, index) => {
-            if (!nodeIds.has(edge.source) || !nodeIds.has(edge.target)) {
-                ctx.addIssue({
-                    code: "custom",
-                    path: ["edges", index],
-                    message: "Edge references a node that is not part of the graph",
-                });
-            }
-        });
+        const graphResult = deploymentGraphSchema.safeParse({nodes: payload.nodes, edges: payload.edges});
+        if (!graphResult.success) {
+            for (const issue of graphResult.error.issues) ctx.addIssue(issue);
+        }
     });
 
 export type DeployPayload = z.infer<typeof deployPayloadSchema>;
+export type DeploymentGraph = z.infer<typeof deploymentGraphSchema>;
