@@ -135,7 +135,10 @@ export function isSecretCiphertextEnvelope(value: unknown): value is SecretCiphe
     (allowEmpty || field.length > 0) &&
     field.length % 4 !== 1 &&
     /^[A-Za-z0-9_-]*$/.test(field) &&
-    (length === undefined || field.length === length);
+    (length === undefined || field.length === length) &&
+    (field.length === 0 || field.length % 4 === 0 ||
+      (field.length % 4 === 2 && "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".indexOf(field[field.length - 1]!) % 16 === 0) ||
+      (field.length % 4 === 3 && "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".indexOf(field[field.length - 1]!) % 4 === 0));
   return candidate.formatVersion === 1 &&
     candidate.algorithm === "AES-256-GCM" &&
     typeof candidate.keyId === "string" &&
