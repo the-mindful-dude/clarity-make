@@ -2,7 +2,7 @@
 
 ## 1. Architecture objective
 
-Clarity is a modular application and control plane around Xiron. The architecture separates domain ownership, application composition, transport shells, and replaceable infrastructure packages.
+Clarity is a modular, runtime-agnostic application and control plane. Xiron is an initial runtime provider, not an architectural dependency. The architecture separates domain ownership, application composition, transport shells, and replaceable infrastructure packages.
 
 The repository must distinguish two concepts:
 
@@ -89,7 +89,7 @@ Cross-domain collaboration is expressed through interfaces, events, and identifi
 Core owns:
 
 - Stable cross-module contracts, identifiers, DTOs, and result/error shapes.
-- Ports for persistence, authentication, HTTP/API access, Xiron, GitHub, model providers, deployment targets, events, and clock/ID services.
+- Ports for persistence, authentication, HTTP/API access, workflow runtime providers, GitHub, model providers, deployment targets, events, and clock/ID services.
 - Typed event definitions and the event publication/subscription contract.
 - Dependency-injection or module-registration primitives used by application composition.
 - Browser-safe adapters and server-only adapters in separate entry points.
@@ -233,7 +233,7 @@ The agent operates through typed, permission-checked tools for:
 - Reading project and Assembly context.
 - Searching the Capability catalogue.
 - Proposing and applying revision-aware Assembly patches.
-- Validating and building through Xiron.
+- Validating and building through the selected runtime provider's adapter.
 - Managing GitHub synchronization and deployments when authorized.
 
 Keep two event domains distinct:
@@ -245,7 +245,7 @@ Every write includes a base project revision. Reject or reconcile stale patches 
 
 Model selection is provider-neutral. Provider credentials and routing policy are stored server-side and governed by organization settings. Model capabilities (tool calls, structured output, image input, streaming) must be checked before selection.
 
-Xiron executes user Assemblies. Eve coordinates agent work. Neither should take ownership of the other's lifecycle.
+The selected runtime provider executes immutable artifacts. Eve coordinates agent work. Neither should take ownership of the other's lifecycle.
 
 ## 7. Organization and authorization model
 
@@ -289,7 +289,7 @@ The initial repository relationship is one-to-one: every Clarity project has exa
 
 A project synchronization record includes repository identity, installation/owner context, default branch, commit SHA, project revision, Assembly path, sync state, and conflict information. Repository synchronization is independent of deployment. A project may be committed without being deployed, and a validated Assembly may be deployed without making its source public.
 
-Deployment providers implement a core port. The first supported Xiron target is a **Clarity-operated managed Xiron service** shared by Clarity projects through an authenticated gateway. Do not provision one VM/VPS per project. Keep the early topology to one shared control plane/gateway and a small managed runtime service. The gateway authenticates callers, derives tenant/project identity from trusted Clarity auth context, authorizes access, and maps each project to its Xiron Assembly identity. The browser never receives an unauthenticated direct runtime endpoint or a service credential.
+Deployment providers implement core ports. The first runtime deployment target may be a **Clarity-operated managed Xiron service**, exposed through the same authenticated gateway and provider-neutral runtime port used for any later engine. Do not provision one VM/VPS per project. Keep the early topology to one shared control plane/gateway and a small managed runtime service. The gateway authenticates callers, derives tenant/project identity from trusted Clarity auth context, authorizes access, and maps each project to a provider-scoped artifact identity. The browser never receives an unauthenticated direct runtime endpoint or a service credential.
 
 A single Xiron runtime process may serve multiple projects only after the pinned Xiron contract passes integration tests for tenant isolation across Assembly registration/lookup, executions, events, results and administrative controls; concurrent execution; and restart persistence. Do not infer tenant isolation from CLI remote-endpoint support. If a single process cannot pass those tests, preserve the shared Clarity control plane but isolate runtime instances. Do not ship an unsafe shared process or make per-project VMs the default product model.
 
@@ -348,10 +348,10 @@ A boundary is not established by documentation alone; it must be enforced by too
 4. Extract authentication, organization/workspace, and project domain logic one vertical slice at a time. Keep temporary compatibility facades only at application boundaries.
 5. Move browser queries and local state into their owning domain modules. Give each module its own TanStack Query definitions and state; remove duplicated provider/context ownership.
 6. Move API use cases and persistence orchestration out of apps/api. Leave thin route and middleware adapters.
-7. Establish the Clarity Assembly document contract and the Xiron adapter. Prove build, register, execute, stream, result retrieval, and cancellation against a supported Xiron revision.
+7. Establish the Clarity executable-artifact contract and provider-neutral runtime port. Prove build, registration, execution, event delivery, result retrieval, and cancellation with the initial provider adapter.
 8. Migrate the editor and project revisions to Assembly source while preserving editor layout separately.
 9. Add organization tenancy and migrate existing user-owned data with explicit dry-run, integrity checks, safe backfill, and rollback plan.
-10. Integrate the Eve-backed `AgentService`, Capability catalogue, one-repository-per-project GitHub synchronization, and the shared managed Xiron service behind its authenticated gateway after the relevant contracts and permission boundaries are enforced. Keep nested Assembly/subassembly work deferred until Xiron's native contract is available.
+10. Integrate the Eve-backed `AgentService`, Capability catalogue, one-repository-per-project GitHub synchronization, and the selected managed runtime provider behind its authenticated gateway after the relevant contracts and permission boundaries are enforced. Keep nested Assembly/subassembly work deferred until Xiron's native contract is available.
 11. Retire legacy execution imports and data paths only after no active project or deployment depends on them and the replacement has passed migration verification.
 
 Do not combine this sequence into one repository-wide refactor. Each vertical slice must have a bounded owner, tests, and a revertible change set.
