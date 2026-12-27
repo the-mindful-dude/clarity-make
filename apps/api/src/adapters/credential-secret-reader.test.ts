@@ -97,6 +97,18 @@ describe("API dual-format credential reader", () => {
     expect(legacy.decrypt).not.toHaveBeenCalled();
   });
 
+  it("preserves prefixed opaque vault credentials without decrypting them", async () => {
+    const legacy = {decrypt: vi.fn()} as unknown as LegacySecretDecryptor;
+    const encryption = {decrypt: vi.fn()} as unknown as SecretEncryptionPort;
+    const reader = createCredentialSecretReader({encryption, legacy});
+
+    await expect(
+      reader.decryptVaultSecret("nrn_live_opaque-token", "tenant-1", "secret-opaque")
+    ).resolves.toBe("nrn_live_opaque-token");
+    expect(legacy.decrypt).not.toHaveBeenCalled();
+    expect(encryption.decrypt).not.toHaveBeenCalled();
+  });
+
   it("rejects a versioned envelope when its encryption provider is unavailable", async () => {
     const legacy = {decrypt: vi.fn()} as unknown as LegacySecretDecryptor;
     const reader = createCredentialSecretReader({encryption: null, legacy});
