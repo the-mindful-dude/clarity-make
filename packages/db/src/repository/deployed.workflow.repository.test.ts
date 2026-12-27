@@ -19,13 +19,13 @@ vi.mock("../client.js", () => ({
     db: {
         select: vi.fn((selection: Record<string, unknown>) => {
             mocks.executionSelection = selection;
-            return {
-                from: vi.fn(() => ({
-                    where: vi.fn(() => ({
-                        limit: vi.fn(async () => mocks.executionRows.shift() ?? []),
-                    })),
-                })),
+            const chain: any = {
+                from: vi.fn(() => chain),
+                leftJoin: vi.fn(() => chain),
+                where: vi.fn(() => chain),
+                limit: vi.fn(async () => mocks.executionRows.shift() ?? []),
             };
+            return chain;
         }),
         transaction: (callback: (tx: unknown) => unknown) => mocks.transaction(callback),
         query: {
@@ -56,6 +56,7 @@ vi.mock("../client.js", () => ({
 
 import {
     DeploymentOwnershipError,
+    getDeploymentById,
     saveDeployWorkflowData,
     getDeploymentsByUserId,
     activateDeployment,
@@ -114,6 +115,40 @@ describe("saveDeployWorkflowData tenant ownership", () => {
         mocks.updateReturning.mockResolvedValue([{ id: "deployment-1" }]);
         const tx = createTransaction();
         mocks.transaction.mockImplementation((callback) => callback(tx));
+    });
+
+
+    it("loads the immutable provider artifact reference only for the execution read", async () => {
+        mocks.executionRows = [[{
+            id: "deployment-1",
+            workflowId: "workflow-1",
+            workflowVersionId: "version-7",
+            runtimeArtifactId: "mapping-7",
+            userId: "user-1",
+            private: false,
+            secretKey: null,
+            nodes: [{ id: "n1", type: "task", config: {} }],
+            edges: [],
+            runtimeProviderId: "xiron",
+            runtimeArtifactExternalId: "assembly-7",
+            runtimeArtifactRevision: "7",
+            runtimeArtifactDigest: "sha256:provider-digest",
+            runtimeArtifactMetadata: { registrationStatus: "registered" },
+        }]];
+        const deployment = await getDeploymentById("deployment-1");
+        expect(deployment).toMatchObject({
+            workflowVersionId: "version-7",
+            runtimeArtifactId: "mapping-7",
+            runtimeArtifact: {
+                provider: "xiron",
+                artifactId: "assembly-7",
+                revision: "7",
+                digest: "sha256:provider-digest",
+                metadata: { registrationStatus: "registered" },
+            },
+        });
+        expect(mocks.executionSelection).toHaveProperty("secretKey");
+        expect(mocks.executionSelection).toHaveProperty("runtimeArtifactExternalId");
     });
 
     it("creates a deployment for a workflow owned by the authenticated user", async () => {
