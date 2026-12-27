@@ -118,7 +118,8 @@ describe("consolidated operational health", () => {
       pendingRotationCount: 125,
       leasedHistoricalCount: 2,
       historicalKeyCount: 3,
-      oldestPendingRotationAgeMs: 400_000
+      oldestPendingRotationAgeMs: 400_000,
+      unknownEnvelopeCount: 0
     };
     const readRotation = vi.fn(async () => success(rotation));
     const result = await createOperationalHealthReader({
@@ -178,7 +179,7 @@ describe("consolidated operational health", () => {
       }]);
       if (text.includes("pending_rotation_count")) return success([{
         pending_rotation_count: "0", leased_historical_count: "0", historical_key_count: "0",
-        oldest_pending_rotation_age_ms: "0"
+        oldest_pending_rotation_age_ms: "0", unknown_envelope_count: "0"
       }]);
       if (text.includes('FROM "invitation_delivery_intents"')) return success([{
         pending_count: "0", leased_count: "0", delivered_count: "0", failed_count: "0",
@@ -202,7 +203,8 @@ describe("consolidated operational health", () => {
           pendingRotationCount: 0,
           leasedHistoricalCount: 0,
           historicalKeyCount: 0,
-          oldestPendingRotationAgeMs: 0
+          oldestPendingRotationAgeMs: 0,
+          unknownEnvelopeCount: 0
         },
         signals: []
       }
