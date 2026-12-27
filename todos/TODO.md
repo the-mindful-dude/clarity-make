@@ -1342,3 +1342,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - **Lifecycle invariant:** terminal status updates are conditional on the persisted row still being `pending` or `running`; the first terminal writer wins. Terminal transitions always persist `finishedAt` even when callers omit it. Duplicate/racing terminal writes cannot overwrite the original outcome or emit a second contradictory broadcast.
 - **Runtime mapping:** internal execution maps pool timeout/cancellation states into their matching database outcomes. The authenticated status endpoint accepts the expanded enum.
 - **Validation:** repository and service regression coverage plus PostgreSQL migration CI are required. No local execution was performed through the GitHub connector workflow.
+
+
+## Execution lifecycle observability
+
+- **Implemented:** execution metrics now report `pending`, `running`, `success`, `failed`, `timeout`, and `cancelled` independently. Operators and clients can distinguish queued work, active work, ordinary failures, deadline expiry, and explicit cancellation rather than treating timeout/cancellation as invisible terminal states.
+- **Realtime consistency:** terminal status broadcasts now use the database-returned `finishedAt` and `result` values. This keeps realtime consumers aligned with the persisted record when the repository supplies a default completion timestamp or database-normalized result.
+- **Coverage:** added repository regression coverage for the full lifecycle metric shape and for broadcasting the persisted terminal timestamp. CI validation is required; no local test run or green CI result is claimed.
