@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
     getAllVaultSecrets: vi.fn(),
     insertVaultSecret: vi.fn(),
     deleteVaultSecretById: vi.fn(),
-    findSecretById: vi.fn(),
+    findSecretMetadataById: vi.fn(),
     encryptVaultSecret: vi.fn(async (value: string) => `v1:${value}`),
     encryptSecret: vi.fn((value: string) => `legacy:${value}`),
     SECRET_PREFIX: "nrn_live_",
@@ -95,7 +95,7 @@ describe("HTTP vault reveal minimization", () => {
         vi.stubEnv("SECRET_ENCRYPTION_WRITE_VERSIONED_CREDENTIALS", "true");
         vi.clearAllMocks();
         mocks.encryptVaultSecret.mockImplementation(async (value: string) => `v1:${value}`);
-        mocks.findSecretById.mockResolvedValue({
+        mocks.findSecretMetadataById.mockResolvedValue({
             id: SECRET_ID,
             name: SECRET_NAME,
             content: SECRET_VALUE,
@@ -115,7 +115,7 @@ describe("HTTP vault reveal minimization", () => {
 
         await getDecryptedSecret(makeRequest(OWNER_ID, SECRET_ID), response);
 
-        expect(mocks.findSecretById).toHaveBeenCalledWith(SECRET_ID, OWNER_ID);
+        expect(mocks.findSecretMetadataById).toHaveBeenCalledWith(SECRET_ID, OWNER_ID);
         expect(response.statusCode).toBe(200);
         expect(response.body).toEqual({ name: SECRET_NAME });
         expect(JSON.stringify(response.body)).not.toContain(SECRET_VALUE);
@@ -123,7 +123,7 @@ describe("HTTP vault reveal minimization", () => {
     });
 
     it("keeps 404 owner scoping and does not decrypt a cross-user secret", async () => {
-        mocks.findSecretById.mockResolvedValue(null);
+        mocks.findSecretMetadataById.mockResolvedValue(null);
         const response = makeResponse();
 
         await getDecryptedSecret(makeRequest(ATTACKER_ID, SECRET_ID), response);
@@ -135,7 +135,7 @@ describe("HTTP vault reveal minimization", () => {
     });
 
     it("logs a redacted reveal failure and returns a generic error", async () => {
-        mocks.findSecretById.mockRejectedValue(
+        mocks.findSecretMetadataById.mockRejectedValue(
             new Error(`vault lookup failed for ${SECRET_VALUE}`),
         );
         const capture = captureConsole();
