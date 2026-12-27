@@ -100,3 +100,10 @@ This is an executable integration boundary, not a bundled email provider or
 managed KMS/HSM implementation. Production readiness still requires an
 approved gateway, secret-manager injection, key-retirement procedure and
 deployment-level verification.
+
+
+## Dual-format credential reads
+
+The API now resolves both persisted credential formats for runtime vault access and private deployed-workflow authentication. Versioned AES-256-GCM envelopes are parsed strictly and decrypted with authenticated context bound to the owning user and immutable row ID. Historical `iv:tag:hex` ciphertext is supported only through the read-only legacy decryptor. Malformed or unsupported JSON-shaped envelopes fail closed; they are never retried as legacy ciphertext.
+
+Configure `SECRET_ENCRYPTION_KEYRING_JSON` with the active and retained historical v1 keys, and keep the historical `ENCRYPTION_KEY` available while legacy rows remain. The keyring must be injected from a deployment secret manager. The API closes its in-memory keyring during graceful shutdown and zeroizes each caller-owned legacy key copy after use. This is read compatibility only: new vault/deployment writes and database rewrap are not enabled by this change. Do not remove the historical key until both stores and all external copies have been inventoried and migrated.
