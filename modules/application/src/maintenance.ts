@@ -19,3 +19,6 @@ export type { WorkerSupervisorGroup, WorkerSupervisorGroupSnapshot, WorkerSuperv
 
 export { createMaintenanceProcessRuntime } from "./maintenance/process-runtime.js";
 export type { MaintenanceProcessRuntime, MaintenanceProcessRuntimeOptions, MaintenanceProcessRuntimeSnapshot } from "./maintenance/process-runtime.js";
+
+export { createPostgresInvitationDeliveryMaintenanceRuntime } from "./maintenance/invitation-delivery-runtime.js";
+export type { PostgresInvitationDeliveryMaintenanceRuntimeOptions } from "./maintenance/invitation-delivery-runtime.js";
