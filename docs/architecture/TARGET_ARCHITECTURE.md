@@ -2,7 +2,7 @@
 
 ## 1. Architecture objective
 
-Clarity is a modular, runtime-agnostic application and control plane. Xiron is an initial runtime provider, not an architectural dependency. The architecture separates domain ownership, application composition, transport shells, and replaceable infrastructure packages.
+Clarity is a modular, runtime-agnostic application and control plane. Xiron ([upstream repository](https://github.com/xiron-runtime/xiron), [integration reference](XIRON_RUNTIME_INTEGRATION.md)) is an initial runtime provider, not an architectural dependency. The architecture separates domain ownership, application composition, transport shells, and replaceable infrastructure packages.
 
 The repository must distinguish two concepts:
 
@@ -187,7 +187,7 @@ All application and domain code interacts with the `WorkflowRuntimePort` in `mod
 
 The server-side provider resolver selects an explicitly configured provider by stable provider ID. Missing or duplicate providers fail during composition; the system must never silently fail over an in-flight execution to a different provider. Provider choice is an infrastructure configuration, not a project-domain dependency.
 
-Provider adapters live behind the core boundary. Xiron is the first planned/implemented adapter, not the canonical runtime abstraction. Another runtime must be addable by implementing the same port and its capability contract, without changing project, Assembly, deployment, or API domain logic. Provider-specific mapping and compatibility code stays inside that adapter.
+Provider adapters live behind the core boundary. Xiron is the first implemented adapter, not the canonical runtime abstraction. Its upstream source, reviewed revision, verified capabilities, and production acceptance gates are maintained in the [Xiron runtime integration reference](XIRON_RUNTIME_INTEGRATION.md). Another runtime must be addable by implementing the same port and its capability contract, without changing project, Assembly, deployment, or API domain logic. Provider-specific mapping and compatibility code stays inside that adapter.
 
 ### Clarity responsibilities
 - Authoring visual Assembly drafts and maintaining project identity, revisions, editor layout, and metadata.
