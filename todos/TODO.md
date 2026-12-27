@@ -1274,3 +1274,6 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - These remediations are committed but require a new full CI run. The invitation and rewrap PostgreSQL tests should be checked specifically in that run; no success is claimed yet.
 - Public deployment graph validation remains in place. Versioned credential writes and maintenance rewrapping remain disabled pending the complete consumer and deployment-environment compatibility audit.
 
+- Follow-up on the rewrap integration setup: the Organization row and its required Owner membership are now created in the same transaction, matching the deferred database invariant. Teardown also deletes the Organization in one transaction so the owner-membership invariant observes the cascade rather than an intermediate ownerless Organization.
+- Rewrap integration fixture correction committed as `b9556c814906f39f5a8b0e9caac11404aad0d25a`; CI run #2318 is queued/pending for that SHA. The subsequent TODO update will trigger the final validation run.
+
