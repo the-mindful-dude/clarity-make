@@ -1156,3 +1156,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - The latest full CI run passed workspace build, strict type-check, lint and database migrations, then reported two failures in the new key-rotation coverage (1,031 of 1,033 tests passed).
 - Corrected the health-reader unit fixtures to include the newly required unknown-envelope aggregate column. Corrected the expired-but-still-leased PostgreSQL fixture to use a historical creation timestamp; its prior current creation timestamp violated the schema invariant that invitation expiry must be later than intent creation, so the intended leased row was never inserted.
 - The integration assertion now exercises the intended state: an expired invitation can still have an active lease, and its historical key must remain represented in retirement health. Full CI re-run pending.
+
+
+### Invitation key-retirement gate and CI follow-up
+
+- Added a key-targeted PostgreSQL retirement assessment. It counts the target key across every retained invitation-delivery intent state (including delivered, failed, cancelled and expired rows), separately counts unknown envelopes in live pending/leased work, and returns only aggregate counts and stable blocker codes.
+- Retirement additionally requires an explicit deployment attestation that every delivery consumer is drained and a valid drain timestamp; a configurable grace interval must elapse after that timestamp. Invalid timestamps/configuration, malformed aggregates and persistence errors fail closed. The assessment does not delete keys or claim global retirement safety: other ciphertext domains, external dispatchers, KMS/secret-manager replicas and backups require independent inventory.
+- Added regression coverage for clean eligibility, retained references, unknown live envelopes, incomplete drain attestation, grace-period enforcement, invalid inputs and normalized database failures. Exported the assessment through the application maintenance facade and documented the operational contract.
+- Latest CI run #2149 passed build, type-check, lint and migrations but failed one health-reader unit assertion because the expected snapshot omitted the newly added unknownEnvelopeCount field. Corrected the expected snapshot. Full CI verification of this change set is pending.
