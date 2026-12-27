@@ -15,6 +15,24 @@ export async function getAllVaultSecrets(userId: string) {
         .orderBy(desc(vaultSecrets.createdAt));
 }
 
+/**
+ * Metadata-only lookup for HTTP surfaces that must not load credential material.
+ * Runtime secret resolution continues to use findSecretByName/findSecretById.
+ */
+export const findSecretMetadataById = async (id: string, userId: string) => {
+    const [result] = await db
+        .select({
+            id: vaultSecrets.id,
+            name: vaultSecrets.name,
+            createdAt: vaultSecrets.createdAt,
+            updatedAt: vaultSecrets.updatedAt,
+        })
+        .from(vaultSecrets)
+        .where(and(eq(vaultSecrets.id, id), eq(vaultSecrets.userId, userId)))
+        .limit(1);
+    return result ?? null;
+};
+
 export const findSecretById = async (id: string, userId: string) => {
     const [result] = await db.select().from(vaultSecrets).where(
         and(eq(vaultSecrets.id, id), eq(vaultSecrets.userId, userId))
