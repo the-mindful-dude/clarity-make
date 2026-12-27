@@ -65,7 +65,8 @@ const DEFAULT_THRESHOLDS: OperationalHealthThresholds = {
   processingAgeWarningMs: 2 * 60_000,
   rebuildAgeWarningMs: 15 * 60_000,
   rotationBacklogWarningCount: 100,
-  leasedHistoricalWarningCount: 0
+  leasedHistoricalWarningCount: 0,
+  legacyCiphertextWarningCount: 0
 };
 
 const HEALTH_UNAVAILABLE = {
