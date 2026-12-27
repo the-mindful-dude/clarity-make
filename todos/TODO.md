@@ -1069,3 +1069,6 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Remaining: wire the reader into the deployment's actual health endpoint/maintenance composition with the configured active key ID; this repository currently exposes the composition primitive but no dedicated API operational-health route was found in the inspected route set.
 
 - Added a rotation-age warning using the existing pending-age threshold, alongside count-based backlog and leased-key signals. Count thresholds explicitly accept zero so any leased historical ciphertext can trigger a warning; duration thresholds remain strictly positive.
+
+- Added `createPostgresOperationalHealthReaderForApplication` to compose the outbox, invitation delivery, projection rebuild and key-rotation aggregate readers from one PostgreSQL persistence adapter and the configured active encryption key ID. This is the application-level wiring primitive needed by a trusted health endpoint without duplicating adapter construction.
+- Added a composition regression test verifying all four PostgreSQL health queries contribute to one healthy snapshot.
