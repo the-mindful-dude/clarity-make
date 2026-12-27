@@ -572,7 +572,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "executions_runtime_identity_complete_check": {
+          "name": "executions_runtime_identity_complete_check",
+          "value": "((runtime_provider_id IS NULL AND runtime_instance_id IS NULL AND runtime_execution_id IS NULL) OR (runtime_provider_id IS NOT NULL AND length(btrim(runtime_provider_id)) > 0 AND runtime_instance_id IS NOT NULL AND length(btrim(runtime_instance_id)) > 0 AND runtime_execution_id IS NOT NULL AND length(btrim(runtime_execution_id)) > 0))"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.global_variables": {
