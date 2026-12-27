@@ -1,6 +1,6 @@
 import {executions, executionLogs, workflows, workflowVersions} from "../schemas/index.js";
 import {db} from "../client.js";
-import {and, eq, inArray} from "drizzle-orm";
+import {and, eq, inArray, isNull, or} from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import {workflowRuntimeBroadcast} from "../realtime/workflowBroadcast.js";
 import {RuntimeActionType} from "@neuron/shared";
@@ -201,6 +201,18 @@ export async function attachRuntimeExecutionIdentity(input: {
         eq(executions.workflowId, input.workflowId),
         executionWorkflowOwnerMatches(input.userId),
         inArray(executions.status, ["pending", "running"]),
+        or(
+            and(
+                isNull(executions.runtimeProviderId),
+                isNull(executions.runtimeInstanceId),
+                isNull(executions.runtimeExecutionId),
+            ),
+            and(
+                eq(executions.runtimeProviderId, input.providerId),
+                eq(executions.runtimeInstanceId, input.instanceId),
+                eq(executions.runtimeExecutionId, input.runtimeExecutionId),
+            ),
+        ),
     )).returning();
 
     if (updated) return updated;
