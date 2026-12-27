@@ -1072,3 +1072,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 - Added `createPostgresOperationalHealthReaderForApplication` to compose the outbox, invitation delivery, projection rebuild and key-rotation aggregate readers from one PostgreSQL persistence adapter and the configured active encryption key ID. This is the application-level wiring primitive needed by a trusted health endpoint without duplicating adapter construction.
 - Added a composition regression test verifying all four PostgreSQL health queries contribute to one healthy snapshot.
+
+
+- Added an authenticated API operations endpoint at `GET /internal/ops/health`. It composes the existing aggregate PostgreSQL health reader from the API runtime's owned persistence adapter and the configured active encryption key ID.
+- The endpoint requires a dedicated `OPERATIONAL_HEALTH_TOKEN` bearer credential (minimum 32 characters), uses constant-time digest comparison, sends no-store headers, and normalizes health-reader failures without exposing database errors. It is mounted only when both `OPERATIONAL_HEALTH_TOKEN` and `SECRET_ENCRYPTION_ACTIVE_KEY_ID` are configured; partial configuration disables the endpoint and emits a bounded warning.
+- The API runtime now exposes its existing owned persistence adapter alongside the application and disposer; the API process still owns and closes that pool through its existing graceful-shutdown path.
+- Added HTTP route coverage for missing/invalid credentials, successful authenticated aggregate response, normalized persistence failure, cache prevention and weak-secret rejection.
+- Remaining: wire a real managed encryption key provider into invitation creation and the delivery worker, then source `SECRET_ENCRYPTION_ACTIVE_KEY_ID` from that same provider configuration rather than setting it independently. This endpoint currently monitors rotation state; it does not itself configure encryption or run the rotation worker.
