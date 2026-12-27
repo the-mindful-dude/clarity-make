@@ -54,12 +54,21 @@ export const deploymentGraphSchema = z.object({
 export const deployPayloadSchema = z
     .object({
         name: z.string().min(1).max(200).optional(),
+        workflowVersionNumber: z.number().int().positive().optional(),
+        runtimeProviderId: z.string().trim().min(1).max(128).optional(),
         private: z.boolean().default(true),
         secretKey: z.string().min(1).max(4096).optional(),
         nodes: z.array(nodeSchema).min(1).max(MAX_NODES),
         edges: z.array(edgeSchema).max(MAX_EDGES).default([]),
     })
     .superRefine((payload, ctx) => {
+        if ((payload.workflowVersionNumber === undefined) !== (payload.runtimeProviderId === undefined)) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["workflowVersionNumber"],
+                message: "Workflow version and runtime provider must be supplied together",
+            });
+        }
         if (payload.private && !payload.secretKey) {
             ctx.addIssue({
                 code: "custom",
