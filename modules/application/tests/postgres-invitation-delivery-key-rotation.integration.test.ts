@@ -169,8 +169,14 @@ describeWithDatabase("PostgreSQL invitation delivery key rotation", () => {
     const historicalId = randomUUID();
     const activeId = randomUUID();
     const expiredId = randomUUID();
+    const leasedId = randomUUID();
     await create("organization", historicalId);
     await create("workspace", activeId);
+    await create("organization", leasedId);
+    await persistence!.query({
+      text: "UPDATE \"invitation_delivery_intents\" SET \"status\" = 'leased' WHERE \"tenant_id\" = $1 AND \"resource_id\" = $2",
+      values: [tenantId, leasedId]
+    });
     await persistence!.query({
       text: 'UPDATE "invitation_delivery_intents" SET "encrypted_payload" = $3::jsonb WHERE "tenant_id" = $1 AND "resource_id" = $2',
       values: [tenantId, activeId, JSON.stringify({ ...envelope, keyId: "integration-key-v2" })]
@@ -186,7 +192,7 @@ describeWithDatabase("PostgreSQL invitation delivery key rotation", () => {
     }).read();
     expect(health).toMatchObject({
       ok: true,
-      value: { pendingRotationCount: 1, historicalKeyCount: 1 }
+      value: { pendingRotationCount: 1, leasedHistoricalCount: 1, historicalKeyCount: 1 }
     });
     if (!health.ok) throw new Error("Invitation key-rotation health query failed");
     expect(health.value.oldestPendingRotationAgeMs).toBeGreaterThanOrEqual(0);
