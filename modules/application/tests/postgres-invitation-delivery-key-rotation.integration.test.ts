@@ -247,6 +247,18 @@ describeWithDatabase("PostgreSQL invitation delivery key rotation", () => {
         WHERE "tenant_id" = $1 AND "resource_id" = $2`,
       values: [tenantId, unknownResourceId]
     });
+    const malformedResourceId = randomUUID();
+    await create("workspace", malformedResourceId);
+    await persistence!.query({
+      text: `UPDATE "invitation_delivery_intents"
+        SET "encrypted_payload" = $3::jsonb
+        WHERE "tenant_id" = $1 AND "resource_id" = $2`,
+      values: [
+        tenantId,
+        malformedResourceId,
+        JSON.stringify({ formatVersion: 1, keyId: "unknown-malformed-envelope", algorithm: "AES-256-GCM" })
+      ]
+    });
 
     const assessment = await assessPostgresInvitationDeliveryKeyRetirement({
       persistence: persistence!,
