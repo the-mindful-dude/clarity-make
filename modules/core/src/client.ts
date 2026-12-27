@@ -15,3 +15,5 @@ export * from "./ports/event-consumer-snapshot.js";
 export * from "./ports/event-consumer-rebuild-lease.js";
 
 export * from "./ports/event-consumer-rebuild-health.js";
+
+export * from "./ports/xiron-runtime.js";
