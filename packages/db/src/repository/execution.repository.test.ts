@@ -8,10 +8,16 @@ const mocks = vi.hoisted(() => ({
     updatedRows: [{id:"execution-1",status:"success"}],
     updateSet: undefined as unknown,
     updateWhere: undefined as unknown,
+    metricsProjection: undefined as unknown,
+    metricsResult: {total:8,success:2,failed:1,timeout:1,cancelled:1,pending:1,running:2},
 }));
 
 vi.mock("../client.js", () => ({
     db: {
+        select: vi.fn((projection: unknown) => {
+            mocks.metricsProjection = projection;
+            return {from: vi.fn(() => ({where: vi.fn(async () => [mocks.metricsResult])}))};
+        }),
         transaction: (callback: (tx: unknown) => unknown) => mocks.transaction(callback),
         update: vi.fn(() => ({
             set: vi.fn((values: unknown) => {
@@ -29,7 +35,7 @@ vi.mock("../realtime/workflowBroadcast.js", () => ({
     workflowRuntimeBroadcast: () => ({ dispatch: mocks.dispatch }),
 }));
 
-import { createExecution, ExecutionOwnershipError, updateExecutionStatus } from "./execution.repository.js";
+import { createExecution, ExecutionOwnershipError, getExecutionMetrics, updateExecutionStatus } from "./execution.repository.js";
 
 function createTransaction() {
     const tx = {
@@ -120,6 +126,9 @@ describe("execution terminal status persistence", () => {
             expect((mocks.updateSet as any).finishedAt).toBeInstanceOf(Date);
             expect(mocks.updateWhere).toBeDefined();
             expect(mocks.dispatch).toHaveBeenCalledOnce();
+            expect(mocks.dispatch).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+                payload: expect.objectContaining({finishedAt: (mocks.updatedRows[0] as any).finishedAt}),
+            }));
         },
     );
 
@@ -132,5 +141,14 @@ describe("execution terminal status persistence", () => {
             result: "cancelled",
         }, "workflow-1")).rejects.toThrow("Execution execution-1 not found");
         expect(mocks.dispatch).not.toHaveBeenCalled();
+    });
+});
+
+
+describe("execution lifecycle metrics", () => {
+    it("returns separate counts for queued, active, and every terminal outcome", async () => {
+        const metrics = await getExecutionMetrics("user-1");
+        expect(metrics).toEqual({total:8,success:2,failed:1,timeout:1,cancelled:1,pending:1,running:2});
+        expect(mocks.metricsProjection).toBeDefined();
     });
 });
