@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
     getDeploymentById: vi.fn(),
     getDeploymentByWorkflowId: vi.fn(),
     updateExecutionStatus: vi.fn(),
-    encryptSecret: vi.fn(),
+    encryptDeploymentSecret: vi.fn(),
     decryptSecret: vi.fn(),
     getUser: vi.fn(),
     executeWorkflow: vi.fn(),
@@ -27,9 +27,8 @@ vi.mock("@neuron/db", () => ({
 }));
 vi.mock("@neuron/auth", () => ({ supabase: { auth: { getUser: mocks.getUser } } }));
 vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: mocks.executeWorkflow }));
-vi.mock("@neuron/shared/server", () => ({
-    encryptSecret: mocks.encryptSecret,
-    decryptSecret: mocks.decryptSecret,
+vi.mock("../src/adapters/credentialSecretReader.js", () => ({
+    credentialSecretReader: { encryptDeploymentSecret: mocks.encryptDeploymentSecret }
 }));
 
 function makeResponse() {
@@ -68,7 +67,7 @@ function validPayload(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
     vi.clearAllMocks();
     mocks.getUser.mockResolvedValue({ data: { user: { id: "owner-1" } }, error: null });
-    mocks.encryptSecret.mockImplementation((value: string) => `encrypted:${value}`);
+    mocks.encryptDeploymentSecret.mockImplementation(async (value: string) => `v1:${value}`);
     mocks.saveDeployWorkflowData.mockImplementation(async () => ({ id: "deployment-1" }));
 });
 
@@ -206,7 +205,7 @@ describe("deployment controller payload validation", () => {
 
         expect(response.statusCode).toBe(400);
         expect(mocks.saveDeployWorkflowData).not.toHaveBeenCalled();
-        expect(mocks.encryptSecret).not.toHaveBeenCalled();
+        expect(mocks.encryptDeploymentSecret).not.toHaveBeenCalled();
     });
 
     it("defaults an omitted private flag to private and encrypts its supplied key", async () => {
@@ -216,10 +215,10 @@ describe("deployment controller payload validation", () => {
         await deployWorkflowController(makeRequest(payload), response);
 
         expect(response.statusCode).toBe(200);
-        expect(mocks.encryptSecret).toHaveBeenCalledWith("plaintext-secret");
+        expect(mocks.encryptDeploymentSecret).toHaveBeenCalledWith("plaintext-secret", "owner-1", expect.any(String));
         const [, data] = mocks.saveDeployWorkflowData.mock.calls[0];
         expect(data.private).toBe(true);
-        expect(data.secretKey).toBe("encrypted:plaintext-secret");
+        expect(data.secretKey).toBe("v1:plaintext-secret");
     });
 
     it("returns not found when the workflow is not owned by the authenticated user", async () => {
