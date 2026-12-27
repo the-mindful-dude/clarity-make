@@ -11,6 +11,7 @@ describe("invitation delivery key-rotation health", () => {
       expect(statement.values).toEqual(["active-key"]);
       return success([{
         pending_rotation_count: "12",
+        leased_historical_count: "3",
         historical_key_count: "2",
         oldest_pending_rotation_age_ms: "90000"
       }]);
@@ -21,6 +22,7 @@ describe("invitation delivery key-rotation health", () => {
     });
     await expect(reader.read()).resolves.toEqual(success({
       pendingRotationCount: 12,
+      leasedHistoricalCount: 3,
       historicalKeyCount: 2,
       oldestPendingRotationAgeMs: 90_000
     }));
@@ -30,6 +32,7 @@ describe("invitation delivery key-rotation health", () => {
   it("fails closed for invalid active key configuration and malformed aggregate results", async () => {
     const query = vi.fn(async () => success([{
       pending_rotation_count: "-1",
+      leased_historical_count: "0",
       historical_key_count: "0",
       oldest_pending_rotation_age_ms: "0"
     }]));
