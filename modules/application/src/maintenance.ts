@@ -22,3 +22,6 @@ export type { MaintenanceProcessRuntime, MaintenanceProcessRuntimeOptions, Maint
 
 export { createPostgresInvitationDeliveryMaintenanceRuntime } from "./maintenance/invitation-delivery-runtime.js";
 export type { PostgresInvitationDeliveryMaintenanceRuntimeOptions } from "./maintenance/invitation-delivery-runtime.js";
+
+export { createDefaultPostgresInvitationDeliveryMaintenanceRuntime } from "./composition/createDefaultInvitationDeliveryMaintenance.js";
+export type { DefaultInvitationDeliveryMaintenanceConfiguration } from "./composition/createDefaultInvitationDeliveryMaintenance.js";
