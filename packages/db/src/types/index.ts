@@ -9,7 +9,7 @@ import {
     workflowNodes,
     workflows,
     workflowTemplates,
-    workflowVersions, workspaces
+    workflowVersions, workflowRuntimeArtifacts, workspaces
 } from "../schemas/index.js";
 
 export type Workflow = InferSelectModel<typeof workflows>;
@@ -60,3 +60,6 @@ export type DeploymentExecutionRecord = Pick<
     DeployedWorkflow,
     "id" | "workflowId" | "userId" | "private" | "secretKey" | "nodes" | "edges"
 >;
+
+export type WorkflowRuntimeArtifact = InferSelectModel<typeof workflowRuntimeArtifacts>;
+export type NewWorkflowRuntimeArtifact = InferInsertModel<typeof workflowRuntimeArtifacts>;
