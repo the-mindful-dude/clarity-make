@@ -1,6 +1,6 @@
 import {DeployedWorkflow, DeploymentExecutionRecord, NewDeployedWorkflow} from "../types/index.js";
 import {db} from "../client.js";
-import {deployedWorkflows, workflows} from "../schemas/index.js";
+import {deployedWorkflows, workflows, workflowVersions, workflowRuntimeArtifacts} from "../schemas/index.js";
 import {and, desc, eq, sql} from "drizzle-orm";
 
 
@@ -41,6 +41,8 @@ export async function getDeploymentById(id: string): Promise<DeploymentExecution
             private: deployedWorkflows.private,
             isActive: deployedWorkflows.isActive,
             workflowId: deployedWorkflows.workflowId,
+            workflowVersionId: deployedWorkflows.workflowVersionId,
+            runtimeArtifactId: deployedWorkflows.runtimeArtifactId,
         })
         .from(deployedWorkflows)
         .where(
@@ -59,7 +61,12 @@ export async function getDeploymentById(id: string): Promise<DeploymentExecution
     return deployment ?? null;
 }
 
-export async function saveDeployWorkflowData(workflowId: string, data: NewDeployedWorkflow) {
+export interface SaveDeployWorkflowDataInput extends NewDeployedWorkflow {
+    workflowVersionNumber?: number;
+    runtimeProviderId?: string;
+}
+
+export async function saveDeployWorkflowData(workflowId: string, data: SaveDeployWorkflowDataInput) {
     return db.transaction(async (tx) => {
         const [workflow] = await tx
             .select({ id: workflows.id })
@@ -74,11 +81,45 @@ export async function saveDeployWorkflowData(workflowId: string, data: NewDeploy
             throw new DeploymentOwnershipError();
         }
 
+        const hasVersionPin = data.workflowVersionNumber !== undefined || data.runtimeProviderId !== undefined;
+        let workflowVersionId: string | null = null;
+        let runtimeArtifactId: string | null = null;
+        if (hasVersionPin) {
+            if (!Number.isSafeInteger(data.workflowVersionNumber) || (data.workflowVersionNumber ?? 0) < 1 ||
+                typeof data.runtimeProviderId !== "string" || !data.runtimeProviderId.trim()) {
+                throw new Error("A valid workflow version number and runtime provider are both required");
+            }
+            const version = await tx.query.workflowVersions.findFirst({
+                where: and(
+                    eq(workflowVersions.workflowId, workflowId),
+                    eq(workflowVersions.versionNumber, data.workflowVersionNumber!),
+                ),
+            });
+            if (!version || version.artifactFormat !== "clarity-assembly-v1" ||
+                typeof version.artifactDigest !== "string" || !version.artifactDigest) {
+                throw new Error("The requested workflow version has no persisted canonical Assembly artifact");
+            }
+            const runtimeArtifact = await tx.query.workflowRuntimeArtifacts.findFirst({
+                where: and(
+                    eq(workflowRuntimeArtifacts.workflowVersionId, version.id),
+                    eq(workflowRuntimeArtifacts.providerId, data.runtimeProviderId),
+                    eq(workflowRuntimeArtifacts.canonicalDigest, version.artifactDigest),
+                ),
+            });
+            if (!runtimeArtifact) {
+                throw new Error("The requested workflow version has no registered artifact for this runtime provider");
+            }
+            workflowVersionId = version.id;
+            runtimeArtifactId = runtimeArtifact.id;
+        }
+
         const [newDeployment] = await tx
             .insert(deployedWorkflows)
             .values({
                 id: data.id,
                 workflowId,
+                workflowVersionId,
+                runtimeArtifactId,
                 userId: data.userId,
                 name: data.name,
                 nodes: data.nodes,
