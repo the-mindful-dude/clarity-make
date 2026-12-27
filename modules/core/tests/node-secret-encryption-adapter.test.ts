@@ -41,7 +41,8 @@ function createKeyProvider(): SecretEncryptionKeyProvider & {
       return { keyId: activeKeyId, material: new Uint8Array(material) };
     },
     async getKey(keyId) {
-      const material = keys.get(keyId);\n      return material ? new Uint8Array(material) : null;
+      const material = keys.get(keyId);
+      return material ? new Uint8Array(material) : null;
     }
   };
 }
