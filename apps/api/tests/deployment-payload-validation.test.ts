@@ -170,6 +170,24 @@ describe("deployment payload schema", () => {
         expect(deployPayloadSchema.safeParse(validPayload({ private: false })).success).toBe(true);
     });
 
+
+    it("requires version number and runtime provider as an inseparable deployment pin", () => {
+        expect(deployPayloadSchema.safeParse(validPayload({
+            workflowVersionNumber: 7,
+        })).success).toBe(false);
+        expect(deployPayloadSchema.safeParse(validPayload({
+            runtimeProviderId: "xiron",
+        })).success).toBe(false);
+        expect(deployPayloadSchema.safeParse(validPayload({
+            workflowVersionNumber: 7,
+            runtimeProviderId: "xiron",
+        })).success).toBe(true);
+        expect(deployPayloadSchema.safeParse(validPayload({
+            workflowVersionNumber: 0,
+            runtimeProviderId: "xiron",
+        })).success).toBe(false);
+    });
+
     it("bounds oversized payloads", () => {
         expect(
             deployPayloadSchema.safeParse(validPayload({ name: "x".repeat(300) })).success,
@@ -220,6 +238,31 @@ describe("deployment controller payload validation", () => {
             secretKey: null,
             isActive: true,
         });
+    });
+
+
+    it("passes explicit immutable version and runtime provider pins to persistence", async () => {
+        const response = makeResponse();
+        await deployWorkflowController(makeRequest(validPayload({
+            workflowVersionNumber: 7,
+            runtimeProviderId: "xiron",
+        })), response);
+
+        expect(response.statusCode).toBe(200);
+        const [, data] = mocks.saveDeployWorkflowData.mock.calls[0];
+        expect(data).toMatchObject({
+            workflowVersionNumber: 7,
+            runtimeProviderId: "xiron",
+        });
+    });
+
+    it("rejects incomplete runtime pin requests before persistence", async () => {
+        const response = makeResponse();
+        await deployWorkflowController(makeRequest(validPayload({
+            workflowVersionNumber: 7,
+        })), response);
+        expect(response.statusCode).toBe(400);
+        expect(mocks.saveDeployWorkflowData).not.toHaveBeenCalled();
     });
 
     it("rejects an omitted private flag when no secret key is supplied", async () => {
