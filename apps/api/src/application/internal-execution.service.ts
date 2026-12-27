@@ -7,7 +7,7 @@ export interface InternalExecutionDeps {
     executeWorkflow: ExecuteWorkflowFn;
     createExecution: (input: {workflowId: string; userId: string}) => Promise<{id: string} | null | undefined>;
     updateExecutionStatus: (
-        params: {executionId: string; userId: string; status: "success" | "failed" | "timeout" | "cancelled"; result?: any},
+        params: {executionId: string; userId: string; status: "running" | "success" | "failed" | "timeout" | "cancelled"; result?: any},
         workflowId?: string
     ) => Promise<any>;
 }
@@ -47,14 +47,21 @@ export class InternalExecutionService {
         }
 
         try {
-            const handle = this.pool.submit(execution.id, signal => this.deps.executeWorkflow({
+            const handle = this.pool.submit(execution.id, async signal => {
+                await this.deps.updateExecutionStatus({
+                    executionId: execution.id,
+                    status: "running",
+                    userId: command.userId,
+                }, command.workflowId);
+                return this.deps.executeWorkflow({
                 executionId: execution.id,
                 workflowId: command.workflowId,
                 graph: command.graph,
                 userId: command.userId,
                 request: command.request,
                 signal,
-            }), {
+                });
+            }, {
                 deadlineMs: this.executionDeadlineMs()
             });
 
