@@ -83,11 +83,18 @@ The gateway must deduplicate requests by the `Idempotency-Key` header and
 must not log invitation tokens or bearer credentials. A successful response
 means gateway acceptance, not inbox delivery.
 
-SIGTERM and SIGINT stop both worker supervisors before PostgreSQL is closed
+The process supervises three independent bounded workers: invitation delivery,
+Organization/Workspace invitation expiry, and invitation ciphertext key rotation.
+Expiry runs on its own 60-second default poll interval; its batch and supervisor
+policy can be configured independently from delivery and rotation.
+
+SIGTERM and SIGINT stop all worker supervisors before PostgreSQL is closed
 and in-memory key material is zeroized. A terminal worker failure also
 initiates coordinated shutdown. Deploy at least one dedicated worker process,
 monitor its exit status and the authenticated `GET /internal/ops/health`
-endpoint, and use a conservative key-retirement procedure.
+endpoint, and use a conservative key-retirement procedure. Unknown live ciphertext envelopes
+are surfaced as a critical operational-health signal and must be investigated;
+they are not evidence that historical keys are safe to remove.
 
 This is an executable integration boundary, not a bundled email provider or
 managed KMS/HSM implementation. Production readiness still requires an
