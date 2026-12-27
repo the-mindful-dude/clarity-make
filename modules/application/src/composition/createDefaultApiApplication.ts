@@ -14,7 +14,7 @@ export async function createDefaultApiApplicationRuntime() {
       workspaceAccess: createPostgresWorkspaceAccessAdapter(database.persistence),
       persistence: database.persistence
     });
-    return { application, close: database.close };
+    return { application, persistence: database.persistence, close: database.close };
   } catch (compositionError) {
     try {
       await database.close();
