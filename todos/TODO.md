@@ -1237,3 +1237,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - [x] Document the rollout sequence and historical-key retention requirements in the API README.
 - [ ] Verify CI build/type/lint/migrations/tests for the consolidated changes. The preceding run was cancelled during workspace build by subsequent pushes; no green result is claimed.
 - [ ] Enable the write flag only after every API replica and every external process reading these two tables has the dual-format reader. Keep the rewrapper disabled until that rollout is verified.
+
+### Credential reader enforcement and CI build correction
+
+- The latest completed CI run (#2275, commit `56d8b0f`) passed module-boundary, dependency-graph, generated-client and migration-history guards, then failed the workspace build because the rewrapper exports in `modules/application/src/maintenance.ts` had literal escaped newline characters. Replaced those malformed characters with real line breaks; the rewrapper exports are now valid TypeScript source.
+- Removed the legacy process-key decryption fallback from `DeployedExecutionService`. Its deployment credential reader is now a required dependency, so a service composition that omits the dual-format reader fails closed rather than silently decrypting with the legacy helper. Added a regression test for the missing-reader case.
+- Made the shared `VaultService` decoder dependency mandatory and removed its default legacy decrypt fallback. Updated service tests to provide an explicit decoder. This forces callers to declare their credential-reading policy and lets the workspace build/typecheck expose any stale compositions.
+- Updated the API operations guide to require the dual-format reader in every API and non-API consumer before enabling v1 writes or running the rewrapper.
+- Full CI verification of the consolidated changes is pending. In particular, check workspace build/typecheck for all `VaultService` call sites and run the complete PostgreSQL integration suite; no green result is claimed.
+- Production rollout remains gated: keep `SECRET_ENCRYPTION_WRITE_VERSIONED_CREDENTIALS` unset and do not run the rewrapper until every consumer is verified.
