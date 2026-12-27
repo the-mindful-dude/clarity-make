@@ -117,7 +117,7 @@ describe("consolidated operational health", () => {
       pendingRotationCount: 125,
       leasedHistoricalCount: 2,
       historicalKeyCount: 3,
-      oldestPendingRotationAgeMs: 240_000
+      oldestPendingRotationAgeMs: 400_000
     };
     const readRotation = vi.fn(async () => success(rotation));
     const result = await createOperationalHealthReader({
@@ -134,6 +134,7 @@ describe("consolidated operational health", () => {
         invitationDeliveryKeyRotation: rotation,
         signals: expect.arrayContaining([
           expect.objectContaining({ component: "invitationDeliveryKeyRotation", code: "INVITATION_KEY_ROTATION_BACKLOG", observed: 125, threshold: 100, severity: "warning" }),
+          expect.objectContaining({ component: "invitationDeliveryKeyRotation", code: "INVITATION_KEY_ROTATION_OLDEST_PENDING_AGE", observed: 400_000, threshold: 300_000, severity: "warning" }),
           expect.objectContaining({ component: "invitationDeliveryKeyRotation", code: "INVITATION_KEY_ROTATION_LEASED_HISTORICAL_KEYS", observed: 2, threshold: 0, severity: "warning" })
         ])
       }
