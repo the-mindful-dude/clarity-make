@@ -106,7 +106,6 @@ export async function assessPostgresInvitationDeliveryKeyRetirement(input: {
               OR BTRIM(COALESCE("envelope" ->> 'authenticationTag', '')) = ''
               OR COALESCE("envelope" ->> 'authenticationTag' !~ '^[A-Za-z0-9_-]{22}
               OR jsonb_typeof("envelope" -> 'ciphertext') <> 'string'
-              OR BTRIM(COALESCE("envelope" ->> 'ciphertext', '')) = ''
               OR COALESCE("envelope" ->> 'ciphertext' !~ '^[A-Za-z0-9_-]*
             )
         ) AS text) AS "unknown_live_envelope_count"
@@ -143,7 +142,6 @@ export async function assessPostgresInvitationDeliveryKeyRetirement(input: {
               OR jsonb_typeof("envelope" -> 'authenticationTag') <> 'string'
               OR BTRIM(COALESCE("envelope" ->> 'authenticationTag', '')) = ''
               OR jsonb_typeof("envelope" -> 'ciphertext') <> 'string'
-              OR BTRIM(COALESCE("envelope" ->> 'ciphertext', '')) = ''
             )
         ) AS text) AS "unknown_live_envelope_count"
       FROM "intents"`,
@@ -177,7 +175,6 @@ export async function assessPostgresInvitationDeliveryKeyRetirement(input: {
 }
 , TRUE)
               OR jsonb_typeof("envelope" -> 'ciphertext') <> 'string'
-              OR BTRIM(COALESCE("envelope" ->> 'ciphertext', '')) = ''
             )
         ) AS text) AS "unknown_live_envelope_count"
       FROM "intents"`,
@@ -213,7 +210,6 @@ export async function assessPostgresInvitationDeliveryKeyRetirement(input: {
               OR jsonb_typeof("envelope" -> 'authenticationTag') <> 'string'
               OR BTRIM(COALESCE("envelope" ->> 'authenticationTag', '')) = ''
               OR jsonb_typeof("envelope" -> 'ciphertext') <> 'string'
-              OR BTRIM(COALESCE("envelope" ->> 'ciphertext', '')) = ''
             )
         ) AS text) AS "unknown_live_envelope_count"
       FROM "intents"`,
@@ -281,7 +277,6 @@ export async function assessPostgresInvitationDeliveryKeyRetirement(input: {
               OR jsonb_typeof("envelope" -> 'authenticationTag') <> 'string'
               OR BTRIM(COALESCE("envelope" ->> 'authenticationTag', '')) = ''
               OR jsonb_typeof("envelope" -> 'ciphertext') <> 'string'
-              OR BTRIM(COALESCE("envelope" ->> 'ciphertext', '')) = ''
             )
         ) AS text) AS "unknown_live_envelope_count"
       FROM "intents"`,
@@ -315,7 +310,6 @@ export async function assessPostgresInvitationDeliveryKeyRetirement(input: {
 }
 , TRUE)
               OR jsonb_typeof("envelope" -> 'ciphertext') <> 'string'
-              OR BTRIM(COALESCE("envelope" ->> 'ciphertext', '')) = ''
             )
         ) AS text) AS "unknown_live_envelope_count"
       FROM "intents"`,
@@ -351,7 +345,6 @@ export async function assessPostgresInvitationDeliveryKeyRetirement(input: {
               OR jsonb_typeof("envelope" -> 'authenticationTag') <> 'string'
               OR BTRIM(COALESCE("envelope" ->> 'authenticationTag', '')) = ''
               OR jsonb_typeof("envelope" -> 'ciphertext') <> 'string'
-              OR BTRIM(COALESCE("envelope" ->> 'ciphertext', '')) = ''
             )
         ) AS text) AS "unknown_live_envelope_count"
       FROM "intents"`,
