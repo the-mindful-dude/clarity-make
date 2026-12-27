@@ -43,7 +43,7 @@ export interface DeployedExecutionDeps {
         instanceId: string; runtimeExecutionId: string; providerStatus: string;
     }) => Promise<unknown>;
     updateExecutionStatus: (
-        params: {executionId: string; userId: string; status: "running" | "success" | "failed" | "timeout" | "cancelled"; result?: any},
+        params: {executionId: string; userId: string; status: "running" | "success" | "failed" | "timeout" | "cancelled"; result?: any; runtimeProviderStatus?: string},
         workflowId?: string
     ) => Promise<any>;
     /** Test seams; production uses the module-level defaults below. */
@@ -153,7 +153,10 @@ export class DeployedExecutionService {
             } else if (started.value.status === "failed") {
                 result = { error: "Runtime execution failed", providerStatus: started.value.providerStatus };
             }
-            await this.deps.updateExecutionStatus({ executionId, userId: deployment.userId, status, result }, deployment.workflowId);
+            await this.deps.updateExecutionStatus({
+                executionId, userId: deployment.userId, status, result,
+                runtimeProviderStatus: started.value.providerStatus,
+            }, deployment.workflowId);
             return res.status(status === "success" ? 200 : 502).json({
                 success: status === "success",
                 executionId,
