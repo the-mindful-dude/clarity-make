@@ -181,7 +181,24 @@ describe("Node secret encryption adapter", () => {
       .resolves.toMatchObject({ ok: false, error: { code: "SECRET_ENCRYPTION_CONTEXT_EXPIRED" } });
   });
 
-  it("fails closed when the injected clock is invalid", async () => {
+
+  it("encrypts, decrypts and rewraps permanent credentials with an authenticated null expiry", async () => {
+    const provider = createKeyProvider();
+    const adapter = createNodeSecretEncryptionAdapter(provider, {
+      now: () => new Date(Number.NaN)
+    });
+    const permanentContext: SecretEncryptionContext = { ...context, expiresAt: null };
+    const encrypted = await adapter.encrypt({ plaintext: "long-lived-deployment-token", context: permanentContext });
+    expect(encrypted.ok).toBe(true);
+    if (!encrypted.ok) return;
+    await expect(adapter.decrypt({ envelope: encrypted.value, context: permanentContext }))
+      .resolves.toEqual({ ok: true, value: "long-lived-deployment-token" });
+    provider.activate("key-v2", key(2));
+    const rewrapped = await adapter.rewrap({ envelope: encrypted.value, context: permanentContext });
+    expect(rewrapped).toMatchObject({ ok: true, value: { keyId: "key-v2" } });
+  });
+
+  it("fails closed when the injected clock is invalid for expiring contexts", async () => {
     const adapter = createNodeSecretEncryptionAdapter(createKeyProvider(), { now: () => new Date(Number.NaN) });
     await expect(adapter.encrypt({ plaintext: "secret", context }))
       .resolves.toMatchObject({ ok: false, error: { code: "SECRET_ENCRYPTION_CONTEXT_EXPIRED" } });
