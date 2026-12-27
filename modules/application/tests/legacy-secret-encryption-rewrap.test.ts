@@ -43,7 +43,7 @@ describe("PostgreSQL legacy credential rewrapper", () => {
     expect(result).toEqual(success({
       vaultScanned:1,vaultMigrated:1,vaultFailed:0,vaultOpaqueSkipped:0,
       deploymentScanned:1,deploymentMigrated:1,deploymentFailed:0,
-      skippedConcurrentUpdates:0,remainingLegacyCiphertext:0,complete:true
+      skippedConcurrentUpdates:0,remainingLegacyCiphertext:0,remainingUnclassifiedValues:0,complete:true
     }));
     expect(transaction).toHaveBeenCalledOnce();
     expect(query.mock.calls[0]![0].text).toContain("FOR UPDATE SKIP LOCKED");
