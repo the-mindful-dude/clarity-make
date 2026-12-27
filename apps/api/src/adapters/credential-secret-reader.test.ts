@@ -1,4 +1,5 @@
 import {describe, expect, it, vi} from "vitest";
+import { SECRET_PREFIX } from "@neuron/shared";
 import {success, type SecretEncryptionPort} from "@repo/application/api";
 import type {LegacySecretDecryptor} from "@repo/application/api";
 import {createCredentialSecretReader} from "./credential-secret-reader.js";
@@ -153,7 +154,7 @@ describe("API dual-format credential reader", () => {
     const reader = createCredentialSecretReader({encryption, legacy});
 
     await expect(
-      reader.decryptVaultSecret("nrn_live_opaque-token", "tenant-1", "secret-opaque")
+      reader.decryptVaultSecret(`${SECRET_PREFIX}opaque-token`, "tenant-1", "secret-opaque")
     ).resolves.toBe("nrn_live_opaque-token");
     expect(legacy.decrypt).not.toHaveBeenCalled();
     expect(encryption.decrypt).not.toHaveBeenCalled();
