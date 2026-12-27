@@ -473,6 +473,12 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
       await commitAllowed;
       return changed.length === 1;
     });
+    // If SQL fails before the mutation barrier, unblock the test so it can
+    // surface the transaction error instead of hanging indefinitely.
+    const observedRoleChange = roleChange.then(result => {
+      if (!result.ok || !result.value) roleChangeReachedMutation();
+      return result;
+    });
 
     let pendingTransition: ReturnType<typeof commands.transition> | undefined;
     let waitingOnWorkspace = false;
@@ -508,7 +514,7 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
       // Always release the held parent locks, even if lock observation or the
       // transition assertion fails; otherwise a failed test can hang teardown.
       allowRoleChangeCommit();
-      downgraded = await roleChange;
+      downgraded = await observedRoleChange;
     }
 
     const transitionActor: ActorContext = {
