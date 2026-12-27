@@ -216,9 +216,9 @@ export function createPostgresInvitationDeliveryKeyRotationHealthReader(input: {
           )
           SELECT
             CAST(COUNT(*) FILTER (WHERE "status" = 'pending' AND "expires_at" > clock_timestamp() AND "key_id" IS DISTINCT FROM $1) AS text) AS "pending_rotation_count",
-            CAST(COUNT(*) FILTER (WHERE "status" = 'leased' AND "expires_at" > clock_timestamp() AND "key_id" IS DISTINCT FROM $1) AS text) AS "leased_historical_count",
-            CAST(COUNT(DISTINCT "key_id") FILTER (WHERE "status" IN ('pending', 'leased') AND "expires_at" > clock_timestamp() AND "key_id" IS NOT NULL AND "key_id" IS DISTINCT FROM $1) AS text) AS "historical_key_count",
-            CAST(COUNT(*) FILTER (WHERE "status" IN ('pending', 'leased') AND "expires_at" > clock_timestamp() AND ("key_id" IS NULL OR BTRIM("key_id") = '')) AS text) AS "unknown_envelope_count",
+            CAST(COUNT(*) FILTER (WHERE "status" = 'leased' AND "key_id" IS DISTINCT FROM $1) AS text) AS "leased_historical_count",
+            CAST(COUNT(DISTINCT "key_id") FILTER (WHERE (("status" = 'pending' AND "expires_at" > clock_timestamp()) OR "status" = 'leased') AND "key_id" IS NOT NULL AND "key_id" IS DISTINCT FROM $1) AS text) AS "historical_key_count",
+            CAST(COUNT(*) FILTER (WHERE (("status" = 'pending' AND "expires_at" > clock_timestamp()) OR "status" = 'leased') AND ("key_id" IS NULL OR BTRIM("key_id") = '')) AS text) AS "unknown_envelope_count",
             CAST(COALESCE(FLOOR(EXTRACT(EPOCH FROM (clock_timestamp() - MIN("created_at") FILTER (WHERE "status" = 'pending' AND "expires_at" > clock_timestamp() AND "key_id" IS DISTINCT FROM $1))) * 1000), 0) AS text) AS "oldest_pending_rotation_age_ms"
           FROM "intents"`,
           values: [input.activeKeyId]
