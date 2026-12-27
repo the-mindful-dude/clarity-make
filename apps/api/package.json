@@ -11,7 +11,9 @@
     "start": "node -r dotenv/config dist/index.js",
     "clean": "rm -rf dist",
     "dev:maintenance": "tsx --watch -r dotenv/config src/maintenance.ts",
-    "start:maintenance": "node -r dotenv/config dist/maintenance.js"
+    "start:maintenance": "node -r dotenv/config dist/maintenance.js",
+    "start:secret-rewrap": "node -r dotenv/config dist/secret-rewrap.js",
+    "dev:secret-rewrap": "tsx -r dotenv/config src/secret-rewrap.ts"
   },
   "keywords": [],
   "author": "",
