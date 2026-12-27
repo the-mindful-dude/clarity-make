@@ -1228,3 +1228,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - [x] Add a dual-format credential runtime reader for vault and deployed-workflow secrets. It authenticates v1 envelopes with stable tenant/row contexts, retains strict read-only legacy AES-GCM compatibility, fails closed for malformed JSON-shaped envelopes, and preserves `nrn_live_` opaque vault credentials without decrypting them.
 - [x] Route API credential-crypto dependencies through the application API facade; CI boundary check identified and drove removal of direct API imports from `@repo/core/server`.
 - [ ] Before enabling any production rewrap, verify the process-level reader is composed in every API replica and all non-API consumers that read these two stores use the same dual-format contract. Add real PostgreSQL deployment-row migration coverage and execute the migration only after rollout validation.
+
+### Versioned credential write path and rolling deployment gate
+
+- [x] Add versioned AES-256-GCM write operations to the API-owned credential reader. Vault and deployment writers now serialize the strict v1 envelope and authenticate the owner plus pre-generated immutable row UUID; the same UUID is explicitly persisted by the database repository.
+- [x] Switch new vault and private deployment writes to the v1 writer behind `SECRET_ENCRYPTION_WRITE_VERSIONED_CREDENTIALS=true`. The default remains legacy writes so a new API replica cannot write a v1 value that an older, not-yet-drained replica cannot read during a rolling deployment. Opaque `nrn_live_` vault credentials retain their existing handling.
+- [x] Add API controller and reader tests for row/context identity binding, versioned encryption, and the disabled-flag compatibility path. Expand the PostgreSQL rewrap integration scenario to create and migrate both a real vault row and a real deployed-workflow row.
+- [x] Document the rollout sequence and historical-key retention requirements in the API README.
+- [ ] Verify CI build/type/lint/migrations/tests for the consolidated changes. The preceding run was cancelled during workspace build by subsequent pushes; no green result is claimed.
+- [ ] Enable the write flag only after every API replica and every external process reading these two tables has the dual-format reader. Keep the rewrapper disabled until that rollout is verified.
