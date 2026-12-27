@@ -1,0 +1,140 @@
+import type { Result, WorkflowRuntimeResolver, RuntimeExecutionResult } from "@repo/application/api";
+import { failure, success } from "@repo/application/api";
+
+export interface RuntimeExecutionSnapshot {
+    readonly id: string;
+    readonly workflowId: string;
+    readonly userId: string;
+    readonly status: "pending" | "running" | "success" | "failed" | "timeout" | "cancelled";
+    readonly runtimeProviderId: string | null;
+    readonly runtimeInstanceId: string | null;
+    readonly runtimeExecutionId: string | null;
+    readonly result?: unknown;
+}
+
+export interface ReconciledRuntimeExecution {
+    readonly status: RuntimeExecutionSnapshot["status"];
+    readonly result: unknown;
+    readonly providerStatus: string;
+    readonly completedAt?: string;
+}
+
+function terminalStatus(status: string): RuntimeExecutionSnapshot["status"] | null {
+    switch (status) {
+        case "succeeded": return "success";
+        case "failed": return "failed";
+        case "cancelled": return "cancelled";
+        case "timed_out": return "timeout";
+        default: return null;
+    }
+}
+
+/**
+ * Pulls the provider's authoritative execution state into Clarity's durable
+ * execution record. It never schedules retries or assumes provider recovery.
+ */
+export async function reconcileRuntimeExecution(
+    execution: RuntimeExecutionSnapshot,
+    dependencies: {
+        readonly runtimeResolver: WorkflowRuntimeResolver;
+        readonly updateExecutionStatus: (input: {
+            executionId: string;
+            userId: string;
+            status: "success" | "failed" | "timeout" | "cancelled";
+            result: unknown;
+            finishedAt?: Date;
+        }, workflowId: string) => Promise<{ result?: unknown; finishedAt?: Date }>;
+    },
+): Promise<Result<ReconciledRuntimeExecution>> {
+    if (!execution.runtimeProviderId || !execution.runtimeInstanceId || !execution.runtimeExecutionId) {
+        return failure({
+            code: "RUNTIME_EXECUTION_REFERENCE_INCOMPLETE",
+            message: "The execution does not contain a complete provider runtime identity.",
+            retryable: false,
+        });
+    }
+
+    if (execution.status !== "pending" && execution.status !== "running") {
+        return success({
+            status: execution.status,
+            result: execution.result,
+            providerStatus: execution.status,
+        });
+    }
+
+    const resolved = dependencies.runtimeResolver.resolve(execution.runtimeProviderId);
+    if (!resolved.ok) return resolved;
+    const runtime = resolved.value;
+    if (runtime.providerId !== execution.runtimeProviderId || !runtime.capabilities.executionInspection) {
+        return failure({
+            code: "RUNTIME_EXECUTION_INSPECTION_UNAVAILABLE",
+            message: "The pinned provider cannot inspect this runtime execution.",
+            retryable: false,
+        });
+    }
+
+    const inspected = await runtime.inspect(execution.runtimeInstanceId, execution.runtimeExecutionId);
+    if (!inspected.ok) return inspected;
+    if (inspected.value.id !== execution.runtimeExecutionId ||
+        inspected.value.instanceId !== execution.runtimeInstanceId) {
+        return failure({
+            code: "RUNTIME_EXECUTION_IDENTITY_MISMATCH",
+            message: "The runtime returned an execution belonging to a different runtime identity.",
+            retryable: false,
+        });
+    }
+
+    const status = terminalStatus(inspected.value.status);
+    if (!status) {
+        return success({
+            status: execution.status,
+            result: execution.result,
+            providerStatus: inspected.value.providerStatus,
+        });
+    }
+
+    let result: unknown = {
+        provider: runtime.providerId,
+        runtimeExecutionId: execution.runtimeExecutionId,
+        providerStatus: inspected.value.providerStatus,
+    };
+    let completedAt = inspected.value.completedAt;
+    if (runtime.capabilities.resultRetrieval) {
+        const retrieved = await runtime.retrieveResult(execution.runtimeInstanceId, execution.runtimeExecutionId);
+        if (!retrieved.ok) return retrieved;
+        if (retrieved.value.executionId !== execution.runtimeExecutionId ||
+            retrieved.value.instanceId !== execution.runtimeInstanceId) {
+            return failure({
+                code: "RUNTIME_RESULT_IDENTITY_MISMATCH",
+                message: "The runtime returned a result belonging to a different execution.",
+                retryable: false,
+            });
+        }
+        result = retrieved.value.output ?? retrieved.value.error ?? result;
+        completedAt = retrieved.value.completedAt ?? completedAt;
+    }
+
+    let persisted;
+    try {
+        persisted = await dependencies.updateExecutionStatus({
+            executionId: execution.id,
+            userId: execution.userId,
+            status,
+            result,
+            ...(completedAt && Number.isFinite(Date.parse(completedAt)) ? { finishedAt: new Date(completedAt) } : {}),
+        }, execution.workflowId);
+    } catch (error) {
+        return failure({
+            code: "RUNTIME_EXECUTION_PERSISTENCE_FAILED",
+            message: error instanceof Error ? error.message : "Could not persist the provider's terminal execution outcome.",
+            retryable: true,
+        });
+    }
+
+    return success({
+        status,
+        result: persisted.result ?? result,
+        providerStatus: inspected.value.providerStatus,
+        ...(persisted.finishedAt ? { completedAt: persisted.finishedAt.toISOString() } : completedAt ? { completedAt } : {}),
+    });
+}
