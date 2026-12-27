@@ -46,6 +46,10 @@ export const executions = pgTable("executions", {
     finishedAt: timestamp("finished_at", { withTimezone: true }),
 
     result: jsonb("result"),
+    runtimeProviderId: text("runtime_provider_id"),
+    runtimeInstanceId: text("runtime_instance_id"),
+    runtimeExecutionId: text("runtime_execution_id"),
+    runtimeProviderStatus: text("runtime_provider_status"),
 })
 
 // Relations
