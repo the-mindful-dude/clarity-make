@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { failure, success } from "@repo/core/client";
+import type { PersistencePort } from "@repo/core/client";
 import type {
   EventConsumerRebuildHealthReader,
   EventConsumerRebuildHealthSnapshot,
@@ -8,7 +9,7 @@ import type {
   InvitationDeliveryHealthReader,
   InvitationDeliveryHealthSnapshot
 } from "@repo/core/server";
-import { createOperationalHealthReader } from "../src/maintenance.js";
+import { createOperationalHealthReader, createPostgresOperationalHealthReaderForApplication } from "../src/maintenance.js";
 import type { InvitationDeliveryKeyRotationHealthSnapshot } from "../src/maintenance.js";
 
 const outbox: EventOutboxHealthSnapshot = {
@@ -160,6 +161,52 @@ describe("consolidated operational health", () => {
       ...readers,
       thresholds: { rotationBacklogWarningCount: -1 }
     }).read()).resolves.toMatchObject({ ok: false, error: { code: "OPERATIONAL_HEALTH_UNAVAILABLE" } });
+  });
+
+
+  it("composes all PostgreSQL health readers, including key rotation, from one persistence adapter", async () => {
+    const query = vi.fn(async ({ text }: { text: string }) => {
+      if (text.includes('FROM "event_outbox"')) return success([{
+        pending_count: "0", processing_count: "0", published_count: "0", failed_count: "0",
+        ready_pending_count: "0", expired_lease_count: "0", retry_exhausted_count: "0",
+        oldest_pending_age_ms: "0", oldest_processing_age_ms: "0", oldest_failed_age_ms: "0"
+      }]);
+      if (text.includes('FROM "event_consumer_rebuilds"')) return success([{
+        running_count: "0", completed_count: "0", failed_count: "0", expired_lease_count: "0",
+        oldest_running_age_ms: "0", oldest_failed_age_ms: "0", batches_processed: "0", events_processed: "0"
+      }]);
+      if (text.includes("pending_rotation_count")) return success([{
+        pending_rotation_count: "0", leased_historical_count: "0", historical_key_count: "0",
+        oldest_pending_rotation_age_ms: "0"
+      }]);
+      if (text.includes('FROM "invitation_delivery_intents"')) return success([{
+        pending_count: "0", leased_count: "0", delivered_count: "0", failed_count: "0",
+        cancelled_count: "0", expired_count: "0", oldest_pending_age_ms: "0", oldest_leased_age_ms: "0",
+        ready_pending_count: "0", expired_lease_count: "0", retry_exhausted_count: "0", oldest_failed_age_ms: "0"
+      }]);
+      throw new Error("Unexpected health query.");
+    });
+    const reader = createPostgresOperationalHealthReaderForApplication({
+      persistence: { query } as unknown as PersistencePort,
+      activeEncryptionKeyId: "active-key",
+      clock: () => new Date("2026-12-27T12:00:00.000Z")
+    });
+    const result = await reader.read();
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        status: "healthy",
+        invitationDeliveryKeyRotation: {
+          pendingRotationCount: 0,
+          leasedHistoricalCount: 0,
+          historicalKeyCount: 0,
+          oldestPendingRotationAgeMs: 0
+        },
+        signals: []
+      }
+    });
+    expect(query).toHaveBeenCalledTimes(4);
   });
 
 });
