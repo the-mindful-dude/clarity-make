@@ -174,8 +174,8 @@ describeWithDatabase("PostgreSQL invitation delivery key rotation", () => {
     await create("workspace", activeId);
     await create("organization", leasedId);
     await persistence!.query({
-      text: "UPDATE \"invitation_delivery_intents\" SET \"status\" = 'leased' WHERE \"tenant_id\" = $1 AND \"resource_id\" = $2",
-      values: [tenantId, leasedId]
+      text: "UPDATE \"invitation_delivery_intents\" SET \"status\" = 'leased', \"lease_token\" = $3, \"lease_expires_at\" = clock_timestamp() + interval '10 minutes' WHERE \"tenant_id\" = $1 AND \"resource_id\" = $2",
+      values: [tenantId, leasedId, randomUUID()]
     });
     await persistence!.query({
       text: 'UPDATE "invitation_delivery_intents" SET "encrypted_payload" = $3::jsonb WHERE "tenant_id" = $1 AND "resource_id" = $2',
