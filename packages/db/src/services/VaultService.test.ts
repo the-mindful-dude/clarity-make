@@ -35,6 +35,7 @@ describe("VaultService.resolve contract", () => {
         expect(ciphertext).not.toContain(plaintext);
 
         repository.findSecretByName.mockResolvedValue({
+            id: "legacy-secret-row",
             name: "API_KEY",
             content: ciphertext,
             userId: USER_ID,
