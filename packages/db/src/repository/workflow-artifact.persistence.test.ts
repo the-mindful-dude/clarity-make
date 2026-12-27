@@ -66,6 +66,8 @@ describe("workflow version canonical artifact persistence", () => {
             artifactDigest: null,
             artifactContent: null,
         }];
+        mocks.updateValues = undefined;
+        mocks.updateCondition = undefined;
         mocks.updatedRows = [{
             id: "version-row-1",
             ...artifact,
