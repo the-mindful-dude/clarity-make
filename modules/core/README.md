@@ -201,3 +201,10 @@ The provider bounds the serialized configuration to 16 KiB and at most 64 key en
 ## HTTP invitation delivery gateway adapter
 
 The server entry point exports `createHttpInvitationDeliveryTransport`, a provider-neutral adapter for a deployment-owned email gateway. It sends a minimal JSON payload over HTTPS with bearer authentication and the durable invitation intent ID as an idempotency key. Redirects are rejected to prevent credential forwarding. Network errors, timeouts, HTTP 408/425/429 and 5xx responses are retryable; other non-success responses are terminal. Remote plaintext HTTP endpoints are rejected (localhost is allowed for local integration). This adapter does not select or provision an email vendor: the gateway must implement idempotent acceptance and must never log invitation bearer tokens.
+
+
+## Permanent secret encryption contexts and persisted envelopes
+
+`SecretEncryptionContext.expiresAt` accepts either a canonical UTC timestamp or explicit `null`. `null` is authenticated as part of the AES-GCM associated data and means the credential has no defined expiry; it is not replaced with a synthetic far-future timestamp. The Node adapter enforces expiry only for timestamped contexts, while still requiring a valid clock for expiring credentials. This supports long-lived vault and workflow-deployment credentials without weakening tenant, purpose or resource binding.
+
+The core contract also exports `serializeSecretCiphertextEnvelope` and `parseSecretCiphertextEnvelope` for persistence boundaries. They accept only the supported AES-256-GCM v1 envelope shape, canonical unpadded base64url fields, bounded serialized input and known key-ID syntax. Parsing returns `null` for malformed, unsupported or legacy ciphertext; it never attempts legacy decryption.
