@@ -166,8 +166,8 @@ export async function updateExecutionStatus(params: {
             executionId: updated.id,
             payload: {
                 status: params.status,
-                finishedAt: params.finishedAt,
-                result: params.result,
+                finishedAt: updated.finishedAt,
+                result: updated.result,
             }
         });
     }
@@ -211,6 +211,9 @@ export async function getExecutionMetrics(userId: string) {
             total: sql<number>`count(*)`,
             success: sql<number>`count(*) filter (where status = 'success')`,
             failed: sql<number>`count(*) filter (where status = 'failed')`,
+            timeout: sql<number>`count(*) filter (where status = 'timeout')`,
+            cancelled: sql<number>`count(*) filter (where status = 'cancelled')`,
+            pending: sql<number>`count(*) filter (where status = 'pending')`,
             running: sql<number>`count(*) filter (where status = 'running')`,
         })
         .from(executions)
