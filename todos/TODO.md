@@ -1035,3 +1035,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Hardened the race harness so the held tenant locks are always released after observation/assertion failures, SQL setup failures unblock the synchronization barrier, and the downgrade must affect exactly one persisted membership row. This prevents a failed regression from hanging the PostgreSQL integration teardown.
 - Status: implementation and integration coverage committed; CI verification pending.
 
+
+### Bounded invitation-delivery ciphertext key rotation
+
+- Added an explicitly invoked application maintenance operation that rewraps pending Organization and Workspace invitation payloads using the active key supplied by the existing SecretEncryptionPort. The authenticated context is reconstructed from persisted tenant, invitation resource type/ID, purpose and exact expiry timestamp; plaintext is never persisted or returned.
+- Work is bounded to 100 rows per transaction and uses FOR UPDATE SKIP LOCKED, allowing multiple maintenance workers to divide the queue without blocking delivery claims. Leased intents are excluded because a worker may already hold their previous envelope in memory; historical keys must remain available until those leases complete or expire.
+- Rewraps are staged before any writes so malformed rows or cryptographic failures abort the batch without partial ciphertext updates. Already-current rows only advance their scan timestamp; ordering by updated_at prevents them from permanently starving older-key ciphertext in later batches.
+- Added unit coverage for Organization and Workspace context binding, bounded SQL locking, active-key no-op behavior, scan progress, malformed persisted envelopes, cryptographic failure atomicity and invalid limits.
+- Deployment scheduling, managed KMS/HSM implementation, key-retirement policy and PostgreSQL end-to-end verification remain outstanding. Historical keys must not be retired until no unexpired pending or leased ciphertext references them.
+- Status: implementation and unit coverage committed; CI verification pending.
+
