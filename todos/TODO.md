@@ -1081,3 +1081,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Remaining: wire a real managed encryption key provider into invitation creation and the delivery worker, then source `SECRET_ENCRYPTION_ACTIVE_KEY_ID` from that same provider configuration rather than setting it independently. This endpoint currently monitors rotation state; it does not itself configure encryption or run the rotation worker.
 
 - Applied an IP-based 30-requests-per-minute limiter to the internal operations router in addition to the high-entropy bearer credential check, with standard rate-limit headers and a normalized 429 response.
+
+
+- Added `createPostgresInvitationDeliveryMaintenanceRuntime` as an application-level process composition. It constructs the PostgreSQL invitation dispatcher, supervises delivery and bounded ciphertext rotation as independent serial workers, and owns one shared shutdown/disposal boundary.
+- Delivery and key rotation now have explicit, separate polling/retry policies; defaults are 1 second for delivery and 60 seconds for rotation, with delivery batch, dispatcher, rotation batch and worker policies injectable by deployment composition.
+- Shutdown joins both workers before invoking the caller-owned resource disposer. The composition deliberately does not create its own persistence pool or encryption provider; the process entrypoint must pass the same provider used by invitation creation and the same persistence runtime.
+- Added composition tests for dependency wiring, independent worker lifecycle, shared resource disposal ordering, safe defaults and fail-fast disposer validation.
+- Remaining deployment integration: there is no dedicated maintenance executable in the repository tree yet. A deployment process still needs to instantiate this runtime with its actual transport and managed encryption provider, call `start()`, and call `stop()` from process signals. Do not start it inside the API process unless a deliberate single-process deployment is selected; running workers in every API replica would multiply delivery and rotation polling.
