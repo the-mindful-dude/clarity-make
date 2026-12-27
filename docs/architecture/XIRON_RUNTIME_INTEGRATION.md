@@ -101,3 +101,12 @@ The API application now composes the existing immutable canonical artifact persi
 Compilation and runtime failures short-circuit before the mapping write. The canonical Clarity digest is retained independently from the provider-compiled artifact digest and the provider's registration digest. The service does not start executions or implement scheduling, retry, or recovery; those remain the selected runtime's responsibility.
 
 A remote registration may succeed before the subsequent Clarity database mapping write fails. The remote artifact can then be orphaned from Clarity's perspective. The provider registration operation should be idempotent; automated compensation must wait until provider artifact deletion semantics are part of the runtime contract.
+
+
+## Compiler integrity and port-level binding validation
+
+Before any provider translation, the Xiron compiler now recomputes the canonical SHA-256 digest using the same canonical payload shape as Clarity's Assembly compiler: `{ content, configuration }`. This prevents a caller from supplying valid-looking digest syntax while changing executable graph content. Structural graph errors are checked first so dangling/duplicate references remain distinguishable from digest mismatch.
+
+Translator output is validated against Xiron's pinned manifest contract. Capability input and result ports must be valid and uniquely named. Each binding target must exist on the destination capability's declared params; a capability-result source must exist on the source capability's declared results. Structured value references are restricted to the documented discriminated kinds. Recursive arrays and objects are validated as value-reference trees.
+
+Canonical source and translated provider content are rejected if they contain cycles, non-finite numbers, non-plain objects, unsafe keys, or non-JSON values. These checks occur before remote registration, so invalid translations cannot create provider artifacts.
