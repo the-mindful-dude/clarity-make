@@ -11,8 +11,8 @@ export interface SecretEncryptionContext {
   readonly tenantId: string;
   readonly resourceType: string;
   readonly resourceId: string;
-  /** Canonical ISO-8601 UTC timestamp; adapters must reject encrypt/decrypt after expiry. */
-  readonly expiresAt: string;
+  /** Canonical ISO-8601 UTC timestamp, or null for credentials with no defined expiry. Null is authenticated and never synthesized into a date. */
+  readonly expiresAt: string | null;
 }
 
 export interface SecretCiphertextMetadata {
@@ -84,9 +84,11 @@ export function createSecretEncryptionAad(
   }
 
   if (
-    typeof context.expiresAt !== "string" ||
-    !Number.isFinite(Date.parse(context.expiresAt)) ||
-    new Date(context.expiresAt).toISOString() !== context.expiresAt
+    context.expiresAt !== null && (
+      typeof context.expiresAt !== "string" ||
+      !Number.isFinite(Date.parse(context.expiresAt)) ||
+      new Date(context.expiresAt).toISOString() !== context.expiresAt
+    )
   ) {
     throw new TypeError("Secret encryption context expiry must be a canonical ISO-8601 UTC timestamp.");
   }
