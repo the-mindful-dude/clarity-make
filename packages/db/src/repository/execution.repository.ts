@@ -1,7 +1,7 @@
 import {randomUUID} from "node:crypto";
 import {executions, executionLogs, workflows, workflowVersions} from "../schemas/index.js";
 import {db} from "../client.js";
-import {and, asc, eq, inArray, isNull, lte, or} from "drizzle-orm";
+import {and, asc, eq, inArray, isNotNull, isNull, lte, or} from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import {workflowRuntimeBroadcast} from "../realtime/workflowBroadcast.js";
 import {RuntimeActionType} from "@neuron/shared";
@@ -276,9 +276,9 @@ export async function claimRuntimeExecutionsForReconciliation(input: {
             runtimeExecutionId: executions.runtimeExecutionId,
         }).from(executions).where(and(
             inArray(executions.status, ["pending", "running"]),
-            isNull(executions.runtimeProviderId).not(),
-            isNull(executions.runtimeInstanceId).not(),
-            isNull(executions.runtimeExecutionId).not(),
+            isNotNull(executions.runtimeProviderId),
+            isNotNull(executions.runtimeInstanceId),
+            isNotNull(executions.runtimeExecutionId),
             or(
                 isNull(executions.runtimeReconciliationLeaseUntil),
                 lte(executions.runtimeReconciliationLeaseUntil, now),
