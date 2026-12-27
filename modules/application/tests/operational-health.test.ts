@@ -165,7 +165,8 @@ describe("consolidated operational health", () => {
 
 
   it("composes all PostgreSQL health readers, including key rotation, from one persistence adapter", async () => {
-    const query = vi.fn(async ({ text }: { text: string }) => {
+    const query = vi.fn(async ({ text, values }: { text: string; values?: readonly unknown[] }) => {
+      if (text.includes("pending_rotation_count")) expect(values).toEqual(["active-key"]);
       if (text.includes('FROM "event_outbox"')) return success([{
         pending_count: "0", processing_count: "0", published_count: "0", failed_count: "0",
         ready_pending_count: "0", expired_lease_count: "0", retry_exhausted_count: "0",
