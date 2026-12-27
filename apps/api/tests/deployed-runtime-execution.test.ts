@@ -92,6 +92,7 @@ describe("pinned deployment runtime execution", () => {
             waitForCompletion: false,
             idempotencyKey: "execution-1",
             correlationId: "execution-1",
+            metadata: { deploymentId: "deployment-1", workflowVersionId: "version-1" },
         }));
         expect(dependencies.createExecution).toHaveBeenCalledWith({
             workflowId: "workflow-1", userId: "user-1", workflowVersionId: "version-1",
