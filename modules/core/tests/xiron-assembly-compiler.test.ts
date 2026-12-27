@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { createXironAssemblyCompiler } from "../src/server.js";
+import {
+  createXironAssemblyCompiler,
+  createWorkflowArtifactCompilationApplication,
+  createWorkflowArtifactCompilerResolver
+} from "../src/server.js";
 import type { RuntimeArtifact } from "../src/client.js";
 
 const artifact: RuntimeArtifact = {
@@ -118,6 +122,41 @@ describe("Xiron Assembly compiler", () => {
     controller.abort();
     await expect(compiler.compile(artifact, controller.signal)).resolves.toMatchObject({
       ok: false, error: { code: "XIRON_COMPILATION_ABORTED" }
+    });
+  });
+
+
+  it("integrates with provider-neutral compiler resolution without coupling the application service to Xiron", async () => {
+    const xiron = createXironAssemblyCompiler({ nodeCompilers: [nodeCompiler], edgeCompiler });
+    const application = createWorkflowArtifactCompilationApplication(
+      createWorkflowArtifactCompilerResolver([xiron])
+    );
+    await expect(application.compile({ providerId: "xiron", artifact })).resolves.toMatchObject({
+      ok: true,
+      value: {
+        providerId: "xiron",
+        sourceFormat: "clarity-assembly-v1",
+        sourceDigest: artifact.digest,
+        artifact: { format: "xiron-assembly", content: { apiVersion: "xiron/v1", kind: "Assembly" } }
+      }
+    });
+  });
+
+  it("rejects provider manifests containing values outside JSON", async () => {
+    const invalidNodeCompiler = {
+      nodeType: "operation",
+      compile: () => ({
+        ok: true as const,
+        value: {
+          executor: { name: "xiron:core:set", runtimeConfig: { invalid: BigInt(1) } },
+          params: [],
+          results: []
+        }
+      })
+    };
+    const compiler = createXironAssemblyCompiler({ nodeCompilers: [invalidNodeCompiler], edgeCompiler });
+    await expect(compiler.compile(artifact)).resolves.toMatchObject({
+      ok: false, error: { code: "XIRON_MANIFEST_NOT_SERIALIZABLE" }
     });
   });
 
