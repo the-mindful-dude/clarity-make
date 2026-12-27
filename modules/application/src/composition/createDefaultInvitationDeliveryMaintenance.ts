@@ -21,9 +21,9 @@ export interface DefaultInvitationDeliveryMaintenanceConfiguration {
  * of truth for encryption; the provider and database pool are disposed only
  * after both supervised workers have stopped.
  */
-export function createDefaultPostgresInvitationDeliveryMaintenanceRuntime(
+export async function createDefaultPostgresInvitationDeliveryMaintenanceRuntime(
   configuration: DefaultInvitationDeliveryMaintenanceConfiguration
-): MaintenanceProcessRuntime {
+): Promise<MaintenanceProcessRuntime> {
   const database = createPostgresPersistenceRuntime();
   let keyProvider: ReturnType<typeof createEnvironmentSecretEncryptionKeyProvider> | undefined;
 
@@ -49,15 +49,15 @@ export function createDefaultPostgresInvitationDeliveryMaintenanceRuntime(
     });
   } catch (compositionError) {
     keyProvider?.close();
-    return database.close().then(
-      () => { throw compositionError; },
-      disposalError => {
-        throw new AggregateError(
-          [compositionError, disposalError],
-          "Invitation delivery maintenance composition failed and its PostgreSQL pool could not be closed.",
-          { cause: compositionError }
-        );
-      }
-    ) as never;
+    try {
+      await database.close();
+    } catch (disposalError) {
+      throw new AggregateError(
+        [compositionError, disposalError],
+        "Invitation delivery maintenance composition failed and its PostgreSQL pool could not be closed.",
+        { cause: compositionError }
+      );
+    }
+    throw compositionError;
   }
 }
