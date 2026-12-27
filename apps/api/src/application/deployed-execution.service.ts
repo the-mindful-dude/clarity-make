@@ -307,7 +307,7 @@ export class DeployedExecutionService {
             );
         }
 
-        if (deployment.runtimeArtifactId !== null || deployment.workflowVersionId !== null) {
+        if (deployment.runtimeArtifactId != null || deployment.workflowVersionId != null) {
             return this.executePinnedRuntime(res, deployment, execution.id);
         }
 
