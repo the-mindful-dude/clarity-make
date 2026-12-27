@@ -60,12 +60,12 @@ describeWithDatabase("PostgreSQL legacy credential rewrap", () => {
       [workflowId, userId, workspaceId, "rewrap-integration-workflow"]
     );
     await query(
-      'INSERT INTO "deployed_workflows" ("id", "workflow_id", "user_id", "name", "nodes", "edges", "secret_key", "private") VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, true)',
-      [deploymentId, workflowId, userId, "rewrap-integration-deployment", "[]", "[]", legacyEncrypt("integration-deployment-secret")]
+      'INSERT INTO "deployed_workflows" ("id", "workflow_id", "user_id", "name", "nodes", "edges", "secret_key", "private", "created_at") VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, true, $8)',
+      [deploymentId, workflowId, userId, "rewrap-integration-deployment", "[]", "[]", legacyEncrypt("integration-deployment-secret"), "1900-01-01T00:00:00.000Z"]
     );
     await query(
-      'INSERT INTO "secrets" ("id", "name", "content", "user_id", "iv", "tag") VALUES ($1, $2, $3, $4, \'\', \'\')',
-      [secretId, "rewrap-integration", legacyEncrypt("integration-vault-secret"), userId]
+      'INSERT INTO "secrets" ("id", "name", "content", "user_id", "iv", "tag", "created_at") VALUES ($1, $2, $3, $4, \'\', \'\', $5)',
+      [secretId, "rewrap-integration", legacyEncrypt("integration-vault-secret"), userId, "1900-01-01T00:00:00.000Z"]
     );
   });
 
