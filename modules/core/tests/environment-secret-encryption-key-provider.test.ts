@@ -66,6 +66,15 @@ describe("environment secret encryption key provider", () => {
       activeKeyId: "bad key", keys: { "bad key": key() }
     }))).toThrow(/configuration is invalid/);
   });
+  it("bounds serialized keyring size and historical key count", () => {
+    expect(() => createEnvironmentSecretEncryptionKeyProvider(" ".repeat(16_385))).toThrow(/exceeds the supported size/);
+    const keys = Object.fromEntries(Array.from({ length: 65 }, (_, index) => [`key-${index}`, key()]));
+    expect(() => createEnvironmentSecretEncryptionKeyProvider(JSON.stringify({
+      activeKeyId: "key-0",
+      keys
+    }))).toThrow(/must contain named historical and active keys/);
+  });
+
   it("decrypts historical ciphertext and rewraps it under the newly active key", async () => {
     const oldKey = key();
     const newKey = key();
