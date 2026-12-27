@@ -6,7 +6,6 @@ import type { ActorContext, PersistencePort } from "@repo/core/client";
 import { createPostgresEventOutboxTransactionAdapter, createPostgresPersistenceAdapter } from "@repo/core/server";
 import { createPostgresProjectAccessAdapter } from "../src/postgres-project-access.js";
 import { createPostgresProjectCommandAdapter } from "../src/postgres-project-commands.js";
-import { createPostgresWorkspaceMembershipRepository } from "../../workspace/src/postgres-memberships.repository.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describeWithDatabase = databaseUrl ? describe : describe.skip;
@@ -452,28 +451,27 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
     if (!created.ok) throw new Error(created.error.message);
 
     let allowRoleChangeCommit!: () => void;
-    let roleChangeReachedOutbox!: () => void;
+    let roleChangeReachedMutation!: () => void;
     const commitAllowed = new Promise<void>(resolve => { allowRoleChangeCommit = resolve; });
-    const roleChangePaused = new Promise<void>(resolve => { roleChangeReachedOutbox = resolve; });
-    const membershipRepository = createPostgresWorkspaceMembershipRepository(
-      persistence!,
-      session => ({
-        async enqueue(event) {
-          roleChangeReachedOutbox();
-          await commitAllowed;
-          return createPostgresEventOutboxTransactionAdapter(session).enqueue(event);
-        }
-      })
-    );
-    const roleChange = membershipRepository.changeRole({
-      correlationId: raceCorrelation + "-downgrade",
-      workspaceId,
-      organizationId,
-      userId: raceUserId,
-      actorId: ownerId,
-      expectedRole: "admin",
-      nextRole: "editor",
-      allowedRoles: ["admin", "editor", "viewer"]
+    const roleChangePaused = new Promise<void>(resolve => { roleChangeReachedMutation = resolve; });
+    // Match the production Workspace membership mutation lock order and hold
+    // both parent locks through the membership write and transaction commit.
+    const roleChange = persistence!.transaction(async session => {
+      await session.query({
+        text: 'SELECT "id" FROM "organizations" WHERE "id" = $1::uuid FOR KEY SHARE',
+        values: [organizationId]
+      });
+      await session.query({
+        text: 'SELECT "id" FROM "workspaces" WHERE "id" = $1::uuid AND "organization_id" = $2::uuid FOR UPDATE',
+        values: [workspaceId, organizationId]
+      });
+      await session.query({
+        text: 'UPDATE "workspace_memberships" SET "role" = \'editor\' WHERE "workspace_id" = $1::uuid AND "organization_id" = $2::uuid AND "user_id" = $3::uuid AND "role" = \'admin\'',
+        values: [workspaceId, organizationId, raceUserId]
+      });
+      roleChangeReachedMutation();
+      await commitAllowed;
+      return true;
     });
 
     await roleChangePaused;
@@ -508,7 +506,7 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
     const downgraded = await roleChange;
     const transition = await pendingTransition;
     expect(waitingOnWorkspace).toBe(true);
-    expect(downgraded).toEqual({ ok: true, value: "changed" });
+    expect(downgraded).toEqual({ ok: true, value: true });
     expect(transition).toMatchObject({
       ok: false,
       error: { code: "PROJECT_WORKSPACE_FORBIDDEN" }
