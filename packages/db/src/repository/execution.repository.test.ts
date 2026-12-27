@@ -136,6 +136,18 @@ describe("execution terminal status persistence", () => {
         },
     );
 
+    it("does not allow a late running transition to replace a terminal outcome", async () => {
+        mocks.updatedRows = [];
+        await expect(updateExecutionStatus({
+            executionId: "execution-1",
+            userId: "user-1",
+            status: "running",
+        }, "workflow-1")).rejects.toThrow("Execution execution-1 not found");
+        expect(mocks.updateSet).toMatchObject({status: "running"});
+        expect(mocks.updateWhere).toBeDefined();
+        expect(mocks.dispatch).not.toHaveBeenCalled();
+    });
+
     it("does not broadcast when a competing terminal transition has already won", async () => {
         mocks.updatedRows = [];
         await expect(updateExecutionStatus({
