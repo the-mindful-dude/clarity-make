@@ -65,23 +65,46 @@ export async function assessPostgresInvitationDeliveryKeyRetirement(input: {
 
   try {
     const result = await input.persistence.query<RetirementCountRow>({
-      text: `WITH "intents" AS (
+      text: `WITH "decoded_intents" AS (
         SELECT "status", "expires_at",
           CASE
             WHEN jsonb_typeof("encrypted_payload") = 'object'
-              THEN "encrypted_payload" ->> 'keyId'
+              THEN "encrypted_payload"
             WHEN jsonb_typeof("encrypted_payload") = 'string'
               AND pg_input_is_valid("encrypted_payload" #>> '{}', 'jsonb')
-              THEN (("encrypted_payload" #>> '{}')::jsonb) ->> 'keyId'
+              THEN ("encrypted_payload" #>> '{}')::jsonb
+            ELSE NULL
+          END AS "envelope"
+        FROM "invitation_delivery_intents"
+      ), "intents" AS (
+        SELECT "status", "expires_at", "envelope",
+          CASE
+            WHEN jsonb_typeof("envelope" -> 'keyId') = 'string'
+              THEN "envelope" ->> 'keyId'
             ELSE NULL
           END AS "key_id"
-        FROM "invitation_delivery_intents"
+        FROM "decoded_intents"
       )
       SELECT
         CAST(COUNT(*) FILTER (WHERE "key_id" = $1) AS text) AS "target_key_reference_count",
         CAST(COUNT(*) FILTER (
           WHERE ("status" = 'leased' OR ("status" = 'pending' AND "expires_at" > clock_timestamp()))
-            AND ("key_id" IS NULL OR BTRIM("key_id") = '')
+            AND (
+              jsonb_typeof("envelope") <> 'object'
+              OR "envelope" IS NULL
+              OR jsonb_typeof("envelope" -> 'formatVersion') <> 'number'
+              OR "envelope" ->> 'formatVersion' <> '1'
+              OR jsonb_typeof("envelope" -> 'keyId') <> 'string'
+              OR BTRIM(COALESCE("envelope" ->> 'keyId', '')) = ''
+              OR jsonb_typeof("envelope" -> 'algorithm') <> 'string'
+              OR BTRIM(COALESCE("envelope" ->> 'algorithm', '')) = ''
+              OR jsonb_typeof("envelope" -> 'nonce') <> 'string'
+              OR BTRIM(COALESCE("envelope" ->> 'nonce', '')) = ''
+              OR jsonb_typeof("envelope" -> 'authenticationTag') <> 'string'
+              OR BTRIM(COALESCE("envelope" ->> 'authenticationTag', '')) = ''
+              OR jsonb_typeof("envelope" -> 'ciphertext') <> 'string'
+              OR BTRIM(COALESCE("envelope" ->> 'ciphertext', '')) = ''
+            )
         ) AS text) AS "unknown_live_envelope_count"
       FROM "intents"`,
       values: [input.targetKeyId]
