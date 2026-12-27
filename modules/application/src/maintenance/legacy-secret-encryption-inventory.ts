@@ -64,14 +64,14 @@ export function createPostgresLegacySecretEncryptionStorageInventory(
             SELECT
               COUNT(*) FILTER (WHERE "content" <> '') AS "record_count",
               COUNT(*) FILTER (
-                WHERE "content" ~ '^[0-9A-Fa-f]{24}:[0-9A-Fa-f]{32}:(?:[0-9A-Fa-f]{2})+$'
+                WHERE "content" ~ '^[0-9A-Fa-f]{24}:[0-9A-Fa-f]{32}:(?:[0-9A-Fa-f]{2})*$'
               ) AS "legacy_ciphertext_count",
               COUNT(*) FILTER (
                 WHERE left("content", 9) = 'nrn_live_'
               ) AS "prefixed_opaque_credential_count",
               COUNT(*) FILTER (
                 WHERE "content" <> ''
-                  AND "content" !~ '^[0-9A-Fa-f]{24}:[0-9A-Fa-f]{32}:(?:[0-9A-Fa-f]{2})+$'
+                  AND "content" !~ '^[0-9A-Fa-f]{24}:[0-9A-Fa-f]{32}:(?:[0-9A-Fa-f]{2})*$'
                   AND left("content", 9) <> 'nrn_live_'
               ) AS "unclassified_record_count"
             FROM "secrets"
@@ -79,12 +79,12 @@ export function createPostgresLegacySecretEncryptionStorageInventory(
             SELECT
               COUNT(*) FILTER (WHERE "secret_key" IS NOT NULL AND BTRIM("secret_key") <> '') AS "secret_count",
               COUNT(*) FILTER (
-                WHERE "secret_key" ~ '^[0-9A-Fa-f]{24}:[0-9A-Fa-f]{32}:(?:[0-9A-Fa-f]{2})+$'
+                WHERE "secret_key" ~ '^[0-9A-Fa-f]{24}:[0-9A-Fa-f]{32}:(?:[0-9A-Fa-f]{2})*$'
               ) AS "legacy_ciphertext_count",
               COUNT(*) FILTER (
                 WHERE "secret_key" IS NOT NULL
                   AND BTRIM("secret_key") <> ''
-                  AND "secret_key" !~ '^[0-9A-Fa-f]{24}:[0-9A-Fa-f]{32}:(?:[0-9A-Fa-f]{2})+$'
+                  AND "secret_key" !~ '^[0-9A-Fa-f]{24}:[0-9A-Fa-f]{32}:(?:[0-9A-Fa-f]{2})*$'
               ) AS "unclassified_secret_count"
             FROM "deployed_workflows"
           )
