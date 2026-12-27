@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
     transaction: vi.fn(),
     selectedRows: [] as Array<Array<{ id: string }>>,
+    workflowVersionRows: [] as Array<Record<string, unknown> | undefined>,
+    runtimeArtifactRows: [] as Array<Record<string, unknown> | undefined>,
     executionRows: [] as Array<Array<Record<string, unknown>>>,
     executionSelection: undefined as Record<string, unknown> | undefined,
     insertedRows: [{ id: "deployment-1" }],
@@ -27,6 +29,8 @@ vi.mock("../client.js", () => ({
         }),
         transaction: (callback: (tx: unknown) => unknown) => mocks.transaction(callback),
         query: {
+            workflowVersions: { findFirst: vi.fn(async () => mocks.workflowVersionRows.shift() ?? null) },
+            workflowRuntimeArtifacts: { findFirst: vi.fn(async () => mocks.runtimeArtifactRows.shift() ?? null) },
             deployedWorkflows: {
                 findMany: vi.fn(async (query: Record<string, unknown>) => {
                     mocks.deploymentListQuery = query;
@@ -67,6 +71,10 @@ function createTransaction() {
                 })),
             })),
         })),
+        query: {
+            workflowVersions: { findFirst: vi.fn(async () => mocks.workflowVersionRows.shift() ?? null) },
+            workflowRuntimeArtifacts: { findFirst: vi.fn(async () => mocks.runtimeArtifactRows.shift() ?? null) },
+        },
         insert: vi.fn(() => ({
             values: vi.fn((values: Record<string, unknown>) => {
                 mocks.insertedValues = values;
@@ -94,6 +102,8 @@ describe("saveDeployWorkflowData tenant ownership", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mocks.selectedRows = [];
+        mocks.workflowVersionRows = [];
+        mocks.runtimeArtifactRows = [];
         mocks.executionRows = [];
         mocks.executionSelection = undefined;
         mocks.insertedRows = [{ id: "deployment-1" }];
@@ -118,6 +128,58 @@ describe("saveDeployWorkflowData tenant ownership", () => {
             userId: "user-1",
             name: "Production",
         });
+    });
+
+
+    it("pins a deployment to the exact registered provider artifact for its immutable version", async () => {
+        mocks.selectedRows = [[{ id: "workflow-1" }]];
+        mocks.workflowVersionRows = [{
+            id: "version-row-7",
+            workflowId: "workflow-1",
+            versionNumber: 7,
+            artifactFormat: "clarity-assembly-v1",
+            artifactDigest: `sha256:${"a".repeat(64)}`,
+        }];
+        mocks.runtimeArtifactRows = [{ id: "runtime-artifact-xiron-7" }];
+
+        await saveDeployWorkflowData("workflow-1", {
+            ...deploymentInput,
+            workflowVersionNumber: 7,
+            runtimeProviderId: "xiron",
+        } as any);
+
+        expect(mocks.insertedValues).toMatchObject({
+            workflowVersionId: "version-row-7",
+            runtimeArtifactId: "runtime-artifact-xiron-7",
+        });
+    });
+
+    it("rejects version-pinned deployments without a provider artifact mapping", async () => {
+        mocks.selectedRows = [[{ id: "workflow-1" }]];
+        mocks.workflowVersionRows = [{
+            id: "version-row-7",
+            workflowId: "workflow-1",
+            versionNumber: 7,
+            artifactFormat: "clarity-assembly-v1",
+            artifactDigest: `sha256:${"a".repeat(64)}`,
+        }];
+        mocks.runtimeArtifactRows = [undefined];
+
+        await expect(saveDeployWorkflowData("workflow-1", {
+            ...deploymentInput,
+            workflowVersionNumber: 7,
+            runtimeProviderId: "xiron",
+        } as any)).rejects.toThrow(/no registered artifact/);
+        expect(mocks.insertedValues).toBeUndefined();
+    });
+
+    it("rejects incomplete deployment version pin input", async () => {
+        mocks.selectedRows = [[{ id: "workflow-1" }]];
+        await expect(saveDeployWorkflowData("workflow-1", {
+            ...deploymentInput,
+            workflowVersionNumber: 7,
+        } as any)).rejects.toThrow(/both required/);
+        expect(mocks.insertedValues).toBeUndefined();
     });
 
     it("rejects a foreign workflow before inserting a deployment", async () => {
@@ -187,6 +249,8 @@ describe("getDeploymentById execution projection", () => {
         const record = {
             id: "deployment-1",
             workflowId: "workflow-1",
+            workflowVersionId: null,
+            runtimeArtifactId: null,
             userId: "user-1",
             private: true,
             secretKey: "ciphertext",
@@ -204,6 +268,8 @@ describe("getDeploymentById execution projection", () => {
             secretKey: expect.anything(),
             private: expect.anything(),
             workflowId: expect.anything(),
+            workflowVersionId: expect.anything(),
+            runtimeArtifactId: expect.anything(),
         });
         expect(mocks.executionSelection).not.toHaveProperty("name");
         expect(mocks.executionSelection).not.toHaveProperty("createdAt");
