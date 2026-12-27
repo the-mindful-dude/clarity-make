@@ -1,5 +1,5 @@
-import { failure, success } from "@repo/core/server";
-import type { Result, RuntimeArtifactReference } from "@repo/core/server";
+import { failure, success } from "@repo/application/api";
+import type { Result, RuntimeArtifactReference } from "@repo/application/api";
 import {
     getAuthorizedWorkflowVersion,
     persistWorkflowRuntimeArtifact,
