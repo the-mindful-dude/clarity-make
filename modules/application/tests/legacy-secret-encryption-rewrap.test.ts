@@ -18,11 +18,11 @@ describe("PostgreSQL legacy credential rewrapper", () => {
     const vault = [{id:"00000000-0000-4000-8000-000000000001",user_id:"00000000-0000-4000-8000-000000000011",content:"00112233445566778899aabb:00112233445566778899aabbccddeeff:aa"}];
     const deployments = [{id:"00000000-0000-4000-8000-000000000002",user_id:"00000000-0000-4000-8000-000000000022",secret_key:"00112233445566778899aabb:00112233445566778899aabbccddeeff:bb"}];
     const query = vi.fn(async (statement: {text:string;values:readonly unknown[]}) => {
+      if (statement.text.includes('AS "remaining"')) return [{remaining:"0"}];
       if (statement.text.includes('FROM "secrets"')) return vault;
       if (statement.text.includes('FROM "deployed_workflows"')) return deployments;
       if (statement.text.includes('UPDATE "secrets"')) return [{id:vault[0]!.id}];
       if (statement.text.includes('UPDATE "deployed_workflows"')) return [{id:deployments[0]!.id}];
-      if (statement.text.includes('AS "remaining"')) return [{remaining:"0"}];
       throw new Error("Unexpected SQL");
     });
     const transaction = vi.fn(async (work: (session: {query: typeof query}) => Promise<unknown>) =>
@@ -61,13 +61,13 @@ describe("PostgreSQL legacy credential rewrapper", () => {
   it("opts into encrypting opaque vault credentials only when explicitly configured", async () => {
     const opaque = [{id:"00000000-0000-4000-8000-000000000001",user_id:"00000000-0000-4000-8000-000000000011",content:"nrn_live_opaque-value"}];
     const query = vi.fn(async (statement: {text:string;values:readonly unknown[]}) => {
+      if (statement.text.includes('AS "remaining"')) return [{remaining:"0"}];
       if (statement.text.includes('FROM "secrets"')) {
         expect(statement.values).toEqual([5,true]);
         return opaque;
       }
       if (statement.text.includes('UPDATE "secrets"')) return [{id:opaque[0]!.id}];
       if (statement.text.includes('FROM "deployed_workflows"')) return [];
-      if (statement.text.includes('AS "remaining"')) return [{remaining:"0"}];
       throw new Error("Unexpected SQL");
     });
     const transaction = vi.fn(async (work: (session: {query: typeof query}) => Promise<unknown>) =>
