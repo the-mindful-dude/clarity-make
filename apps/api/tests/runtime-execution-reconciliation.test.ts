@@ -73,6 +73,7 @@ describe("provider runtime execution reconciliation", () => {
             userId: "user-1",
             status: "success",
             result: { value: 42 },
+            runtimeProviderStatus: "succeeded",
             finishedAt: new Date("2026-12-27T18:00:00.000Z"),
         }, "workflow-1");
         expect(result).toMatchObject({
