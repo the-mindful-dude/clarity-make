@@ -92,7 +92,9 @@ describe("invitation delivery key rotation", () => {
       ok: true,
       value: { scanned: 1, rewrapped: 0, unchanged: 1 }
     });
-    expect(h.updates).toHaveLength(0);
+    expect(h.updates).toHaveLength(1);
+    expect(h.updates[0]?.text).toContain('SET "updated_at" = clock_timestamp()');
+    expect(h.updates[0]?.values).toEqual(["intent-1"]);
   });
 
   it("fails closed before any writes when a persisted envelope is malformed", async () => {
@@ -150,5 +152,15 @@ describe("invitation delivery key rotation", () => {
     });
     expect(result.ok).toBe(true);
     expect(h.updates).toHaveLength(1);
+    expect(h.encryption.rewrap).toHaveBeenCalledWith({
+      envelope,
+      context: {
+        purpose: "invitation-delivery",
+        tenantId: "tenant-1",
+        resourceType: "workspace-invitation",
+        resourceId: "invitation-1",
+        expiresAt: "2027-01-03T00:00:00.000Z"
+      }
+    });
   });
 });
