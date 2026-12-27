@@ -1311,3 +1311,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Kept the full `findSecretById` and `findSecretByName` methods for internal/runtime consumers that require encrypted credential material; no runtime decryption path was changed.
 - Updated controller regression tests to assert the dedicated metadata lookup is used for successful, missing, and failing lookups.
 - CI for the preceding deployment/vault projection commits was still executing at the last observation (build stage in progress); this follow-up commit set requires its own CI validation. No test success is claimed until that run completes.
+
+
+## Vault runtime persistence projection
+
+- Replaced the runtime resolver's broad `findSecretByName` row fetch with `findVaultSecretForResolution`, an explicitly projected query returning only the stable row ID, logical name, and encrypted content required for resolution.
+- The resolver no longer hydrates the legacy IV/tag columns or other user/metadata fields into its process. Ownership remains enforced in the SQL predicate and the lookup is bounded to one row.
+- Kept the broad legacy repository method available for any remaining internal compatibility consumers; the runtime service now depends on the narrower contract. Updated VaultService unit coverage to use the new repository seam and retain assertions for cache behavior, decryption, row-bound decoding, prefixed opaque credentials, and missing-secret behavior.
+- The current CI run for the metadata-only HTTP lookup changes was in progress at the last observation. This additional projection change requires CI validation; no pass is claimed here.
