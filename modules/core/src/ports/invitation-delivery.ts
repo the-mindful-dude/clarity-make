@@ -20,7 +20,7 @@ export interface InvitationDeliveryIntentRepositoryPort {
   cancel(session: PersistenceSession, input: { readonly resourceType: InvitationDeliveryResourceType; readonly resourceId: string }): Promise<Result<number>>;
   /** Cancels every pending/leased intent for one tenant and resource class in one transaction-bound statement. */
   cancelForTenant?(session: PersistenceSession, input: { readonly resourceType: InvitationDeliveryResourceType; readonly tenantId: string }): Promise<Result<number>>;
-  /** Cancels and erases multiple pending/leased intents in one transaction-bound statement. */
+  /** Cancels and erases up to 500 pending/leased intents in one transaction-bound statement. IDs are deduplicated and must be canonical UUIDs. */
   cancelMany?(session: PersistenceSession, input: { readonly resourceType: InvitationDeliveryResourceType; readonly resourceIds: readonly string[] }): Promise<Result<number>>;
   claim(input: { readonly limit: number; readonly leaseDurationMs: number; readonly maxAttempts: number }): Promise<Result<readonly InvitationDeliveryIntent[]>>;
   /** Revalidates a claim immediately before decrypting or contacting the transport. */
