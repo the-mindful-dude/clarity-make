@@ -44,7 +44,7 @@ describe("default API runtime resource ownership", () => {
     expect(mocks.close).not.toHaveBeenCalled();
 
     resolveComposition(application);
-    await expect(runtimePromise).resolves.toEqual({ application, close: mocks.close });
+    await expect(runtimePromise).resolves.toEqual({ application, persistence: mocks.persistence, close: mocks.close });
     expect(mocks.createPostgresWorkspaceAccessAdapter).toHaveBeenCalledWith(mocks.persistence);
   });
 
