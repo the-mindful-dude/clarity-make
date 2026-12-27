@@ -59,7 +59,6 @@ worker in every API replica would multiply queue polling and provider traffic.
 Build and start the dedicated worker:
 
 ```sh
-pnpm --filter backend build
 pnpm start:maintenance
 ```
 
