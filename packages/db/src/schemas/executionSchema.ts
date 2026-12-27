@@ -3,7 +3,7 @@ import {
     uuid,
     text,
     jsonb,
-    timestamp, pgEnum,
+    timestamp, pgEnum, uniqueIndex,
 } from "drizzle-orm/pg-core"
 import { workflows } from "./workflowSchema.js"
 import { workflowVersions } from "./workflowVersionSchema.js"
