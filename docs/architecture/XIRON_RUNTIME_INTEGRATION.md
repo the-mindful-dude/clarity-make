@@ -20,7 +20,7 @@ Clarity owns project and organization identity, authorization, Assembly authorin
 
 The selected runtime provider owns execution scheduling, durability, retries, recovery, cancellation mechanics, and runtime-side execution state. Clarity must not build a second durable scheduler, lease manager, or recovery engine to compensate for a provider feature gap.
 
-The provider-neutral contract is `modules/core/src/ports/workflow-runtime.ts`; the Xiron HTTP anti-corruption adapter is `modules/core/src/adapters/runtimes/xiron-http.ts`. Xiron request/response DTOs and protocol details must remain private to that adapter. Application/domain code must depend only on `WorkflowRuntimePort` and normalized Clarity-owned types.
+The provider-neutral contract is `modules/core/src/ports/workflow-runtime.ts`; the application launch coordinator is `modules/core/src/runtime/workflow-runtime-application.ts`; provider selection is handled by `modules/core/src/runtime/workflow-runtime-resolver.ts`; and the Xiron HTTP anti-corruption adapter is `modules/core/src/adapters/runtimes/xiron-http.ts`. Xiron request/response DTOs and protocol details must remain private to that adapter. Application/domain code must depend only on `WorkflowRuntimePort` and normalized Clarity-owned types.
 
 ## Current adapter coverage and explicit gaps
 
