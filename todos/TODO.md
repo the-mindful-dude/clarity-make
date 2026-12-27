@@ -1164,3 +1164,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Retirement additionally requires an explicit deployment attestation that every delivery consumer is drained and a valid drain timestamp; a configurable grace interval must elapse after that timestamp. Invalid timestamps/configuration, malformed aggregates and persistence errors fail closed. The assessment does not delete keys or claim global retirement safety: other ciphertext domains, external dispatchers, KMS/secret-manager replicas and backups require independent inventory.
 - Added regression coverage for clean eligibility, retained references, unknown live envelopes, incomplete drain attestation, grace-period enforcement, invalid inputs and normalized database failures. Exported the assessment through the application maintenance facade and documented the operational contract.
 - Latest CI run #2149 passed build, type-check, lint and migrations but failed one health-reader unit assertion because the expected snapshot omitted the newly added unknownEnvelopeCount field. Corrected the expected snapshot. Full CI verification of this change set is pending.
+
+
+### PostgreSQL key-retirement assessment integration coverage
+
+- Added a real PostgreSQL integration case for the key-targeted retirement assessment. It creates retained delivered, failed, cancelled and expired intents referencing a unique historical key, plus a live pending row with an unknown envelope, then asserts the production query counts all four retained references and blocks on unknown live work and missing consumer-drain attestation.
+- The test also verifies that the returned assessment contains no key identifier. It runs in the existing DATABASE_URL-gated PostgreSQL application integration suite and shares its tenant-scoped cleanup.
+- CI run #2155 had cleared repository boundary, dependency graph, generated-client and migration-history checks when this integration coverage was added; its final result is superseded by the new commit and must be re-run.
