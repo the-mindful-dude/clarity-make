@@ -208,3 +208,8 @@ The server entry point exports `createHttpInvitationDeliveryTransport`, a provid
 `SecretEncryptionContext.expiresAt` accepts either a canonical UTC timestamp or explicit `null`. `null` is authenticated as part of the AES-GCM associated data and means the credential has no defined expiry; it is not replaced with a synthetic far-future timestamp. The Node adapter enforces expiry only for timestamped contexts, while still requiring a valid clock for expiring credentials. This supports long-lived vault and workflow-deployment credentials without weakening tenant, purpose or resource binding.
 
 The core contract also exports `serializeSecretCiphertextEnvelope` and `parseSecretCiphertextEnvelope` for persistence boundaries. They accept only the supported AES-256-GCM v1 envelope shape, canonical unpadded base64url fields, bounded serialized input and known key-ID syntax. Parsing returns `null` for malformed, unsupported or legacy ciphertext; it never attempts legacy decryption.
+
+
+## Read-only legacy AES-GCM compatibility adapter
+
+`createNodeLegacySecretDecryptor` accepts an injected historical 256-bit key provider and decrypts only the legacy `12-byte-IV:16-byte-tag:hex-ciphertext` representation. It supports empty plaintext ciphertexts, rejects malformed hex and authentication failures, normalizes provider errors, and never reads environment variables, encrypts new values, logs plaintext or returns cryptographic failure details. The key provider remains responsible for controlled access to the retired `ENCRYPTION_KEY`; the adapter copies and zeroizes its working key buffer. Use this adapter only as the decrypt side of a controlled migration, not as a new storage format.
