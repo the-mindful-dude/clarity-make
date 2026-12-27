@@ -50,8 +50,16 @@ export async function getDeploymentById(id: string): Promise<DeploymentExecution
             workflowId: deployedWorkflows.workflowId,
             workflowVersionId: deployedWorkflows.workflowVersionId,
             runtimeArtifactId: deployedWorkflows.runtimeArtifactId,
+            runtimeArtifact: {
+                providerId: workflowRuntimeArtifacts.providerId,
+                artifactId: workflowRuntimeArtifacts.artifactId,
+                revision: workflowRuntimeArtifacts.artifactRevision,
+                digest: workflowRuntimeArtifacts.artifactDigest,
+                metadata: workflowRuntimeArtifacts.metadata,
+            },
         })
         .from(deployedWorkflows)
+        .leftJoin(workflowRuntimeArtifacts, eq(deployedWorkflows.runtimeArtifactId, workflowRuntimeArtifacts.id))
         .where(
             and(
                 eq(deployedWorkflows.id, id),
