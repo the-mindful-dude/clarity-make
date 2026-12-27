@@ -19,7 +19,9 @@ export interface ReconciledRuntimeExecution {
     readonly completedAt?: string;
 }
 
-function terminalStatus(status: string): RuntimeExecutionSnapshot["status"] | null {
+type TerminalExecutionStatus = Exclude<RuntimeExecutionSnapshot["status"], "pending" | "running">;
+
+function terminalStatus(status: string): TerminalExecutionStatus | null {
     switch (status) {
         case "succeeded": return "success";
         case "failed": return "failed";
