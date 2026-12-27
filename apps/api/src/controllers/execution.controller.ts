@@ -1,5 +1,9 @@
 import { Request, Response } from "express";
 import {logger} from "@neuron/shared";
+import {reconcileRuntimeExecution} from "../application/runtime-execution-reconciliation.service.js";
+import {createConfiguredWorkflowRuntimeResolver} from "../runtime/workflow-runtime.js";
+
+const workflowRuntimeResolver = createConfiguredWorkflowRuntimeResolver();
 
 import {
     createExecution,
@@ -151,6 +155,30 @@ export async function getExecutionByIdController(req: AuthRequest, res: Response
 
         if (!execution) {
             return res.status(404).json({ message: "Execution not found" });
+        }
+
+        if (execution.runtimeProviderId && execution.runtimeInstanceId && execution.runtimeExecutionId) {
+            const reconciled = await reconcileRuntimeExecution(execution, {
+                runtimeResolver: workflowRuntimeResolver,
+                updateExecutionStatus,
+            });
+            if (reconciled.ok) {
+                return res.status(200).json({
+                    ...execution,
+                    status: reconciled.value.status,
+                    result: reconciled.value.result,
+                    ...(reconciled.value.completedAt ? { finishedAt: new Date(reconciled.value.completedAt) } : {}),
+                    runtimeProviderStatus: reconciled.value.providerStatus,
+                });
+            }
+            logger.warn("ExecutionController", "Provider execution reconciliation unavailable", {
+                executionId,
+                code: reconciled.error.code,
+            });
+            return res.status(200).json({
+                ...execution,
+                runtimeReconciliation: { status: "unavailable", code: reconciled.error.code },
+            });
         }
 
         return res.status(200).json(execution);
