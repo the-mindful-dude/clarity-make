@@ -1380,3 +1380,14 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Corrected adapter contract expectations: event streaming is not implemented by the current HTTP adapter and must remain advertised as unsupported until a real transport and normalized event contract are implemented.
 - Expanded adapter regression coverage for suspended, waiting, timeout, and unknown states, and aligned the capability assertion with the implementation.
 - Remaining: pin a production Xiron revision, implement provider-backed integration tests, validate tenant isolation and restart persistence, and add normalized event delivery before enabling event streaming. Do not route active application execution through the provider until the application composition and Assembly artifact lifecycle are implemented.
+
+
+## Provider-neutral workflow launch orchestration
+
+- Added `createWorkflowRuntimeApplication` in `modules/core/src/runtime/workflow-runtime-application.ts`. It resolves only the explicitly selected provider and coordinates artifact registration, instance provisioning, and execution start through `WorkflowRuntimePort`.
+- Enforces artifact identity, a stable execution idempotency key, detached-execution capability, provider ownership on returned artifacts/instances, artifact revision consistency, and execution-to-instance consistency before returning a launch result.
+- Propagates AbortSignal through each provider operation and stops before the next stage when cancellation is observed. Provider errors are returned unchanged; there is no implicit provider fallback.
+- Added launch orchestration tests covering successful lifecycle ordering, missing provider, missing idempotency key, unsupported detached execution, provider error propagation, cross-provider resource rejection, artifact revision mismatch, abort between stages, and execution/instance mismatch.
+- Exported the application service from the server-only core entry point. Xiron remains an adapter; application orchestration does not import Xiron DTOs or HTTP details.
+- **Not production-integrated:** existing API execution still uses the legacy runtime composition. This service is a tested application boundary, not a claim that Assembly persistence, authorization, deployment mapping, or production routing has migrated.
+- **Durability boundary:** this service does not implement retries, scheduling, leases, recovery, or compensation. The selected provider remains authoritative for durable execution. Callers must reuse the same idempotency key when retrying the same logical launch.
