@@ -8,7 +8,7 @@ import {
     WorkflowEdge,
     WorkflowVersion
 } from "../types";
-import {and, desc, eq} from "drizzle-orm";
+import {and, desc, eq, isNull} from "drizzle-orm";
 import {globalVariables, workflowEdges, workflowNodes, workflows, workflowVersions, workflowTemplates, workspaceMemberships, workspaces} from "../schemas";
 import {getOrCreatePersonalWorkspace} from "./workspace.repository.js";
 import {convertEdgeToDBSchema, convertNodeToDBSchema} from "@neuron/shared";
@@ -140,6 +140,100 @@ export async function getLatestWorkflowVersion(workflowId: string): Promise<Work
         orderBy: desc(workflowVersions.versionNumber),
     });
     return version ?? null;
+}
+
+/** Read a persisted workflow version only when the caller owns its workflow. */
+export async function getAuthorizedWorkflowVersion(input: {
+    workflowId: string;
+    userId: string;
+    versionNumber: number;
+}): Promise<WorkflowVersion | null> {
+    const workflow = await db.query.workflows.findFirst({
+        columns: { id: true },
+        where: and(eq(workflows.id, input.workflowId), eq(workflows.userId, input.userId)),
+    });
+    if (!workflow) return null;
+    return (await db.query.workflowVersions.findFirst({
+        where: and(
+            eq(workflowVersions.workflowId, input.workflowId),
+            eq(workflowVersions.versionNumber, input.versionNumber),
+        ),
+    })) ?? null;
+}
+
+export interface PersistWorkflowVersionArtifactInput {
+    workflowId: string;
+    userId: string;
+    versionNumber: number;
+    format: string;
+    digest: string;
+    content: unknown;
+}
+
+/**
+ * Attach a compiled canonical artifact to its persisted source version exactly once.
+ * Repeated identical writes are idempotent; a different artifact cannot replace it.
+ */
+export async function persistWorkflowVersionArtifact(input: PersistWorkflowVersionArtifactInput): Promise<WorkflowVersion> {
+    if (!input.format.trim() || !/^sha256:[a-f0-9]{64}$/.test(input.digest)) {
+        throw new Error("Invalid workflow artifact format or SHA-256 digest");
+    }
+
+    return db.transaction(async (tx) => {
+        const workflow = await tx.query.workflows.findFirst({
+            columns: { id: true },
+            where: and(eq(workflows.id, input.workflowId), eq(workflows.userId, input.userId)),
+        });
+        if (!workflow) throw new Error("Workflow not found or unauthorized");
+
+        const version = await tx.query.workflowVersions.findFirst({
+            where: and(
+                eq(workflowVersions.workflowId, input.workflowId),
+                eq(workflowVersions.versionNumber, input.versionNumber),
+            ),
+        });
+        if (!version) throw new Error("Workflow version not found");
+
+        const artifactIdentityValid =
+            input.format === "clarity-assembly-v1" &&
+            (input.content as { workflowId?: unknown; revision?: unknown } | null)?.workflowId === input.workflowId &&
+            (input.content as { revision?: unknown } | null)?.revision === input.versionNumber;
+        if (!artifactIdentityValid) {
+            throw new Error("Artifact identity or revision does not match the persisted workflow version");
+        }
+
+        if (version.artifactDigest !== null) {
+            if (version.artifactDigest !== input.digest || version.artifactFormat !== input.format) {
+                throw new Error("Workflow version already has a different immutable artifact");
+            }
+            return version;
+        }
+
+        const [persisted] = await tx.update(workflowVersions)
+            .set({
+                artifactFormat: input.format,
+                artifactDigest: input.digest,
+                artifactContent: input.content,
+            })
+            .where(and(
+                eq(workflowVersions.id, version.id),
+                isNull(workflowVersions.artifactDigest),
+                isNull(workflowVersions.artifactFormat),
+                isNull(workflowVersions.artifactContent),
+            ))
+            .returning();
+
+        if (persisted) return persisted;
+
+        // A concurrent compiler may have won the write. Accept only the same artifact.
+        const current = await tx.query.workflowVersions.findFirst({
+            where: eq(workflowVersions.id, version.id),
+        });
+        if (current?.artifactDigest === input.digest && current.artifactFormat === input.format) {
+            return current;
+        }
+        throw new Error("Workflow artifact persistence raced with a conflicting immutable write");
+    });
 }
 
 export async function getWorkflowGraph({
