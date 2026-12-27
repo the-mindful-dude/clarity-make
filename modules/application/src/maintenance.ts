@@ -30,4 +30,6 @@ export type { PostgresInvitationDeliveryMaintenanceRuntimeOptions } from "./main
 
 export { createDefaultPostgresInvitationDeliveryMaintenanceRuntime } from "./composition/createDefaultInvitationDeliveryMaintenance.js";
 export type { DefaultInvitationDeliveryMaintenanceConfiguration } from "./composition/createDefaultInvitationDeliveryMaintenance.js";
-\nexport { createPostgresLegacySecretEncryptionRewrapper } from "./maintenance/legacy-secret-encryption-rewrap.js";\nexport type { LegacySecretEncryptionRewrapBatch, LegacySecretEncryptionRewrapOptions } from "./maintenance/legacy-secret-encryption-rewrap.js";\n
+
+export { createPostgresLegacySecretEncryptionRewrapper } from "./maintenance/legacy-secret-encryption-rewrap.js";
+export type { LegacySecretEncryptionRewrapBatch, LegacySecretEncryptionRewrapOptions } from "./maintenance/legacy-secret-encryption-rewrap.js";
