@@ -106,6 +106,22 @@ describe("workflow version canonical artifact persistence", () => {
         expect(mocks.updateValues).toBeUndefined();
     });
 
+    it("accepts a concurrent identical writer after losing the conditional update", async () => {
+        mocks.updatedRows = [];
+        mocks.versionRows = [
+            { id: "version-row-1", artifactFormat: null, artifactDigest: null, artifactContent: null },
+            {
+                id: "version-row-1",
+                artifactFormat: artifact.format,
+                artifactDigest: artifact.digest,
+                artifactContent: artifact.content,
+            },
+        ];
+        const result = await persistWorkflowVersionArtifact(artifact);
+        expect(result.artifactDigest).toBe(artifact.digest);
+        expect(mocks.updateValues).toMatchObject({ artifactDigest: artifact.digest });
+    });
+
     it("rejects replacement of a version's canonical artifact", async () => {
         mocks.versionRows = [{
             id: "version-row-1",
