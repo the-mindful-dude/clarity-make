@@ -2,7 +2,7 @@
 
 This backlog contains only the engineering foundation required before Clarity feature development proceeds on the target architecture. It intentionally does not carry forward the legacy Runtime remediation tasks or the previous audit task IDs.
 
-The target contracts and boundaries are defined in [Target Architecture](../docs/architecture/TARGET_ARCHITECTURE.md). The baseline ownership/dependency inventory is recorded in [Current-to-target map](../docs/architecture/CURRENT_TO_TARGET_MAP.md). Product direction is in [Vision](../docs/VISION.md).
+The target contracts and boundaries are defined in [Target Architecture](../docs/architecture/TARGET_ARCHITECTURE.md). Xiron's upstream source, reviewed revision, adapter coverage, and production acceptance gates are recorded in the [Xiron runtime integration reference](../docs/architecture/XIRON_RUNTIME_INTEGRATION.md) ([upstream repository](https://github.com/xiron-runtime/xiron)). The baseline ownership/dependency inventory is recorded in [Current-to-target map](../docs/architecture/CURRENT_TO_TARGET_MAP.md). Product direction is in [Vision](../docs/VISION.md).
 
 ## Rules for this backlog
 
@@ -1371,3 +1371,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - **Not yet integrated:** project/Assembly use cases and production execution routes still require wiring through the runtime resolver. The current repository has no Assembly domain module yet, so do not claim production execution has moved off the legacy runtime.
 - **Tests added:** provider resolver tests cover explicit selection, fail-closed missing configuration, deterministic listing, and duplicate registration. Adapter tests cover artifact registration, provider mismatch, provisioning, normalized execution states, inspection/results, cancellation/signals, retry classification, malformed/oversized responses, URL encoding, and configuration validation. CI must complete before these changes are considered validated; no local test result is claimed.
 - **Capability discipline:** the Xiron adapter advertises event streaming as unavailable until the adapter actually exposes a stream API. Callers must inspect capabilities and reject unsupported operations rather than infer behavior from provider identity.
+
+
+## Xiron upstream reference and adapter correctness
+
+- Added a dedicated integration reference for [xiron-runtime/xiron](https://github.com/xiron-runtime/xiron), including the exact upstream source revision inspected, the distinction between source review and a production compatibility pin, provider ownership boundaries, current adapter coverage, and production acceptance gates.
+- Corrected the Xiron adapter's normalized status mapping so `suspended` remains distinct from `waiting`; these are separate states in Clarity's provider-neutral execution contract.
+- Corrected adapter contract expectations: event streaming is not implemented by the current HTTP adapter and must remain advertised as unsupported until a real transport and normalized event contract are implemented.
+- Expanded adapter regression coverage for suspended, waiting, timeout, and unknown states, and aligned the capability assertion with the implementation.
+- Remaining: pin a production Xiron revision, implement provider-backed integration tests, validate tenant isolation and restart persistence, and add normalized event delivery before enabling event streaming. Do not route active application execution through the provider until the application composition and Assembly artifact lifecycle are implemented.
