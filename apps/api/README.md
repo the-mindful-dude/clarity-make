@@ -49,3 +49,48 @@ Organization, member and invitation path identifiers are validated as UUIDs at t
 
 
 Organization member-directory search accepts terms up to 320 characters, matching the provider email field's maximum length. Persisted-role checks and all directory/profile/invitation reads run under a single transaction that holds parent and actor-membership locks for the duration of the response.
+
+
+## Dedicated invitation-delivery maintenance process
+
+The API and invitation workers must run as separate processes. Starting the
+worker in every API replica would multiply queue polling and provider traffic.
+
+Build and start the dedicated worker:
+
+```sh
+pnpm --filter backend build
+pnpm --filter backend start:maintenance
+```
+
+For local development, use `pnpm --filter backend dev:maintenance`.
+
+The worker requires `DATABASE_URL`,
+`SECRET_ENCRYPTION_KEYRING_JSON`,
+`INVITATION_DELIVERY_GATEWAY_URL` and
+`INVITATION_DELIVERY_GATEWAY_TOKEN`. Inject these values from a deployment
+secret manager; never commit them. The keyring JSON contains `activeKeyId`
+and a `keys` object of canonical unpadded base64url 32-byte keys. Retain
+historical keys while live invitation ciphertext or leased deliveries may
+still reference them.
+
+The keyring's `activeKeyId` is the maintenance process's encryption source
+of truth. The API health endpoint currently receives its active key identifier
+through `SECRET_ENCRYPTION_ACTIVE_KEY_ID`; keep it equal to the keyring's
+`activeKeyId` until the health endpoint uses a shared non-secret
+configuration source.
+
+The gateway must deduplicate requests by the `Idempotency-Key` header and
+must not log invitation tokens or bearer credentials. A successful response
+means gateway acceptance, not inbox delivery.
+
+SIGTERM and SIGINT stop both worker supervisors before PostgreSQL is closed
+and in-memory key material is zeroized. A terminal worker failure also
+initiates coordinated shutdown. Deploy at least one dedicated worker process,
+monitor its exit status and the authenticated `GET /internal/ops/health`
+endpoint, and use a conservative key-retirement procedure.
+
+This is an executable integration boundary, not a bundled email provider or
+managed KMS/HSM implementation. Production readiness still requires an
+approved gateway, secret-manager injection, key-retirement procedure and
+deployment-level verification.
