@@ -24,6 +24,7 @@ export const findSecretByName = async (name: string, userId: string) => {
 };
 
 export const insertVaultSecret = async (data: {
+    id?: string;
     name: string;
     content: string;
     iv: string;
