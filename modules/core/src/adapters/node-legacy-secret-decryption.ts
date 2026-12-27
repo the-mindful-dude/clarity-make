@@ -40,11 +40,16 @@ export function createNodeLegacySecretDecryptor(
         return failure(DECRYPTION_FAILED);
       }
       let key: Buffer | null = null;
+      let material: Uint8Array;
       try {
-        const material = await keyProvider.getLegacyKey();
-        if (!(material instanceof Uint8Array) || material.byteLength !== 32) {
-          return failure(KEY_UNAVAILABLE);
-        }
+        material = await keyProvider.getLegacyKey();
+      } catch {
+        return failure(KEY_UNAVAILABLE);
+      }
+      if (!(material instanceof Uint8Array) || material.byteLength !== 32) {
+        return failure(KEY_UNAVAILABLE);
+      }
+      try {
         key = Buffer.from(material);
         const [ivHex, tagHex, ciphertextHex] = value.split(":");
         const decipher = createDecipheriv(
