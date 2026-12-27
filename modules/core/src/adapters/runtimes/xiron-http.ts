@@ -140,7 +140,6 @@ export function createXironHttpAdapter(options: XironHttpAdapterOptions): Workfl
       const key: XironKey = {
         assembly_id: artifact.identity,
         version: artifact.revision,
-        ...(artifact.digest ? { hash: artifact.digest } : {})
       };
       const registered = await request<XironRegistration>("v1/register", "POST", {
         assembly: artifact.content,
@@ -162,7 +161,7 @@ export function createXironHttpAdapter(options: XironHttpAdapterOptions): Workfl
     async provision(artifact: RuntimeArtifactReference, signal?: AbortSignal) {
       if (artifact.provider !== PROVIDER_ID) return failure({ code: "RUNTIME_PROVIDER_MISMATCH", message: "The artifact reference belongs to a different runtime provider.", retryable: false });
       const created = await request<XironInstance>("v1/instances", "POST", {
-        key: { assembly_id: artifact.artifactId, version: artifact.revision, ...(artifact.digest ? { hash: artifact.digest } : {}) }
+        key: { assembly_id: artifact.artifactId, version: artifact.revision }
       }, signal);
       if (!created.ok) return created;
       return success({
