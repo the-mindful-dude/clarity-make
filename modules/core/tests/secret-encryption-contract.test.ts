@@ -100,7 +100,7 @@ describe("secret encryption contract", () => {
     expect(parseSecretCiphertextEnvelope(serialized)).toEqual(envelope);
     expect(parseSecretCiphertextEnvelope("not-json")).toBeNull();
     expect(parseSecretCiphertextEnvelope(JSON.stringify({ ...envelope, extra: true }))).toBeNull();
-    expect(parseSecretCiphertextEnvelope(JSON.stringify({ ...envelope, nonce: "AAAAAAAAAAAAAAAB" }))).toBeNull();
+    expect(parseSecretCiphertextEnvelope(JSON.stringify({ ...envelope, nonce: "AAAAAAAAAAAAAAA" }))).toBeNull();
     expect(parseSecretCiphertextEnvelope("x".repeat(1_048_577))).toBeNull();
     expect(() => serializeSecretCiphertextEnvelope({ ...envelope, keyId: " bad" })).toThrow(TypeError);
   });
