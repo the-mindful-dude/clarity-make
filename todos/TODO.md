@@ -1025,3 +1025,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Unit coverage asserts the lifecycle lock sequence (Organization → Workspace → Project → membership) and verifies a missing Organization prevents Project row locks, writes, and audit events.
 - PostgreSQL integration coverage races a lifecycle transition against an exclusive Organization lock, verifies the transition waits on the parent before the Project row is locked, then verifies the transition and exactly one correlated audit event after release.
 - Status: implementation and regression coverage committed; CI verification pending.
+
+
+### Project lifecycle versus Workspace role downgrade
+
+- Added a real PostgreSQL integration race using the production Project command adapter and Workspace membership repository. A Workspace Admin downgrade holds the Organization/Workspace parent locks through its transactional audit append while an archive transition queues on the Workspace parent.
+- The test waits for PostgreSQL to confirm the lifecycle command is blocked before allowing the downgrade to commit. The transition must then re-read persisted membership, reject the now-Editor actor, preserve the Project's draft state, and emit no lifecycle audit event.
+- This complements parent-lock ordering and membership-revocation coverage by proving authorization remains current across the complete lifecycle transition path.
+- Status: implementation and integration coverage committed; CI verification pending.
+
