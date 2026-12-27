@@ -34,7 +34,7 @@ export interface DeployedExecutionDeps {
     getDeploymentById: (id: string) => Promise<DeploymentRecord | null | undefined>;
     createExecution: (input: {workflowId: string; userId: string}) => Promise<ExecutionRecord | null | undefined>;
     updateExecutionStatus: (
-        params: {executionId: string; userId: string; status: "success" | "failed" | "timeout" | "cancelled"; result?: any},
+        params: {executionId: string; userId: string; status: "running" | "success" | "failed" | "timeout" | "cancelled"; result?: any},
         workflowId?: string
     ) => Promise<any>;
     /** Test seams; production uses the module-level defaults below. */
@@ -176,6 +176,11 @@ export class DeployedExecutionService {
         };
 
         try {
+            await this.deps.updateExecutionStatus({
+                executionId: execution.id,
+                status: "running",
+                userId: deployment.userId,
+            }, deployment.workflowId);
             const finalContext = await this.deps.executeWorkflow(command);
 
             await this.deps.updateExecutionStatus({
