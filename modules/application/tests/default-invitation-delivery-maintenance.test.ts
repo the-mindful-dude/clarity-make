@@ -91,6 +91,7 @@ describe("default invitation-delivery maintenance composition", () => {
       close: closeKeyProvider
     });
     mocks.createNodeSecretEncryptionAdapter.mockReturnValue({});
+    mocks.createHttpInvitationDeliveryTransport.mockImplementation(() => { throw new TypeError("Invitation delivery HTTP transport configuration is invalid."); });
 
     await expect(createDefaultPostgresInvitationDeliveryMaintenanceRuntime({
       keyringJson: "secret-json",
