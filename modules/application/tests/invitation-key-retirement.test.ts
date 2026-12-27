@@ -17,6 +17,8 @@ describe("invitation delivery key-retirement assessment", () => {
       expect(statement.text).toContain('COUNT(*) FILTER (WHERE "key_id" = $1)');
       expect(statement.text).toContain('"status" = \'leased\'');
       expect(statement.text).toContain('"status" = \'pending\'');
+      expect(statement.text).toContain('"envelope" -> \'authenticationTag\'');
+      expect(statement.text).toContain('"envelope" -> \'formatVersion\'');
       expect(statement.values).toEqual(["retiring-key-v1"]);
       return success([{
         target_key_reference_count: "0",
