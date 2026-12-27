@@ -219,9 +219,9 @@ describe("consolidated operational health", () => {
         oldest_running_age_ms: "0", oldest_failed_age_ms: "0", batches_processed: "0", events_processed: "0"
       }]);
       if (text.includes('FROM "secrets"')) return success([{
-        vault_record_count: "0", vault_legacy_ciphertext_count: "0",
+        vault_record_count: "0", vault_legacy_ciphertext_count: "0", vault_versioned_envelope_count: "0",
         vault_prefixed_opaque_credential_count: "0", vault_unclassified_record_count: "0",
-        deployment_secret_count: "0", deployment_legacy_ciphertext_count: "0",
+        deployment_secret_count: "0", deployment_legacy_ciphertext_count: "0", deployment_versioned_envelope_count: "0",
         deployment_unclassified_secret_count: "0"
       }]);
       if (text.includes("pending_rotation_count")) return success([{
