@@ -1302,3 +1302,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added repository regression coverage for user deployment list columns and both activation state-change return projections.
 - The execution-only `getDeploymentById` remains intentionally separate: it must retrieve the private credential and graph for runtime authentication and execution, and it is not used as a metadata API response.
 
+
+
+## Vault HTTP lookup query minimization
+
+- The metadata-only reveal controller previously called the full credential lookup by ID. Although it returned only the secret name, the database query still loaded ciphertext and legacy IV/tag fields into the API process.
+- Added `findSecretMetadataById`, an owner-scoped, bounded metadata projection selecting only ID, name, and timestamps. The HTTP reveal route now uses this query and retains its existing 404 behavior and name-only response.
+- Kept the full `findSecretById` and `findSecretByName` methods for internal/runtime consumers that require encrypted credential material; no runtime decryption path was changed.
+- Updated controller regression tests to assert the dedicated metadata lookup is used for successful, missing, and failing lookups.
+- CI for the preceding deployment/vault projection commits was still executing at the last observation (build stage in progress); this follow-up commit set requires its own CI validation. No test success is claimed until that run completes.
