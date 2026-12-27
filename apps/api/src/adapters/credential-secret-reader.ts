@@ -1,3 +1,4 @@
+import { SECRET_PREFIX } from "@neuron/shared";
 import {
   createNodeLegacySecretDecryptor,
   createNodeSecretEncryptionAdapter,
@@ -75,7 +76,7 @@ export function createCredentialSecretReader(
     decryptVaultSecret(value, userId, secretId) {
       // Prefixed Neuron credentials are already opaque bearer values, not AES-GCM ciphertext.
       // Preserve their historical runtime semantics and never feed them to a decryptor.
-      if (value.startsWith("nrn_live_")) return Promise.resolve(value);
+      if (value.startsWith(SECRET_PREFIX)) return Promise.resolve(value);
       return decrypt(value, createLegacyVaultSecretEncryptionContext(userId, secretId));
     },
     decryptDeploymentSecret(value, userId, deploymentId) {
