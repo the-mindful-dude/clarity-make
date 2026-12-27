@@ -1,0 +1,53 @@
+# Xiron runtime integration reference
+
+## Upstream project
+
+- Repository: [xiron-runtime/xiron](https://github.com/xiron-runtime/xiron)
+- Canonical source URL: https://github.com/xiron-runtime/xiron.git
+- License and contribution terms: verify directly in the upstream repository before copying or redistributing implementation material.
+- Integration posture: Xiron is Clarity's initial runtime provider, not a dependency of Clarity's domain model. Clarity must remain able to replace it with another provider implementing `WorkflowRuntimePort`.
+
+## Source revision inspected
+
+The initial adapter contract review inspected upstream `dev` at commit
+[`32c97e94120112a9934e03c189d77ddd218b7cbd`](https://github.com/xiron-runtime/xiron/commit/32c97e94120112a9934e03c189d77ddd218b7cbd).
+
+This is a source-review reference, not a production compatibility pin. Before deployment or an adapter upgrade, select an immutable upstream commit/tag, record it in deployment configuration, and rerun the adapter and integration test suites against that exact revision. Do not rely on the moving `dev` branch as a production contract.
+
+## Ownership boundary
+
+Clarity owns project and organization identity, authorization, Assembly authoring/versioning, deployment policy, provider selection, and the mapping between Clarity resources and provider resources.
+
+The selected runtime provider owns execution scheduling, durability, retries, recovery, cancellation mechanics, and runtime-side execution state. Clarity must not build a second durable scheduler, lease manager, or recovery engine to compensate for a provider feature gap.
+
+The provider-neutral contract is `modules/core/src/ports/workflow-runtime.ts`; the Xiron HTTP anti-corruption adapter is `modules/core/src/adapters/runtimes/xiron-http.ts`. Xiron request/response DTOs and protocol details must remain private to that adapter. Application/domain code must depend only on `WorkflowRuntimePort` and normalized Clarity-owned types.
+
+## Current adapter coverage and explicit gaps
+
+The adapter currently maps artifact registration, instance provisioning, execution start/inspection, result retrieval, cancellation, and signal publication. It validates the Xiron Assembly artifact format and preserves unknown provider execution states as `unknown` while retaining the raw provider status for diagnostics.
+
+The adapter does **not** implement event streaming. Its `eventStreaming` capability must remain `false` until a provider-neutral event contract and a tested Xiron transport implementation exist. Do not infer streaming support from the upstream repository's existence of event-related APIs.
+
+## Production acceptance gates
+
+Before the Xiron adapter is used for production execution, verify against the exact pinned revision:
+
+1. Authentication, authorization, and tenant isolation for artifact registration/lookup, instances, executions, events, results, signals, and administrative endpoints.
+2. Idempotent registration and execution-start semantics under retries and ambiguous network failures.
+3. Concurrent execution behavior, provider limits, backpressure, and timeout/cancellation races.
+4. Restart persistence and recovery using the selected durable storage backend.
+5. Backup/restore and data-retention behavior for runtime state.
+6. Execution result and event consistency, including reconnect/replay behavior if event streaming is implemented.
+7. End-to-end compatibility for every operation advertised by `RuntimeProviderCapabilities`.
+
+The architecture must keep the control plane and provider selection replaceable. If Xiron cannot meet an acceptance gate, Clarity may select another provider through the same port; it must not silently route an in-flight execution to a different provider.
+
+## Change procedure
+
+For each upstream compatibility update:
+
+- Record the new immutable upstream revision and the date reviewed.
+- Review upstream API/DTO/route changes and update only the Xiron adapter.
+- Add or update adapter contract tests for changed behavior.
+- Run the full repository CI and provider-backed integration tests against the pinned revision.
+- Update this document's revision and coverage notes only after the evidence is available.
