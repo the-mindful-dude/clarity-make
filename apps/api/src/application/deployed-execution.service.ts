@@ -1,7 +1,6 @@
 import {timingSafeEqual} from "node:crypto";
 import type {Response} from "express";
 import {logger} from "@neuron/shared";
-import {decryptSecret} from "@neuron/shared/server";
 import {
     buildPublicExecutionAuditEvent,
     createPrivateAuthLockout,
@@ -39,7 +38,7 @@ export interface DeployedExecutionDeps {
     /** Test seams; production uses the module-level defaults below. */
     auditPublicExecution?: (event: PublicExecutionAuditEvent) => void;
     privateAuthLockout?: PrivateAuthLockout;
-    decryptDeploymentSecret?: (value: string, userId: string, deploymentId: string) => Promise<string>;
+    decryptDeploymentSecret: (value: string, userId: string, deploymentId: string) => Promise<string>;
 }
 
 const defaultAuditPublicExecution = (event: PublicExecutionAuditEvent): void => {
@@ -90,13 +89,11 @@ export class DeployedExecutionService {
             }
 
             try {
-                const decryptedMaster = this.deps.decryptDeploymentSecret
-                    ? await this.deps.decryptDeploymentSecret(
-                        deployment.secretKey!,
-                        deployment.userId!,
-                        deployment.id
-                    )
-                    : decryptSecret(deployment.secretKey!);
+                const decryptedMaster = await this.deps.decryptDeploymentSecret(
+                    deployment.secretKey!,
+                    deployment.userId!,
+                    deployment.id
+                );
                 const isMatch = timingSafeEqual(
                     Buffer.from(providedKey),
                     Buffer.from(decryptedMaster)
