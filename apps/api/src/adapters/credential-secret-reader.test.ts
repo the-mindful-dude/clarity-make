@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from "vitest";
-import {success, type SecretEncryptionPort} from "@repo/core/server";
-import type {LegacySecretDecryptor} from "@repo/core/server";
+import {success, type SecretEncryptionPort} from "@repo/application/api";
+import type {LegacySecretDecryptor} from "@repo/application/api";
 import {createCredentialSecretReader} from "./credential-secret-reader.js";
 
 const envelope = {
