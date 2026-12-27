@@ -168,6 +168,47 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     });
   });
 
+  it("rolls back bulk cancellation and ciphertext erasure with the caller transaction", async () => {
+    const resourceIds = [randomUUID(), randomUUID()];
+    const intentIds: string[] = [];
+    for (const resourceId of resourceIds) {
+      const created = await persistence!.transaction(session => repository!.create(session, {
+        tenantId,
+        resourceType: "workspace",
+        resourceId,
+        expiresAt: "2099-01-01T00:00:00.000Z",
+        envelope
+      }));
+      expect(created).toMatchObject({ ok: true, value: { ok: true } });
+      if (!created.ok || !created.value.ok) throw new Error("Bulk rollback fixture creation failed");
+      intentIds.push(created.value.value.id);
+    }
+
+    const rollback = await persistence!.transaction(async session => {
+      const cancelled = await repository!.cancelMany!(session, {
+        resourceType: "workspace",
+        resourceIds
+      });
+      if (!cancelled.ok) throw new Error(cancelled.error.code);
+      expect(cancelled.value).toBe(2);
+      throw new Error("Simulated parent invitation transaction failure");
+    });
+    expect(rollback.ok).toBe(false);
+
+    const persisted = await persistence!.query<{ id: string; status: string; encrypted_payload: unknown; lease_token: string | null }>({
+      text: 'SELECT "id", "status", "encrypted_payload", "lease_token" FROM "invitation_delivery_intents" WHERE "id" = ANY($1::uuid[])',
+      values: [intentIds]
+    });
+    expect(persisted.ok).toBe(true);
+    if (!persisted.ok) throw new Error("Bulk rollback state lookup failed");
+    expect(persisted.value).toHaveLength(2);
+    for (const row of persisted.value) {
+      expect(row.status).toBe("pending");
+      expect(row.encrypted_payload).toEqual(envelope);
+      expect(row.lease_token).toBeNull();
+    }
+  });
+
   it("cancels every matching tenant intent without touching other resource types or tenants", async () => {
     const otherTenantId = randomUUID();
     const organizationIds = [randomUUID(), randomUUID()];
