@@ -18,8 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        # Use Docker's verified ECR Public mirror to avoid Docker Hub anonymous-pull throttling.
-        image: public.ecr.aws/docker/library/postgres:16
+        # Use Google's Docker Hub pull-through cache to avoid the ECR Public registry data-limit failures seen on hosted runners.
+        image: mirror.gcr.io/library/postgres:16
         env:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci
