@@ -193,7 +193,7 @@ describeWithDatabase("PostgreSQL invitation delivery key rotation", () => {
     });
 
     await persistence!.query({
-      text: 'INSERT INTO "invitation_delivery_intents" ("tenant_id", "resource_type", "resource_id", "status", "expires_at", "encrypted_payload", "lease_token", "lease_expires_at", "created_at", "updated_at") VALUES ($1, \'organization\', $2, \'leased\', \'2000-01-01T00:00:00.000Z\', $3::jsonb, $4, clock_timestamp() + interval \'10 minutes\', clock_timestamp(), clock_timestamp())',
+      text: 'INSERT INTO "invitation_delivery_intents" ("tenant_id", "resource_type", "resource_id", "status", "expires_at", "encrypted_payload", "lease_token", "lease_expires_at", "created_at", "updated_at") VALUES ($1, \'organization\', $2, \'leased\', \'2000-01-01T00:00:00.000Z\', $3::jsonb, $4, clock_timestamp() + interval \'10 minutes\', \'1999-01-01T00:00:00.000Z\', \'1999-01-01T00:00:00.000Z\')',
       values: [tenantId, expiredLeasedId, JSON.stringify({ ...envelope, keyId: "integration-expired-lease-key" }), randomUUID()]
     });
 
