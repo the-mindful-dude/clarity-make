@@ -43,7 +43,8 @@ function normalizeStatus(value: string): RuntimeExecutionStatus {
     case "pending": case "accepted": return "accepted";
     case "queued": return "queued";
     case "running": return "running";
-    case "suspended": case "waiting": return "waiting";
+    case "suspended": return "suspended";
+    case "waiting": return "waiting";
     case "success": case "succeeded": return "succeeded";
     case "failed": case "error": return "failed";
     case "cancelled": case "canceled": return "cancelled";
