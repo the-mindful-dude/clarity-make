@@ -38,10 +38,10 @@ function createKeyProvider(): SecretEncryptionKeyProvider & {
     async getActiveKey() {
       const material = keys.get(activeKeyId);
       if (!material) throw new Error("active key missing");
-      return { keyId: activeKeyId, material };
+      return { keyId: activeKeyId, material: new Uint8Array(material) };
     },
     async getKey(keyId) {
-      return keys.get(keyId) ?? null;
+      const material = keys.get(keyId);\n      return material ? new Uint8Array(material) : null;
     }
   };
 }
