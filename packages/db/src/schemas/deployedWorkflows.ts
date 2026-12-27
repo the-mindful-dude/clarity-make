@@ -1,6 +1,8 @@
 import {pgTable, uuid, text, timestamp, jsonb, boolean} from "drizzle-orm/pg-core";
 import {users} from "./authSchema.js";
 import {workflows} from "./workflowSchema.js";
+import {workflowVersions} from "./workflowVersionSchema.js";
+import {workflowRuntimeArtifacts} from "./workflowRuntimeArtifactSchema.js";
 
 export const deployedWorkflows = pgTable("deployed_workflows", {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -8,6 +10,11 @@ export const deployedWorkflows = pgTable("deployed_workflows", {
     workflowId: uuid("workflow_id")
         .references(() => workflows.id)
         .notNull(),
+
+    workflowVersionId: uuid("workflow_version_id")
+        .references(() => workflowVersions.id, { onDelete: "set null" }),
+    runtimeArtifactId: uuid("runtime_artifact_id")
+        .references(() => workflowRuntimeArtifacts.id, { onDelete: "set null" }),
 
     nodes: jsonb("nodes").notNull(),
     edges: jsonb("edges").notNull(),
