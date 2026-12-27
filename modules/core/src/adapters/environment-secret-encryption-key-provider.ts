@@ -15,6 +15,8 @@ export interface EnvironmentSecretEncryptionKeyring {
 
 const KEY_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+const MAX_KEYRING_JSON_LENGTH = 16_384;
+const MAX_KEY_COUNT = 64;
 
 function decodeKey(value: unknown): Buffer {
   if (typeof value !== "string" || !BASE64URL_PATTERN.test(value)) {
@@ -40,6 +42,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function createEnvironmentSecretEncryptionKeyProvider(
   serializedKeyring: string
 ): EnvironmentSecretEncryptionKeyProvider {
+  if (typeof serializedKeyring !== "string" || serializedKeyring.length === 0 || serializedKeyring.length > MAX_KEYRING_JSON_LENGTH) {
+    throw new TypeError("Secret encryption keyring configuration exceeds the supported size.");
+  }
+
   let parsed: unknown;
   try {
     parsed = JSON.parse(serializedKeyring);
@@ -53,7 +59,7 @@ export function createEnvironmentSecretEncryptionKeyProvider(
   }
 
   const entries = Object.entries(parsed.keys);
-  if (entries.length === 0 || entries.some(([id]) => !KEY_ID_PATTERN.test(id))) {
+  if (entries.length === 0 || entries.length > MAX_KEY_COUNT || entries.some(([id]) => !KEY_ID_PATTERN.test(id))) {
     throw new TypeError("Secret encryption keyring must contain named historical and active keys.");
   }
 
