@@ -16,13 +16,13 @@ The baseline is a pnpm/Turborepo workspace. `pnpm-workspace.yaml` includes `apps
 | `packages/client/` | Browser-facing workflow, workspace, execution, secret and template HTTP clients | Core HTTP/API-client adapter behind application facades |
 | `packages/db/` | Drizzle database client, schemas, migrations, repositories and services | Core persistence adapter; domain contracts remain in owning modules |
 | `packages/nodes/`, `packages/sdk/*` | Legacy node definitions, registry, schemas and node execution implementations | Temporary migration source; map reusable typed operations to Capabilities, not to a parallel Clarity runtime |
-| `packages/runtime/` | Legacy workflow graph execution engine, scheduler/concurrency and event dispatch | Retire from active project execution after Xiron parity and migration checks |
+| `packages/runtime/` | Legacy workflow graph execution engine, scheduler/concurrency and event dispatch | Retire from active project execution after the selected provider passes the provider-neutral contract and migration checks |
 | `packages/shared/` | Workflow/node domain types, configuration schemas, ports, validation, HTTP helpers, logging and utilities | Split domain contracts into owning modules; keep only genuinely low-level shared primitives and core contracts |
 | `packages/ui/` | Reusable UI package | Not directly importable by `apps/web` under the approved strict boundary; localize needed components or remove the dependency |
 | `scripts/check-module-boundaries.sh` | Existing legacy boundary checks | Extend into the deterministic target-boundary checker in FND-013 |
 | `modules/` | Not present in the baseline tree | Create incrementally through FND-010 onward |
 
-The Clarity codebase retains historical `neuron-runtime` root/package naming and `@neuron/*` workspace package names as internal migration artifacts. The canonical Xiron framework and execution runtime is maintained separately in [xiron-runtime/xiron](https://github.com/xiron-runtime/xiron). The local `packages/runtime` is not that upstream runtime; it contains the legacy Clarity workflow/node execution implementation.
+The Clarity codebase retains historical `neuron-runtime` root/package naming and `@neuron/*` workspace package names as internal migration artifacts. The canonical Xiron framework and execution runtime is maintained separately in [xiron-runtime/xiron](https://github.com/xiron-runtime/xiron); see the [Xiron integration reference](XIRON_RUNTIME_INTEGRATION.md) for the reviewed source revision, adapter coverage, and production acceptance gates. The local `packages/runtime` is not that upstream runtime; it contains the legacy Clarity workflow/node execution implementation.
 
 ## 2. Current capability-to-target ownership
 
@@ -116,7 +116,7 @@ The approved target rule is stricter than the baseline: only core adapters impor
 2. **Workflow combines Project and Assembly concerns:** split project metadata/revisions from executable Assembly source and editor layout. Preserve an explicit mapping for existing workflow IDs and exports.
 3. **Graph storage mixes semantics and layout:** node coordinates currently live beside node configuration. Define independent versioned Assembly and layout contracts before changing writes.
 4. **Node packages combine catalogue, schema and execution concerns:** separate typed Capability contracts, catalogue metadata and provider/runtime implementation; do not carry the old node executor into the new architecture.
-5. **Legacy execution is still active in the API path:** the API imports `packages/runtime` and `packages/nodes`. FND-040/FND-041 must establish the provider-neutral runtime port, validate the initial provider adapter, and prove parity before FND-052 removes the legacy path.
+5. **Legacy execution is still active in the API path:** the API imports `packages/runtime` and `packages/nodes`. FND-040/FND-041 must establish the provider-neutral runtime port, validate the initial provider adapter, and prove selected-provider parity before FND-052 removes the legacy path. The Xiron upstream and revision-review procedure are documented in [Xiron runtime integration reference](XIRON_RUNTIME_INTEGRATION.md).
 6. **Browser domain state crosses contexts:** WorkflowProvider and WorkspaceProvider coordinate shared mutable state; graph/runtime/session/UI stores have different target owners and must be separated deliberately.
 7. **The target query layer does not exist yet:** no TanStack Query dependency or module-owned query definitions are present in the current web manifest.
 8. **GitHub and Eve integration are not implemented in this tree:** the corresponding target contracts/adapters must be introduced as new capabilities, not extracted from assumed existing modules.
