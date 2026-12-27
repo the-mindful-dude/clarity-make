@@ -1,6 +1,7 @@
+import {randomUUID} from "node:crypto";
 import {executions, executionLogs, workflows, workflowVersions} from "../schemas/index.js";
 import {db} from "../client.js";
-import {and, eq, inArray, isNull, or} from "drizzle-orm";
+import {and, asc, eq, inArray, isNull, lte, or} from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import {workflowRuntimeBroadcast} from "../realtime/workflowBroadcast.js";
 import {RuntimeActionType} from "@neuron/shared";
@@ -153,6 +154,10 @@ export async function updateExecutionStatus(params: {
             finishedAt: isTerminal ? (params.finishedAt ?? new Date()) : params.finishedAt,
             result: params.result,
             runtimeProviderStatus: params.runtimeProviderStatus,
+            ...(isTerminal ? {
+                runtimeReconciliationLeaseToken: null,
+                runtimeReconciliationLeaseUntil: null,
+            } : {}),
         })
         .where(and(
             ...ownershipConditions,
@@ -228,6 +233,96 @@ export async function attachRuntimeExecutionIdentity(input: {
     });
     if (existing) return existing;
     throw new Error(`Execution ${input.executionId} cannot accept the supplied runtime identity`);
+}
+
+
+export interface ClaimedRuntimeExecution {
+    id: string;
+    workflowId: string;
+    userId: string;
+    status: "pending" | "running";
+    runtimeProviderId: string;
+    runtimeInstanceId: string;
+    runtimeExecutionId: string;
+    runtimeReconciliationLeaseToken: string;
+}
+
+/**
+ * Claims a bounded batch using row locks and SKIP LOCKED. The lease is durable
+ * across process restarts; an expired lease can be reclaimed by another worker.
+ */
+export async function claimRuntimeExecutionsForReconciliation(input: {
+    batchSize?: number;
+    leaseMs?: number;
+    now?: Date;
+} = {}): Promise<ClaimedRuntimeExecution[]> {
+    const batchSize = input.batchSize ?? 25;
+    const leaseMs = input.leaseMs ?? 5 * 60_000;
+    const now = input.now ?? new Date();
+    if (!Number.isSafeInteger(batchSize) || batchSize < 1 || batchSize > 250 ||
+        !Number.isSafeInteger(leaseMs) || leaseMs < 1_000 || leaseMs > 30 * 60_000 ||
+        !Number.isFinite(now.getTime())) {
+        throw new RangeError("Runtime reconciliation claim configuration is invalid.");
+    }
+
+    return db.transaction(async (tx) => {
+        const candidates = await tx.select({
+            id: executions.id,
+            workflowId: executions.workflowId,
+            userId: executions.userId,
+            status: executions.status,
+            runtimeProviderId: executions.runtimeProviderId,
+            runtimeInstanceId: executions.runtimeInstanceId,
+            runtimeExecutionId: executions.runtimeExecutionId,
+        }).from(executions).where(and(
+            inArray(executions.status, ["pending", "running"]),
+            isNull(executions.runtimeProviderId).not(),
+            isNull(executions.runtimeInstanceId).not(),
+            isNull(executions.runtimeExecutionId).not(),
+            or(
+                isNull(executions.runtimeReconciliationLeaseUntil),
+                lte(executions.runtimeReconciliationLeaseUntil, now),
+            ),
+        )).orderBy(asc(executions.startedAt)).limit(batchSize).for("update", { skipLocked: true });
+
+        if (candidates.length === 0) return [];
+        const leaseToken = randomUUID();
+        const leaseUntil = new Date(now.getTime() + leaseMs);
+        const claimed = await tx.update(executions).set({
+            runtimeReconciliationLeaseToken: leaseToken,
+            runtimeReconciliationLeaseUntil: leaseUntil,
+        }).where(inArray(executions.id, candidates.map(row => row.id))).returning({
+            id: executions.id,
+            workflowId: executions.workflowId,
+            userId: executions.userId,
+            status: executions.status,
+            runtimeProviderId: executions.runtimeProviderId,
+            runtimeInstanceId: executions.runtimeInstanceId,
+            runtimeExecutionId: executions.runtimeExecutionId,
+        });
+
+        return claimed.flatMap(row =>
+            row.runtimeProviderId && row.runtimeInstanceId && row.runtimeExecutionId &&
+            (row.status === "pending" || row.status === "running")
+                ? [{ ...row, runtimeReconciliationLeaseToken: leaseToken }]
+                : [],
+        );
+    });
+}
+
+/** Releases only the lease held by this claimant; stale workers cannot release a newer claim. */
+export async function releaseRuntimeExecutionReconciliationLease(input: {
+    executionId: string;
+    leaseToken: string;
+}): Promise<boolean> {
+    const [released] = await db.update(executions).set({
+        runtimeReconciliationLeaseToken: null,
+        runtimeReconciliationLeaseUntil: null,
+    }).where(and(
+        eq(executions.id, input.executionId),
+        eq(executions.runtimeReconciliationLeaseToken, input.leaseToken),
+    )).returning({ id: executions.id });
+    return Boolean(released);
 }
 
 export async function deleteExecution(userId: string, executionId: string) {
