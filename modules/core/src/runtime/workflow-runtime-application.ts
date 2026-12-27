@@ -1,5 +1,5 @@
 import { failure, success } from "../contracts/result.js";
-import type { ApplicationError, Result } from "../contracts/result.js";
+import type { Result } from "../contracts/result.js";
 import type {
   RuntimeArtifact, RuntimeArtifactReference, RuntimeExecution, RuntimeExecutionRequest,
   RuntimeInstance, WorkflowRuntimePort
