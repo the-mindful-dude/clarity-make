@@ -43,6 +43,7 @@ export async function reconcileRuntimeExecution(
             status: "success" | "failed" | "timeout" | "cancelled";
             result: unknown;
             finishedAt?: Date;
+            runtimeProviderStatus: string;
         }, workflowId: string) => Promise<{ result?: unknown; finishedAt?: Date }>;
     },
 ): Promise<Result<ReconciledRuntimeExecution>> {
@@ -121,6 +122,7 @@ export async function reconcileRuntimeExecution(
             userId: execution.userId,
             status,
             result,
+            runtimeProviderStatus: inspected.value.providerStatus,
             ...(completedAt && Number.isFinite(Date.parse(completedAt)) ? { finishedAt: new Date(completedAt) } : {}),
         }, execution.workflowId);
     } catch (error) {
