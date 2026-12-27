@@ -196,6 +196,13 @@ describe("saveDeployWorkflowData tenant ownership", () => {
             versionNumber: 7,
             artifactFormat: "clarity-assembly-v1",
             artifactDigest: `sha256:${"a".repeat(64)}`,
+            artifactContent: {
+                schemaVersion: 1,
+                workflowId: "workflow-1",
+                revision: 7,
+                nodes: [{ id: "n1", type: "task", config: { value: 1 } }],
+                edges: [],
+            },
         }];
         mocks.runtimeArtifactRows = [undefined];
 
