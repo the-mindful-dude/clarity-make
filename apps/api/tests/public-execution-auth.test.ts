@@ -244,6 +244,28 @@ describe("public execution audit", () => {
         expect(JSON.stringify(audit.mock.calls)).not.toContain(secret);
     });
 
+    it("rejects a private deployment with a missing stored credential before decryption", async () => {
+        const response = makeResponse();
+        mocks.getDeploymentById.mockResolvedValue({ ...DEPLOYMENT, secretKey: null });
+        const request = {
+            params: { deploymentId: DEPLOYMENT.id },
+            headers: { "x-neuron-key": "provided-key" },
+            query: {},
+            body: {},
+        };
+
+        await executeDeployedWorkflowController(request as any, response as any);
+
+        expect(response.statusCode).toBe(403);
+        expect(response.body).toEqual({
+            success: false,
+            error: "Invalid Identity",
+            message: "The deployment credential is unavailable or invalid.",
+        });
+        expect(mocks.executeWorkflow).not.toHaveBeenCalled();
+        expect(mocks.createExecution).not.toHaveBeenCalled();
+    });
+
     it("does not emit a public audit event for a private execution", async () => {
         const audit = vi.fn();
         mocks.getDeploymentById.mockResolvedValue(DEPLOYMENT);
