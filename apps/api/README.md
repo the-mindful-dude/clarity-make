@@ -60,10 +60,10 @@ Build and start the dedicated worker:
 
 ```sh
 pnpm --filter backend build
-pnpm --filter backend start:maintenance
+pnpm start:maintenance
 ```
 
-For local development, use `pnpm --filter backend dev:maintenance`.
+For local development, use `pnpm dev:maintenance`.
 
 The worker requires `DATABASE_URL`,
 `SECRET_ENCRYPTION_KEYRING_JSON`,
