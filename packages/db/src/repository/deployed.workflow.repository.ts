@@ -67,6 +67,7 @@ export async function saveDeployWorkflowData(workflowId: string, data: NewDeploy
         const [newDeployment] = await tx
             .insert(deployedWorkflows)
             .values({
+                id: data.id,
                 workflowId,
                 userId: data.userId,
                 name: data.name,
