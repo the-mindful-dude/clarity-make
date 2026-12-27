@@ -21,11 +21,8 @@ interface DeploymentCandidate extends Record<string, unknown> {
 export interface LegacySecretEncryptionRewrapBatch {
   readonly vaultScanned: number;
   readonly vaultMigrated: number;
-  readonly vaultFailed: number;
-  readonly vaultOpaqueSkipped: number;
   readonly deploymentScanned: number;
   readonly deploymentMigrated: number;
-  readonly deploymentFailed: number;
   readonly skippedConcurrentUpdates: number;
   readonly remainingLegacyCiphertext: number;
   readonly remainingUnclassifiedValues: number;
@@ -90,7 +87,6 @@ export function createPostgresLegacySecretEncryptionRewrapper(
           });
 
           let vaultMigrated = 0;
-          let vaultOpaqueSkipped = 0;
           let skippedConcurrentUpdates = 0;
 
           for (const row of vaultRows) {
@@ -98,10 +94,7 @@ export function createPostgresLegacySecretEncryptionRewrapper(
               throw new Error("Vault credential row identity is malformed.");
             }
             const opaque = row.content.startsWith(OPAQUE_PREFIX);
-            if (opaque && !includeOpaque) {
-              vaultOpaqueSkipped += 1;
-              continue;
-            }
+            if (opaque && !includeOpaque) continue;
             let plaintext: string;
             if (opaque) {
               plaintext = row.content;
@@ -170,11 +163,8 @@ export function createPostgresLegacySecretEncryptionRewrapper(
           return {
             vaultScanned: vaultRows.length,
             vaultMigrated,
-            vaultFailed: 0,
-            vaultOpaqueSkipped,
             deploymentScanned: deploymentRows.length,
             deploymentMigrated,
-            deploymentFailed: 0,
             skippedConcurrentUpdates,
             remainingLegacyCiphertext: remainingCount,
             remainingUnclassifiedValues: unclassifiedCount,
