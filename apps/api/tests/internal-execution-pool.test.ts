@@ -6,7 +6,7 @@ describe("InternalExecutionService bounded execution", () => {
     it("submits work to the pool and persists successful completion", async () => {
         let complete!: () => void;
         const terminal = new Promise<void>(resolve => { complete = resolve; });
-        const updateExecutionStatus = vi.fn(async () => { complete(); });
+        const updateExecutionStatus = vi.fn(async (params: any) => { if (params.status === "success") complete(); });
         const service = new InternalExecutionService({
             createExecution: async () => ({ id: "execution-1" }),
             executeWorkflow: async command => {
@@ -24,6 +24,7 @@ describe("InternalExecutionService bounded execution", () => {
         })).resolves.toEqual({ ok: true, executionId: "execution-1" });
 
         await terminal;
+        expect(updateExecutionStatus).toHaveBeenNthCalledWith(1, expect.objectContaining({status: "running"}), "workflow-1");
         expect(updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({
             executionId: "execution-1",
             status: "success",
@@ -62,7 +63,7 @@ describe("InternalExecutionService bounded execution", () => {
         let observedSignal!: AbortSignal;
         let failed!: () => void;
         const failure = new Promise<void>(resolve => { failed = resolve; });
-        const updateExecutionStatus = vi.fn(async () => { failed(); });
+        const updateExecutionStatus = vi.fn(async (params: any) => { if (params.status === "cancelled") failed(); });
         const service = new InternalExecutionService({
             createExecution: async () => ({ id: "execution-3" }),
             executeWorkflow: async command => new Promise<any>((_, reject) => {
@@ -108,7 +109,7 @@ describe("InternalExecutionService deadline outcomes", () => {
         }, new ExecutionPool({maxConcurrentExecutions:1}));
 
         await service.start({workflowId:"workflow-timeout",userId:"user-1",graph:{nodes:[],edges:[]},request:{}});
-        await vi.waitFor(() => expect(updateExecutionStatus).toHaveBeenCalled());
+        await vi.waitFor(() => expect(updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({status: "timeout"}), "workflow-timeout"));
         expect(observedSignal.aborted).toBe(true);
         expect(updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({
             executionId:"execution-timeout",status:"timeout",userId:"user-1",
