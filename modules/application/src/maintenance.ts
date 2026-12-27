@@ -1,3 +1,4 @@
+export { createLegacyVaultSecretEncryptionContext, createLegacyWorkflowDeploymentSecretEncryptionContext } from "./maintenance/legacy-secret-encryption-context.js";
 export { assessPostgresInvitationDeliveryKeyRetirement } from "./maintenance/invitation-key-retirement.js";
 export { createPostgresLegacySecretEncryptionStorageInventory } from "./maintenance/legacy-secret-encryption-inventory.js";
 export type { LegacySecretEncryptionStorageInventory } from "./maintenance/legacy-secret-encryption-inventory.js";
