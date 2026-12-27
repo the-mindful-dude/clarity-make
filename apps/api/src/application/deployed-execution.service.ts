@@ -11,7 +11,7 @@ import {
 import {HttpExecutionProjector} from "./projectors/http-execution.projector.js";
 import type {ExecuteWorkflowCommand, WorkflowExecutionResult} from "./execute-workflow.use-case.js";
 import {deploymentGraphSchema} from "../schemas/deployment.js";
-import type {WorkflowRuntimeResolver, RuntimeArtifactReference, RuntimeExecutionStatus} from "@repo/application/api";
+import type {WorkflowRuntimeResolver, RuntimeArtifactReference} from "@repo/application/api";
 
 export interface DeploymentRecord {
     id: string;
@@ -130,7 +130,11 @@ export class DeployedExecutionService {
             });
         } catch (error) {
             if (runtime.capabilities.cancellation) {
-                await runtime.cancel(provisioned.value.id, started.value.id, "Clarity could not persist runtime execution identity");
+                try {
+                    await runtime.cancel(provisioned.value.id, started.value.id, "Clarity could not persist runtime execution identity");
+                } catch (cancelError) {
+                    logger.error("DeployedExecution", "Runtime cancellation failed after identity persistence error", cancelError);
+                }
             }
             return failExecution(error instanceof Error ? error.message : "Could not persist runtime execution identity.");
         }
@@ -159,12 +163,23 @@ export class DeployedExecutionService {
             });
         }
 
-        await this.deps.updateExecutionStatus({
-            executionId,
-            userId: deployment.userId,
-            status: "running",
-            result: { provider: runtime.providerId, runtimeExecutionId: started.value.id },
-        }, deployment.workflowId);
+        try {
+            await this.deps.updateExecutionStatus({
+                executionId,
+                userId: deployment.userId,
+                status: "running",
+                result: { provider: runtime.providerId, runtimeExecutionId: started.value.id },
+            }, deployment.workflowId);
+        } catch (error) {
+            if (runtime.capabilities.cancellation) {
+                try {
+                    await runtime.cancel(provisioned.value.id, started.value.id, "Clarity could not persist running status");
+                } catch (cancelError) {
+                    logger.error("DeployedExecution", "Runtime cancellation failed after status persistence error", cancelError);
+                }
+            }
+            return failExecution(error instanceof Error ? error.message : "Could not persist runtime execution status.");
+        }
         return res.status(202).json({
             success: true,
             message: "Execution accepted by the configured workflow runtime.",
