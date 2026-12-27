@@ -31,7 +31,7 @@ describe("maintenance worker supervisors", () => {
   it("supervises bounded invitation ciphertext rotation and stops cleanly", async () => {
     const persistence = {
       query: vi.fn(async () => success([])),
-      transaction: vi.fn(async () => success({ scanned: 0, rewrapped: 0, unchanged: 0 }))
+      transaction: vi.fn(async () => success(success({ scanned: 0, rewrapped: 0, unchanged: 0 })))
     };
     const encryption = { rewrap: vi.fn() };
     const supervisor = createInvitationDeliveryKeyRotationWorkerSupervisor(
