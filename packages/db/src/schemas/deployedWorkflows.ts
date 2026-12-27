@@ -13,7 +13,7 @@ export const deployedWorkflows = pgTable("deployed_workflows", {
         .notNull(),
 
     workflowVersionId: uuid("workflow_version_id")
-        .references(() => workflowVersions.id, { onDelete: "set null" }),
+        .references(() => workflowVersions.id, { onDelete: "restrict" }),
     runtimeArtifactId: uuid("runtime_artifact_id")
         .references(() => workflowRuntimeArtifacts.id, { onDelete: "set null" }),
 
