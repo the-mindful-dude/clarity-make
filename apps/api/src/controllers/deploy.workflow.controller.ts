@@ -16,6 +16,24 @@ import {DeployedExecutionService} from "../application/index.js";
 import {credentialSecretReader} from "../adapters/credentialSecretReader.js";
 
 
+const deploymentMetadata = (deployment: {
+    id: string;
+    workflowId: string;
+    name: string;
+    private: boolean;
+    isActive: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+}) => ({
+    id: deployment.id,
+    workflowId: deployment.workflowId,
+    name: deployment.name,
+    private: deployment.private,
+    isActive: deployment.isActive,
+    createdAt: deployment.createdAt,
+    updatedAt: deployment.updatedAt,
+});
+
 export const deployWorkflowController = async (req: any, res: any) => {
    try {
        logger.info("DeployWorkflowController", "[Neuron] Deploying Workflow...");
@@ -87,7 +105,7 @@ export const deployWorkflowController = async (req: any, res: any) => {
 
        const deployment = await saveDeployWorkflowData(workflowId, data);
 
-       return res.status(200).json(deployment);
+       return res.status(200).json(deploymentMetadata(deployment));
    }catch (e: any) {
 
        if (e instanceof Error && e.name === "DeploymentOwnershipError") {
@@ -166,7 +184,7 @@ export const getAllDeploymentController = async (req: any, res: any) => {
             count: deployment?.length ?? 0,
         });
 
-        return res.status(200).json(deployment ?? []);
+        return res.status(200).json((deployment ?? []).map(deploymentMetadata));
 
     }catch (e: any) {
 
@@ -196,7 +214,7 @@ export const deleteDeploymentController = async (req: any, res: any) => {
         return res.status(200).json({
             success: true,
             message: "Orchestration terminated successfully.",
-            data: deleted
+            data: deploymentMetadata(deleted)
         });
     } catch (error) {
         logger.error("DeployWorkflowController", "[Neuron Delete Error]", error);
