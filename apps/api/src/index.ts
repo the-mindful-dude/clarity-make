@@ -19,7 +19,8 @@ import deploymentRoutes from "./routes/deployment.route";
 import executionRoute from "./routes/execution.route";
 import workspaceRoute from "./routes/workspace.route";
 import { createOrganizationRouter } from "./routes/organization.route.js";
-import { createDefaultApiApplicationRuntime } from "@repo/application/api";
+import { createDefaultApiApplicationRuntime, createPostgresOperationalHealthReaderForApplication } from "@repo/application/api";
+import { createOperationalHealthRouter } from "./routes/operational-health.route.js";
 
 // Compose the application once per process; infrastructure remains behind the application boundary.
 const apiRuntime = await createDefaultApiApplicationRuntime();
@@ -51,6 +52,22 @@ const publicExecutionLimiter = rateLimit(publicExecutionRateLimit);
 const authenticatedExecutionLimiter = rateLimit(authenticatedExecutionRateLimit);
 
 // Mount your routes under paths
+// Operational aggregates are available only when both independent deployment
+// credentials are configured. Never expose the queue/key inventory publicly.
+const operationalHealthToken = process.env.OPERATIONAL_HEALTH_TOKEN;
+const activeEncryptionKeyId = process.env.SECRET_ENCRYPTION_ACTIVE_KEY_ID;
+if (operationalHealthToken && activeEncryptionKeyId) {
+    app.use("/internal/ops", createOperationalHealthRouter({
+        reader: createPostgresOperationalHealthReaderForApplication({
+            persistence: apiRuntime.persistence,
+            activeEncryptionKeyId
+        }),
+        token: operationalHealthToken
+    }));
+} else if (operationalHealthToken || activeEncryptionKeyId) {
+    logger.warn("Api", "Operational health endpoint disabled: both OPERATIONAL_HEALTH_TOKEN and SECRET_ENCRYPTION_ACTIVE_KEY_ID are required.");
+}
+
 app.use("/api/v1/organizations", createOrganizationRouter(apiApplication));
 app.use("/api/v1/workflows", workflowRoutes);
 app.use('/api/v1/workspaces',workspaceRoute);
