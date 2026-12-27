@@ -3,10 +3,16 @@ import {vaultSecrets} from "../schemas";
 import {and, desc, eq} from "drizzle-orm";
 
 export async function getAllVaultSecrets(userId: string) {
-    return db.query.vaultSecrets.findMany({
-        where: eq(vaultSecrets.userId, userId),
-        orderBy: [desc(vaultSecrets.createdAt)],
-    });
+    return db
+        .select({
+            id: vaultSecrets.id,
+            name: vaultSecrets.name,
+            createdAt: vaultSecrets.createdAt,
+            updatedAt: vaultSecrets.updatedAt,
+        })
+        .from(vaultSecrets)
+        .where(eq(vaultSecrets.userId, userId))
+        .orderBy(desc(vaultSecrets.createdAt));
 }
 
 export const findSecretById = async (id: string, userId: string) => {
