@@ -74,7 +74,8 @@ async function main(): Promise<void> {
         deploymentScanned: result.value.deploymentScanned,
         deploymentMigrated: result.value.deploymentMigrated,
         skippedConcurrentUpdates: result.value.skippedConcurrentUpdates,
-        remainingLegacyCiphertext: result.value.remainingLegacyCiphertext
+        remainingLegacyCiphertext: result.value.remainingLegacyCiphertext,
+        remainingUnclassifiedValues: result.value.remainingUnclassifiedValues
       }) + "\n");
       if (result.value.complete) break;
       if (result.value.vaultMigrated + result.value.deploymentMigrated === 0) {
