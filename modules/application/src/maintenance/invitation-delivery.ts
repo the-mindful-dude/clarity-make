@@ -162,6 +162,7 @@ interface RotationHealthRow extends Record<string, unknown> {
   leased_historical_count: unknown;
   historical_key_count: unknown;
   oldest_pending_rotation_age_ms: unknown;
+  unknown_envelope_count: unknown;
 }
 
 export interface InvitationDeliveryKeyRotationHealthSnapshot {
@@ -169,6 +170,8 @@ export interface InvitationDeliveryKeyRotationHealthSnapshot {
   readonly leasedHistoricalCount: number;
   readonly historicalKeyCount: number;
   readonly oldestPendingRotationAgeMs: number;
+  /** Live pending/leased rows whose envelope has no safely readable key ID. */
+  readonly unknownEnvelopeCount: number;
 }
 
 export interface InvitationDeliveryKeyRotationHealthReader {
@@ -199,14 +202,32 @@ export function createPostgresInvitationDeliveryKeyRotationHealthReader(input: {
       if (!input.activeKeyId || input.activeKeyId.length > 128) return failure(ROTATION_HEALTH_UNAVAILABLE);
       try {
         const result = await input.persistence.query<RotationHealthRow>({
-          text: "SELECT\n CAST(COUNT(*) FILTER (WHERE \"status\" = 'pending' AND \"expires_at\" > clock_timestamp() AND \"encrypted_payload\" ->> 'keyId' IS DISTINCT FROM $1) AS text) AS \"pending_rotation_count\",\n CAST(COUNT(*) FILTER (WHERE \"status\" = 'leased' AND \"expires_at\" > clock_timestamp() AND \"encrypted_payload\" ->> 'keyId' IS DISTINCT FROM $1) AS text) AS \"leased_historical_count\",\n CAST(COUNT(DISTINCT \"encrypted_payload\" ->> 'keyId') FILTER (WHERE \"status\" IN ('pending', 'leased') AND \"expires_at\" > clock_timestamp() AND \"encrypted_payload\" ->> 'keyId' IS DISTINCT FROM $1) AS text) AS \"historical_key_count\",\n CAST(COALESCE(FLOOR(EXTRACT(EPOCH FROM (clock_timestamp() - MIN(\"created_at\") FILTER (WHERE \"status\" = 'pending' AND \"expires_at\" > clock_timestamp() AND \"encrypted_payload\" ->> 'keyId' IS DISTINCT FROM $1))) * 1000), 0) AS text) AS \"oldest_pending_rotation_age_ms\"\nFROM \"invitation_delivery_intents\"",
+          text: `WITH "intents" AS (
+            SELECT "status", "expires_at", "created_at",
+              CASE
+                WHEN jsonb_typeof("encrypted_payload") = 'object'
+                  THEN "encrypted_payload" ->> 'keyId'
+                WHEN jsonb_typeof("encrypted_payload") = 'string'
+                  AND pg_input_is_valid("encrypted_payload" #>> '{}', 'jsonb')
+                  THEN (("encrypted_payload" #>> '{}')::jsonb) ->> 'keyId'
+                ELSE NULL
+              END AS "key_id"
+            FROM "invitation_delivery_intents"
+          )
+          SELECT
+            CAST(COUNT(*) FILTER (WHERE "status" = 'pending' AND "expires_at" > clock_timestamp() AND "key_id" IS DISTINCT FROM $1) AS text) AS "pending_rotation_count",
+            CAST(COUNT(*) FILTER (WHERE "status" = 'leased' AND "expires_at" > clock_timestamp() AND "key_id" IS DISTINCT FROM $1) AS text) AS "leased_historical_count",
+            CAST(COUNT(DISTINCT "key_id") FILTER (WHERE "status" IN ('pending', 'leased') AND "expires_at" > clock_timestamp() AND "key_id" IS NOT NULL AND "key_id" IS DISTINCT FROM $1) AS text) AS "historical_key_count",
+            CAST(COUNT(*) FILTER (WHERE "status" IN ('pending', 'leased') AND "expires_at" > clock_timestamp() AND ("key_id" IS NULL OR BTRIM("key_id") = '')) AS text) AS "unknown_envelope_count",
+            CAST(COALESCE(FLOOR(EXTRACT(EPOCH FROM (clock_timestamp() - MIN("created_at") FILTER (WHERE "status" = 'pending' AND "expires_at" > clock_timestamp() AND "key_id" IS DISTINCT FROM $1))) * 1000), 0) AS text) AS "oldest_pending_rotation_age_ms"
+          FROM "intents"`,
           values: [input.activeKeyId]
         });
         if (!result.ok || !result.value[0]) return failure(ROTATION_HEALTH_UNAVAILABLE);
         const row = result.value[0];
-        const values = [nonNegativeCount(row.pending_rotation_count), nonNegativeCount(row.leased_historical_count), nonNegativeCount(row.historical_key_count), nonNegativeCount(row.oldest_pending_rotation_age_ms)];
+        const values = [nonNegativeCount(row.pending_rotation_count), nonNegativeCount(row.leased_historical_count), nonNegativeCount(row.historical_key_count), nonNegativeCount(row.oldest_pending_rotation_age_ms), nonNegativeCount(row.unknown_envelope_count)];
         if (values.some(value => value === undefined)) return failure(ROTATION_HEALTH_UNAVAILABLE);
-        return success({ pendingRotationCount: values[0]!, leasedHistoricalCount: values[1]!, historicalKeyCount: values[2]!, oldestPendingRotationAgeMs: values[3]! });
+        return success({ pendingRotationCount: values[0]!, leasedHistoricalCount: values[1]!, historicalKeyCount: values[2]!, oldestPendingRotationAgeMs: values[3]!, unknownEnvelopeCount: values[4]! });
       } catch {
         return failure(ROTATION_HEALTH_UNAVAILABLE);
       }
