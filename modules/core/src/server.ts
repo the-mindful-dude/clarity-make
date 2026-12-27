@@ -33,3 +33,5 @@ export * from "./adapters/environment-secret-encryption-key-provider.js";
 export * from "./adapters/http-invitation-delivery-transport.js";
 
 export * from "./adapters/node-legacy-secret-decryption.js";
+
+export * from "./adapters/xiron-http.js";
