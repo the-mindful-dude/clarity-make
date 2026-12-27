@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
     createExecution,
+    attachRuntimeExecutionIdentity,
     deleteDeploymentByWorkflowId, getALLDeploymentByWorkflowId,
     getDeploymentById,
     getDeploymentByWorkflowId,
@@ -13,6 +14,7 @@ import {logger} from "@neuron/shared";
 import {deployPayloadSchema} from "../schemas/deployment";
 import {executeWorkflow} from "@/composition/executeWorkflow";
 import {DeployedExecutionService} from "../application/index.js";
+import {createWorkflowRuntimeResolver, createXironHttpAdapter} from "@repo/application/api";
 import {credentialSecretReader} from "../adapters/credentialSecretReader.js";
 
 
@@ -245,6 +247,17 @@ export const executeDeployedWorkflowController = async (req: any, res: any) => {
             getDeploymentById,
             createExecution,
             updateExecutionStatus,
+            attachRuntimeExecutionIdentity,
+            runtimeResolver: createWorkflowRuntimeResolver(
+                process.env.WORKFLOW_RUNTIME_PROVIDER_ID === "xiron" &&
+                process.env.XIRON_RUNTIME_BASE_URL &&
+                process.env.XIRON_RUNTIME_TOKEN
+                    ? [createXironHttpAdapter({
+                        baseUrl: process.env.XIRON_RUNTIME_BASE_URL,
+                        token: process.env.XIRON_RUNTIME_TOKEN,
+                    })]
+                    : []
+            ),
             decryptDeploymentSecret: (value, userId, id) =>
                 credentialSecretReader.decryptDeploymentSecret(value, userId, id)
         });
