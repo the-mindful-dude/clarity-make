@@ -61,6 +61,41 @@ export async function getDeploymentById(id: string): Promise<DeploymentExecution
     return deployment ?? null;
 }
 
+
+function stableJson(value: unknown): string {
+    if (value === null || typeof value !== "object") return JSON.stringify(value);
+    if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${stableJson(record[key])}`).join(",")}}`;
+}
+
+function deploymentGraphMatchesArtifact(
+    nodes: unknown,
+    edges: unknown,
+    artifactContent: unknown,
+): boolean {
+    if (!Array.isArray(nodes) || !Array.isArray(edges) || !artifactContent || typeof artifactContent !== "object") return false;
+    const content = artifactContent as { nodes?: unknown; edges?: unknown };
+    if (!Array.isArray(content.nodes) || !Array.isArray(content.edges)) return false;
+    const normalizeNodes = (items: unknown[]) => items.map((item) => {
+        if (!item || typeof item !== "object") return item;
+        const node = item as Record<string, unknown>;
+        return { id: node.id, type: node.type, config: node.config ?? {} };
+    }).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    const normalizeEdges = (items: unknown[]) => items.map((item) => {
+        if (!item || typeof item !== "object") return item;
+        const edge = item as Record<string, unknown>;
+        return {
+            id: edge.id, source: edge.source, target: edge.target,
+            sourceHandle: edge.sourceHandle ?? null,
+            targetHandle: edge.targetHandle ?? null,
+            config: edge.config ?? {},
+        };
+    }).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    return stableJson(normalizeNodes(nodes)) === stableJson(normalizeNodes(content.nodes)) &&
+        stableJson(normalizeEdges(edges)) === stableJson(normalizeEdges(content.edges));
+}
+
 export interface SaveDeployWorkflowDataInput extends NewDeployedWorkflow {
     workflowVersionNumber?: number;
     runtimeProviderId?: string;
@@ -98,6 +133,9 @@ export async function saveDeployWorkflowData(workflowId: string, data: SaveDeplo
             if (!version || version.artifactFormat !== "clarity-assembly-v1" ||
                 typeof version.artifactDigest !== "string" || !version.artifactDigest) {
                 throw new Error("The requested workflow version has no persisted canonical Assembly artifact");
+            }
+            if (!deploymentGraphMatchesArtifact(data.nodes, data.edges, version.artifactContent)) {
+                throw new Error("Deployment graph does not match the selected immutable workflow version");
             }
             const runtimeArtifact = await tx.query.workflowRuntimeArtifacts.findFirst({
                 where: and(
