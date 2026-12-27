@@ -50,7 +50,10 @@ export const executions = pgTable("executions", {
     runtimeInstanceId: text("runtime_instance_id"),
     runtimeExecutionId: text("runtime_execution_id"),
     runtimeProviderStatus: text("runtime_provider_status"),
-})
+}, (table) => ({
+    runtimeIdentityUnique: uniqueIndex("executions_runtime_identity_uidx")
+        .on(table.runtimeProviderId, table.runtimeInstanceId, table.runtimeExecutionId),
+}))
 
 // Relations
 export const executionRelations = relations(
