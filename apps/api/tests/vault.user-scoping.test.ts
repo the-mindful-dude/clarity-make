@@ -17,6 +17,8 @@ const ATTACKER_ID = "attacker-1";
 const SECRET_ID = "secret-1";
 const SECRET_NAME = "API_KEY";
 const SECRET_CONTENT = "nrn_live_owner_value";
+const CREATED_AT = new Date("2026-01-01T00:00:00.000Z");
+const UPDATED_AT = new Date("2026-01-02T00:00:00.000Z");
 
 type RecordedCall = { kind: string; where?: unknown; selection?: Record<string, unknown> };
 
