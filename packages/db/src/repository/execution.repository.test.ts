@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
     dispatch: vi.fn(),
     selectedRows: [] as Array<Array<{ id: string }>>,
     insertedRows: [{ id: "execution-1" }],
-    updatedRows: [{id:"execution-1",status:"success"}],
+    updatedRows: [{id:"execution-1",status:"success"}] as Array<{id:string;status:string;finishedAt?:Date;result?:unknown}>,
     updateSet: undefined as unknown,
     updateWhere: undefined as unknown,
     metricsProjection: undefined as unknown,
