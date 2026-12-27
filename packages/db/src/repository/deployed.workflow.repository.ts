@@ -79,7 +79,15 @@ export async function saveDeployWorkflowData(workflowId: string, data: NewDeploy
                 createdAt: new Date(),
                 updatedAt: new Date(),
             })
-            .returning();
+            .returning({
+            id: deployedWorkflows.id,
+            workflowId: deployedWorkflows.workflowId,
+            name: deployedWorkflows.name,
+            private: deployedWorkflows.private,
+            isActive: deployedWorkflows.isActive,
+            createdAt: deployedWorkflows.createdAt,
+            updatedAt: deployedWorkflows.updatedAt,
+        });
 
         return newDeployment;
     });
@@ -97,27 +105,48 @@ export async function getDeploymentsByUserId(userId: string) {
  * Get single deployment by workflowId
  */
 export async function getDeploymentByWorkflowId(workflowId: string, userId: string) {
-    return await db.query.deployedWorkflows.findFirst({
-        where: and(
+    const [deployment] = await db
+        .select({
+            id: deployedWorkflows.id,
+            workflowId: deployedWorkflows.workflowId,
+            name: deployedWorkflows.name,
+            private: deployedWorkflows.private,
+            isActive: deployedWorkflows.isActive,
+            createdAt: deployedWorkflows.createdAt,
+            updatedAt: deployedWorkflows.updatedAt,
+        })
+        .from(deployedWorkflows)
+        .where(and(
             eq(deployedWorkflows.workflowId, workflowId),
             eq(deployedWorkflows.userId, userId),
             deploymentWorkflowOwnerMatches(userId),
-        )
-    })
+        ))
+        .limit(1);
+
+    return deployment ?? null;
 }
 
 /**
  * Get all deployments by workflowId
  */
 export async function getALLDeploymentByWorkflowId(workflowId: string, userId: string) {
-    return await db.query.deployedWorkflows.findMany({
-        where: and(
+    return db
+        .select({
+            id: deployedWorkflows.id,
+            workflowId: deployedWorkflows.workflowId,
+            name: deployedWorkflows.name,
+            private: deployedWorkflows.private,
+            isActive: deployedWorkflows.isActive,
+            createdAt: deployedWorkflows.createdAt,
+            updatedAt: deployedWorkflows.updatedAt,
+        })
+        .from(deployedWorkflows)
+        .where(and(
             eq(deployedWorkflows.workflowId, workflowId),
             eq(deployedWorkflows.userId, userId),
             deploymentWorkflowOwnerMatches(userId),
-        ),
-        orderBy: [desc(deployedWorkflows.createdAt)]
-    })
+        ))
+        .orderBy(desc(deployedWorkflows.createdAt));
 }
 
 
@@ -131,7 +160,15 @@ export async function deleteDeploymentByWorkflowId(workflowId: string, userId: s
                 deploymentWorkflowOwnerMatches(userId),
             )
         )
-        .returning()
+        .returning({
+            id: deployedWorkflows.id,
+            workflowId: deployedWorkflows.workflowId,
+            name: deployedWorkflows.name,
+            private: deployedWorkflows.private,
+            isActive: deployedWorkflows.isActive,
+            createdAt: deployedWorkflows.createdAt,
+            updatedAt: deployedWorkflows.updatedAt,
+        });
 
     return result[0] ?? null
 }
