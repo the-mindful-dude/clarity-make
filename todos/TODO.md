@@ -1045,3 +1045,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Deployment scheduling, managed KMS/HSM implementation, key-retirement policy and PostgreSQL end-to-end verification remain outstanding. Historical keys must not be retired until no unexpired pending or leased ciphertext references them.
 - Status: implementation and unit coverage committed; CI verification pending.
 
+### Invitation-delivery key-rotation PostgreSQL verification
+
+- Added application-layer PostgreSQL integration coverage against the real invitation-delivery table: Organization and Workspace rows are rewrapped with their exact persisted authentication context; leased and expired rows remain untouched; and a cryptographic failure after an earlier successful rewrap leaves every ciphertext unchanged through transaction rollback.
+- The first CI execution completed build, type-check, lint and migrations successfully but failed during the full test suite. One failure was a non-spy assertion in the new unit test and has been corrected. The same run also exposed failures in existing Project and core invitation-delivery integration tests; those remain to be isolated from this rotation change during the current CI run.
+- Status: PostgreSQL integration coverage committed; full-suite verification pending.
+
