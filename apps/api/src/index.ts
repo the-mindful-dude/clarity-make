@@ -22,10 +22,35 @@ import { createOrganizationRouter } from "./routes/organization.route.js";
 import { createDefaultApiApplicationRuntime, createPostgresOperationalHealthReaderForApplication } from "@repo/application/api";
 import { createOperationalHealthRouter } from "./routes/operational-health.route.js";
 import {credentialSecretReader} from "./adapters/credentialSecretReader.js";
+import {
+    claimRuntimeExecutionsForReconciliation,
+    releaseRuntimeExecutionReconciliationLease,
+    updateExecutionStatus,
+} from "@neuron/db";
+import {createConfiguredWorkflowRuntimeResolver} from "./runtime/workflow-runtime.js";
+import {createRuntimeExecutionReconciliationWorker} from "./application/runtime-execution-reconciliation.worker.js";
 
 // Compose the application once per process; infrastructure remains behind the application boundary.
 const apiRuntime = await createDefaultApiApplicationRuntime();
 const apiApplication = apiRuntime.application;
+
+const runtimeResolver = createConfiguredWorkflowRuntimeResolver();
+const runtimeReconciliationWorker = runtimeResolver.list().length > 0
+    ? createRuntimeExecutionReconciliationWorker({
+        claimBatch: ({batchSize, leaseMs}) => claimRuntimeExecutionsForReconciliation({batchSize, leaseMs}),
+        releaseLease: releaseRuntimeExecutionReconciliationLease,
+        updateExecutionStatus,
+        runtimeResolver,
+        batchSize: Number(process.env.RUNTIME_RECONCILIATION_BATCH_SIZE ?? 25),
+        concurrency: Number(process.env.RUNTIME_RECONCILIATION_CONCURRENCY ?? 5),
+        leaseMs: Number(process.env.RUNTIME_RECONCILIATION_LEASE_MS ?? 600_000),
+        supervisor: {
+            pollIntervalMs: Number(process.env.RUNTIME_RECONCILIATION_POLL_INTERVAL_MS ?? 15_000),
+            retryInitialDelayMs: Number(process.env.RUNTIME_RECONCILIATION_RETRY_INITIAL_MS ?? 5_000),
+            retryMaxDelayMs: Number(process.env.RUNTIME_RECONCILIATION_RETRY_MAX_MS ?? 300_000),
+        },
+    })
+    : null;
 
 const app = express();
 const readiness = createReadinessProbe();
@@ -111,6 +136,16 @@ app.get("/", (_req, res) => res.send("API is running"));
 const PORT = process.env.PORT || 5000;
 const server = app.listen(PORT, () => {
     logger.info("Api", `Server listening on port ${PORT}`);
+    if (runtimeReconciliationWorker) {
+        void runtimeReconciliationWorker.start().then(snapshot => {
+            if (snapshot.status === "failed") {
+                logger.error("Api", "Runtime reconciliation worker stopped after a terminal failure", undefined, {
+                    lastErrorCode: snapshot.lastErrorCode,
+                });
+            }
+        }).catch(error => logger.error("Api", "Runtime reconciliation worker lifecycle failed", error));
+        logger.info("Api", "Provider execution reconciliation worker started");
+    }
 });
 
 const httpShutdown = createGracefulHttpShutdown(server, {
@@ -120,7 +155,9 @@ const httpShutdown = createGracefulHttpShutdown(server, {
         logger.info("Api", "HTTP server entering graceful shutdown");
     },
     onClosed: async () => {
-        logger.info("Api", "HTTP server closed; closing owned infrastructure");
+        logger.info("Api", "HTTP server closed; stopping background workers");
+        await runtimeReconciliationWorker?.stop();
+        logger.info("Api", "Background workers stopped; closing owned infrastructure");
         await apiRuntime.close();
         credentialSecretReader.close();
         logger.info("Api", "Owned infrastructure closed");
