@@ -1,4 +1,5 @@
 export { assessPostgresInvitationDeliveryKeyRetirement } from "./maintenance/invitation-key-retirement.js";
+export { createPostgresLegacySecretEncryptionStorageInventory } from "./maintenance/legacy-secret-encryption-inventory.js";
 export type { InvitationDeliveryKeyRetirementAssessment } from "./maintenance/invitation-key-retirement.js";
 export { createPostgresInvitationDeliveryWorker, createInvitationDeliveryWorkerSupervisor, createPostgresInvitationDeliveryHealthReaderForApplication, createPostgresEventOutboxHealthReaderForApplication, rotatePostgresInvitationDeliveryKeys, createInvitationDeliveryKeyRotationWorkerSupervisor, createPostgresInvitationDeliveryKeyRotationHealthReader } from "./maintenance/invitation-delivery.js";
 export type { InvitationDeliveryKeyRotationHealthReader, InvitationDeliveryKeyRotationHealthSnapshot } from "./maintenance/invitation-delivery.js";
