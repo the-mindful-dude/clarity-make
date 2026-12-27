@@ -1319,3 +1319,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - The resolver no longer hydrates the legacy IV/tag columns or other user/metadata fields into its process. Ownership remains enforced in the SQL predicate and the lookup is bounded to one row.
 - Kept the broad legacy repository method available for any remaining internal compatibility consumers; the runtime service now depends on the narrower contract. Updated VaultService unit coverage to use the new repository seam and retain assertions for cache behavior, decryption, row-bound decoding, prefixed opaque credentials, and missing-secret behavior.
 - The current CI run for the metadata-only HTTP lookup changes was in progress at the last observation. This additional projection change requires CI validation; no pass is claimed here.
+
+
+## Deployment execution persistence contract
+
+- **Implemented:** the database execution lookup now exposes a dedicated `DeploymentExecutionRecord` contract rather than `Partial<DeployedWorkflow>`. Its selected fields are exactly the persisted identity, visibility, credential, and graph required by the execution service. The API execution boundary now requires owner and workflow identity at the type level and models the credential as explicitly nullable; runtime validation remains in place for malformed persisted rows and fail-closed authorization.
+- **Validation:** GitHub CI is running against the preceding vault projection commit; this contract change will trigger a new run when committed. No local test execution is available through the GitHub-only workflow used here.
