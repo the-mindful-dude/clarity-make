@@ -1,5 +1,11 @@
 import { failure, success } from "@repo/core/client";
-import type { Result } from "@repo/core/client";
+import type { PersistencePort, Result } from "@repo/core/client";
+import {
+  createPostgresInvitationDeliveryHealthReaderForApplication,
+  createPostgresEventOutboxHealthReaderForApplication,
+  createPostgresInvitationDeliveryKeyRotationHealthReader
+} from "./invitation-delivery.js";
+import { createPostgresEventConsumerRebuildHealthReaderForApplication } from "./projection-rebuild.js";
 import type { InvitationDeliveryKeyRotationHealthReader, InvitationDeliveryKeyRotationHealthSnapshot } from "./invitation-delivery.js";
 import type {
   EventConsumerRebuildHealthReader,
@@ -146,4 +152,29 @@ export function createOperationalHealthReader(options: OperationalHealthReaderOp
       }
     }
   };
+}
+
+
+/**
+ * Composes the complete PostgreSQL-backed operational health view from one
+ * persistence boundary. Supplying the active encryption key ID enables
+ * rotation/retirement signals in the same snapshot as queue and rebuild health.
+ */
+export function createPostgresOperationalHealthReaderForApplication(input: {
+  readonly persistence: PersistencePort;
+  readonly activeEncryptionKeyId: string;
+  readonly thresholds?: Partial<OperationalHealthThresholds>;
+  readonly clock?: () => Date;
+}): OperationalHealthReader {
+  return createOperationalHealthReader({
+    eventOutbox: createPostgresEventOutboxHealthReaderForApplication({ persistence: input.persistence }),
+    invitationDelivery: createPostgresInvitationDeliveryHealthReaderForApplication({ persistence: input.persistence }),
+    projectionRebuild: createPostgresEventConsumerRebuildHealthReaderForApplication({ persistence: input.persistence }),
+    invitationDeliveryKeyRotation: createPostgresInvitationDeliveryKeyRotationHealthReader({
+      persistence: input.persistence,
+      activeKeyId: input.activeEncryptionKeyId
+    }),
+    thresholds: input.thresholds,
+    clock: input.clock
+  });
 }
