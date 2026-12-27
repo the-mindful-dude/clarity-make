@@ -49,3 +49,6 @@ export type { ImmutableAssembly, Result, RuntimeArtifactReference } from "@repo/
 
 export { createWorkflowArtifactCompilerResolver, createWorkflowArtifactCompilationApplication } from "@repo/core/server";
 export type { WorkflowArtifactCompilerPort, WorkflowArtifactCompilerResolver, WorkflowArtifactCompilationApplication, CompiledWorkflowArtifact } from "@repo/core/server";
+
+export { createXironAssemblyCompiler } from "@repo/core/server";
+export type { XironAssemblyCompilerOptions, XironNodeCompiler, XironEdgeCompiler, XironCapabilityTranslation, XironBindingTranslation, XironPort } from "@repo/core/server";
