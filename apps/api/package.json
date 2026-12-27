@@ -9,7 +9,9 @@
     "check-types": "tsc --noEmit --incremental false",
     "dev": "tsx --watch -r dotenv/config src/index.ts",
     "start": "node -r dotenv/config dist/index.js",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "dev:maintenance": "tsx --watch -r dotenv/config src/maintenance.ts",
+    "start:maintenance": "node -r dotenv/config dist/maintenance.js"
   },
   "keywords": [],
   "author": "",
