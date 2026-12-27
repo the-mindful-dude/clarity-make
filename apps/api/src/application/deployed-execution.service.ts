@@ -18,8 +18,9 @@ export interface DeploymentRecord {
     userId: string;
     private: boolean;
     secretKey: string | null;
-    nodes: any;
-    edges: any;
+    /** Untrusted JSONB values; validated before execution. */
+    nodes: unknown;
+    edges: unknown;
 }
 
 export interface ExecutionRecord {
