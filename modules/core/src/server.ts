@@ -37,3 +37,5 @@ export * from "./adapters/node-legacy-secret-decryption.js";
 export * from "./adapters/runtimes/xiron-http.js";
 
 export * from "./runtime/workflow-runtime-resolver.js";
+
+export * from "./runtime/workflow-runtime-application.js";
