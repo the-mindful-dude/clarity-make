@@ -39,3 +39,5 @@ export * from "./adapters/runtimes/xiron-http.js";
 export * from "./runtime/workflow-runtime-resolver.js";
 
 export * from "./runtime/workflow-runtime-application.js";
+
+export * from "./assemblies/assembly-artifact.js";
