@@ -177,3 +177,10 @@ This is intentionally not an automatic deletion or global key-retirement command
 The retirement assessment also treats structurally malformed live ciphertext as unknown, not merely envelopes with a missing key ID. It verifies the envelope object, format version, key ID, algorithm, nonce, authentication tag and ciphertext fields before allowing the unknown-envelope count to clear. Legacy JSONB string envelopes are decoded only when their contents are valid JSON; malformed or incomplete live envelopes remain blockers.
 
 The live-envelope validation matches the current Node AES-256-GCM envelope contract: algorithm identifier, 12-byte nonce and 16-byte authentication tag base64url lengths, and base64url ciphertext syntax. Empty ciphertext remains valid because encrypting an empty plaintext is supported.
+
+
+## Legacy secret-storage inventory and key-domain boundaries
+
+The server-only maintenance facade exposes `createPostgresLegacySecretEncryptionStorageInventory`. It inventories the two known database consumers of the legacy `ENCRYPTION_KEY` helper: non-empty `secrets.content` values and `deployed_workflows.secret_key` values. It classifies values matching the legacy hexadecimal `iv:tag:ciphertext` representation, separately counts the `nrn_live_`-prefixed opaque vault values, and reports all remaining non-empty values as unclassified. The legacy format carries no key ID, so counts are record references, not attributable references to a particular key version.
+
+This inventory is deliberately scoped to those known database tables. It does not inspect database snapshots, WAL archives, backups, replicas, exported data, logs, external workflow runtimes or other deployment systems. It always reports `globalRetirementApproved: false`; it is not a key-retirement gate and must never be treated as evidence that any key can be destroyed. The versioned invitation-delivery keyring and legacy `ENCRYPTION_KEY` are separate key domains and must be inventoried and rotated independently.
