@@ -1099,3 +1099,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - The first complete CI build after adding the invitation maintenance runtime exposed three TypeScript errors under `exactOptionalPropertyTypes`: the runtime passed explicit `undefined` for dispatcher options and rotation limits, and the PostgreSQL operational-health composition did the same for thresholds and clock.
 - Corrected both composition boundaries to conditionally spread optional properties only when values are supplied. This preserves the public optional-property contracts rather than weakening them to accept explicit undefined.
 - Commits: `6054c4d` and `d2c27a6`. CI re-verification is pending; the prior run stopped at the application package build, so typecheck, lint, migrations and tests did not execute in that run.
+
+### Provider-neutral invitation HTTP gateway adapter
+
+- Added a server-only `createHttpInvitationDeliveryTransport` implementing the invitation transport port. It sends recipient, invitation token, resource identity and expiry to a deployment-owned gateway over HTTPS, authenticates with a bearer credential, and forwards the durable intent ID as the idempotency key.
+- Redirects are rejected to prevent credentials/tokens being forwarded to another origin. Remote plaintext HTTP, URL credentials, weak bearer credentials, invalid timeout settings and malformed delivery intents are rejected. Localhost HTTP is permitted for development integration.
+- HTTP 408/425/429/5xx and network/timeout failures are retryable; other non-2xx statuses are terminal. Provider exception details are not exposed through application errors.
+- Added adapter tests for payload/header contract, idempotency, retry classification, terminal classification, network error normalization, endpoint validation and malformed intents.
+- This is a transport adapter, not an email vendor integration: deployment still needs an approved gateway that honors idempotency and does not log bearer tokens. CI verification pending.
