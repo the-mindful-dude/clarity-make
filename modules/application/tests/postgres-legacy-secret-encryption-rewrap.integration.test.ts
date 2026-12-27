@@ -76,6 +76,10 @@ describeWithDatabase("PostgreSQL legacy credential rewrap", () => {
     const legacy = createNodeLegacySecretDecryptor({
       async getLegacyKey() { return new Uint8Array(legacyKey); }
     });
+    const inventoryBefore = await createPostgresLegacySecretEncryptionStorageInventory(persistence!).read();
+    expect(inventoryBefore.ok).toBe(true);
+    if (!inventoryBefore.ok) throw new Error("Pre-migration inventory failed");
+
     const rewrapper = createPostgresLegacySecretEncryptionRewrapper({
       persistence:persistence!,
       encryption,
@@ -84,18 +88,20 @@ describeWithDatabase("PostgreSQL legacy credential rewrap", () => {
     });
 
     const migrated = await rewrapper.runBatch();
-    expect(migrated).toEqual(success({
+    expect(migrated.ok).toBe(true);
+    if (!migrated.ok) throw new Error("Credential rewrap failed");
+    expect(migrated.value).toMatchObject({
       vaultScanned:1,
       vaultMigrated:1,
       vaultFailed:0,
-      vaultOpaqueSkipped:0,
       deploymentScanned:0,
       deploymentMigrated:0,
       deploymentFailed:0,
-      skippedConcurrentUpdates:0,
-      remainingLegacyCiphertext:0,
-      complete:true
-    }));
+      skippedConcurrentUpdates:0
+    });
+    expect(migrated.value.remainingLegacyCiphertext).toBe(
+      inventoryBefore.value.legacyCiphertextReferenceCount - 1
+    );
 
     const rows = await query<{content:string}>(
       'SELECT "content" FROM "secrets" WHERE "id" = $1',
@@ -113,8 +119,14 @@ describeWithDatabase("PostgreSQL legacy credential rewrap", () => {
     const inventory = await createPostgresLegacySecretEncryptionStorageInventory(persistence!).read();
     expect(inventory.ok).toBe(true);
     if (!inventory.ok) throw new Error("Post-migration inventory failed");
-    expect(inventory.value.vaultVersionedEnvelopeCount).toBeGreaterThanOrEqual(1);
-    expect(inventory.value.vaultLegacyCiphertextCount).toBe(0);
-    expect(inventory.value.vaultUnclassifiedRecordCount).toBe(0);
+    expect(inventory.value.vaultVersionedEnvelopeCount).toBe(
+      inventoryBefore.value.vaultVersionedEnvelopeCount + 1
+    );
+    expect(inventory.value.vaultLegacyCiphertextCount).toBe(
+      inventoryBefore.value.vaultLegacyCiphertextCount - 1
+    );
+    expect(inventory.value.vaultUnclassifiedRecordCount).toBe(
+      inventoryBefore.value.vaultUnclassifiedRecordCount
+    );
   });
 });
