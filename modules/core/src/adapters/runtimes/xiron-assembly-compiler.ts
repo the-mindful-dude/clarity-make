@@ -162,15 +162,6 @@ function validateSource(artifact: RuntimeArtifact): Result<{ nodes: ClarityAssem
       !Array.isArray(content.edges) || content.nodes.length === 0) {
     return invalid("XIRON_SOURCE_GRAPH_INVALID", "Canonical Assembly content does not match its immutable identity, revision, or graph schema.");
   }
-  try {
-    validateJsonValue({ content, configuration: artifact.configuration ?? null });
-    const canonicalDigest = `sha256:${createHash("sha256").update(stableJson({ content, configuration: artifact.configuration ?? null }), "utf8").digest("hex")}`;
-    if (canonicalDigest !== artifact.digest) {
-      return invalid("XIRON_SOURCE_DIGEST_MISMATCH", "Canonical Assembly content does not match its immutable SHA-256 digest.");
-    }
-  } catch (error) {
-    return invalid("XIRON_SOURCE_CONTENT_INVALID", error instanceof Error ? error.message : "Canonical Assembly content is not valid JSON.");
-  }
   const nodes = content.nodes as ClarityAssemblyNode[];
   const edges = content.edges as ClarityAssemblyEdge[];
   const ids = new Set<string>();
@@ -189,6 +180,15 @@ function validateSource(artifact: RuntimeArtifact): Result<{ nodes: ClarityAssem
       return invalid("XIRON_SOURCE_EDGE_INVALID", "Canonical Assembly contains an invalid, duplicate, or dangling edge.");
     }
     edgeIds.add(edge.id);
+  }
+  try {
+    validateJsonValue({ content, configuration: artifact.configuration ?? null });
+    const canonicalDigest = `sha256:${createHash("sha256").update(stableJson({ content, configuration: artifact.configuration ?? null }), "utf8").digest("hex")}`;
+    if (canonicalDigest !== artifact.digest) {
+      return invalid("XIRON_SOURCE_DIGEST_MISMATCH", "Canonical Assembly content does not match its immutable SHA-256 digest.");
+    }
+  } catch (error) {
+    return invalid("XIRON_SOURCE_CONTENT_INVALID", error instanceof Error ? error.message : "Canonical Assembly content is not valid JSON.");
   }
   return success({ nodes, edges });
 }
