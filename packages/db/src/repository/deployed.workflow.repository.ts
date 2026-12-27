@@ -63,7 +63,11 @@ export async function getDeploymentById(id: string): Promise<DeploymentExecution
 
 
 function stableJson(value: unknown): string {
-    if (value === null || typeof value !== "object") return JSON.stringify(value);
+    if (value === null || typeof value !== "object") {
+        const encoded = JSON.stringify(value);
+        if (encoded === undefined) throw new TypeError("Deployment graph contains a non-JSON value");
+        return encoded;
+    }
     if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
     const record = value as Record<string, unknown>;
     return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${stableJson(record[key])}`).join(",")}}`;
@@ -78,22 +82,30 @@ function deploymentGraphMatchesArtifact(
     const content = artifactContent as { nodes?: unknown; edges?: unknown };
     if (!Array.isArray(content.nodes) || !Array.isArray(content.edges)) return false;
     const normalizeNodes = (items: unknown[]) => items.map((item) => {
-        if (!item || typeof item !== "object") return item;
+        if (!item || typeof item !== "object" || Array.isArray(item)) throw new TypeError("Invalid graph node");
         const node = item as Record<string, unknown>;
+        if (typeof node.id !== "string" || typeof node.type !== "string") throw new TypeError("Invalid graph node identity");
         return { id: node.id, type: node.type, config: node.config ?? {} };
-    }).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    }).sort((a, b) => a.id.localeCompare(b.id));
     const normalizeEdges = (items: unknown[]) => items.map((item) => {
-        if (!item || typeof item !== "object") return item;
+        if (!item || typeof item !== "object" || Array.isArray(item)) throw new TypeError("Invalid graph edge");
         const edge = item as Record<string, unknown>;
+        if (typeof edge.id !== "string" || typeof edge.source !== "string" || typeof edge.target !== "string") {
+            throw new TypeError("Invalid graph edge identity");
+        }
         return {
             id: edge.id, source: edge.source, target: edge.target,
             sourceHandle: edge.sourceHandle ?? null,
             targetHandle: edge.targetHandle ?? null,
             config: edge.config ?? {},
         };
-    }).sort((a, b) => String(a.id).localeCompare(String(b.id)));
-    return stableJson(normalizeNodes(nodes)) === stableJson(normalizeNodes(content.nodes)) &&
-        stableJson(normalizeEdges(edges)) === stableJson(normalizeEdges(content.edges));
+    }).sort((a, b) => a.id.localeCompare(b.id));
+    try {
+        return stableJson(normalizeNodes(nodes)) === stableJson(normalizeNodes(content.nodes)) &&
+            stableJson(normalizeEdges(edges)) === stableJson(normalizeEdges(content.edges));
+    } catch {
+        return false;
+    }
 }
 
 export interface SaveDeployWorkflowDataInput extends NewDeployedWorkflow {
@@ -140,7 +152,7 @@ export async function saveDeployWorkflowData(workflowId: string, data: SaveDeplo
             const runtimeArtifact = await tx.query.workflowRuntimeArtifacts.findFirst({
                 where: and(
                     eq(workflowRuntimeArtifacts.workflowVersionId, version.id),
-                    eq(workflowRuntimeArtifacts.providerId, data.runtimeProviderId),
+                    eq(workflowRuntimeArtifacts.providerId, data.runtimeProviderId.trim()),
                     eq(workflowRuntimeArtifacts.canonicalDigest, version.artifactDigest),
                 ),
             });
