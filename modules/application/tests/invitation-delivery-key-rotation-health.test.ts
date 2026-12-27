@@ -25,7 +25,8 @@ describe("invitation delivery key-rotation health", () => {
       pendingRotationCount: 12,
       leasedHistoricalCount: 3,
       historicalKeyCount: 2,
-      oldestPendingRotationAgeMs: 90_000
+      oldestPendingRotationAgeMs: 90_000,
+      unknownEnvelopeCount: 0
     }));
     expect(JSON.stringify(await reader.read())).not.toContain("active-key");
   });
