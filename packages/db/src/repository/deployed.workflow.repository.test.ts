@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
     deploymentListQuery: undefined as Record<string, unknown> | undefined,
     updateReturning: vi.fn(async () => [{ id: "deployment-1" }]),
     updateSetValues: undefined as Record<string, unknown> | undefined,
+    updateReturningSelection: undefined as Record<string, unknown> | undefined,
 }));
 
 vi.mock("../client.js", () => ({
@@ -26,7 +27,10 @@ vi.mock("../client.js", () => ({
                 mocks.updateSetValues = values;
                 return {
                     where: vi.fn(() => ({
-                        returning: vi.fn(() => mocks.updateReturning()),
+                        returning: vi.fn((selection: Record<string, unknown>) => {
+                            mocks.updateReturningSelection = selection;
+                            return mocks.updateReturning();
+                        }),
                     })),
                 };
             }),
@@ -82,6 +86,7 @@ describe("saveDeployWorkflowData tenant ownership", () => {
         mocks.insertedValues = undefined;
         mocks.deploymentListQuery = undefined;
         mocks.updateSetValues = undefined;
+        mocks.updateReturningSelection = undefined;
         mocks.updateReturning.mockResolvedValue([{ id: "deployment-1" }]);
         const tx = createTransaction();
         mocks.transaction.mockImplementation((callback) => callback(tx));
@@ -133,8 +138,11 @@ describe("saveDeployWorkflowData tenant ownership", () => {
     ])("%s returns metadata only", async (_operation, operation) => {
         await operation("workflow-1", "user-1");
 
-        const returned = await mocks.updateReturning.mock.results[0]?.value;
-        expect(returned).toEqual([{ id: "deployment-1" }]);
+        expect(mocks.updateReturningSelection).toBeDefined();
+        expect(mocks.updateReturningSelection).toHaveProperty("id");
+        expect(mocks.updateReturningSelection).not.toHaveProperty("secretKey");
+        expect(mocks.updateReturningSelection).not.toHaveProperty("nodes");
+        expect(mocks.updateReturningSelection).not.toHaveProperty("edges");
     });
 
     it("does not persist caller-supplied fields outside the deployment allowlist", async () => {
