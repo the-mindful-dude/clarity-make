@@ -1391,3 +1391,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Exported the application service from the server-only core entry point. Xiron remains an adapter; application orchestration does not import Xiron DTOs or HTTP details.
 - **Not production-integrated:** existing API execution still uses the legacy runtime composition. This service is a tested application boundary, not a claim that Assembly persistence, authorization, deployment mapping, or production routing has migrated.
 - **Durability boundary:** this service does not implement retries, scheduling, leases, recovery, or compensation. The selected provider remains authoritative for durable execution. Callers must reuse the same idempotency key when retrying the same logical launch.
+
+
+## Immutable Assembly artifact compilation
+
+- Added `compileAssembly` in `modules/core/src/assemblies/assembly-artifact.ts` to validate workflow/revision identity, graph structure, unique node/edge IDs, and edge endpoints before producing a versioned immutable Assembly payload.
+- Canonicalizes object keys and graph collection ordering, normalizes optional edge fields, and computes a SHA-256 content digest. Non-JSON values, non-finite numbers, cycles, and unsafe object keys are rejected instead of producing unstable hashes.
+- Added tests for deterministic digests, content-change invalidation, identity and graph validation, duplicate IDs, missing endpoints, unsupported/cyclic data, and edge normalization.
+- Exported the compiler through the server-only core entry point. The browser/client entry point does not expose Node crypto.
+- **Format boundary:** `clarity-assembly-v1` is Clarity's canonical artifact format. The existing Xiron adapter currently accepts `xiron-assembly` only; a separately versioned, tested provider compiler/translator is required before this artifact can be registered with Xiron. Do not relabel or pass the canonical artifact directly to Xiron.
+- **Remaining:** connect compilation to an authorized workflow-version snapshot, persist artifact digest and immutable revision metadata, implement provider-specific compilation, and integrate deployment launch only after those boundaries are tested.
