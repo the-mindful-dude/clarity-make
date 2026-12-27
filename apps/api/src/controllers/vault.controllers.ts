@@ -7,7 +7,7 @@ import {
     findSecretById
 } from "@neuron/db";
 import {AuthRequest} from "./execution.controller";
-import {SECRET_PREFIX } from "@neuron/shared/server";
+import {encryptSecret, SECRET_PREFIX } from "@neuron/shared/server";
 import {logger} from "@neuron/shared";
 import {credentialSecretReader} from "../adapters/credentialSecretReader.js";
 
@@ -35,7 +35,9 @@ export const createSecret = async (req: AuthRequest, res: Response) => {
         const id = randomUUID();
         const encryptedKey = value.startsWith(SECRET_PREFIX)
             ? value
-            : await credentialSecretReader.encryptVaultSecret(value, userId, id);
+            : process.env.SECRET_ENCRYPTION_WRITE_VERSIONED_CREDENTIALS === "true"
+                ? await credentialSecretReader.encryptVaultSecret(value, userId, id)
+                : encryptSecret(value);
 
         // TODO: Remove iv and tag from vault schema
         const newSecret = await insertVaultSecret({
