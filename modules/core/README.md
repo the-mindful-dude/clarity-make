@@ -179,3 +179,20 @@ Intent expiry validation is performed by PostgreSQL using `clock_timestamp()`, t
 ### Batched invitation delivery cancellation
 
 Organization and Workspace invitation expiry cancel and erase encrypted delivery payloads for the whole claimed batch with one transaction-bound PostgreSQL update, rather than issuing one database round trip per invitation. Organization deletion uses a tenant-scoped update that cancels all Organization delivery intents without first materializing invitation IDs or constructing a potentially large UUID array. The operation remains transaction-bound and erases encrypted payloads and lease ownership. The repository retains the single-resource cancellation path for acceptance, replacement, revocation and compatibility with custom delivery repositories.
+
+
+### Secret-manager-injected keyring provider
+
+The server adapter `createEnvironmentSecretEncryptionKeyProvider(serializedKeyring)` accepts a JSON keyring injected by the deployment secret manager. Its shape is:
+
+```json
+{
+  "activeKeyId": "key-2026-12",
+  "keys": {
+    "key-2026-12": "<canonical 32-byte base64url key>",
+    "key-2026-09": "<canonical 32-byte base64url historical key>"
+  }
+}
+```
+
+The provider validates every key as a canonical, unpadded 256-bit base64url value, requires the active key to exist, returns independent byte copies, and exposes only the non-secret active key ID for health composition. Call `close()` after all workers have stopped to zeroize provider-owned buffers. Do not log the serialized keyring or store it in PostgreSQL. This is a secret-manager environment injection adapter, not a KMS/HSM implementation; managed remote key custody, access policy, rotation automation and retirement approval remain deployment requirements.
