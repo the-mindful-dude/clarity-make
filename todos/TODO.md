@@ -1132,3 +1132,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Normalized JSONB string/object representations in rollback assertions, fixed the Project creation statement index after the added parent-lock queries, and supplied the missing viewer ID in the Project PostgreSQL membership fixture.
 - Relaxed the rate-limit header assertion to accept the standard policy header or Retry-After header emitted by the installed express-rate-limit version.
 - Re-run the complete CI workflow after these corrections; the prior test run had 12 failures (10 failed tests and 2 failed suites). No new CI result is claimed yet.
+
+
+### Invitation maintenance lifecycle expansion and key-retirement safety
+
+- Added Organization and Workspace invitation-expiry maintenance as a third supervised worker in the dedicated PostgreSQL invitation maintenance process. Expiry now runs alongside delivery and ciphertext rotation, with its own bounded batch and retry/poll policy; all three workers are joined before shared database/key resources are disposed.
+- Expanded the PostgreSQL rotation-health query to recognize both object-shaped JSONB envelopes and legacy JSONB string envelopes. Live pending/leased rows whose key ID cannot be decoded are now counted explicitly as unknown rather than silently omitted from the distinct historical-key count.
+- Unknown live envelopes now raise a critical operational-health signal. This prevents a malformed or legacy-encoded row from being mistaken for evidence that every historical key is safe to retire.
+- Corrected the latest CI failures: workspace invitation encryption context must retain the exact persisted resource ID; PostgreSQL JSONB values are normalized in integration assertions; aggregate health assertions no longer assume a globally shared integration database contains only one suite's fixtures; and the Project membership-race fixture now initializes the description it later asserts.
+- Status: implementation and regression coverage committed; re-run full CI verification pending. Real gateway, managed KMS/HSM, deployment smoke tests and a formal historical-key retirement approval process remain outstanding.
