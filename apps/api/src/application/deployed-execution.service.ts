@@ -10,6 +10,7 @@ import {
 } from "../schemas/api-hardening.js";
 import {HttpExecutionProjector} from "./projectors/http-execution.projector.js";
 import type {ExecuteWorkflowCommand, WorkflowExecutionResult} from "./execute-workflow.use-case.js";
+import {deploymentGraphSchema} from "../schemas/deployment.js";
 
 export interface DeploymentRecord {
     id: string;
@@ -71,12 +72,16 @@ export class DeployedExecutionService {
         // Both public and private executions require a complete persisted
         // execution identity and graph. Public visibility bypasses key auth,
         // never ownership or execution-integrity requirements.
+        const graphResult = deploymentGraphSchema.safeParse({
+            nodes: deployment.nodes,
+            edges: deployment.edges,
+        });
+
         if (
             typeof deployment.id !== "string" ||
             typeof deployment.userId !== "string" ||
             typeof deployment.workflowId !== "string" ||
-            !Array.isArray(deployment.nodes) ||
-            !Array.isArray(deployment.edges)
+            !graphResult.success
         ) {
             if (!isPublic) lockout.recordFailure(lockKey);
             return res.status(403).json({
@@ -162,8 +167,8 @@ export class DeployedExecutionService {
             executionId: execution.id,
             workflowId: deployment.workflowId,
             graph: {
-                nodes: deployment.nodes as any[],
-                edges: deployment.edges as any[],
+                nodes: graphResult.data.nodes as any[],
+                edges: graphResult.data.edges as any[],
             },
             userId: deployment.userId,
             request: req
