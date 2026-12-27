@@ -1468,3 +1468,16 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - **Execution projection:** deployed execution reads now include the immutable version and runtime artifact row IDs without exposing them in public deployment metadata.
 - **Regression coverage:** database tests cover successful pinning, missing mappings, incomplete pin input, graph mismatch, and execution projection; API tests cover pair validation and forwarding.
 - **Remaining integration:** deployed execution still uses the legacy graph executor. The persisted provider pin is groundwork for a separately gated runtime-backed execution path; do not silently switch existing deployments.
+
+
+## Provider-backed deployed execution and outcome reconciliation
+
+- **Execution identity:** migration `0025_execution_runtime_identity` persists provider ID, runtime instance ID, runtime execution ID, and the last observed provider status on each Clarity execution. A unique provider/instance/execution index prevents duplicate external identity attachment.
+- **Deployment hydration:** the execution-only deployment query joins the pinned provider artifact mapping and projects a normalized provider-neutral artifact reference. Public deployment metadata remains unchanged and excludes provider resource IDs.
+- **Launch path:** deployments with immutable version/runtime pins provision the already-registered provider artifact and start a detached runtime execution using the Clarity execution ID as the idempotency and correlation key. They do not recompile or re-register the artifact.
+- **Fail-closed routing:** a pinned deployment never falls back to the legacy graph executor when its provider is unavailable or cannot satisfy required capabilities. Legacy deployments without version pins retain the existing graph execution path.
+- **Persistence compensation:** if Clarity cannot persist the provider execution identity or running state after the provider accepted work, the service attempts provider cancellation and records a failed Clarity outcome.
+- **Outcome reconciliation:** authenticated execution reads inspect the provider execution, verify instance/execution identity, retrieve terminal results when supported, and persist success/failure/timeout/cancelled outcomes through the existing first-terminal-writer-wins repository transition.
+- **Configuration:** Xiron is enabled only when `WORKFLOW_RUNTIME_PROVIDER_ID=xiron`, `XIRON_RUNTIME_BASE_URL`, and `XIRON_RUNTIME_TOKEN` are all configured. Partial configuration produces an empty provider registry; pinned execution fails closed.
+- **Coverage:** added launch, configuration, reconciliation, repository mapping, runtime identity persistence, and provider mismatch regression tests.
+- **Remaining:** configure and validate Xiron against a deployed non-production instance; implement authenticated cancellation/retry controls and background reconciliation/alerting before production rollout. Event streaming remains unsupported by the current Xiron adapter; reconciliation currently occurs on authenticated execution reads.
