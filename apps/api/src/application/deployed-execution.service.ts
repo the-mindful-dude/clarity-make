@@ -15,6 +15,8 @@ import {deploymentGraphSchema} from "../schemas/deployment.js";
 export interface DeploymentRecord {
     id: string;
     workflowId: string;
+    workflowVersionId: string | null;
+    runtimeArtifactId: string | null;
     userId: string;
     private: boolean;
     secretKey: string | null;
