@@ -8,6 +8,7 @@ import {
 } from "@neuron/db";
 import {supabase} from "@neuron/auth";
 import {NewDeployedWorkflow} from "@neuron/db";
+import {encryptSecret} from "@neuron/shared/server";
 import {logger} from "@neuron/shared";
 import {deployPayloadSchema} from "../schemas/deployment";
 import {executeWorkflow} from "@/composition/executeWorkflow";
@@ -61,7 +62,9 @@ export const deployWorkflowController = async (req: any, res: any) => {
         const { name, nodes, edges, secretKey, private: isPrivate } = parsed.data;
         const deploymentId = randomUUID();
         const encryptedKey = isPrivate && secretKey
-            ? await credentialSecretReader.encryptDeploymentSecret(secretKey, userId, deploymentId)
+            ? process.env.SECRET_ENCRYPTION_WRITE_VERSIONED_CREDENTIALS === "true"
+                ? await credentialSecretReader.encryptDeploymentSecret(secretKey, userId, deploymentId)
+                : encryptSecret(secretKey)
             : null;
 
         const data: NewDeployedWorkflow = {
