@@ -12,6 +12,16 @@ function deploymentWorkflowOwnerMatches(userId: string) {
     )`;
 }
 
+const deploymentMetadataColumns = {
+    id: deployedWorkflows.id,
+    workflowId: deployedWorkflows.workflowId,
+    name: deployedWorkflows.name,
+    private: deployedWorkflows.private,
+    isActive: deployedWorkflows.isActive,
+    createdAt: deployedWorkflows.createdAt,
+    updatedAt: deployedWorkflows.updatedAt,
+};
+
 export class DeploymentOwnershipError extends Error {
     constructor() {
         super("Workflow not found or unauthorized");
@@ -79,15 +89,7 @@ export async function saveDeployWorkflowData(workflowId: string, data: NewDeploy
                 createdAt: new Date(),
                 updatedAt: new Date(),
             })
-            .returning({
-            id: deployedWorkflows.id,
-            workflowId: deployedWorkflows.workflowId,
-            name: deployedWorkflows.name,
-            private: deployedWorkflows.private,
-            isActive: deployedWorkflows.isActive,
-            createdAt: deployedWorkflows.createdAt,
-            updatedAt: deployedWorkflows.updatedAt,
-        });
+            .returning(deploymentMetadataColumns);
 
         return newDeployment;
     });
@@ -95,7 +97,16 @@ export async function saveDeployWorkflowData(workflowId: string, data: NewDeploy
 
 
 export async function getDeploymentsByUserId(userId: string) {
-    return await db.query.deployedWorkflows.findMany({
+    return db.query.deployedWorkflows.findMany({
+        columns: {
+            id: true,
+            workflowId: true,
+            name: true,
+            private: true,
+            isActive: true,
+            createdAt: true,
+            updatedAt: true,
+        },
         where: and(eq(deployedWorkflows.userId, userId), deploymentWorkflowOwnerMatches(userId)),
         orderBy: (d: any, { desc }: {desc: any}) => [desc(d.createdAt)]
     })
@@ -106,15 +117,7 @@ export async function getDeploymentsByUserId(userId: string) {
  */
 export async function getDeploymentByWorkflowId(workflowId: string, userId: string) {
     const [deployment] = await db
-        .select({
-            id: deployedWorkflows.id,
-            workflowId: deployedWorkflows.workflowId,
-            name: deployedWorkflows.name,
-            private: deployedWorkflows.private,
-            isActive: deployedWorkflows.isActive,
-            createdAt: deployedWorkflows.createdAt,
-            updatedAt: deployedWorkflows.updatedAt,
-        })
+        .select(deploymentMetadataColumns)
         .from(deployedWorkflows)
         .where(and(
             eq(deployedWorkflows.workflowId, workflowId),
@@ -131,15 +134,7 @@ export async function getDeploymentByWorkflowId(workflowId: string, userId: stri
  */
 export async function getALLDeploymentByWorkflowId(workflowId: string, userId: string) {
     return db
-        .select({
-            id: deployedWorkflows.id,
-            workflowId: deployedWorkflows.workflowId,
-            name: deployedWorkflows.name,
-            private: deployedWorkflows.private,
-            isActive: deployedWorkflows.isActive,
-            createdAt: deployedWorkflows.createdAt,
-            updatedAt: deployedWorkflows.updatedAt,
-        })
+        .select(deploymentMetadataColumns)
         .from(deployedWorkflows)
         .where(and(
             eq(deployedWorkflows.workflowId, workflowId),
@@ -160,15 +155,7 @@ export async function deleteDeploymentByWorkflowId(workflowId: string, userId: s
                 deploymentWorkflowOwnerMatches(userId),
             )
         )
-        .returning({
-            id: deployedWorkflows.id,
-            workflowId: deployedWorkflows.workflowId,
-            name: deployedWorkflows.name,
-            private: deployedWorkflows.private,
-            isActive: deployedWorkflows.isActive,
-            createdAt: deployedWorkflows.createdAt,
-            updatedAt: deployedWorkflows.updatedAt,
-        });
+        .returning(deploymentMetadataColumns);
 
     return result[0] ?? null
 }
@@ -190,7 +177,7 @@ export async function deactivateDeployment(workflowId: string, userId: string) {
                 deploymentWorkflowOwnerMatches(userId),
             )
         )
-        .returning()
+        .returning(deploymentMetadataColumns)
 
     return updated ?? null
 }
