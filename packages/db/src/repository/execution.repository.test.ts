@@ -107,7 +107,7 @@ describe("createExecution tenant ownership", () => {
 describe("execution terminal status persistence", () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        mocks.updatedRows = [{id:"execution-1",status:"success"}];
+        mocks.updatedRows = [{id:"execution-1",status:"success",finishedAt:new Date("2026-12-27T00:00:00.000Z"),result:"terminal-result"}];
         mocks.updateSet = undefined;
         mocks.updateWhere = undefined;
         mocks.dispatch.mockResolvedValue(undefined);
