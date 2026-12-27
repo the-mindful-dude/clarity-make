@@ -27,7 +27,7 @@ export type AuthRequest = Request & {
 
 export const INTERNAL_RUNTIME_ROLE = "internal_runtime";
 
-const EXECUTION_STATUSES = ["pending", "running", "success", "failed"] as const;
+const EXECUTION_STATUSES = ["pending", "running", "success", "failed", "timeout", "cancelled"] as const;
 type ExecutionStatus = (typeof EXECUTION_STATUSES)[number];
 
 function isExecutionStatus(value: unknown): value is ExecutionStatus {
