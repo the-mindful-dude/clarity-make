@@ -123,6 +123,51 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     })).resolves.toEqual({ ok: true, value: 1 });
   });
 
+  it("deduplicates bounded cancellation IDs and rejects oversized or malformed batches", async () => {
+    const resourceId = randomUUID();
+    const created = await persistence!.transaction(session => repository!.create(session, {
+      tenantId,
+      resourceType: "organization",
+      resourceId,
+      expiresAt: "2099-01-01T00:00:00.000Z",
+      envelope
+    }));
+    expect(created).toMatchObject({ ok: true, value: { ok: true } });
+
+    const duplicateCancellation = await persistence!.transaction(session => repository!.cancelMany!(session, {
+      resourceType: "organization",
+      resourceIds: [resourceId, resourceId]
+    }));
+    expect(duplicateCancellation).toMatchObject({ ok: true, value: { ok: true, value: 1 } });
+
+    const oversizedCancellation = await persistence!.transaction(session => repository!.cancelMany!(session, {
+      resourceType: "organization",
+      resourceIds: Array.from({ length: 501 }, () => randomUUID())
+    }));
+    expect(oversizedCancellation).toMatchObject({
+      ok: true,
+      value: { ok: false, error: { code: "INVALID_INVITATION_DELIVERY_INTENT" } }
+    });
+
+    const malformedCancellation = await persistence!.transaction(session => repository!.cancelMany!(session, {
+      resourceType: "organization",
+      resourceIds: [resourceId, "not-a-uuid"]
+    }));
+    expect(malformedCancellation).toMatchObject({
+      ok: true,
+      value: { ok: false, error: { code: "INVALID_INVITATION_DELIVERY_INTENT" } }
+    });
+
+    const persisted = await persistence!.query<{ status: string; encrypted_payload: unknown }>({
+      text: 'SELECT "status", "encrypted_payload" FROM "invitation_delivery_intents" WHERE "resource_id" = $1',
+      values: [resourceId]
+    });
+    expect(persisted).toMatchObject({
+      ok: true,
+      value: [{ status: "cancelled", encrypted_payload: {} }]
+    });
+  });
+
   it("cancels every matching tenant intent without touching other resource types or tenants", async () => {
     const otherTenantId = randomUUID();
     const organizationIds = [randomUUID(), randomUUID()];
