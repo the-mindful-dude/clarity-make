@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     metricsProjection: undefined as unknown,
     metricsResult: {total:8,success:2,failed:1,timeout:1,cancelled:1,pending:1,running:2},
     insertValues: undefined as unknown,
+    existingRuntimeExecution: undefined as unknown,
 }));
 
 vi.mock("../client.js", () => ({
@@ -19,6 +20,11 @@ vi.mock("../client.js", () => ({
             mocks.metricsProjection = projection;
             return {from: vi.fn(() => ({where: vi.fn(async () => [mocks.metricsResult])}))};
         }),
+        query: {
+            executions: {
+                findFirst: vi.fn(async () => mocks.existingRuntimeExecution),
+            },
+        },
         transaction: (callback: (tx: unknown) => unknown) => mocks.transaction(callback),
         update: vi.fn(() => ({
             set: vi.fn((values: unknown) => {
@@ -36,7 +42,7 @@ vi.mock("../realtime/workflowBroadcast.js", () => ({
     workflowRuntimeBroadcast: () => ({ dispatch: mocks.dispatch }),
 }));
 
-import { createExecution, ExecutionOwnershipError, getExecutionMetrics, updateExecutionStatus } from "./execution.repository.js";
+import { attachRuntimeExecutionIdentity, createExecution, ExecutionOwnershipError, getExecutionMetrics, updateExecutionStatus } from "./execution.repository.js";
 
 function createTransaction() {
     const tx = {
@@ -107,6 +113,71 @@ describe("createExecution tenant ownership", () => {
     });
 });
 
+
+
+describe("runtime execution identity persistence", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mocks.updatedRows = [{ id: "execution-1", status: "running" }];
+        mocks.updateSet = undefined;
+        mocks.updateWhere = undefined;
+        mocks.existingRuntimeExecution = undefined;
+    });
+
+    it("attaches provider, instance, and execution identities to an owned active execution", async () => {
+        await attachRuntimeExecutionIdentity({
+            executionId: "execution-1",
+            userId: "user-1",
+            workflowId: "workflow-1",
+            providerId: "xiron",
+            instanceId: "instance-1",
+            runtimeExecutionId: "runtime-execution-1",
+            providerStatus: "running",
+        });
+
+        expect(mocks.updateSet).toEqual({
+            runtimeProviderId: "xiron",
+            runtimeInstanceId: "instance-1",
+            runtimeExecutionId: "runtime-execution-1",
+            runtimeProviderStatus: "running",
+        });
+        expect(mocks.updateWhere).toBeDefined();
+    });
+
+    it("returns an existing identical identity idempotently when the execution is already terminal", async () => {
+        mocks.updatedRows = [];
+        mocks.existingRuntimeExecution = {
+            id: "execution-1",
+            runtimeProviderId: "xiron",
+            runtimeInstanceId: "instance-1",
+            runtimeExecutionId: "runtime-execution-1",
+            status: "success",
+        };
+        const result = await attachRuntimeExecutionIdentity({
+            executionId: "execution-1",
+            userId: "user-1",
+            workflowId: "workflow-1",
+            providerId: "xiron",
+            instanceId: "instance-1",
+            runtimeExecutionId: "runtime-execution-1",
+            providerStatus: "succeeded",
+        });
+        expect(result).toBe(mocks.existingRuntimeExecution);
+    });
+
+    it("rejects a conflicting or unauthorized runtime identity", async () => {
+        mocks.updatedRows = [];
+        await expect(attachRuntimeExecutionIdentity({
+            executionId: "execution-1",
+            userId: "attacker",
+            workflowId: "workflow-1",
+            providerId: "xiron",
+            instanceId: "instance-1",
+            runtimeExecutionId: "runtime-execution-1",
+            providerStatus: "running",
+        })).rejects.toThrow("cannot accept the supplied runtime identity");
+    });
+});
 
 describe("execution terminal status persistence", () => {
     beforeEach(() => {
