@@ -184,3 +184,10 @@ The live-envelope validation matches the current Node AES-256-GCM envelope contr
 The server-only maintenance facade exposes `createPostgresLegacySecretEncryptionStorageInventory`. It inventories the two known database consumers of the legacy `ENCRYPTION_KEY` helper: non-empty `secrets.content` values and `deployed_workflows.secret_key` values. It classifies values matching the legacy hexadecimal `iv:tag:ciphertext` representation, separately counts the `nrn_live_`-prefixed opaque vault values, and reports all remaining non-empty values as unclassified. The legacy format carries no key ID, so counts are record references, not attributable references to a particular key version.
 
 This inventory is deliberately scoped to those known database tables. It does not inspect database snapshots, WAL archives, backups, replicas, exported data, logs, external workflow runtimes or other deployment systems. It always reports `globalRetirementApproved: false`; it is not a key-retirement gate and must never be treated as evidence that any key can be destroyed. The versioned invitation-delivery keyring and legacy `ENCRYPTION_KEY` are separate key domains and must be inventoried and rotated independently.
+
+
+## Legacy encryption visibility in operational health
+
+The consolidated PostgreSQL operational-health reader now includes the legacy `secrets.content` and `deployed_workflows.secret_key` inventory. Remaining legacy-format ciphertext raises a warning signal; unclassified stored values raise a critical signal. The endpoint returns aggregate record counts only and fails closed if any configured health source cannot be read. The `nrn_live_` opaque vault credential count remains separate because those values are not assumed to be ciphertext.
+
+This health view covers the two known database tables only. It does not establish that backups, WAL, replicas, exports, external workflow runtimes or other copies have been migrated, and it never authorizes legacy key retirement.
