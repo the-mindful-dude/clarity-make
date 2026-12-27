@@ -4,7 +4,7 @@ import {
   createNodeLegacySecretDecryptor,
   createNodeSecretEncryptionAdapter,
   createPostgresPersistenceAdapter
-} from "@repo/core/server";
+} from "@repo/application/api";
 import { createPostgresLegacySecretEncryptionRewrapper } from "@repo/application/server";
 
 function requiredEnvironment(name: string): string {
