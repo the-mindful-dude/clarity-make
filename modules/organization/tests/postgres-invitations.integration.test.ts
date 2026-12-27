@@ -145,8 +145,8 @@ describeWithDatabase("PostgreSQL Organization invitation lifecycle", () => {
     );
     const key = Buffer.alloc(32, 19);
     const encryption = createNodeSecretEncryptionAdapter({
-      getActiveKey: async () => ({ keyId: "organization-invitation-integration", material: key }),
-      getKey: async keyId => keyId === "organization-invitation-integration" ? key : null
+      getActiveKey: async () => ({ keyId: "organization-invitation-integration", material: new Uint8Array(key) }),
+      getKey: async keyId => keyId === "organization-invitation-integration" ? new Uint8Array(key) : null
     });
     const authorization: OrganizationAuthorizationPort = {
       authorize: ({ context }) => context.role === "owner",
