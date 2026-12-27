@@ -146,26 +146,26 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 - Keep transport DTO mapping in the API shell and stable application contracts in core.
 - Acceptance: API route tests exercise the application facade with fakes; no route imports database repositories or Xiron internals.
 
-## Phase 4 — Xiron and event integration foundation
+## Phase 4 — Runtime-provider and event integration foundation
 
 ### FND-040 — Define the Assembly document contract
 
 - Define a versioned Clarity Assembly draft contract and a separate editor-layout contract.
-- Map typed invocations, parameters, bindings, conditions, and results to Xiron's canonical Assembly manifest.
-- Record the exact Xiron compatibility/version range for each supported build.
-- Acceptance: valid draft fixtures build into reproducible Xiron manifests; invalid mappings produce structured diagnostics; editor layout does not affect the build hash.
+- Map typed invocations, parameters, bindings, conditions, and results to the selected provider's executable artifact contract through a versioned compiler adapter.
+- Record the exact provider compatibility/version range for each supported build.
+- Acceptance: valid draft fixtures build into reproducible immutable runtime artifacts; invalid mappings produce structured diagnostics; editor layout does not affect the build hash.
 
-### FND-041 — Implement the Xiron core adapter
+### FND-041 — Implement the provider-neutral runtime port and initial adapter
 
-- Implement a typed core port and replaceable adapter around the documented public CLI/API contracts in [xiron-runtime/xiron](https://github.com/xiron-runtime/xiron).
-- Support build, validation, registration, Assembly addressing, execution, event history/streaming, result retrieval, cancellation, and signal operations only where supported by the pinned Xiron contract.
-- Explicitly exclude nested Assembly/subassembly composition and all emulation strategies until native Xiron support is released and reviewed.
+- Implement a typed provider-neutral core port and one replaceable adapter around the documented public API contract of the selected initial runtime. Xiron is the first adapter, not the application contract.
+- Support artifact validation/build, registration, provider-scoped artifact addressing, execution, event history/streaming, result retrieval, cancellation, and signals only where supported by the selected provider's pinned contract.
+- Explicitly exclude nested Assembly/subassembly composition and all emulation strategies until the selected runtime's native nested-artifact support is released and reviewed.
 - Do not copy Xiron Go implementation code or reproduce N.O.R.E. execution semantics in Clarity.
-- Acceptance: an integration test builds, registers, executes, streams, and retrieves the result of one minimal Assembly against a pinned Xiron revision.
+- Acceptance: a contract integration test builds, registers, executes, streams, and retrieves the result of one minimal artifact against a pinned provider revision.
 
 ### FND-042 — Define real-time event contracts
 
-- Separate agent-session events, project revision/change events, and Xiron execution events.
+- Separate agent-session events, project revision/change events, and normalized runtime execution events.
 - Define event IDs, cursors, sequence ordering, replay, reconnect, idempotency, and client projection behavior.
 - Acceptance: a reconnecting client can resume from a cursor without losing or duplicating a committed project revision or execution event.
 
@@ -173,8 +173,8 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 - Define the stable, framework-neutral `AgentService` contract in core.
 - Implement the selected Eve integration in a server-only adapter; no other module or app imports Eve SDK types.
-- Expose typed, permission-checked tools for project context, Capability discovery, revision-aware Assembly edits, Xiron validation/build, GitHub, and deployment operations.
-- Keep agent-session events distinct from project-change and Xiron execution events; require base revisions for writes and approval for configured high-impact operations.
+- Expose typed, permission-checked tools for project context, Capability discovery, revision-aware Assembly edits, runtime-provider validation/build, GitHub, and deployment operations.
+- Keep agent-session events distinct from project-change and normalized runtime execution events; require base revisions for writes and approval for configured high-impact operations.
 - Acceptance: port contract tests pass with a fake implementation; Eve adapter integration tests cover tool lifecycle, authorization, stale-revision rejection, and approval gates; no Eve import escapes the adapter.
 
 ### FND-044 — Establish one GitHub repository per project
@@ -185,14 +185,14 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 - Do not implement monorepository mode or multiple repository layouts in the foundation.
 - Acceptance: integration tests prove that a repository cannot be attached to multiple projects and that independent project sync states do not collide.
 
-### FND-045 — Deliver the first shared managed Xiron service
+### FND-045 — Deliver the first shared managed runtime provider
 
-- Define the deployment target contract around a Clarity-operated managed Xiron service behind an authenticated gateway. Do not provision one VM/VPS per Clarity project.
-- Route project operations through the Clarity API/gateway. Derive tenant and project identity from trusted server-side auth context, authorize each operation, and map projects to isolated Xiron Assembly identities. Never expose a raw unauthenticated Xiron endpoint or service credential to the browser.
-- Permit one shared Xiron runtime process only after integration tests prove tenant isolation across registration, execution, events, results and administration; concurrent execution safety; and persistence across restarts. If the pinned Xiron contract cannot prove this, use isolated runtime instances behind the shared control plane rather than unsafe in-process multi-tenancy.
-- Select a storage provider documented by the pinned Xiron revision for runtime state. The upstream architecture documents PostgreSQL but explicitly marks PostgreSQL parity unverified without a test DSN; gate production use on integration, backup/restore and restart tests. Use managed PostgreSQL for Clarity data. Treat local service filesystems as ephemeral; do not claim that in-memory executions resume automatically after restart unless the pinned Xiron contract guarantees it.
+- Define the deployment target contract around a managed initial runtime provider behind an authenticated gateway. Xiron may be the first implementation; keep the gateway and tenant mapping provider-neutral. Do not provision one VM/VPS per Clarity project.
+- Route project operations through the Clarity API/gateway. Derive tenant and project identity from trusted server-side auth context, authorize each operation, and map projects to isolated provider-scoped artifact identities. Never expose a raw unauthenticated Xiron endpoint or service credential to the browser.
+- Permit one shared runtime provider process only after integration tests prove tenant isolation across registration, execution, events, results and administration; concurrent execution safety; and persistence across restarts. If the pinned provider contract cannot prove this, use isolated runtime instances behind the shared control plane rather than unsafe in-process multi-tenancy.
+- Select a storage provider documented by the pinned Xiron revision for runtime state. The upstream architecture documents PostgreSQL but explicitly marks PostgreSQL parity unverified without a test DSN; gate production use on integration, backup/restore and restart tests. Use managed PostgreSQL for Clarity data. Treat local service filesystems as ephemeral; do not claim that in-memory executions resume automatically after restart unless the pinned provider contract guarantees it.
 - Provide health/connectivity checks, server-side credentials, a documented reference deployment and an operational smoke test. Render plus Neon is the initial low-cost reference; free compute is prototype-only when cold starts and availability limits are acceptable. Keep provider selection replaceable and do not require Kubernetes, a multi-node control plane or unsupported remote/container Capability Runtime features.
-- Acceptance: a clean managed Xiron service can be connected through the gateway, validate/build/register/execute a minimal Assembly, isolate two projects under concurrent execution, preserve durable records through a restart, and pass negative tests proving that one project cannot inspect/control another project's data or executions. Deployment docs state the selected tier's availability and persistence limitations.
+- Acceptance: a clean managed runtime service can be connected through the gateway, validate/build/register/execute a minimal Assembly, isolate two projects under concurrent execution, preserve durable records through a restart, and pass negative tests proving that one project cannot inspect/control another project's data or executions. Deployment docs state the selected tier's availability and persistence limitations.
 
 ## Phase 5 — Foundation quality gates and legacy cutover
 
@@ -233,7 +233,7 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 - Packages do not import modules.
 - Each module owns its state and TanStack Query implementation where relevant.
 - Domain data/business logic has been removed from both app shells.
-- Xiron handles Assembly compilation and execution; no subassembly logic exists before native Xiron support.
+- The selected runtime provider handles executable artifact compilation and execution; no subassembly logic exists before native Xiron support.
 - Eve is isolated behind the `AgentService` port; GitHub has one repository per project; the shared managed Xiron service is protected by tested tenant isolation and durable persistence.
 - Both dark and light themes have been verified for all UI surfaces.
 - Boundary rules are enforced by CI and have negative tests.
