@@ -301,12 +301,24 @@ export async function claimRuntimeExecutionsForReconciliation(input: {
             runtimeExecutionId: executions.runtimeExecutionId,
         });
 
-        return claimed.flatMap(row =>
-            row.runtimeProviderId && row.runtimeInstanceId && row.runtimeExecutionId &&
-            (row.status === "pending" || row.status === "running")
-                ? [{ ...row, runtimeReconciliationLeaseToken: leaseToken }]
-                : [],
-        );
+        const result: ClaimedRuntimeExecution[] = [];
+        for (const row of claimed) {
+            if (!row.runtimeProviderId || !row.runtimeInstanceId || !row.runtimeExecutionId ||
+                (row.status !== "pending" && row.status !== "running")) {
+                continue;
+            }
+            result.push({
+                id: row.id,
+                workflowId: row.workflowId,
+                userId: row.userId,
+                status: row.status,
+                runtimeProviderId: row.runtimeProviderId,
+                runtimeInstanceId: row.runtimeInstanceId,
+                runtimeExecutionId: row.runtimeExecutionId,
+                runtimeReconciliationLeaseToken: leaseToken,
+            });
+        }
+        return result;
     });
 }
 
