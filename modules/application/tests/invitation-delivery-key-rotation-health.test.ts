@@ -6,7 +6,7 @@ import { createPostgresInvitationDeliveryKeyRotationHealthReader } from "../src/
 describe("invitation delivery key-rotation health", () => {
   it("returns aggregate old-key backlog without exposing key or tenant identifiers", async () => {
     const query = vi.fn(async (statement: { text: string; values: readonly unknown[] }) => {
-      expect(statement.text).toContain('"encrypted_payload" ->> \'keyId\' IS DISTINCT FROM $1');
+      expect(statement.text).toContain('"key_id" IS DISTINCT FROM $1');
       expect(statement.text).toContain('"expires_at" > clock_timestamp()');
       expect(statement.values).toEqual(["active-key"]);
       return success([{
