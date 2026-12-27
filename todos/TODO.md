@@ -1246,3 +1246,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Updated the API operations guide to require the dual-format reader in every API and non-API consumer before enabling v1 writes or running the rewrapper.
 - Full CI verification of the consolidated changes is pending. In particular, check workspace build/typecheck for all `VaultService` call sites and run the complete PostgreSQL integration suite; no green result is claimed.
 - Production rollout remains gated: keep `SECRET_ENCRYPTION_WRITE_VERSIONED_CREDENTIALS` unset and do not run the rewrapper until every consumer is verified.
+
+### Deployment credential integrity and mandatory vault reader follow-through
+
+- CI for commit `23b4fee` reached workspace type-checking after the maintenance-source build correction. The only reported type error was the optional persisted `secretKey` passed to the now-required deployment reader.
+- Added a runtime integrity gate in `DeployedExecutionService`: private deployments are rejected before decrypting or creating an execution unless the ciphertext, owner ID and immutable deployment ID are all present as strings. No non-null assertions or legacy fallback remain on that path.
+- Added regression coverage for absent ciphertext, owner identity and deployment row identity. Missing records cannot reach workflow execution or execution-record creation.
+- Audited the tracked TypeScript consumer paths for `VaultService`: the API runtime composition uses `DbVaultResolver`, which injects `credentialSecretReader.decryptVaultSecret`; no additional constructor callsites were found in the inspected API, DB, and module source trees. Revisited the legacy vault test fixture to include its persisted row ID.
+- Latest source changes are committed, but their CI validation is pending. Re-run the complete workspace type-check, lint, build and PostgreSQL-backed test suite before treating the reader migration as verified.
