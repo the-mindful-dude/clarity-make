@@ -265,6 +265,23 @@ describe("deployment controller payload validation", () => {
         expect(mocks.saveDeployWorkflowData).not.toHaveBeenCalled();
     });
 
+
+    it("returns conflict when the selected immutable runtime version is not registered", async () => {
+        const response = makeResponse();
+        const pinError = new Error("The requested workflow version has no registered artifact for this runtime provider");
+        pinError.name = "DeploymentRuntimePinError";
+        mocks.saveDeployWorkflowData.mockRejectedValueOnce(pinError);
+        await deployWorkflowController(makeRequest(validPayload({
+            workflowVersionNumber: 7,
+            runtimeProviderId: "xiron",
+        })), response);
+        expect(response.statusCode).toBe(409);
+        expect(response.body).toMatchObject({
+            error: "Deployment version is not ready",
+            message: expect.stringContaining("no registered artifact"),
+        });
+    });
+
     it("rejects an omitted private flag when no secret key is supplied", async () => {
         const response = makeResponse();
         const payload = validPayload();
