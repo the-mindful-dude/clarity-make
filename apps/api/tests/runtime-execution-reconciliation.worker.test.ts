@@ -22,7 +22,7 @@ function fixture(overrides: Partial<WorkflowRuntimePort> = {}) {
         registerArtifact: vi.fn(),
         provision: vi.fn(),
         start: vi.fn(),
-        inspect: vi.fn(async (_instanceId, executionId) => success({
+        inspect: vi.fn(async (_instanceId: string, executionId: string) => success({
             id: executionId,
             instanceId: "instance-1",
             status: executionId === "runtime-success" ? "succeeded" as const : "waiting" as const,
