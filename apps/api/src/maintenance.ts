@@ -31,15 +31,15 @@ async function main(): Promise<void> {
     return shutdownPromise;
   };
 
-  const onSignal = (signal: NodeJS.Signals) => {
+  const onSignal = (signal: "SIGTERM" | "SIGINT") => () => {
     void shutdown(signal).catch(error => {
       process.stderr.write(`Invitation maintenance shutdown failed: ${error instanceof Error ? error.name : "unknown error"}\n`);
       process.exitCode = 1;
     });
   };
 
-  process.once("SIGTERM", onSignal);
-  process.once("SIGINT", onSignal);
+  process.once("SIGTERM", onSignal("SIGTERM"));
+  process.once("SIGINT", onSignal("SIGINT"));
 
   try {
     runtime.start();
