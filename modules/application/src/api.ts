@@ -52,3 +52,6 @@ export type { WorkflowArtifactCompilerPort, WorkflowArtifactCompilerResolver, Wo
 
 export { createXironAssemblyCompiler } from "@repo/core/server";
 export type { XironAssemblyCompilerOptions, XironNodeCompiler, XironEdgeCompiler, XironCapabilityTranslation, XironBindingTranslation, XironPort } from "@repo/core/server";
+
+export { createWorkflowRuntimeResolver } from "@repo/core/server";
+export type { WorkflowRuntimeResolver, WorkflowRuntimePort, RuntimeArtifact } from "@repo/core/server";
