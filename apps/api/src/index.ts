@@ -39,7 +39,13 @@ const runtimeReconciliationWorker = runtimeResolver.list().length > 0
     ? createRuntimeExecutionReconciliationWorker({
         claimBatch: ({batchSize, leaseMs}) => claimRuntimeExecutionsForReconciliation({batchSize, leaseMs}),
         releaseLease: releaseRuntimeExecutionReconciliationLease,
-        updateExecutionStatus,
+        updateExecutionStatus: async (input, workflowId) => {
+            const updated = await updateExecutionStatus(input, workflowId);
+            return {
+                result: updated.result,
+                ...(updated.finishedAt instanceof Date ? { finishedAt: updated.finishedAt } : {}),
+            };
+        },
         runtimeResolver,
         batchSize: Number(process.env.RUNTIME_RECONCILIATION_BATCH_SIZE ?? 25),
         concurrency: Number(process.env.RUNTIME_RECONCILIATION_CONCURRENCY ?? 5),
