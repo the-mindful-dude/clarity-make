@@ -98,6 +98,56 @@ function stableJson(value: unknown): string {
   const object = value as Record<string, unknown>;
   return `{${Object.keys(object).sort().map(key => `${JSON.stringify(key)}:${stableJson(object[key])}`).join(",")}}`;
 }
+
+function validateJsonValue(value: unknown, path = "$", seen = new WeakSet<object>()): void {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new TypeError(`Non-finite number at ${path}`);
+    return;
+  }
+  if (typeof value !== "object") throw new TypeError(`Unsupported value at ${path}`);
+  if (seen.has(value)) throw new TypeError(`Circular value at ${path}`);
+  seen.add(value);
+  if (Array.isArray(value)) value.forEach((entry, index) => validateJsonValue(entry, `${path}[${index}]`, seen));
+  else {
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) throw new TypeError(`Non-plain object at ${path}`);
+    for (const [key, nested] of Object.entries(value)) {
+      if (key === "__proto__" || key === "constructor" || key === "prototype") throw new TypeError(`Unsafe key at ${path}.${key}`);
+      validateJsonValue(nested, `${path}.${key}`, seen);
+    }
+  }
+  seen.delete(value);
+}
+
+function validPort(port: unknown): port is XironPort {
+  return isRecord(port) && typeof port.name === "string" && !!port.name.trim() &&
+    ["any", "string", "number", "boolean", "object", "array"].includes(String(port.type)) &&
+    typeof port.required === "boolean" && typeof port.nullable === "boolean" &&
+    (port.rules === undefined || isRecord(port.rules));
+}
+
+function validateValueReference(value: unknown, source: ClarityAssemblyNode): boolean {
+  if (!isRecord(value) || typeof value.kind !== "string") return false;
+  switch (value.kind) {
+    case "capabilityResult":
+      return (value.capability === undefined || value.capability === source.id) &&
+        Array.isArray(value.path) && value.path.length > 0 &&
+        typeof value.path[0] === "string";
+    case "capabilityParams":
+    case "assemblyParams":
+    case "variable":
+      return value.path === undefined || (Array.isArray(value.path) && value.path.every(part => typeof part === "string"));
+    case "literal":
+      return Object.prototype.hasOwnProperty.call(value, "value");
+    case "array":
+      return Array.isArray(value.items) && value.items.every(item => validateValueReference(item, source));
+    case "object":
+      return isRecord(value.fields) && Object.values(value.fields).every(item => validateValueReference(item, source));
+    default:
+      return false;
+  }
+}
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -111,6 +161,15 @@ function validateSource(artifact: RuntimeArtifact): Result<{ nodes: ClarityAssem
       String(content.revision) !== artifact.revision || !Array.isArray(content.nodes) ||
       !Array.isArray(content.edges) || content.nodes.length === 0) {
     return invalid("XIRON_SOURCE_GRAPH_INVALID", "Canonical Assembly content does not match its immutable identity, revision, or graph schema.");
+  }
+  try {
+    validateJsonValue({ content, configuration: artifact.configuration ?? null });
+    const canonicalDigest = `sha256:${createHash("sha256").update(stableJson({ content, configuration: artifact.configuration ?? null }), "utf8").digest("hex")}`;
+    if (canonicalDigest !== artifact.digest) {
+      return invalid("XIRON_SOURCE_DIGEST_MISMATCH", "Canonical Assembly content does not match its immutable SHA-256 digest.");
+    }
+  } catch (error) {
+    return invalid("XIRON_SOURCE_CONTENT_INVALID", error instanceof Error ? error.message : "Canonical Assembly content is not valid JSON.");
   }
   const nodes = content.nodes as ClarityAssemblyNode[];
   const edges = content.edges as ClarityAssemblyEdge[];
@@ -171,8 +230,17 @@ export function createXironAssemblyCompiler(options: XironAssemblyCompilerOption
           return invalid("XIRON_NODE_COMPILATION_FAILED", error instanceof Error ? error.message : `Node "${node.id}" could not be compiled.`);
         }
         if (!translated.ok) return translated;
-        if (!translated.value.executor?.name?.trim() || !Array.isArray(translated.value.params) || !Array.isArray(translated.value.results)) {
-          return invalid("XIRON_CAPABILITY_TRANSLATION_INVALID", `Node translator for "${node.type}" returned an invalid capability contract.`);
+        if (!translated.value.executor?.name?.trim() || !Array.isArray(translated.value.params) ||
+            !Array.isArray(translated.value.results) ||
+            !translated.value.params.every(validPort) || !translated.value.results.every(validPort) ||
+            new Set(translated.value.params.map(port => port.name)).size !== translated.value.params.length ||
+            new Set(translated.value.results.map(port => port.name)).size !== translated.value.results.length) {
+          return invalid("XIRON_CAPABILITY_TRANSLATION_INVALID", `Node translator for "${node.type}" returned invalid or duplicate capability ports.`);
+        }
+        try {
+          validateJsonValue(translated.value);
+        } catch (error) {
+          return invalid("XIRON_CAPABILITY_TRANSLATION_INVALID", error instanceof Error ? error.message : "Capability translation contains invalid JSON.");
         }
         capabilities.push({
           name: node.id,
@@ -192,9 +260,29 @@ export function createXironAssemblyCompiler(options: XironAssemblyCompilerOption
           return invalid("XIRON_EDGE_COMPILATION_FAILED", error instanceof Error ? error.message : `Edge "${edge.id}" could not be compiled.`);
         }
         if (!translated.ok) return translated;
+        const sourceCapability = capabilities.find(capability => capability.name === edge.source);
+        const targetCapability = capabilities.find(capability => capability.name === edge.target);
         if (!Array.isArray(translated.value.mappings) ||
-            (translated.value.validations !== undefined && !Array.isArray(translated.value.validations))) {
+            (translated.value.validations !== undefined && !Array.isArray(translated.value.validations)) ||
+            !sourceCapability || !targetCapability) {
           return invalid("XIRON_BINDING_TRANSLATION_INVALID", `Edge translator returned an invalid binding for edge "${edge.id}".`);
+        }
+        const targetPorts = new Set(targetCapability.params.map(port => port.name));
+        const sourcePorts = new Set(sourceCapability.results.map(port => port.name));
+        for (const mapping of translated.value.mappings) {
+          if (!isRecord(mapping) || typeof mapping.target !== "string" ||
+              !targetPorts.has(mapping.target) || !validateValueReference(mapping.source, from)) {
+            return invalid("XIRON_BINDING_REFERENCE_INVALID", `Edge "${edge.id}" contains a mapping to an undeclared input or an invalid source reference.`);
+          }
+          if (isRecord(mapping.source) && mapping.source.kind === "capabilityResult" &&
+              Array.isArray(mapping.source.path) && !sourcePorts.has(String(mapping.source.path[0]))) {
+            return invalid("XIRON_BINDING_SOURCE_PORT_INVALID", `Edge "${edge.id}" references an undeclared result port on "${edge.source}".`);
+          }
+        }
+        try {
+          validateJsonValue(translated.value);
+        } catch (error) {
+          return invalid("XIRON_BINDING_TRANSLATION_INVALID", error instanceof Error ? error.message : "Binding translation contains invalid JSON.");
         }
         bindings.push({
           from: edge.source,
