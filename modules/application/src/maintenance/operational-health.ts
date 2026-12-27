@@ -174,7 +174,7 @@ export function createPostgresOperationalHealthReaderForApplication(input: {
       persistence: input.persistence,
       activeKeyId: input.activeEncryptionKeyId
     }),
-    thresholds: input.thresholds,
-    clock: input.clock
+    ...(input.thresholds ? { thresholds: input.thresholds } : {}),
+    ...(input.clock ? { clock: input.clock } : {})
   });
 }
