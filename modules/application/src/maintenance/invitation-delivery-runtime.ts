@@ -10,6 +10,7 @@ import {
   createInvitationDeliveryKeyRotationWorkerSupervisor
 } from "./invitation-delivery.js";
 import { createMaintenanceProcessRuntime } from "./process-runtime.js";
+import { createPostgresInvitationExpiryMaintenance, createInvitationExpiryWorkerSupervisor } from "./invitation-expiry.js";
 import type { MaintenanceProcessRuntime } from "./process-runtime.js";
 import type { WorkerSupervisorOptions } from "./worker-supervisor.js";
 
@@ -23,6 +24,10 @@ export interface PostgresInvitationDeliveryMaintenanceRuntimeOptions {
     readonly supervisor: WorkerSupervisorOptions;
   };
   readonly keyRotation?: {
+    readonly limit?: number;
+    readonly supervisor: WorkerSupervisorOptions;
+  };
+  readonly invitationExpiry?: {
     readonly limit?: number;
     readonly supervisor: WorkerSupervisorOptions;
   };
@@ -56,6 +61,12 @@ export function createPostgresInvitationDeliveryMaintenanceRuntime(
     options.delivery?.supervisor ?? { pollIntervalMs: 1_000 }
   );
 
+  const invitationExpiry = createInvitationExpiryWorkerSupervisor(
+    createPostgresInvitationExpiryMaintenance(options.persistence),
+    options.invitationExpiry?.limit !== undefined ? { limit: options.invitationExpiry.limit } : undefined,
+    options.invitationExpiry?.supervisor ?? { pollIntervalMs: 60_000 }
+  );
+
   const keyRotation = createInvitationDeliveryKeyRotationWorkerSupervisor(
     {
       persistence: options.persistence,
@@ -68,6 +79,7 @@ export function createPostgresInvitationDeliveryMaintenanceRuntime(
   return createMaintenanceProcessRuntime({
     workers: {
       invitationDelivery: delivery,
+      invitationExpiry,
       invitationDeliveryKeyRotation: keyRotation
     },
     close: options.close
