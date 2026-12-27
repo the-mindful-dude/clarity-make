@@ -1196,3 +1196,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added `createPostgresLegacySecretEncryptionStorageInventory` to count both stores, classify legacy hex ciphertext, separately identify prefixed opaque vault credentials, and report unclassified values. Counts represent records, not distinct key references. The reader fails closed on malformed aggregates or database errors and always returns `globalRetirementApproved: false` with explicit `known_legacy_database_stores_only` coverage.
 - Added unit coverage for classification, aggregate validation and error normalization, plus a DATABASE_URL-gated PostgreSQL integration test that executes the inventory against the actual migrated schema. Exported the reader and documented the key-domain and backup/replica limitations.
 - Remaining work: build a safe legacy-secret migration/rewrap path with authenticated per-record contexts, preserve rollback and old-key retention, and extend deployment inventory to backups, replicas and externally exported copies before any global retirement decision.
+
+
+### Legacy encryption operational-health integration
+
+- Integrated the legacy database inventory into the consolidated PostgreSQL operational-health reader and the existing authenticated internal API health endpoint. The snapshot reports aggregate vault/deployment counts and a warning for remaining legacy ciphertext; unclassified values are critical. Opaque `nrn_live_` credentials remain a separate count and are not incorrectly treated as ciphertext.
+- Added unit coverage for warning/critical signal behavior, fail-closed inventory-source errors, and the five-reader PostgreSQL composition. The API continues to expose aggregate-only health data; no secret values, user IDs or key identifiers are returned.
+- This remains limited to the known database tables and is not evidence that external copies, backups, replicas, WAL, exports or runtime caches are clear. A bounded, resumable legacy rewrap implementation and deployment-wide copy inventory remain required before retirement can be considered.
