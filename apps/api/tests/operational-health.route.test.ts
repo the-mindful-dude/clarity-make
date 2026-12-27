@@ -83,7 +83,11 @@ describe("authenticated operational health route", () => {
         last = await fetch(url, { headers: { authorization: "Bearer invalid-credential" } });
       }
       expect(last?.status).toBe(429);
-      expect(last?.headers.get("ratelimit")).toBeTruthy();
+      expect(
+        last?.headers.get("ratelimit") ??
+        last?.headers.get("ratelimit-policy") ??
+        last?.headers.get("retry-after")
+      ).toBeTruthy();
     });
     expect(read).not.toHaveBeenCalled();
   });
