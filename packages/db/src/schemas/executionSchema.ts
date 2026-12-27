@@ -16,6 +16,8 @@ export const executionStatusEnum = pgEnum("execution_status", [
     "running",
     "success",
     "failed",
+    "timeout",
+    "cancelled",
 ])
 
 export const executions = pgTable("executions", {
