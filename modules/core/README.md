@@ -195,7 +195,7 @@ The server adapter `createEnvironmentSecretEncryptionKeyProvider(serializedKeyri
 }
 ```
 
-The provider validates every key as a canonical, unpadded 256-bit base64url value, requires the active key to exist, returns independent byte copies, and exposes only the non-secret active key ID for health composition. Call `close()` after all workers have stopped to zeroize provider-owned buffers. Do not log the serialized keyring or store it in PostgreSQL. This is a secret-manager environment injection adapter, not a KMS/HSM implementation; managed remote key custody, access policy, rotation automation and retirement approval remain deployment requirements.
+The provider bounds the serialized configuration to 16 KiB and at most 64 key entries, validates every key as a canonical, unpadded 256-bit base64url value, requires the active key to exist, returns independent byte copies, and exposes only the non-secret active key ID for health composition. Call `close()` after all workers have stopped to zeroize provider-owned buffers. Do not log the serialized keyring or store it in PostgreSQL. This is a secret-manager environment injection adapter, not a KMS/HSM implementation; managed remote key custody, access policy, rotation automation and retirement approval remain deployment requirements.
 
 
 ## HTTP invitation delivery gateway adapter
