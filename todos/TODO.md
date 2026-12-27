@@ -1188,3 +1188,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 
 - Corrected the AES-GCM SQL shape predicates to use explicit length and forbidden-character checks for base64url fields; this avoids malformed SQL pattern literals while preserving valid empty ciphertext support. Added assertions for the nonce and authentication-tag length checks.
+
+
+### Legacy ENCRYPTION_KEY storage inventory
+
+- Repository tracing confirmed two database-backed consumers of the legacy `ENCRYPTION_KEY` AES-256-GCM helper: `secrets.content` (user vault; values beginning with `nrn_live_` are accepted without encryption) and `deployed_workflows.secret_key` (private workflow deployment credentials encrypted by `deploy.workflow.controller.ts`). These legacy `iv:tag:ciphertext` values contain no key ID and are a separate key domain from the versioned invitation-delivery keyring.
+- Added `createPostgresLegacySecretEncryptionStorageInventory` to count both stores, classify legacy hex ciphertext, separately identify prefixed opaque vault credentials, and report unclassified values. Counts represent records, not distinct key references. The reader fails closed on malformed aggregates or database errors and always returns `globalRetirementApproved: false` with explicit `known_legacy_database_stores_only` coverage.
+- Added unit coverage for classification, aggregate validation and error normalization, plus a DATABASE_URL-gated PostgreSQL integration test that executes the inventory against the actual migrated schema. Exported the reader and documented the key-domain and backup/replica limitations.
+- Remaining work: build a safe legacy-secret migration/rewrap path with authenticated per-record contexts, preserve rollback and old-key retention, and extend deployment inventory to backups, replicas and externally exported copies before any global retirement decision.
