@@ -1254,3 +1254,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added regression coverage for absent ciphertext, owner identity and deployment row identity. Missing records cannot reach workflow execution or execution-record creation.
 - Audited the tracked TypeScript consumer paths for `VaultService`: the API runtime composition uses `DbVaultResolver`, which injects `credentialSecretReader.decryptVaultSecret`; no additional constructor callsites were found in the inspected API, DB, and module source trees. Revisited the legacy vault test fixture to include its persisted row ID.
 - Latest source changes are committed, but their CI validation is pending. Re-run the complete workspace type-check, lint, build and PostgreSQL-backed test suite before treating the reader migration as verified.
+
+## Deployment execution integrity follow-through
+
+- Public deployments bypass secret-key authentication only; they still require a complete persisted owner ID, workflow ID, deployment row ID, and array-shaped workflow graph before an execution record can be created. The deployed execution service now rejects incomplete identities and malformed graph payloads before creating execution state, and uses the validated identity fields without non-null assertions.
+- Regression coverage exercises missing public owner/workflow identity and malformed public graph nodes/edges. Private deployment credential validation remains separate and continues to fail closed before decryption.
+- The API composition root injects the dual-format deployment reader into deployed execution, while runtime vault resolution injects the dual-format vault reader. Vault creation and deployment creation retain the rollout gate: versioned writes remain disabled unless `SECRET_ENCRYPTION_WRITE_VERSIONED_CREDENTIALS=true`.
+- Current CI run #2305 was superseded while the latest implementation commits were being pushed. Its workspace package build completed successfully, but type-check, lint, migration, and test steps were cancelled/skipped; the latest commits require a fresh CI run before validation can be claimed.
+- Rewrapping remains operationally blocked until every production consumer and deployment environment is confirmed to support versioned envelopes and the keyring is provisioned. The inventory explicitly covers only the two known persisted stores and does not approve global key retirement.
+
