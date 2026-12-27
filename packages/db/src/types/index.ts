@@ -59,7 +59,9 @@ export type VaultPayload = {
 export type DeploymentExecutionRecord = Pick<
     DeployedWorkflow,
     "id" | "workflowId" | "userId" | "private" | "secretKey" | "nodes" | "edges" | "workflowVersionId" | "runtimeArtifactId"
->;
+> & {
+    runtimeArtifact: Pick<WorkflowRuntimeArtifact, "providerId" | "artifactId" | "artifactRevision" | "artifactDigest" | "metadata"> | null;
+};
 
 export type WorkflowRuntimeArtifact = InferSelectModel<typeof workflowRuntimeArtifacts>;
 export type NewWorkflowRuntimeArtifact = InferInsertModel<typeof workflowRuntimeArtifacts>;
