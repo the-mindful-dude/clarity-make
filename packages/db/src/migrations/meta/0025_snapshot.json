@@ -490,7 +490,35 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "executions_runtime_identity_uidx": {
+          "name": "executions_runtime_identity_uidx",
+          "columns": [
+            {
+              "expression": "runtime_provider_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "runtime_instance_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "runtime_execution_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "executions_workflow_id_workflows_id_fk": {
           "name": "executions_workflow_id_workflows_id_fk",
