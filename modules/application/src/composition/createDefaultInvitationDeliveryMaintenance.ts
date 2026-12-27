@@ -11,6 +11,8 @@ export interface DefaultInvitationDeliveryMaintenanceConfiguration {
   /** JSON keyring injected by the deployment secret manager; never log this value. */
   readonly keyringJson: string;
   readonly gatewayEndpoint: string;
+  /** Optional non-secret API health setting; when present it must match the keyring. */
+  readonly expectedActiveKeyId?: string;
   /** Gateway bearer credential; never log this value. */
   readonly gatewayToken: string;
 }
@@ -29,6 +31,12 @@ export async function createDefaultPostgresInvitationDeliveryMaintenanceRuntime(
 
   try {
     keyProvider = createEnvironmentSecretEncryptionKeyProvider(configuration.keyringJson);
+    if (
+      configuration.expectedActiveKeyId !== undefined &&
+      configuration.expectedActiveKeyId !== keyProvider.activeKeyId
+    ) {
+      throw new TypeError("The operational health active key ID does not match the encryption keyring.");
+    }
     const encryption = createNodeSecretEncryptionAdapter(keyProvider);
     const transport = createHttpInvitationDeliveryTransport({
       endpoint: configuration.gatewayEndpoint,
