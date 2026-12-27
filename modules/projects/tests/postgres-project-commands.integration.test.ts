@@ -215,7 +215,7 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
 
     const raceActor: ActorContext = { actorId: raceUserId, correlationId: raceCorrelation + "-create" };
     const commands = createPostgresProjectCommandAdapter(persistence!);
-    const created = await commands.create(raceActor, { workspaceId, name: raceCorrelation });
+    const created = await commands.create(raceActor, { workspaceId, name: raceCorrelation, description: "Initial" });
     expect(created.ok).toBe(true);
     if (!created.ok) throw new Error(created.error.message);
 
