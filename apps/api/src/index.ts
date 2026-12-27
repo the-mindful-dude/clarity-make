@@ -21,6 +21,7 @@ import workspaceRoute from "./routes/workspace.route";
 import { createOrganizationRouter } from "./routes/organization.route.js";
 import { createDefaultApiApplicationRuntime, createPostgresOperationalHealthReaderForApplication } from "@repo/application/api";
 import { createOperationalHealthRouter } from "./routes/operational-health.route.js";
+import {credentialSecretReader} from "./adapters/credentialSecretReader.js";
 
 // Compose the application once per process; infrastructure remains behind the application boundary.
 const apiRuntime = await createDefaultApiApplicationRuntime();
@@ -121,6 +122,7 @@ const httpShutdown = createGracefulHttpShutdown(server, {
     onClosed: async () => {
         logger.info("Api", "HTTP server closed; closing owned infrastructure");
         await apiRuntime.close();
+        credentialSecretReader.close();
         logger.info("Api", "Owned infrastructure closed");
     }
 });
