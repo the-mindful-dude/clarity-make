@@ -91,7 +91,7 @@ const deploymentInput = {
     id: "deployment-fixed-id",
     userId: "user-1",
     name: "Production",
-    nodes: [],
+    nodes: [{ id: "n1", type: "task", config: { value: 1 } }],
     edges: [],
     secretKey: "encrypted-key",
     private: true,
@@ -139,6 +139,13 @@ describe("saveDeployWorkflowData tenant ownership", () => {
             versionNumber: 7,
             artifactFormat: "clarity-assembly-v1",
             artifactDigest: `sha256:${"a".repeat(64)}`,
+            artifactContent: {
+                schemaVersion: 1,
+                workflowId: "workflow-1",
+                revision: 7,
+                nodes: [{ id: "n1", type: "task", config: { value: 1 } }],
+                edges: [],
+            },
         }];
         mocks.runtimeArtifactRows = [{ id: "runtime-artifact-xiron-7" }];
 
@@ -152,6 +159,33 @@ describe("saveDeployWorkflowData tenant ownership", () => {
             workflowVersionId: "version-row-7",
             runtimeArtifactId: "runtime-artifact-xiron-7",
         });
+    });
+
+
+    it("rejects a deployment graph that differs from its pinned immutable artifact", async () => {
+        mocks.selectedRows = [[{ id: "workflow-1" }]];
+        mocks.workflowVersionRows = [{
+            id: "version-row-7",
+            workflowId: "workflow-1",
+            versionNumber: 7,
+            artifactFormat: "clarity-assembly-v1",
+            artifactDigest: `sha256:${"a".repeat(64)}`,
+            artifactContent: {
+                schemaVersion: 1,
+                workflowId: "workflow-1",
+                revision: 7,
+                nodes: [{ id: "n1", type: "task", config: { value: 1 } }],
+                edges: [],
+            },
+        }];
+        await expect(saveDeployWorkflowData("workflow-1", {
+            ...deploymentInput,
+            nodes: [{ id: "n1", type: "task", config: { value: 2 } }],
+            workflowVersionNumber: 7,
+            runtimeProviderId: "xiron",
+        } as any)).rejects.toThrow(/does not match/);
+        expect(mocks.runtimeArtifactRows).toHaveLength(0);
+        expect(mocks.insertedValues).toBeUndefined();
     });
 
     it("rejects version-pinned deployments without a provider artifact mapping", async () => {
