@@ -116,7 +116,13 @@ export function createPostgresLegacySecretEncryptionStorageInventory(
         const vaultUnclassifiedRecordCount = values.vaultUnclassifiedRecordCount!;
         const deploymentUnclassifiedSecretCount = values.deploymentUnclassifiedSecretCount!;
         return success({
-          ...values,
+          vaultRecordCount: values.vaultRecordCount!,
+          vaultLegacyCiphertextCount,
+          vaultPrefixedOpaqueCredentialCount: values.vaultPrefixedOpaqueCredentialCount!,
+          vaultUnclassifiedRecordCount,
+          deploymentSecretCount: values.deploymentSecretCount!,
+          deploymentLegacyCiphertextCount,
+          deploymentUnclassifiedSecretCount,
           legacyCiphertextReferenceCount: vaultLegacyCiphertextCount + deploymentLegacyCiphertextCount,
           unclassifiedSecretValueCount: vaultUnclassifiedRecordCount + deploymentUnclassifiedSecretCount,
           coverage: "known_legacy_database_stores_only",
