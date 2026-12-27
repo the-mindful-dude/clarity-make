@@ -44,7 +44,7 @@ describe("secret encryption contract", () => {
   it("authenticates an explicit no-expiry marker for long-lived credentials", () => {
     const permanent = { ...context, expiresAt: null };
     const aad = createSecretEncryptionAad(permanent, metadata);
-    expect(aad).toContain("\\u0022clarity.secret-encryption-aad.v1\\u0022");
+    expect(aad).toContain('"clarity.secret-encryption-aad.v1"');
     expect(aad).not.toBe(createSecretEncryptionAad(context, metadata));
     expect(() => createSecretEncryptionAad({ ...context, expiresAt: "" }, metadata)).toThrow(TypeError);
   });
