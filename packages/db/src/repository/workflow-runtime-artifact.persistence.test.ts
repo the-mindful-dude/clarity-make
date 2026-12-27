@@ -115,6 +115,27 @@ describe("provider-scoped workflow artifact persistence", () => {
         expect(mocks.insertValues).toBeUndefined();
     });
 
+    it("accepts a concurrent identical registration after the unique-key conflict", async () => {
+        mocks.insertedRows = [];
+        mocks.mappingRows = [
+            null,
+            {
+                id: "provider-map-1",
+                workflowVersionId: canonicalVersion.id,
+                providerId: input.providerId,
+                canonicalDigest: input.canonicalDigest,
+                artifactFormat: input.artifactFormat,
+                artifactId: input.artifactId,
+                artifactRevision: input.artifactRevision,
+                artifactDigest: input.artifactDigest,
+                metadata: input.metadata,
+            },
+        ];
+        const result = await persistWorkflowRuntimeArtifact(input);
+        expect(result.id).toBe("provider-map-1");
+        expect(mocks.insertValues).toMatchObject({ providerId: input.providerId });
+    });
+
     it("rejects provider identity replacement for the same source artifact", async () => {
         mocks.mappingRows = [{
             id: "provider-map-1",
