@@ -242,9 +242,9 @@ describe("deployment controller payload validation", () => {
         );
 
         expect(response.statusCode).toBe(200);
-        expect(mocks.encryptSecret).toHaveBeenCalledWith("plaintext-secret");
+        expect(mocks.encryptDeploymentSecret).toHaveBeenCalledWith("plaintext-secret", "owner-1", expect.any(String));
         const [, data] = mocks.saveDeployWorkflowData.mock.calls[0];
-        expect(data.secretKey).toBe("encrypted:plaintext-secret");
+        expect(data.secretKey).toBe("v1:plaintext-secret");
         expect(data.private).toBe(true);
     });
 });
