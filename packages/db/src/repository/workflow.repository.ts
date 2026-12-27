@@ -9,6 +9,7 @@ import {
     WorkflowVersion
 } from "../types";
 import {and, desc, eq, isNull} from "drizzle-orm";
+import {workflowRuntimeArtifacts} from "../schemas/workflowRuntimeArtifactSchema.js";
 import {globalVariables, workflowEdges, workflowNodes, workflows, workflowVersions, workflowTemplates, workspaceMemberships, workspaces} from "../schemas";
 import {getOrCreatePersonalWorkspace} from "./workspace.repository.js";
 import {convertEdgeToDBSchema, convertNodeToDBSchema} from "@neuron/shared";
@@ -637,4 +638,126 @@ export async function createWorkflowFromTemplate(input: {
         }
         return workflow as Workflow;
     });
+}
+
+export interface PersistWorkflowRuntimeArtifactInput {
+    workflowId: string;
+    userId: string;
+    versionNumber: number;
+    providerId: string;
+    canonicalDigest: string;
+    artifactFormat: string;
+    artifactId: string;
+    artifactRevision: string;
+    artifactDigest?: string | null;
+    metadata?: Record<string, unknown> | null;
+}
+
+/**
+ * Persist a provider registration only when it is derived from the exact
+ * canonical artifact already stored on an owner-authorized workflow version.
+ * The provider mapping is immutable and unique per version/provider/source digest.
+ */
+export async function persistWorkflowRuntimeArtifact(input: PersistWorkflowRuntimeArtifactInput) {
+    const required = [input.providerId, input.artifactFormat, input.artifactId, input.artifactRevision];
+    if (required.some((value) => typeof value !== "string" || !value.trim()) ||
+        input.providerId.length > 100 || input.artifactFormat.length > 100 ||
+        input.artifactId.length > 512 || input.artifactRevision.length > 256 ||
+        !/^sha256:[a-f0-9]{64}$/.test(input.canonicalDigest) ||
+        (input.artifactDigest != null && input.artifactDigest.length > 512) ||
+        !Number.isSafeInteger(input.versionNumber) || input.versionNumber < 1) {
+        throw new Error("Invalid provider artifact identity or canonical digest");
+    }
+
+    return db.transaction(async (tx) => {
+        const workflow = await tx.query.workflows.findFirst({
+            columns: { id: true },
+            where: and(eq(workflows.id, input.workflowId), eq(workflows.userId, input.userId)),
+        });
+        if (!workflow) throw new Error("Workflow not found or unauthorized");
+
+        const version = await tx.query.workflowVersions.findFirst({
+            where: and(
+                eq(workflowVersions.workflowId, input.workflowId),
+                eq(workflowVersions.versionNumber, input.versionNumber),
+            ),
+        });
+        if (!version || version.artifactFormat !== "clarity-assembly-v1" ||
+            version.artifactDigest !== input.canonicalDigest || !version.artifactContent) {
+            throw new Error("Provider artifact does not reference the persisted canonical workflow artifact");
+        }
+
+        const existing = await tx.query.workflowRuntimeArtifacts.findFirst({
+            where: and(
+                eq(workflowRuntimeArtifacts.workflowVersionId, version.id),
+                eq(workflowRuntimeArtifacts.providerId, input.providerId),
+                eq(workflowRuntimeArtifacts.canonicalDigest, input.canonicalDigest),
+            ),
+        });
+        const matches = (record: typeof existing) => record &&
+            record.artifactFormat === input.artifactFormat &&
+            record.artifactId === input.artifactId &&
+            record.artifactRevision === input.artifactRevision &&
+            record.artifactDigest === (input.artifactDigest ?? null) &&
+            JSON.stringify(record.metadata ?? null) === JSON.stringify(input.metadata ?? null);
+        if (existing) {
+            if (!matches(existing)) throw new Error("Provider artifact mapping is immutable and already has a different identity");
+            return existing;
+        }
+
+        const [inserted] = await tx.insert(workflowRuntimeArtifacts).values({
+            workflowVersionId: version.id,
+            providerId: input.providerId,
+            canonicalDigest: input.canonicalDigest,
+            artifactFormat: input.artifactFormat,
+            artifactId: input.artifactId,
+            artifactRevision: input.artifactRevision,
+            artifactDigest: input.artifactDigest ?? null,
+            metadata: input.metadata ?? null,
+        }).onConflictDoNothing({
+            target: [
+                workflowRuntimeArtifacts.workflowVersionId,
+                workflowRuntimeArtifacts.providerId,
+                workflowRuntimeArtifacts.canonicalDigest,
+            ],
+        }).returning();
+        if (inserted) return inserted;
+
+        const concurrent = await tx.query.workflowRuntimeArtifacts.findFirst({
+            where: and(
+                eq(workflowRuntimeArtifacts.workflowVersionId, version.id),
+                eq(workflowRuntimeArtifacts.providerId, input.providerId),
+                eq(workflowRuntimeArtifacts.canonicalDigest, input.canonicalDigest),
+            ),
+        });
+        if (matches(concurrent)) return concurrent;
+        throw new Error("Provider artifact registration raced with a conflicting immutable mapping");
+    });
+}
+
+export async function getWorkflowRuntimeArtifact(input: {
+    workflowId: string;
+    userId: string;
+    versionNumber: number;
+    providerId: string;
+}) {
+    const workflow = await db.query.workflows.findFirst({
+        columns: { id: true },
+        where: and(eq(workflows.id, input.workflowId), eq(workflows.userId, input.userId)),
+    });
+    if (!workflow) return null;
+    const version = await db.query.workflowVersions.findFirst({
+        columns: { id: true },
+        where: and(
+            eq(workflowVersions.workflowId, input.workflowId),
+            eq(workflowVersions.versionNumber, input.versionNumber),
+        ),
+    });
+    if (!version) return null;
+    return (await db.query.workflowRuntimeArtifacts.findFirst({
+        where: and(
+            eq(workflowRuntimeArtifacts.workflowVersionId, version.id),
+            eq(workflowRuntimeArtifacts.providerId, input.providerId),
+        ),
+    })) ?? null;
 }
