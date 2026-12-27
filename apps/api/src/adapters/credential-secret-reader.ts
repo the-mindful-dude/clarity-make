@@ -56,6 +56,9 @@ export function createCredentialSecretReader(
 
   return {
     decryptVaultSecret(value, userId, secretId) {
+      // Prefixed Neuron credentials are already opaque bearer values, not AES-GCM ciphertext.
+      // Preserve their historical runtime semantics and never feed them to a decryptor.
+      if (value.startsWith("nrn_live_")) return Promise.resolve(value);
       return decrypt(value, createLegacyVaultSecretEncryptionContext(userId, secretId));
     },
     decryptDeploymentSecret(value, userId, deploymentId) {
