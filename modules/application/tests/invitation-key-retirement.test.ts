@@ -19,6 +19,9 @@ describe("invitation delivery key-retirement assessment", () => {
       expect(statement.text).toContain('"status" = \'pending\'');
       expect(statement.text).toContain('"envelope" -> \'authenticationTag\'');
       expect(statement.text).toContain('"envelope" -> \'formatVersion\'');
+      expect(statement.text).toContain("'AES-256-GCM'");
+      expect(statement.text).toContain("A-Za-z0-9_-]{16}");
+      expect(statement.text).toContain("A-Za-z0-9_-]{22}");
       expect(statement.values).toEqual(["retiring-key-v1"]);
       return success([{
         target_key_reference_count: "0",
