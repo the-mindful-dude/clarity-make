@@ -65,6 +65,14 @@ function canonical(value: unknown, path = "$", seen = new WeakSet<object>()): st
   return result;
 }
 
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value as Record<string, unknown>)) deepFreeze(child);
+  }
+  return value;
+}
+
 function invalid(code: string, message: string): Result<never> {
   return failure({ code, message, retryable: false });
 }
@@ -116,13 +124,16 @@ export function compileAssembly(source: AssemblySource): Result<ImmutableAssembl
     const configuration = source.configuration;
     const canonicalPayload = canonical({ content, configuration: configuration ?? null });
     const digest = `sha256:${createHash("sha256").update(canonicalPayload, "utf8").digest("hex")}`;
-    return success(Object.freeze({
+    // Parse the canonical payload to detach the artifact from mutable editor objects,
+    // then recursively freeze every nested object and collection.
+    const snapshot = JSON.parse(canonicalPayload) as { content: typeof content; configuration: typeof configuration | null };
+    return success(deepFreeze({
       identity: source.workflowId,
       revision: String(source.revision),
       digest,
       format: "clarity-assembly-v1" as const,
-      content: Object.freeze(content),
-      ...(configuration ? { configuration: Object.freeze({ ...configuration }) } : {})
+      content: snapshot.content,
+      ...(snapshot.configuration ? { configuration: snapshot.configuration } : {})
     }));
   } catch (error) {
     return invalid("ASSEMBLY_CONTENT_NOT_SERIALIZABLE", error instanceof Error ? error.message : "Assembly contains unsupported data.");
