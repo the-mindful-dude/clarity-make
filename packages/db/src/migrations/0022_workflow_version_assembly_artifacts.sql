@@ -8,7 +8,9 @@ ALTER TABLE "workflow_versions"
   CHECK (
     ("artifact_format" IS NULL AND "artifact_digest" IS NULL AND "artifact_content" IS NULL)
     OR
-    ("artifact_format" = 'clarity-assembly-v1'
-      AND "artifact_digest" ~ '^sha256:[0-9a-f]{64}$'
-      AND "artifact_content" IS NOT NULL)
+    ("artifact_format" IS NOT NULL
+      AND "artifact_digest" IS NOT NULL
+      AND "artifact_content" IS NOT NULL
+      AND "artifact_format" = 'clarity-assembly-v1'
+      AND "artifact_digest" ~ '^sha256:[0-9a-f]{64}$')
   );
