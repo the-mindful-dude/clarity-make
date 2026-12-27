@@ -54,3 +54,9 @@ export type VaultPayload = {
     tag: string
 }
 
+
+/** Minimal persisted deployment shape required by the execution boundary. */
+export type DeploymentExecutionRecord = Pick<
+    DeployedWorkflow,
+    "id" | "workflowId" | "userId" | "private" | "secretKey" | "nodes" | "edges"
+>;
