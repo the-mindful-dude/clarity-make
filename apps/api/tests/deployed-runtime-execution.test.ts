@@ -114,6 +114,44 @@ describe("pinned deployment runtime execution", () => {
         });
     });
 
+
+    it("persists an immediately completed provider execution without invoking the legacy executor", async () => {
+        const { provider, resolver } = runtime({
+            start: vi.fn(async () => success({
+                id: "runtime-execution-1",
+                instanceId: "instance-1",
+                status: "succeeded" as const,
+                providerStatus: "succeeded",
+            })),
+            retrieveResult: vi.fn(async () => success({
+                executionId: "runtime-execution-1",
+                instanceId: "instance-1",
+                status: "succeeded" as const,
+                output: { completed: true },
+            })),
+        });
+        const dependencies = deps(resolver);
+        const res = response();
+
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+
+        expect(dependencies.updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({
+            status: "success",
+            result: { completed: true },
+            runtimeProviderStatus: "succeeded",
+        }), "workflow-1");
+        expect(res.statusCode).toBe(200);
+        expect(res.body).toMatchObject({
+            success: true,
+            status: "success",
+            result: { completed: true },
+        });
+        expect(provider.registerArtifact).not.toHaveBeenCalled();
+        expect(dependencies.executeWorkflow).not.toHaveBeenCalled();
+    });
+
     it("fails closed for pinned deployments when no runtime provider is configured", async () => {
         const dependencies = deps();
         const res = response();
