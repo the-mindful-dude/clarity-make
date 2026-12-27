@@ -107,3 +107,18 @@ deployment-level verification.
 The API now resolves both persisted credential formats for runtime vault access and private deployed-workflow authentication. Versioned AES-256-GCM envelopes are parsed strictly and decrypted with authenticated context bound to the owning user and immutable row ID. Historical `iv:tag:hex` ciphertext is supported only through the read-only legacy decryptor. Malformed or unsupported JSON-shaped envelopes fail closed; they are never retried as legacy ciphertext.
 
 Configure `SECRET_ENCRYPTION_KEYRING_JSON` with the active and retained historical v1 keys, and keep the historical `ENCRYPTION_KEY` available while legacy rows remain. The keyring must be injected from a deployment secret manager. The API closes its in-memory keyring during graceful shutdown and zeroizes each caller-owned legacy key copy after use. This is read compatibility only: new vault/deployment writes and database rewrap are not enabled by this change. Do not remove the historical key until both stores and all external copies have been inventoried and migrated.
+
+
+## Bounded legacy credential rewrap
+
+The API package provides a dedicated, one-shot migration executable. Build the workspace, review the legacy and versioned key configuration, then run:
+
+```sh
+pnpm --filter backend start:secret-rewrap
+```
+
+The command requires DATABASE_URL, ENCRYPTION_KEY (the historical 32-byte hexadecimal key), and SECRET_ENCRYPTION_KEYRING_JSON (the active and retained v1 keyring). Set LEGACY_SECRET_REWRAP_BATCH_SIZE to an integer from 1 through 500; the default is 50. Opaque nrn_live_ vault values are deliberately excluded unless LEGACY_SECRET_REWRAP_OPAQUE_VAULT=true is explicitly set.
+
+Each batch locks bounded candidate rows with FOR UPDATE SKIP LOCKED, decrypts and encrypts inside the same transaction, and updates only the exact row/value selected. A failed decrypt, encryption, or persistence operation rolls back the entire batch. Re-run the command to resume; rows already carrying v1 envelopes are not selected again. The command stops rather than spinning if concurrent locks or an anomalous backlog prevent progress. Output contains aggregate counts only.
+
+The inventory reports legacy ciphertext, v1 envelopes, opaque vault credentials and unclassified values separately. This operation does not inventory backups, WAL, replicas, exports or runtime caches, and it does not authorize removal of the historical key. Keep dual-format readers and both key domains available until those external copies have been independently assessed.
