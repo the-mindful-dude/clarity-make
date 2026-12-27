@@ -122,3 +122,16 @@ The deployed-execution read model carries the two reference IDs, but this change
 
 
 Deployment pin validation failures are returned as HTTP 409 Conflict (rather than an internal-server error): the requested version may not yet have a canonical artifact, the selected provider may not have a registration mapping, or the submitted graph may not match the immutable version. The deployment is not created in any of these cases.
+
+
+## Provider-backed deployed execution lifecycle
+
+Migration `0025_execution_runtime_identity` adds `runtime_provider_id`, `runtime_instance_id`, `runtime_execution_id`, and `runtime_provider_status` to Clarity executions. A unique composite index protects the provider execution identity. The deployment execution query loads the pinned provider artifact mapping and converts its stored fields into the provider-neutral `RuntimeArtifactReference`; ordinary deployment metadata projections continue to omit those fields.
+
+For a deployment pinned to an immutable workflow version and runtime artifact, Clarity now provisions that already-registered artifact through the explicitly resolved provider and starts a detached execution. It does not recompile or re-register on the request path. The Clarity execution UUID is passed as both the runtime idempotency key and correlation ID. The runtime execution identity is persisted before the Clarity execution transitions to `running`. If identity/status persistence fails after the provider has accepted work, Clarity attempts provider cancellation and records a failed terminal outcome. If the provider is unavailable or missing required capabilities, the pinned deployment fails closed; it never silently invokes the legacy graph executor. Unpinned legacy deployments retain their existing behavior.
+
+The API runtime configuration currently enables Xiron only when `WORKFLOW_RUNTIME_PROVIDER_ID=xiron`, `XIRON_RUNTIME_BASE_URL`, and `XIRON_RUNTIME_TOKEN` are all present. The provider registry is explicit and replaceable; adding another runtime requires a separate adapter and configuration entry, not changes to deployment application logic.
+
+Authenticated execution reads reconcile a stored provider execution identity by inspecting the provider. The service verifies the returned execution and instance IDs, retrieves terminal results when supported, and persists the provider's terminal state through Clarity's existing atomic first-terminal-writer-wins transition. This read-triggered reconciliation is intentionally bounded; it is not a replacement for a future durable background reconciler. The current Xiron adapter reports `eventStreaming: false`, so no event-streaming support is assumed.
+
+Before production rollout, validate against a non-production Xiron deployment, then add authenticated cancellation/retry controls and background reconciliation/alerting. The provider remains responsible for durable scheduling, execution recovery, and retry semantics.
