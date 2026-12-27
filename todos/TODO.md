@@ -1430,3 +1430,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - **Coverage added:** tests exercise successful translation/provenance, missing providers, invalid canonical inputs, identity/revision mutation, invalid target formats, provider errors, cancellation, duplicate registration, and deterministic provider listing.
 - **Not yet enabled:** no Xiron compiler is registered. The upstream Assembly syntax and supported node semantics have not yet been validated against a pinned Xiron revision. This abstraction deliberately creates the replaceable extension point without fabricating a compatible translation.
 - **CI correction:** the previous CI run failed before type-check/tests because two API services imported `@repo/core/server` directly. Both now consume workflow artifact contracts through the `@repo/application/api` facade; the facade owns the core integration boundary.
+
+
+## Xiron v1 Assembly compiler implementation
+
+- **Implemented:** added a concrete Xiron Assembly compiler against the pinned upstream TypeScript SDK manifest contract at revision `68a30a4db6712e34f1d30af386914efff1472ed7`. The output is an `xiron/v1` `Assembly` manifest containing `capabilities` and `bindings`, matching the upstream `AssemblyManifest`, `CapabilityManifest`, `BindingManifest`, and `ValueRefManifest` shapes.
+- **Extensibility:** Clarity node semantics are supplied through explicit node translators keyed by node type; edge semantics are supplied through an explicit edge translator. Unsupported node types fail closed. No guessed executor, input/output mapping, or implicit ordering is introduced.
+- **Validation:** validates canonical source identity, revision, digest, graph endpoints, duplicate node/edge identities, translator outputs, and cancellation. Provider output is deterministically serialized and content-addressed.
+- **Coverage added:** tests cover the manifest structure, deterministic output, unsupported nodes, node/edge translator failures, malformed source graphs, duplicate translator registration, and cancellation.
+- **Runtime status:** compiler is exported and can be registered with the existing provider compiler resolver. It is not automatically enabled for all Clarity node types; production node translators must be implemented and validated against each node's actual execution semantics.
