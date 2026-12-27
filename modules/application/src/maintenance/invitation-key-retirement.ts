@@ -98,8 +98,256 @@ export async function assessPostgresInvitationDeliveryKeyRetirement(input: {
               OR BTRIM(COALESCE("envelope" ->> 'keyId', '')) = ''
               OR jsonb_typeof("envelope" -> 'algorithm') <> 'string'
               OR BTRIM(COALESCE("envelope" ->> 'algorithm', '')) = ''
+              OR "envelope" ->> 'algorithm' <> 'AES-256-GCM'
               OR jsonb_typeof("envelope" -> 'nonce') <> 'string'
               OR BTRIM(COALESCE("envelope" ->> 'nonce', '')) = ''
+              OR COALESCE("envelope" ->> 'nonce' !~ '^[A-Za-z0-9_-]{16}
+              OR jsonb_typeof("envelope" -> 'authenticationTag') <> 'string'
+              OR BTRIM(COALESCE("envelope" ->> 'authenticationTag', '')) = ''
+              OR COALESCE("envelope" ->> 'authenticationTag' !~ '^[A-Za-z0-9_-]{22}
+              OR jsonb_typeof("envelope" -> 'ciphertext') <> 'string'
+              OR BTRIM(COALESCE("envelope" ->> 'ciphertext', '')) = ''
+              OR COALESCE("envelope" ->> 'ciphertext' !~ '^[A-Za-z0-9_-]*
+            )
+        ) AS text) AS "unknown_live_envelope_count"
+      FROM "intents"`,
+      values: [input.targetKeyId]
+    });
+    if (!result.ok || !result.value[0]) return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+    const targetKeyReferenceCount = count(result.value[0].target_key_reference_count);
+    const unknownLiveEnvelopeCount = count(result.value[0].unknown_live_envelope_count);
+    if (targetKeyReferenceCount === undefined || unknownLiveEnvelopeCount === undefined) {
+      return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+    }
+
+    const graceRemainingMs = Math.max(0, input.gracePeriodMs - (now.getTime() - drainedAt.getTime()));
+    const blockers: InvitationDeliveryKeyRetirementAssessment["blockers"][number][] = [];
+    if (!input.allDeliveryConsumersDrained) blockers.push("delivery_consumers_not_drained");
+    if (targetKeyReferenceCount > 0) blockers.push("historical_key_still_referenced");
+    if (unknownLiveEnvelopeCount > 0) blockers.push("unknown_live_envelope");
+    if (graceRemainingMs > 0) blockers.push("drain_grace_period_not_elapsed");
+
+    return success({
+      eligible: blockers.length === 0,
+      targetKeyReferenceCount,
+      unknownLiveEnvelopeCount,
+      gracePeriodMs: input.gracePeriodMs,
+      graceRemainingMs,
+      blockers
+    });
+  } catch {
+    return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+  }
+}
+, TRUE)
+              OR jsonb_typeof("envelope" -> 'authenticationTag') <> 'string'
+              OR BTRIM(COALESCE("envelope" ->> 'authenticationTag', '')) = ''
+              OR jsonb_typeof("envelope" -> 'ciphertext') <> 'string'
+              OR BTRIM(COALESCE("envelope" ->> 'ciphertext', '')) = ''
+            )
+        ) AS text) AS "unknown_live_envelope_count"
+      FROM "intents"`,
+      values: [input.targetKeyId]
+    });
+    if (!result.ok || !result.value[0]) return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+    const targetKeyReferenceCount = count(result.value[0].target_key_reference_count);
+    const unknownLiveEnvelopeCount = count(result.value[0].unknown_live_envelope_count);
+    if (targetKeyReferenceCount === undefined || unknownLiveEnvelopeCount === undefined) {
+      return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+    }
+
+    const graceRemainingMs = Math.max(0, input.gracePeriodMs - (now.getTime() - drainedAt.getTime()));
+    const blockers: InvitationDeliveryKeyRetirementAssessment["blockers"][number][] = [];
+    if (!input.allDeliveryConsumersDrained) blockers.push("delivery_consumers_not_drained");
+    if (targetKeyReferenceCount > 0) blockers.push("historical_key_still_referenced");
+    if (unknownLiveEnvelopeCount > 0) blockers.push("unknown_live_envelope");
+    if (graceRemainingMs > 0) blockers.push("drain_grace_period_not_elapsed");
+
+    return success({
+      eligible: blockers.length === 0,
+      targetKeyReferenceCount,
+      unknownLiveEnvelopeCount,
+      gracePeriodMs: input.gracePeriodMs,
+      graceRemainingMs,
+      blockers
+    });
+  } catch {
+    return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+  }
+}
+, TRUE)
+              OR jsonb_typeof("envelope" -> 'ciphertext') <> 'string'
+              OR BTRIM(COALESCE("envelope" ->> 'ciphertext', '')) = ''
+            )
+        ) AS text) AS "unknown_live_envelope_count"
+      FROM "intents"`,
+      values: [input.targetKeyId]
+    });
+    if (!result.ok || !result.value[0]) return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+    const targetKeyReferenceCount = count(result.value[0].target_key_reference_count);
+    const unknownLiveEnvelopeCount = count(result.value[0].unknown_live_envelope_count);
+    if (targetKeyReferenceCount === undefined || unknownLiveEnvelopeCount === undefined) {
+      return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+    }
+
+    const graceRemainingMs = Math.max(0, input.gracePeriodMs - (now.getTime() - drainedAt.getTime()));
+    const blockers: InvitationDeliveryKeyRetirementAssessment["blockers"][number][] = [];
+    if (!input.allDeliveryConsumersDrained) blockers.push("delivery_consumers_not_drained");
+    if (targetKeyReferenceCount > 0) blockers.push("historical_key_still_referenced");
+    if (unknownLiveEnvelopeCount > 0) blockers.push("unknown_live_envelope");
+    if (graceRemainingMs > 0) blockers.push("drain_grace_period_not_elapsed");
+
+    return success({
+      eligible: blockers.length === 0,
+      targetKeyReferenceCount,
+      unknownLiveEnvelopeCount,
+      gracePeriodMs: input.gracePeriodMs,
+      graceRemainingMs,
+      blockers
+    });
+  } catch {
+    return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+  }
+}
+, TRUE)
+              OR jsonb_typeof("envelope" -> 'authenticationTag') <> 'string'
+              OR BTRIM(COALESCE("envelope" ->> 'authenticationTag', '')) = ''
+              OR jsonb_typeof("envelope" -> 'ciphertext') <> 'string'
+              OR BTRIM(COALESCE("envelope" ->> 'ciphertext', '')) = ''
+            )
+        ) AS text) AS "unknown_live_envelope_count"
+      FROM "intents"`,
+      values: [input.targetKeyId]
+    });
+    if (!result.ok || !result.value[0]) return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+    const targetKeyReferenceCount = count(result.value[0].target_key_reference_count);
+    const unknownLiveEnvelopeCount = count(result.value[0].unknown_live_envelope_count);
+    if (targetKeyReferenceCount === undefined || unknownLiveEnvelopeCount === undefined) {
+      return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+    }
+
+    const graceRemainingMs = Math.max(0, input.gracePeriodMs - (now.getTime() - drainedAt.getTime()));
+    const blockers: InvitationDeliveryKeyRetirementAssessment["blockers"][number][] = [];
+    if (!input.allDeliveryConsumersDrained) blockers.push("delivery_consumers_not_drained");
+    if (targetKeyReferenceCount > 0) blockers.push("historical_key_still_referenced");
+    if (unknownLiveEnvelopeCount > 0) blockers.push("unknown_live_envelope");
+    if (graceRemainingMs > 0) blockers.push("drain_grace_period_not_elapsed");
+
+    return success({
+      eligible: blockers.length === 0,
+      targetKeyReferenceCount,
+      unknownLiveEnvelopeCount,
+      gracePeriodMs: input.gracePeriodMs,
+      graceRemainingMs,
+      blockers
+    });
+  } catch {
+    return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+  }
+}
+, TRUE)
+            )
+        ) AS text) AS "unknown_live_envelope_count"
+      FROM "intents"`,
+      values: [input.targetKeyId]
+    });
+    if (!result.ok || !result.value[0]) return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+    const targetKeyReferenceCount = count(result.value[0].target_key_reference_count);
+    const unknownLiveEnvelopeCount = count(result.value[0].unknown_live_envelope_count);
+    if (targetKeyReferenceCount === undefined || unknownLiveEnvelopeCount === undefined) {
+      return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+    }
+
+    const graceRemainingMs = Math.max(0, input.gracePeriodMs - (now.getTime() - drainedAt.getTime()));
+    const blockers: InvitationDeliveryKeyRetirementAssessment["blockers"][number][] = [];
+    if (!input.allDeliveryConsumersDrained) blockers.push("delivery_consumers_not_drained");
+    if (targetKeyReferenceCount > 0) blockers.push("historical_key_still_referenced");
+    if (unknownLiveEnvelopeCount > 0) blockers.push("unknown_live_envelope");
+    if (graceRemainingMs > 0) blockers.push("drain_grace_period_not_elapsed");
+
+    return success({
+      eligible: blockers.length === 0,
+      targetKeyReferenceCount,
+      unknownLiveEnvelopeCount,
+      gracePeriodMs: input.gracePeriodMs,
+      graceRemainingMs,
+      blockers
+    });
+  } catch {
+    return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+  }
+}
+, TRUE)
+              OR jsonb_typeof("envelope" -> 'authenticationTag') <> 'string'
+              OR BTRIM(COALESCE("envelope" ->> 'authenticationTag', '')) = ''
+              OR jsonb_typeof("envelope" -> 'ciphertext') <> 'string'
+              OR BTRIM(COALESCE("envelope" ->> 'ciphertext', '')) = ''
+            )
+        ) AS text) AS "unknown_live_envelope_count"
+      FROM "intents"`,
+      values: [input.targetKeyId]
+    });
+    if (!result.ok || !result.value[0]) return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+    const targetKeyReferenceCount = count(result.value[0].target_key_reference_count);
+    const unknownLiveEnvelopeCount = count(result.value[0].unknown_live_envelope_count);
+    if (targetKeyReferenceCount === undefined || unknownLiveEnvelopeCount === undefined) {
+      return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+    }
+
+    const graceRemainingMs = Math.max(0, input.gracePeriodMs - (now.getTime() - drainedAt.getTime()));
+    const blockers: InvitationDeliveryKeyRetirementAssessment["blockers"][number][] = [];
+    if (!input.allDeliveryConsumersDrained) blockers.push("delivery_consumers_not_drained");
+    if (targetKeyReferenceCount > 0) blockers.push("historical_key_still_referenced");
+    if (unknownLiveEnvelopeCount > 0) blockers.push("unknown_live_envelope");
+    if (graceRemainingMs > 0) blockers.push("drain_grace_period_not_elapsed");
+
+    return success({
+      eligible: blockers.length === 0,
+      targetKeyReferenceCount,
+      unknownLiveEnvelopeCount,
+      gracePeriodMs: input.gracePeriodMs,
+      graceRemainingMs,
+      blockers
+    });
+  } catch {
+    return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+  }
+}
+, TRUE)
+              OR jsonb_typeof("envelope" -> 'ciphertext') <> 'string'
+              OR BTRIM(COALESCE("envelope" ->> 'ciphertext', '')) = ''
+            )
+        ) AS text) AS "unknown_live_envelope_count"
+      FROM "intents"`,
+      values: [input.targetKeyId]
+    });
+    if (!result.ok || !result.value[0]) return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+    const targetKeyReferenceCount = count(result.value[0].target_key_reference_count);
+    const unknownLiveEnvelopeCount = count(result.value[0].unknown_live_envelope_count);
+    if (targetKeyReferenceCount === undefined || unknownLiveEnvelopeCount === undefined) {
+      return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+    }
+
+    const graceRemainingMs = Math.max(0, input.gracePeriodMs - (now.getTime() - drainedAt.getTime()));
+    const blockers: InvitationDeliveryKeyRetirementAssessment["blockers"][number][] = [];
+    if (!input.allDeliveryConsumersDrained) blockers.push("delivery_consumers_not_drained");
+    if (targetKeyReferenceCount > 0) blockers.push("historical_key_still_referenced");
+    if (unknownLiveEnvelopeCount > 0) blockers.push("unknown_live_envelope");
+    if (graceRemainingMs > 0) blockers.push("drain_grace_period_not_elapsed");
+
+    return success({
+      eligible: blockers.length === 0,
+      targetKeyReferenceCount,
+      unknownLiveEnvelopeCount,
+      gracePeriodMs: input.gracePeriodMs,
+      graceRemainingMs,
+      blockers
+    });
+  } catch {
+    return failure(RETIREMENT_ASSESSMENT_UNAVAILABLE);
+  }
+}
+, TRUE)
               OR jsonb_typeof("envelope" -> 'authenticationTag') <> 'string'
               OR BTRIM(COALESCE("envelope" ->> 'authenticationTag', '')) = ''
               OR jsonb_typeof("envelope" -> 'ciphertext') <> 'string'
