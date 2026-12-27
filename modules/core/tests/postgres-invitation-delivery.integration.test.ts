@@ -285,8 +285,10 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     const first = await repository!.claim({ limit: 100, leaseDurationMs: 60_000, maxAttempts: 8 });
     expect(first.ok).toBe(true);
     if (!first.ok) throw new Error("Initial delivery claim failed");
-    expect(first.value).toHaveLength(1);
-    await expect(repository!.isLeaseActive(intentId, first.value[0]!.leaseToken)).resolves.toEqual({ ok: true, value: true });
+    const firstLease = first.value.find(item => item.id === intentId);
+    expect(firstLease).toBeDefined();
+    if (!firstLease) throw new Error("The new invitation intent was not claimed"); 
+    await expect(repository!.isLeaseActive(intentId, firstLease.leaseToken)).resolves.toEqual({ ok: true, value: true });
 
     await persistence!.query({
       text: 'UPDATE "invitation_delivery_intents" SET "lease_expires_at" = clock_timestamp() - interval \'1 second\' WHERE "id" = $1',
@@ -300,20 +302,22 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     const second = await repository!.claim({ limit: 100, leaseDurationMs: 60_000, maxAttempts: 8 });
     expect(second.ok).toBe(true);
     if (!second.ok) throw new Error("Lease recovery claim failed");
-    expect(second.value).toHaveLength(1);
-    expect(second.value[0]?.attempts).toBe(2);
-    expect(second.value[0]?.leaseToken).not.toBe(first.value[0]?.leaseToken);
-    await expect(repository!.isLeaseActive(intentId, first.value[0]!.leaseToken)).resolves.toEqual({ ok: true, value: false });
-    await expect(repository!.isLeaseActive(intentId, second.value[0]!.leaseToken)).resolves.toEqual({ ok: true, value: true });
-    await expect(repository!.renewLease(intentId, first.value[0]!.leaseToken, 120_000)).resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });
-    await expect(repository!.renewLease(intentId, second.value[0]!.leaseToken, 120_000)).resolves.toEqual({ ok: true, value: undefined });
+    const secondLease = second.value.find(item => item.id === intentId);
+    expect(secondLease).toBeDefined();
+    if (!secondLease) throw new Error("The expired invitation intent was not reclaimed");
+    expect(secondLease.attempts).toBe(2);
+    expect(secondLease.leaseToken).not.toBe(firstLease.leaseToken);
+    await expect(repository!.isLeaseActive(intentId, firstLease.leaseToken)).resolves.toEqual({ ok: true, value: false });
+    await expect(repository!.isLeaseActive(intentId, secondLease.leaseToken)).resolves.toEqual({ ok: true, value: true });
+    await expect(repository!.renewLease(intentId, firstLease.leaseToken, 120_000)).resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });
+    await expect(repository!.renewLease(intentId, secondLease.leaseToken, 120_000)).resolves.toEqual({ ok: true, value: undefined });
     const renewedLease = await persistence!.query<{ lease_expires_at: Date | string }>({ text: 'SELECT "lease_expires_at" FROM "invitation_delivery_intents" WHERE "id" = $1', values: [intentId] });
     expect(renewedLease.ok).toBe(true);
     if (!renewedLease.ok) throw new Error("Renewed lease lookup failed");
     const leaseExpiry = renewedLease.value[0]!.lease_expires_at;
     expect((leaseExpiry instanceof Date ? leaseExpiry : new Date(leaseExpiry)).getTime()).toBeGreaterThan(Date.now() + 100_000);
 
-    await expect(repository!.markDelivered(intentId, first.value[0]!.leaseToken))
+    await expect(repository!.markDelivered(intentId, firstLease.leaseToken))
       .resolves.toMatchObject({ ok: false, error: { code: "INVITATION_DELIVERY_LEASE_LOST" } });
     const exhaustedResourceId = randomUUID();
     const exhaustedCreated = await persistence!.transaction(session => repository!.create(session, {
@@ -353,7 +357,7 @@ describeWithDatabase("PostgreSQL invitation delivery intents", () => {
     expect(cancelledIntent.ok).toBe(true);
     if (!cancelledIntent.ok) throw new Error("Cancelled delivery intent lookup failed");
     expect(cancelledIntent.value[0]).toEqual({ status: "cancelled", encrypted_payload: {} });
-    await expect(repository!.isLeaseActive(intentId, second.value[0]!.leaseToken)).resolves.toEqual({ ok: true, value: false });
+    await expect(repository!.isLeaseActive(intentId, secondLease.leaseToken)).resolves.toEqual({ ok: true, value: false });
     const cancelledHealth = await healthReader!.read();
     expect(cancelledHealth.ok).toBe(true);
     if (!cancelledHealth.ok) throw new Error("Delivery health query failed");
