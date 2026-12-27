@@ -5,7 +5,10 @@ export class VaultService {
     private cache: Map<string, string> = new Map();
     private readonly userId: string;
 
-    constructor(userId: string) {
+    constructor(
+        userId: string,
+        private readonly decode?: (content: string, secretId: string) => Promise<string>
+    ) {
         this.userId = userId;
     }
 
@@ -20,7 +23,11 @@ export class VaultService {
             throw new Error(`Vault secret not found: ${name}`);
         }
 
-        const decryptedSecret = secret.content.startsWith(SECRET_PREFIX) ? secret.content : decryptSecret(secret.content);
+        const decryptedSecret = secret.content.startsWith(SECRET_PREFIX)
+            ? secret.content
+            : this.decode
+                ? await this.decode(secret.content, secret.id)
+                : decryptSecret(secret.content);
 
         this.cache.set(name, decryptedSecret);
         return decryptedSecret;
