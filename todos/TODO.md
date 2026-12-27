@@ -1171,3 +1171,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added a real PostgreSQL integration case for the key-targeted retirement assessment. It creates retained delivered, failed, cancelled and expired intents referencing a unique historical key, plus a live pending row with an unknown envelope, then asserts the production query counts all four retained references and blocks on unknown live work and missing consumer-drain attestation.
 - The test also verifies that the returned assessment contains no key identifier. It runs in the existing DATABASE_URL-gated PostgreSQL application integration suite and shares its tenant-scoped cleanup.
 - CI run #2155 had cleared repository boundary, dependency graph, generated-client and migration-history checks when this integration coverage was added; its final result is superseded by the new commit and must be re-run.
+
+
+### Malformed ciphertext envelope retirement blocker
+
+- Tightened the invitation-delivery retirement SQL: unknown live work now includes structurally malformed ciphertext envelopes, not only absent/blank key IDs. It validates object shape, format version, string key ID, algorithm, nonce, authentication tag and ciphertext; malformed JSONB string envelopes fail closed. A valid-looking key ID on an incomplete envelope can no longer make the unknown-envelope aggregate appear clear.
+- Expanded unit SQL assertions and the PostgreSQL integration scenario to cover both a completely unknown envelope and a partially populated envelope with a key ID but missing required cryptographic fields. The test also verifies that all retained terminal-state references remain counted.
+- CI verification remains pending; each direct push supersedes the previous CI run due to branch-level cancel-in-progress.
