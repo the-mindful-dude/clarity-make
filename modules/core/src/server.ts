@@ -34,4 +34,4 @@ export * from "./adapters/http-invitation-delivery-transport.js";
 
 export * from "./adapters/node-legacy-secret-decryption.js";
 
-export * from "./adapters/xiron-http.js";
+export * from "./adapters/runtimes/xiron-http.js";
