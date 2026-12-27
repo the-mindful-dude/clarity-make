@@ -1411,3 +1411,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added an API application service that loads the persisted version (not editor-supplied graph state), compiles it as `clarity-assembly-v1`, and persists the resulting digest and content against that exact version.
 - Added application regression tests for authorized compilation, unauthorized/missing versions, malformed graph rejection, and persistence conflicts.
 - Remaining: add provider-scoped compiled artifact references separately from canonical artifact content; connect deployment creation and execution to an explicitly selected provider only after provider compilation and compatibility checks exist. Xiron remains an adapter target, not a Clarity-owned durability implementation.
+
+
+## Provider-scoped runtime artifact registry
+
+- Added `workflow_runtime_artifacts`, keyed by immutable workflow-version identity, provider ID, and canonical Clarity digest. Provider format, remote artifact ID/revision, provider digest, and adapter metadata are stored separately from canonical Assembly content.
+- Added migration `0023_workflow_runtime_artifacts`, journal registration, schema snapshot, foreign-key cascade, identity validation, unique idempotency index, and provider lookup index.
+- Added owner-authorized repository operations that only accept provider mappings when the source workflow version already has the matching persisted `clarity-assembly-v1` digest. Existing identical mappings are idempotent; conflicting provider identity replacement is rejected, including unique-key races.
+- Added API application service to persist a trusted runtime adapter registration reference against the canonical artifact digest. Added repository and application regression coverage for ownership, canonical-artifact prerequisites, identity separation, idempotency, and conflicts.
+- Remaining: implement and validate provider-specific Assembly compilation; the current Xiron adapter still accepts `xiron-assembly` and must not receive the Clarity canonical payload directly. After compilation is available, connect deployment creation to a selected provider mapping and immutable workflow-version ID; preserve legacy deployment behavior until that migration is explicitly complete.
