@@ -7,7 +7,7 @@ export interface InternalExecutionDeps {
     executeWorkflow: ExecuteWorkflowFn;
     createExecution: (input: {workflowId: string; userId: string}) => Promise<{id: string} | null | undefined>;
     updateExecutionStatus: (
-        params: {executionId: string; userId: string; status: "success" | "failed"; result?: any},
+        params: {executionId: string; userId: string; status: "success" | "failed" | "timeout" | "cancelled"; result?: any},
         workflowId?: string
     ) => Promise<any>;
 }
@@ -70,14 +70,21 @@ export class InternalExecutionService {
                     }, command.workflowId);
                 })
                 .catch(async err => {
-                    logger.error("InternalExecution", "Workflow execution failed", err, {
+                    const poolStatus = handle.status();
+                    const status = poolStatus === "timeout"
+                        ? "timeout" as const
+                        : poolStatus === "cancelled"
+                            ? "cancelled" as const
+                            : "failed" as const;
+                    logger.error("InternalExecution", "Workflow execution did not complete successfully", err, {
                         workflowId: command.workflowId,
                         executionId: execution.id,
+                        status,
                     });
                     try {
                         await this.deps.updateExecutionStatus({
                             executionId: execution.id,
-                            status: "failed",
+                            status,
                             userId: command.userId,
                             result: err instanceof Error ? err.message : String(err),
                         }, command.workflowId);
@@ -85,6 +92,7 @@ export class InternalExecutionService {
                         logger.error("InternalExecution", "Failed to persist terminal execution status", statusError, {
                             workflowId: command.workflowId,
                             executionId: execution.id,
+                            status,
                         });
                     }
                 });
