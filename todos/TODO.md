@@ -1439,3 +1439,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - **Validation:** validates canonical source identity, revision, digest, graph endpoints, duplicate node/edge identities, translator outputs, and cancellation. Provider output is deterministically serialized and content-addressed.
 - **Coverage added:** tests cover the manifest structure, deterministic output, unsupported nodes, node/edge translator failures, malformed source graphs, duplicate translator registration, and cancellation.
 - **Runtime status:** compiler is exported and can be registered with the existing provider compiler resolver. It is not automatically enabled for all Clarity node types; production node translators must be implemented and validated against each node's actual execution semantics.
+
+
+## Workflow version to provider registration orchestration
+
+- **Implemented:** added an API application service that composes canonical version compilation/persistence, provider-specific compilation, explicit runtime resolution, remote artifact registration, and immutable provider mapping persistence.
+- **Safety:** requires an explicit provider ID, validates compiler/runtime provider agreement and artifact-registration capability, checks cancellation before side effects, and refuses to persist references returned by a different provider.
+- **Failure handling:** provider compilation or registration failures stop the pipeline before mapping persistence. Canonical and provider artifact digests remain separate. The provider mapping remains owner-authorized and write-once through the existing DB repository.
+- **Coverage added:** tests exercise the successful pipeline, missing compiler/runtime, unsupported node translation, runtime registration failure, provider mismatch, missing registration capability, and pre-side-effect cancellation.
+- **Operational note:** if remote registration succeeds but the subsequent database write fails, the remote artifact may remain registered without a Clarity mapping. Registration should therefore be idempotent at the provider boundary; cleanup/compensation is a follow-up once provider deletion semantics are confirmed.
