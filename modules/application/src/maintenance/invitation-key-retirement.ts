@@ -92,7 +92,7 @@ export async function assessPostgresInvitationDeliveryKeyRetirement(input: {
             AND (
               jsonb_typeof("envelope") <> 'object'
               OR "envelope" IS NULL
-              OR jsonb_typeof("envelope" -> 'formatVersion') <> 'number'
+              OR COALESCE(jsonb_typeof("envelope" -> 'formatVersion') <> 'number', TRUE)
               OR "envelope" ->> 'formatVersion' <> '1'
               OR jsonb_typeof("envelope" -> 'keyId') <> 'string'
               OR BTRIM(COALESCE("envelope" ->> 'keyId', '')) = ''
