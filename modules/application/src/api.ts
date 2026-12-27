@@ -55,3 +55,6 @@ export type { XironAssemblyCompilerOptions, XironNodeCompiler, XironEdgeCompiler
 
 export { createWorkflowRuntimeResolver, createXironHttpAdapter } from "@repo/core/server";
 export type { WorkflowRuntimeResolver, WorkflowRuntimePort, RuntimeArtifact, RuntimeArtifactReference, RuntimeExecutionStatus, RuntimeExecutionResult } from "@repo/core/server";
+
+export { createWorkerSupervisor } from "./maintenance/worker-supervisor.js";
+export type { WorkerSupervisor, WorkerSupervisorOptions, WorkerSupervisorSnapshot } from "./maintenance/worker-supervisor.js";
