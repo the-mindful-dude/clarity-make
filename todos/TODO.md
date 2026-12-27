@@ -1325,3 +1325,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 - **Implemented:** the database execution lookup now exposes a dedicated `DeploymentExecutionRecord` contract rather than `Partial<DeployedWorkflow>`. Its selected fields are exactly the persisted identity, visibility, credential, and graph required by the execution service. The API execution boundary now requires owner and workflow identity at the type level and models the credential as explicitly nullable; runtime validation remains in place for malformed persisted rows and fail-closed authorization.
 - **Validation:** GitHub CI is running against the preceding vault projection commit; this contract change will trigger a new run when committed. No local test execution is available through the GitHub-only workflow used here.
+
+
+## Persisted deployment graph validation
+
+- **Implemented:** extracted a shared bounded deployment graph schema for request-time and persisted-data validation. It preserves editor metadata while validating node/edge structure, reserved and duplicate node IDs, endpoint membership, and the 500-node / 2,000-edge limits.
+- **Execution enforcement:** deployed execution now validates the graph loaded from PostgreSQL before credential verification, execution-record creation, audit emission, or runtime invocation. Only the validated graph is passed to the runtime; malformed historical/manual rows fail closed with the existing invalid-deployment response.
+- **Coverage added:** regression cases cover duplicate IDs, dangling edge references, malformed node records, and oversized persisted graphs. GitHub CI is the validation source; local test execution is not available in this repository workflow.
