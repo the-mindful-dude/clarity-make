@@ -16,7 +16,12 @@ export const listSecrets = async (req: AuthRequest, res: Response) => {
         logger.info("Vault", "Loading secrets from DB...");
         const userId = req.user.id;
         const results = await getAllVaultSecrets(userId);
-        res.json(results);
+        res.json(results.map(({ id, name, createdAt, updatedAt }) => ({
+            id,
+            name,
+            createdAt,
+            updatedAt,
+        })));
     } catch (error) {
         res.status(500).json({ error: 'Failed to fetch secrets' });
     }
