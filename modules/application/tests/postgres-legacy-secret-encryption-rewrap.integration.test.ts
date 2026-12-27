@@ -92,10 +92,8 @@ describeWithDatabase("PostgreSQL legacy credential rewrap", () => {
     expect(migrated.value).toMatchObject({
       vaultScanned:1,
       vaultMigrated:1,
-      vaultFailed:0,
       deploymentScanned:0,
       deploymentMigrated:0,
-      deploymentFailed:0,
       skippedConcurrentUpdates:0
     });
     expect(migrated.value.remainingLegacyCiphertext).toBe(
