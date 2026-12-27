@@ -886,9 +886,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 ### Batched invitation delivery cancellation
 
-- Add a transaction-bound bulk cancellation operation that updates all pending/leased intents for a bounded set of invitation IDs in one PostgreSQL statement, erasing ciphertext and lease ownership atomically.
-- Use bulk cancellation in Organization and Workspace expiry batches and Organization deletion; retain single-resource cancellation for individual invitation transitions and compatibility with custom repository adapters.
-- Verify mixed resource types are isolated and every cancelled payload is erased.
+- Status: **Implemented; CI verification pending**. The PostgreSQL delivery-intent adapter exposes transaction-bound `cancelMany` for up to 500 canonical UUID resource IDs, deduplicates repeated IDs, scopes every update by resource type, and atomically clears ciphertext plus lease ownership. `cancelForTenant` handles Organization deletion in one tenant-scoped statement without loading invitation IDs into application memory.
+- Organization and Workspace expiry batches use `cancelMany` inside the same transaction as invitation state changes and audit events. Individual acceptance, revocation, and replacement retain single-resource cancellation; custom repositories remain compatible through optional bulk operations and per-resource fallbacks.
+- PostgreSQL integration coverage verifies bounded batch cancellation, duplicate-ID idempotency, rejection of oversized/malformed batches, resource-type/tenant isolation, ciphertext erasure, and stale-lease invalidation.
 
 
 ### TEN-010 — Preserve Workspace administrator continuity during Organization removal
