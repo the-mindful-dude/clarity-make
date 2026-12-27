@@ -76,13 +76,17 @@ describeWithDatabase("PostgreSQL legacy credential rewrap", () => {
   afterAll(async () => {
     try {
       if (persistence) {
-        await query('DELETE FROM "deployed_workflows" WHERE "id" = $1', [deploymentId]);
-        await query('DELETE FROM "secrets" WHERE "id" = $1', [secretId]);
-        await query('DELETE FROM "workflows" WHERE "id" = $1', [workflowId]);
-        await query('DELETE FROM "workspaces" WHERE "id" = $1', [workspaceId]);
-        await query('DELETE FROM "organization_memberships" WHERE "organization_id" = $1 AND "user_id" = $2', [organizationId, userId]);
-        await query('DELETE FROM "organizations" WHERE "id" = $1', [organizationId]);
-        await query('DELETE FROM "auth"."users" WHERE "id" = $1', [userId]);
+        const cleanup = await persistence.transaction(async session => {
+          await session.query({ text: 'DELETE FROM "deployed_workflows" WHERE "id" = $1', values: [deploymentId] });
+          await session.query({ text: 'DELETE FROM "secrets" WHERE "id" = $1', values: [secretId] });
+          await session.query({ text: 'DELETE FROM "workflows" WHERE "id" = $1', values: [workflowId] });
+          await session.query({ text: 'DELETE FROM "workspaces" WHERE "id" = $1', values: [workspaceId] });
+          // Delete the Organization in the same transaction so its deferred
+          // owner-membership invariant observes the cascade, not an ownerless row.
+          await session.query({ text: 'DELETE FROM "organizations" WHERE "id" = $1', values: [organizationId] });
+          await session.query({ text: 'DELETE FROM "auth"."users" WHERE "id" = $1', values: [userId] });
+        });
+        if (!cleanup.ok) throw new Error("Credential rewrap fixture cleanup failed.");
       }
     } finally {
       legacyKey.fill(0);
