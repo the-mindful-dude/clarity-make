@@ -11,6 +11,8 @@ interface DeliveryIntentRow extends Record<string, unknown> {
 const INVALID_INPUT: ApplicationError = { code:"INVALID_INVITATION_DELIVERY_INTENT",message:"The invitation delivery intent is invalid.",retryable:false };
 const LEASE_LOST: ApplicationError = { code:"INVITATION_DELIVERY_LEASE_LOST",message:"The invitation delivery lease is no longer owned by this worker.",retryable:false };
 const STORAGE_FAILED: ApplicationError = { code:"INVITATION_DELIVERY_STORAGE_FAILED",message:"The invitation delivery operation could not be completed.",retryable:true };
+const MAX_CANCELLATION_BATCH_SIZE = 500;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function validTimestamp(v:string):boolean{return Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;}
 function validEnvelope(v:unknown):v is SecretCiphertextEnvelope {
  if(!v||typeof v!=="object")return false;const e=v as Record<string,unknown>;
@@ -138,7 +140,8 @@ export function createPostgresInvitationDeliveryIntentRepository(persistence:Per
   async cancel(session,input){if(!input.resourceId.trim()||(input.resourceType!=="organization"&&input.resourceType!=="workspace"))return failure(INVALID_INPUT);try{const rows=await session.query<{id:string}>({text:`UPDATE "invitation_delivery_intents" SET "status"='cancelled',"encrypted_payload"='{}'::jsonb,"lease_token"=NULL,"lease_expires_at"=NULL,"updated_at"=clock_timestamp() WHERE "resource_type"=$1 AND "resource_id"=$2 AND "status" IN ('pending','leased') RETURNING "id"`,values:[input.resourceType,input.resourceId]});return success(rows.length);}catch{return failure(STORAGE_FAILED);}},
   async cancelMany(session,input){
    if(!input||!Array.isArray(input.resourceIds)||(input.resourceType!=="organization"&&input.resourceType!=="workspace")||
-      input.resourceIds.some(id=>typeof id!=="string"||!id.trim()))return failure(INVALID_INPUT);
+      input.resourceIds.length>MAX_CANCELLATION_BATCH_SIZE||
+      input.resourceIds.some(id=>typeof id!=="string"||id.trim()!==id||!UUID_PATTERN.test(id)))return failure(INVALID_INPUT);
    const resourceIds=[...new Set(input.resourceIds)];
    if(resourceIds.length===0)return success(0);
    try{
