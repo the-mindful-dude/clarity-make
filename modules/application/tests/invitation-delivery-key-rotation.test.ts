@@ -142,17 +142,18 @@ describe("invitation delivery key rotation", () => {
   });
 
   it("uses the Workspace invitation resource type for authenticated context", async () => {
+    const rewrap = vi.fn(async () => success({ ...envelope, keyId: "key-v2" }));
     const h = harness([candidate({
       resource_type: "workspace",
       resource_id: "workspace-invitation-1"
-    })], async () => success({ ...envelope, keyId: "key-v2" }));
+    })], rewrap);
     const result = await rotatePostgresInvitationDeliveryKeys({
       persistence: h.persistence,
       encryption: h.encryption
     });
     expect(result.ok).toBe(true);
     expect(h.updates).toHaveLength(1);
-    expect(h.encryption.rewrap).toHaveBeenCalledWith({
+    expect(rewrap).toHaveBeenCalledWith({
       envelope,
       context: {
         purpose: "invitation-delivery",
