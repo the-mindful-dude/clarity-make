@@ -51,3 +51,10 @@ For each upstream compatibility update:
 - Add or update adapter contract tests for changed behavior.
 - Run the full repository CI and provider-backed integration tests against the pinned revision.
 - Update this document's revision and coverage notes only after the evidence is available.
+
+
+## Clarity Assembly artifact compatibility
+
+Clarity's canonical immutable artifact is compiled as `clarity-assembly-v1` by `modules/core/src/assemblies/assembly-artifact.ts`. It includes a schema version, workflow identity, revision, normalized graph, and SHA-256 digest. The compiler provides structural validation and deterministic serialization; it does not replace node-type-specific semantic validation or provider compilation.
+
+The current Xiron HTTP adapter accepts `xiron-assembly` and rejects other formats. Therefore `clarity-assembly-v1` must not be sent directly to Xiron or relabeled as `xiron-assembly`. Add a dedicated, versioned Clarity-to-Xiron compiler only after the upstream Assembly contract and supported node semantics are verified against a pinned Xiron revision. Preserve both the canonical Clarity digest and the provider-compiled artifact digest in deployment metadata.
