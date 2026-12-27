@@ -61,6 +61,23 @@ describe("Node secret encryption adapter", () => {
       .resolves.toEqual({ ok: true, value: "bearer-token-value" });
   });
 
+  it("zeroizes caller-owned key copies returned by the provider", async () => {
+    const activeCopy = key(8);
+    const decryptCopy = key(8);
+    const provider: SecretEncryptionKeyProvider = {
+      async getActiveKey() { return {keyId:"copy-key",material:activeCopy}; },
+      async getKey() { return decryptCopy; }
+    };
+    const adapter = createNodeSecretEncryptionAdapter(provider);
+    const encrypted = await adapter.encrypt({plaintext:"copy-check",context});
+    expect(encrypted.ok).toBe(true);
+    expect(activeCopy.every(value => value === 0)).toBe(true);
+    if (!encrypted.ok) return;
+    await expect(adapter.decrypt({envelope:encrypted.value,context}))
+      .resolves.toEqual({ok:true,value:"copy-check"});
+    expect(decryptCopy.every(value => value === 0)).toBe(true);
+  });
+
   it("uses a fresh nonce for each encryption", async () => {
     const adapter = createNodeSecretEncryptionAdapter(createKeyProvider());
     const [first, second] = await Promise.all([
