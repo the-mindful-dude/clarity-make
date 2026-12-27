@@ -2,6 +2,7 @@ import {logger, NODE_KIND} from "@neuron/shared";
 import {Runtime} from "@neuron/runtime";
 import type {IVaultResolver, NodeExecutorRegistry, WorkflowEventSink, WorkflowVariableSource} from "@neuron/shared";
 import {sanitizeWebhookData} from "../schemas/webhook-data.js";
+import {deploymentGraphSchema} from "../schemas/deployment.js";
 
 /** Domain-level result of one orchestrated workflow execution. */
 export type WorkflowExecutionResult = {
@@ -46,7 +47,12 @@ export class ExecuteWorkflowUseCase {
     constructor(private readonly deps: ExecuteWorkflowUseCaseDeps) {}
 
     async execute(command: ExecuteWorkflowCommand): Promise<WorkflowExecutionResult> {
-        const triggerNode = command.graph.nodes.find(n => n.type === NODE_KIND.TRIGGER_WEBHOOK);
+        const graphResult = deploymentGraphSchema.safeParse(command.graph);
+        if (!graphResult.success) {
+            throw new Error("Invalid workflow graph: persisted or submitted graph failed execution validation");
+        }
+        const graph = graphResult.data;
+        const triggerNode = graph.nodes.find(n => n.type === NODE_KIND.TRIGGER_WEBHOOK);
 
         if (triggerNode) {
             triggerNode.config = {
@@ -58,7 +64,7 @@ export class ExecuteWorkflowUseCase {
         const runtime = new Runtime({
             executionId: command.executionId,
             workflowId: command.workflowId,
-            graph: command.graph,
+            graph,
             userId: command.userId,
             ...this.deps.collaborators,
             executors: this.deps.executors,
