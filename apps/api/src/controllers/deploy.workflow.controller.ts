@@ -12,6 +12,7 @@ import {logger} from "@neuron/shared";
 import {deployPayloadSchema} from "../schemas/deployment";
 import {executeWorkflow} from "@/composition/executeWorkflow";
 import {DeployedExecutionService} from "../application/index.js";
+import {credentialSecretReader} from "../adapters/credentialSecretReader.js";
 
 
 export const deployWorkflowController = async (req: any, res: any) => {
@@ -212,7 +213,9 @@ export const executeDeployedWorkflowController = async (req: any, res: any) => {
             executeWorkflow,
             getDeploymentById,
             createExecution,
-            updateExecutionStatus
+            updateExecutionStatus,
+            decryptDeploymentSecret: (value, userId, id) =>
+                credentialSecretReader.decryptDeploymentSecret(value, userId, id)
         });
 
         return await service.execute(req, res, deploymentId);
