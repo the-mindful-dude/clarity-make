@@ -1401,3 +1401,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Exported the compiler through the server-only core entry point. The browser/client entry point does not expose Node crypto.
 - **Format boundary:** `clarity-assembly-v1` is Clarity's canonical artifact format. The existing Xiron adapter currently accepts `xiron-assembly` only; a separately versioned, tested provider compiler/translator is required before this artifact can be registered with Xiron. Do not relabel or pass the canonical artifact directly to Xiron.
 - **Remaining:** connect compilation to an authorized workflow-version snapshot, persist artifact digest and immutable revision metadata, implement provider-specific compilation, and integrate deployment launch only after those boundaries are tested.
+
+
+## Persisted workflow-version Assembly artifacts
+
+- Added nullable canonical artifact format, SHA-256 digest, and JSON payload fields to `workflow_versions`, with a database check constraint requiring the three fields to be written as one valid bundle.
+- Added migration `0022_workflow_version_assembly_artifacts` and its Drizzle journal/snapshot metadata.
+- Added an owner-authorized workflow-version read and a transactional, write-once artifact persistence operation. Repeated identical writes are idempotent; conflicting artifact replacement is rejected, including concurrent-write races.
+- Added an API application service that loads the persisted version (not editor-supplied graph state), compiles it as `clarity-assembly-v1`, and persists the resulting digest and content against that exact version.
+- Added application regression tests for authorized compilation, unauthorized/missing versions, malformed graph rejection, and persistence conflicts.
+- Remaining: add provider-scoped compiled artifact references separately from canonical artifact content; connect deployment creation and execution to an explicitly selected provider only after provider compilation and compatibility checks exist. Xiron remains an adapter target, not a Clarity-owned durability implementation.
