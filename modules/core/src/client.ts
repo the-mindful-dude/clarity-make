@@ -17,3 +17,5 @@ export * from "./ports/event-consumer-rebuild-lease.js";
 export * from "./ports/event-consumer-rebuild-health.js";
 
 export * from "./ports/workflow-runtime.js";
+
+export * from "./ports/workflow-artifact-compiler.js";
