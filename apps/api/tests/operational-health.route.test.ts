@@ -75,4 +75,17 @@ describe("authenticated operational health route", () => {
       reader: { read: vi.fn() } as unknown as OperationalHealthReader
     })).toThrow(/at least 32 characters/);
   });
+  it("rate limits credential attempts before the health reader is invoked", async () => {
+    const read = vi.fn(async () => success({ status: "healthy" } as OperationalHealthSnapshot));
+    await withServer({ read } as OperationalHealthReader, async url => {
+      let last: Response | undefined;
+      for (let attempt = 0; attempt < 31; attempt += 1) {
+        last = await fetch(url, { headers: { authorization: "Bearer invalid-credential" } });
+      }
+      expect(last?.status).toBe(429);
+      expect(last?.headers.get("ratelimit-limit")).toBe("30");
+    });
+    expect(read).not.toHaveBeenCalled();
+  });
+
 });
