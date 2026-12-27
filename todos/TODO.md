@@ -1032,5 +1032,6 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added a real PostgreSQL integration race using the production Project command adapter and the same Organization key-share → Workspace exclusive parent-lock order used by Workspace membership mutations. The competing transaction downgrades the acting Workspace Admin while retaining both parent locks through commit.
 - The test waits for PostgreSQL to confirm the lifecycle command is blocked on the Workspace parent before allowing the downgrade to commit. The transition must then re-read persisted membership, reject the now-Editor actor, preserve the Project's draft state, and emit no lifecycle audit event.
 - This complements parent-lock ordering and membership-revocation coverage by proving authorization remains current across the complete lifecycle transition path without introducing a sibling-domain import into Project tests.
+- Hardened the race harness so the held tenant locks are always released after observation/assertion failures, SQL setup failures unblock the synchronization barrier, and the downgrade must affect exactly one persisted membership row. This prevents a failed regression from hanging the PostgreSQL integration teardown.
 - Status: implementation and integration coverage committed; CI verification pending.
 
