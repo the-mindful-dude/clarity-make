@@ -77,7 +77,7 @@ export const deployWorkflowController = async (req: any, res: any) => {
             });
         }
 
-        const { name, nodes, edges, secretKey, private: isPrivate } = parsed.data;
+        const { name, nodes, edges, secretKey, private: isPrivate, workflowVersionNumber, runtimeProviderId } = parsed.data;
         const deploymentId = randomUUID();
         const encryptedKey = isPrivate && secretKey
             ? process.env.SECRET_ENCRYPTION_WRITE_VERSIONED_CREDENTIALS === "true"
@@ -85,7 +85,7 @@ export const deployWorkflowController = async (req: any, res: any) => {
                 : encryptSecret(secretKey)
             : null;
 
-        const data: NewDeployedWorkflow = {
+        const data = {
             id: deploymentId,
             userId,
             workflowId,
@@ -94,8 +94,10 @@ export const deployWorkflowController = async (req: any, res: any) => {
             edges,
             secretKey: encryptedKey,
             private: isPrivate ?? true,
-            isActive: true
-        };
+            isActive: true,
+            ...(workflowVersionNumber !== undefined ? { workflowVersionNumber } : {}),
+            ...(runtimeProviderId !== undefined ? { runtimeProviderId } : {})
+        } satisfies NewDeployedWorkflow & { workflowVersionNumber?: number; runtimeProviderId?: string };
 
         logger.info("DeployWorkflowController", "[Neuron] Deployment validated", {
             workflowId,
