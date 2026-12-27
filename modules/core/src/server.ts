@@ -41,3 +41,6 @@ export * from "./runtime/workflow-runtime-resolver.js";
 export * from "./runtime/workflow-runtime-application.js";
 
 export * from "./assemblies/assembly-artifact.js";
+
+export * from "./runtime/workflow-artifact-compiler-resolver.js";
+export * from "./runtime/workflow-artifact-compilation.js";
