@@ -1211,3 +1211,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added stable purpose/tenant/resource context factories for user vault rows (`vault-secret`) and deployed workflow rows (`workflow-deployment-secret`). Both bind the owner `user_id` as tenant and the immutable row ID as resource identity; they reject empty or padded identifiers.
 - Added strict v1 envelope serialization/parsing at the core persistence boundary, including exact field-set validation, algorithm/version/key-ID checks, canonical unpadded base64url shape checks and a 1 MiB serialized-value bound. Added contract, adapter and context tests, including permanent credential encrypt/decrypt/rewrap.
 - These are migration prerequisites, not a completed migration: legacy readers still use the legacy `ENCRYPTION_KEY` helper. Do not write v1 envelopes into production vault/deployment columns until read paths are upgraded to recognize and decrypt them. Next: implement dual-format readers with an explicitly composed versioned encryption port, then bounded `FOR UPDATE SKIP LOCKED` migration and row-level verification.
+
+
+### Legacy decrypt compatibility adapter
+
+- Added `createNodeLegacySecretDecryptor`, a read-only AES-256-GCM adapter with injected historical key custody. It validates the exact 12-byte IV / 16-byte authentication tag / even-length hex ciphertext format, supports empty plaintext ciphertexts, returns normalized key/decryption errors, and zeroizes its working key copy. It does not read process environment, log secrets, or expose a legacy encrypt operation.
+- Added cryptographic regression tests for valid ciphertext, empty plaintext, malformed/truncated/tampered ciphertext, provider failure and invalid key size. Corrected the SQL inventory classifier to count valid empty legacy ciphertexts instead of incorrectly marking them unclassified.
+- This adapter is migration infrastructure only. Production rows must not be rewritten until both vault and deployment runtime read paths can parse and decrypt v1 envelopes with the versioned provider.
