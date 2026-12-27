@@ -1,4 +1,4 @@
-import {DeployedWorkflow, NewDeployedWorkflow} from "../types/index.js";
+import {DeployedWorkflow, DeploymentExecutionRecord, NewDeployedWorkflow} from "../types/index.js";
 import {db} from "../client.js";
 import {deployedWorkflows, workflows} from "../schemas/index.js";
 import {and, desc, eq, sql} from "drizzle-orm";
@@ -29,7 +29,7 @@ export class DeploymentOwnershipError extends Error {
     }
 }
 
-export async function getDeploymentById(id: string): Promise<Partial<DeployedWorkflow>> {
+export async function getDeploymentById(id: string): Promise<DeploymentExecutionRecord | null> {
 
     const [deployment] = await db
         .select({
@@ -56,7 +56,7 @@ export async function getDeploymentById(id: string): Promise<Partial<DeployedWor
         )
         .limit(1);
 
-    return deployment as Partial<DeployedWorkflow>;
+    return deployment ?? null;
 }
 
 export async function saveDeployWorkflowData(workflowId: string, data: NewDeployedWorkflow) {
