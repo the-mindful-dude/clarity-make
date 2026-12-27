@@ -1458,3 +1458,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - **Serialization safety:** rejects cycles, non-finite numbers, non-plain objects, unsafe object keys, and non-JSON values in canonical source or provider translation output.
 - **Coverage added:** regression cases cover digest tampering, undeclared target inputs, undeclared source outputs, and canonical fixture generation through the production Assembly compiler.
 - **CI:** validation is running for the latest implementation; no test/build success is claimed until GitHub Actions completes.
+
+
+## Immutable workflow version pinning for deployments
+
+- **Schema:** deployments now carry nullable `workflowVersionId` and `runtimeArtifactId` references. A database check requires both references to be present or both absent; foreign keys restrict deletion of artifacts/versions still used by a deployment.
+- **Deployment API:** accepts `workflowVersionNumber` and `runtimeProviderId` together. Existing callers that omit both retain the legacy deployment path.
+- **Persistence:** deployment creation verifies the caller owns the workflow, resolves the exact immutable version, requires its persisted `clarity-assembly-v1` artifact, checks the submitted executable graph against that canonical artifact, and resolves a provider mapping for the same canonical digest before writing the pin.
+- **Execution projection:** deployed execution reads now include the immutable version and runtime artifact row IDs without exposing them in public deployment metadata.
+- **Regression coverage:** database tests cover successful pinning, missing mappings, incomplete pin input, graph mismatch, and execution projection; API tests cover pair validation and forwarding.
+- **Remaining integration:** deployed execution still uses the legacy graph executor. The persisted provider pin is groundwork for a separately gated runtime-backed execution path; do not silently switch existing deployments.
