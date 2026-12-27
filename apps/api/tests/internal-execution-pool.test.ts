@@ -32,6 +32,37 @@ describe("InternalExecutionService bounded execution", () => {
         }), "workflow-1");
     });
 
+    it("keeps queued executions pending until a worker slot is available", async () => {
+        let release!: () => void;
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        const pool = new ExecutionPool({maxConcurrentExecutions: 1, maxQueuedExecutions: 1});
+        pool.submit("occupying-execution", async () => { await gate; });
+        const updateExecutionStatus = vi.fn(async () => undefined);
+        const service = new InternalExecutionService({
+            createExecution: async () => ({id: "queued-execution"}),
+            executeWorkflow: async () => ({response: null, nodesContext: {}, globalVariables: {}}),
+            updateExecutionStatus,
+        }, pool);
+
+        await expect(service.start({
+            workflowId: "queued-workflow",
+            userId: "queued-user",
+            graph: {nodes: [], edges: []},
+            request: {},
+        })).resolves.toEqual({ok: true, executionId: "queued-execution"});
+
+        expect(updateExecutionStatus).not.toHaveBeenCalled();
+        release();
+        await vi.waitFor(() => expect(updateExecutionStatus).toHaveBeenCalledWith(
+            expect.objectContaining({executionId: "queued-execution", status: "running"}),
+            "queued-workflow",
+        ));
+        await vi.waitFor(() => expect(updateExecutionStatus).toHaveBeenCalledWith(
+            expect.objectContaining({executionId: "queued-execution", status: "success"}),
+            "queued-workflow",
+        ));
+    });
+
     it("returns a retryable pool-full result and persists failure", async () => {
         let release!: () => void;
         const gate = new Promise<void>(resolve => { release = resolve; });
