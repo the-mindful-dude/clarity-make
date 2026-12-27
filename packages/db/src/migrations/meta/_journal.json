@@ -148,6 +148,13 @@
       "when": 1798300000000,
       "tag": "0020_pending_invitation_expiry_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798300001000,
+      "tag": "0021_execution_terminal_outcomes",
+      "breakpoints": true
     }
   ]
 }
