@@ -186,6 +186,33 @@ describe("explicit public visibility (D-19)", () => {
         expect(mocks.createExecution).not.toHaveBeenCalled();
     });
 
+    it.each([
+        ["missing owner identity", { userId: undefined }],
+        ["missing workflow identity", { workflowId: undefined }],
+        ["missing graph nodes", { nodes: undefined }],
+        ["non-array graph edges", { edges: {} }],
+    ])("rejects a public deployment with %s before execution", async (_label, override) => {
+        const response = makeResponse();
+        mocks.getDeploymentById.mockResolvedValue({ ...DEPLOYMENT, private: false, ...override });
+        const request = {
+            params: { deploymentId: DEPLOYMENT.id },
+            headers: {},
+            query: {},
+            body: {},
+        };
+
+        await executeDeployedWorkflowController(request as any, response as any);
+
+        expect(response.statusCode).toBe(403);
+        expect(response.body).toEqual({
+            success: false,
+            error: "Invalid Deployment",
+            message: "The deployment identity or workflow graph is unavailable or invalid.",
+        });
+        expect(mocks.createExecution).not.toHaveBeenCalled();
+        expect(mocks.executeWorkflow).not.toHaveBeenCalled();
+    });
+
     it("executes a deployment explicitly marked public without a key", async () => {
         const response = makeResponse();
         const request = {
