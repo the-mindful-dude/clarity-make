@@ -51,7 +51,9 @@ export class ExecuteWorkflowUseCase {
         if (!graphResult.success) {
             throw new Error("Invalid workflow graph: persisted or submitted graph failed execution validation");
         }
-        const graph = graphResult.data;
+        // The boundary schema validates the persisted graph's executable shape; adapt its
+        // intentionally loose editor-metadata type to the legacy runtime's stricter contract.
+        const graph = graphResult.data as unknown as ConstructorParameters<typeof Runtime>[0]["graph"];
         const triggerNode = graph.nodes.find(n => n.type === NODE_KIND.TRIGGER_WEBHOOK);
 
         if (triggerNode) {
