@@ -26,6 +26,11 @@ vi.mock("@neuron/db", () => ({
 }));
 vi.mock("@neuron/auth", () => ({ supabase: { auth: { getUser: vi.fn() } } }));
 vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: mocks.executeWorkflow }));
+vi.mock("../src/adapters/credentialSecretReader.js", () => ({
+    credentialSecretReader: {
+        decryptDeploymentSecret: vi.fn(async (value: string) => value),
+    },
+}));
 vi.mock("@neuron/shared/server", () => ({
     decryptSecret: mocks.decryptSecret,
     encryptSecret: mocks.encryptSecret,
@@ -206,6 +211,7 @@ describe("public execution audit", () => {
             getDeploymentById: mocks.getDeploymentById,
             createExecution: mocks.createExecution,
             updateExecutionStatus: mocks.updateExecutionStatus,
+            decryptDeploymentSecret: async (value: string) => value,
             auditPublicExecution: audit,
         };
         return new DeployedExecutionService(deps);
