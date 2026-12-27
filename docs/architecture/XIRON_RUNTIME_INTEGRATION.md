@@ -81,3 +81,14 @@ Clarity's canonical artifact and a provider's executable artifact are different 
 This layer is intentionally non-durable and side-effect limited: it does not register artifacts, persist mappings, launch executions, retry, or schedule. Those operations remain separate application boundaries. No Xiron compiler is registered yet. A Clarity-to-Xiron translation must wait until the upstream Assembly contract and supported node semantics are verified against a pinned Xiron revision; the new port permits another provider to be added without changing Clarity's canonical artifact or runtime contracts.
 
 The previous CI run identified a module-boundary violation: API services imported core internals directly. Those services now import the compiler/runtime artifact contracts through `@repo/application/api`, keeping the API facade as the permitted integration seam.
+
+
+## Concrete Xiron v1 Assembly compiler
+
+The Xiron adapter now includes a compiler for the upstream `xiron/v1` Assembly manifest. Its structure follows the pinned SDK contract: `apiVersion`, `kind`, `capabilities`, `bindings`, and optional public params/result declarations. The compiler does not equate Clarity's editor graph with Xiron's manifest.
+
+Clarity node behavior is injected through `XironNodeCompiler` implementations keyed by node type. Each translator must explicitly declare its Xiron executor, params, results, and optional capability config. Edge behavior is injected through `XironEdgeCompiler`, which must explicitly produce Xiron structured value mappings and validations. This preserves the Xiron contract's distinction between capability invocation and dependency/value bindings. Missing node translators and translator errors fail closed.
+
+The compiler validates the immutable Clarity artifact identity/revision/digest and graph references, emits deterministic provider artifact content and a SHA-256 digest, and observes cancellation. It is deliberately not auto-configured with speculative translators. Clarity must implement and test concrete translators for each supported node type before routing production workflows through this compiler.
+
+**Upstream contract reference:** `xiron-runtime/xiron`, revision `68a30a4db6712e34f1d30af386914efff1472ed7`, particularly `packages/assembly-sdks/typescript/src/manifest.ts`, `packages/assembly-sdks/typescript/src/assembly.ts`, and `examples/durable_execution_ts/assembly.ts`.
