@@ -42,7 +42,7 @@ describe("read-only legacy secret decryptor", () => {
     await expect(createNodeLegacySecretDecryptor({
       getLegacyKey: async () => { throw new Error("private provider failure"); }
     }).decrypt(legacyEncrypt("secret", new Uint8Array(32).fill(1))))
-      .resolves.toMatchObject({ ok: false, error: { code: "LEGACY_SECRET_DECRYPTION_FAILED" } });
+      .resolves.toMatchObject({ ok: false, error: { code: "LEGACY_SECRET_KEY_UNAVAILABLE" } });
 
     await expect(createNodeLegacySecretDecryptor({
       getLegacyKey: async () => new Uint8Array(16)
