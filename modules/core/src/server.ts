@@ -30,3 +30,4 @@ export * from "./events/lease-heartbeat.js";
 export * from "./adapters/postgres-event-consumer-rebuild-health.js";
 
 export * from "./adapters/environment-secret-encryption-key-provider.js";
+export * from "./adapters/http-invitation-delivery-transport.js";
