@@ -128,6 +128,7 @@ export async function updateExecutionStatus(params: {
     status: "pending" | "running" | "success" | "failed" | "timeout" | "cancelled";
     finishedAt?: Date;
     result?: any;
+    runtimeProviderStatus?: string;
 }, workflowId?: string) {
 
     // workflowId is optional for this repository operation; only broadcast
@@ -151,6 +152,7 @@ export async function updateExecutionStatus(params: {
             status: params.status,
             finishedAt: isTerminal ? (params.finishedAt ?? new Date()) : params.finishedAt,
             result: params.result,
+            runtimeProviderStatus: params.runtimeProviderStatus,
         })
         .where(and(
             ...ownershipConditions,
