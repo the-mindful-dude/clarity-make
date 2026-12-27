@@ -1185,3 +1185,6 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Extended unknown-live-envelope detection to match the current Node encryption adapter's supported envelope contract: exact AES-256-GCM algorithm identifier, version 1, non-empty key ID, 12-byte nonce base64url length, 16-byte authentication-tag base64url length and base64url ciphertext syntax. Empty ciphertext remains valid for empty plaintext.
 - Added unit assertions for the SQL validation predicates and documented the envelope compatibility boundary. This closes the gap where a row could carry a non-empty key ID but unusable cryptographic metadata and therefore evade the unknown-envelope retirement blocker.
 - Full CI verification of the consolidated change set is pending.
+
+
+- Corrected the AES-GCM SQL shape predicates to use explicit length and forbidden-character checks for base64url fields; this avoids malformed SQL pattern literals while preserving valid empty ciphertext support. Added assertions for the nonce and authentication-tag length checks.
