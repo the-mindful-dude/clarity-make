@@ -1,5 +1,6 @@
 import { failure, success } from "@repo/core/client";
 import type { Result } from "@repo/core/client";
+import type { InvitationDeliveryKeyRotationHealthReader, InvitationDeliveryKeyRotationHealthSnapshot } from "./invitation-delivery.js";
 import type {
   EventConsumerRebuildHealthReader,
   EventConsumerRebuildHealthSnapshot,
@@ -13,10 +14,12 @@ export interface OperationalHealthThresholds {
   readonly pendingAgeWarningMs: number;
   readonly processingAgeWarningMs: number;
   readonly rebuildAgeWarningMs: number;
+  readonly rotationBacklogWarningCount: number;
+  readonly leasedHistoricalWarningCount: number;
 }
 
 export interface OperationalHealthSignal {
-  readonly component: "eventOutbox" | "invitationDelivery" | "projectionRebuild";
+  readonly component: "eventOutbox" | "invitationDelivery" | "projectionRebuild" | "invitationDeliveryKeyRotation";
   readonly code: string;
   readonly severity: "warning" | "critical";
   readonly observed: number;
@@ -29,6 +32,7 @@ export interface OperationalHealthSnapshot {
   readonly eventOutbox: EventOutboxHealthSnapshot;
   readonly invitationDelivery: InvitationDeliveryHealthSnapshot;
   readonly projectionRebuild: EventConsumerRebuildHealthSnapshot;
+  readonly invitationDeliveryKeyRotation?: InvitationDeliveryKeyRotationHealthSnapshot;
   readonly signals: readonly OperationalHealthSignal[];
 }
 
@@ -40,6 +44,7 @@ export interface OperationalHealthReaderOptions {
   readonly eventOutbox: EventOutboxHealthReader;
   readonly invitationDelivery: InvitationDeliveryHealthReader;
   readonly projectionRebuild: EventConsumerRebuildHealthReader;
+  readonly invitationDeliveryKeyRotation?: InvitationDeliveryKeyRotationHealthReader;
   readonly thresholds?: Partial<OperationalHealthThresholds>;
   readonly clock?: () => Date;
 }
@@ -47,7 +52,9 @@ export interface OperationalHealthReaderOptions {
 const DEFAULT_THRESHOLDS: OperationalHealthThresholds = {
   pendingAgeWarningMs: 5 * 60_000,
   processingAgeWarningMs: 2 * 60_000,
-  rebuildAgeWarningMs: 15 * 60_000
+  rebuildAgeWarningMs: 15 * 60_000,
+  rotationBacklogWarningCount: 100,
+  leasedHistoricalWarningCount: 0
 };
 
 const HEALTH_UNAVAILABLE = {
@@ -74,12 +81,13 @@ export function createOperationalHealthReader(options: OperationalHealthReaderOp
       if (!validThresholds(thresholds)) return failure(HEALTH_UNAVAILABLE);
 
       try {
-        const [outbox, invitations, rebuild] = await Promise.all([
+        const [outbox, invitations, rebuild, rotation] = await Promise.all([
           options.eventOutbox.read(),
           options.invitationDelivery.read(),
-          options.projectionRebuild.read()
+          options.projectionRebuild.read(),
+          options.invitationDeliveryKeyRotation?.read()
         ]);
-        if (!outbox.ok || !invitations.ok || !rebuild.ok) return failure(HEALTH_UNAVAILABLE);
+        if (!outbox.ok || !invitations.ok || !rebuild.ok || (rotation && !rotation.ok)) return failure(HEALTH_UNAVAILABLE);
 
         const signals: OperationalHealthSignal[] = [];
         const add = (
@@ -108,6 +116,13 @@ export function createOperationalHealthReader(options: OperationalHealthReaderOp
         add("projectionRebuild", "PROJECTION_REBUILD_EXPIRED_LEASES", rebuild.value.expiredLeaseCount, 0);
         add("projectionRebuild", "PROJECTION_REBUILD_FAILURES", rebuild.value.failedCount, 0, "critical");
 
+        if (rotation?.ok) {
+          add("invitationDeliveryKeyRotation", "INVITATION_KEY_ROTATION_BACKLOG",
+            rotation.value.pendingRotationCount, thresholds.rotationBacklogWarningCount);
+          add("invitationDeliveryKeyRotation", "INVITATION_KEY_ROTATION_LEASED_HISTORICAL_KEYS",
+            rotation.value.leasedHistoricalCount, thresholds.leasedHistoricalWarningCount);
+        }
+
         const sampledAt = clock();
         if (!Number.isFinite(sampledAt.getTime())) return failure(HEALTH_UNAVAILABLE);
 
@@ -117,6 +132,7 @@ export function createOperationalHealthReader(options: OperationalHealthReaderOp
           eventOutbox: outbox.value,
           invitationDelivery: invitations.value,
           projectionRebuild: rebuild.value,
+          ...(rotation?.ok ? { invitationDeliveryKeyRotation: rotation.value } : {}),
           signals
         });
       } catch {
