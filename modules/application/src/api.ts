@@ -34,3 +34,6 @@ export type {
 
 export { createInvitationExpiryMaintenance, createPostgresInvitationExpiryMaintenance } from "./maintenance.js";
 export type { InvitationExpiryMaintenance, InvitationExpiryMaintenanceResult, InvitationExpiryRepositories } from "./maintenance.js";
+
+export { createOperationalHealthReader, createPostgresOperationalHealthReaderForApplication } from "./maintenance/operational-health.js";
+export type { OperationalHealthReader, OperationalHealthSnapshot, OperationalHealthSignal, OperationalHealthThresholds } from "./maintenance/operational-health.js";
