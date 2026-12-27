@@ -9,7 +9,7 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 - Work in small, reviewable vertical slices. Do not perform a repository-wide move in one change.
 - No new product feature work begins until the foundation exit criteria are met.
 - Each task must include tests, migration safety where applicable, and boundary checks.
-- Do not extend the legacy Clarity Runtime or node execution model for new product execution. Keep it only as a migration source while Xiron integration is implemented; do not build a parallel durable scheduler, lease manager, or recovery engine in Clarity.
+- Do not extend the legacy Clarity Runtime or node execution model for new product execution. Keep it only as a migration source while a replaceable external runtime integration is implemented; do not build a parallel durable scheduler, lease manager, or recovery engine in Clarity.
 - Do not implement nested Assembly/subassembly behavior, compile-time expansion, flattening, or emulation before Xiron provides native nested-Assembly support.
 - Do not mark a boundary complete based on folder layout alone. Enforce it in lint/build/CI and prove it with negative tests.
 - Keep old and new paths compatible only for the shortest verified migration window. Remove compatibility code after all consumers move.
@@ -211,7 +211,7 @@ The target contracts and boundaries are defined in [Target Architecture](../docs
 
 ### FND-052 — Retire legacy execution dependencies
 
-- Switch project build/deploy/execute paths to the Xiron adapter.
+- Switch project build/deploy/execute paths through the provider-neutral runtime port; Xiron is one selectable adapter, not a domain dependency.
 - Remove old Runtime/node package dependencies from active app paths only after parity and migration checks pass.
 - Preserve an import/compatibility tool only if a documented migration requires it; do not maintain old execution behavior.
 - Acceptance: no active production path imports the old Runtime or node executor; representative legacy projects have a verified migration/export path.
@@ -1361,10 +1361,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - **Race protection:** the repository now permits the `running` transition only from `pending`. A delayed worker-start update therefore cannot overwrite a concurrently persisted terminal outcome; rejected transitions do not emit realtime broadcasts. Added a regression test for this race.
 
 
-## Xiron runtime integration boundary
+## Replaceable workflow runtime integration
 
-- **Implemented:** added the provider-neutral `XironRuntimePort` in core and a server-side HTTP adapter for the public Xiron Engine API. The adapter supports Assembly registration, instance creation, detached/wait execution requests, execution state/result reads, cancellation, and execution-scoped signal delivery.
-- **Contract alignment:** implementation is based on the public `xiron-runtime/xiron` `dev` branch route table and protocol DTOs, including bearer authentication, instance-scoped result lookups, and execution-scoped signal delivery. It does not import Xiron internals or reproduce runtime scheduling/durability behavior.
-- **Safety:** base URL and token validation, URL-segment encoding, abort propagation, bounded response reads, structured HTTP failure mapping, and malformed-success rejection are implemented. The adapter is exposed through core's server entry point; no API route or production runtime is switched over yet.
-- **Next integration work:** wire the adapter through application composition and the project/Assembly use cases, then add SSE event streaming and an end-to-end test against a pinned Xiron revision before migrating execution traffic. Keep existing execution persistence only as temporary compatibility/observability until the Xiron cutover; do not add leases, heartbeats, retries, or recovery loops to Clarity.
-- **Coverage added:** adapter tests exercise registration, instance creation, wait/detach invocation, state/result reads, cancellation, signal delivery, auth headers, URL encoding, retry classification, abort forwarding, malformed payloads, and response-size limits. GitHub Actions validation is required; no local test result is claimed.
+- **Implemented:** introduced `WorkflowRuntimePort` in core using Clarity-owned artifact, instance, execution, result, request, signal, and capability contracts. Application/domain consumers do not need Xiron DTOs or status names.
+- **Provider selection:** added an explicit runtime provider resolver. It rejects duplicate provider IDs and fails closed when the configured provider is absent; there is no implicit fallback that could send an execution to a different engine.
+- **Initial provider:** implemented Xiron as an isolated server-side adapter under `modules/core/src/adapters/runtimes/xiron-http.ts`. It maps Xiron's registration, instance, execution, result, cancellation, and signal API into the generic contract. It reports event streaming as unsupported until a real stream implementation is included.
+- **Compatibility and safety:** provider-specific HTTP paths and DTOs remain inside the adapter. Requests use bearer auth, URL-encoded identifiers, abort propagation, bounded response reads, normalized status mapping that preserves raw provider status, and explicit retry classification. Xiron computes and validates its own canonical artifact hash; Clarity does not pass an unrelated generic digest as if it were Xiron's hash.
+- **Architecture:** updated the target architecture and current-to-target map to require provider-neutral application contracts, explicit provider selection, immutable provider-scoped artifact references, and a documented artifact migration strategy. Xiron is still under active development; version/revision compatibility is pinned at the adapter boundary. A future provider can be added by implementing the same port without changing domain/application contracts.
+- **Not yet integrated:** project/Assembly use cases and production execution routes still require wiring through the runtime resolver. The current repository has no Assembly domain module yet, so do not claim production execution has moved off the legacy runtime.
+- **Tests added:** provider resolver tests cover explicit selection, fail-closed missing configuration, deterministic listing, and duplicate registration. Adapter tests cover artifact registration, provider mismatch, provisioning, normalized execution states, inspection/results, cancellation/signals, retry classification, malformed/oversized responses, URL encoding, and configuration validation. CI must complete before these changes are considered validated; no local test result is claimed.
+- **Capability discipline:** the Xiron adapter advertises event streaming as unavailable until the adapter actually exposes a stream API. Callers must inspect capabilities and reject unsupported operations rather than infer behavior from provider identity.
