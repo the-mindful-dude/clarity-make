@@ -39,6 +39,6 @@ export { createOperationalHealthReader, createPostgresOperationalHealthReaderFor
 export type { OperationalHealthReader, OperationalHealthSnapshot, OperationalHealthSignal, OperationalHealthThresholds } from "./maintenance/operational-health.js";
 
 // Server-side credential crypto is exposed through the application facade so API entrypoints do not depend on core internals.
-export { createNodeLegacySecretDecryptor, createNodeSecretEncryptionAdapter, createEnvironmentSecretEncryptionKeyProvider, createPostgresPersistenceAdapter, parseSecretCiphertextEnvelope } from "@repo/core/server";
+export { createNodeLegacySecretDecryptor, createNodeSecretEncryptionAdapter, createEnvironmentSecretEncryptionKeyProvider, createPostgresPersistenceAdapter, parseSecretCiphertextEnvelope, serializeSecretCiphertextEnvelope } from "@repo/core/server";
 export { success } from "@repo/core/client";
 export type { LegacySecretDecryptor, SecretEncryptionPort } from "@repo/core/server";
