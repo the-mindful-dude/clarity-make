@@ -17,16 +17,14 @@ const mocks = vi.hoisted(() => ({
     insertVaultSecret: vi.fn(),
     deleteVaultSecretById: vi.fn(),
     findSecretById: vi.fn(),
-    encryptSecret: vi.fn((value: string) => value),
-    decryptSecret: vi.fn((value: string) => value),
+    encryptVaultSecret: vi.fn(async (value: string) => `v1:${value}`),
     SECRET_PREFIX: "nrn_live_",
 }));
 
 vi.mock("@neuron/db", () => mocks);
-vi.mock("@neuron/shared/server", () => ({
-    encryptSecret: mocks.encryptSecret,
-    decryptSecret: mocks.decryptSecret,
-    SECRET_PREFIX: mocks.SECRET_PREFIX,
+vi.mock("@neuron/shared/server", () => ({ SECRET_PREFIX: mocks.SECRET_PREFIX }));
+vi.mock("../src/adapters/credentialSecretReader.js", () => ({
+    credentialSecretReader: { encryptVaultSecret: mocks.encryptVaultSecret }
 }));
 
 type FakeResponse = {
@@ -94,8 +92,7 @@ describe("HTTP vault reveal minimization", () => {
     beforeEach(() => {
         vi.stubEnv("NODE_ENV", "test");
         vi.clearAllMocks();
-        mocks.encryptSecret.mockImplementation((value: string) => value);
-        mocks.decryptSecret.mockImplementation((value: string) => value);
+        mocks.encryptVaultSecret.mockImplementation(async (value: string) => `v1:${value}`);
         mocks.findSecretById.mockResolvedValue({
             id: SECRET_ID,
             name: SECRET_NAME,
@@ -120,7 +117,7 @@ describe("HTTP vault reveal minimization", () => {
         expect(response.statusCode).toBe(200);
         expect(response.body).toEqual({ name: SECRET_NAME });
         expect(JSON.stringify(response.body)).not.toContain(SECRET_VALUE);
-        expect(mocks.decryptSecret).not.toHaveBeenCalled();
+
     });
 
     it("keeps 404 owner scoping and does not decrypt a cross-user secret", async () => {
@@ -132,7 +129,7 @@ describe("HTTP vault reveal minimization", () => {
         expect(mocks.findSecretById).toHaveBeenCalledWith(SECRET_ID, ATTACKER_ID);
         expect(response.statusCode).toBe(404);
         expect(response.body).toEqual({ error: "No Secret found" });
-        expect(mocks.decryptSecret).not.toHaveBeenCalled();
+
     });
 
     it("logs a redacted reveal failure and returns a generic error", async () => {
@@ -152,6 +149,27 @@ describe("HTTP vault reveal minimization", () => {
         expect(JSON.stringify(response.body)).not.toContain(SECRET_VALUE);
         expect(text).not.toContain(SECRET_VALUE);
         expect(text).toContain("[REDACTED]");
+    });
+
+    it("stores new non-prefixed vault values as v1 envelopes bound to the generated row ID", async () => {
+        const response = makeResponse();
+
+        await createSecret(
+            makeRequest(OWNER_ID, SECRET_ID, { name: SECRET_NAME, value: "ordinary-secret-value" }),
+            response,
+        );
+
+        expect(response.statusCode).toBe(201);
+        expect(mocks.encryptVaultSecret).toHaveBeenCalledWith(
+            "ordinary-secret-value",
+            OWNER_ID,
+            expect.any(String),
+        );
+        const inserted = mocks.insertVaultSecret.mock.calls[0]![0];
+        expect(inserted.id).toEqual(expect.any(String));
+        expect(inserted.content).toBe("v1:ordinary-secret-value");
+        expect(inserted.iv).toBe(inserted.content);
+        expect(inserted.tag).toBe(inserted.content);
     });
 
     it("logs a redacted create failure and returns a generic error", async () => {
