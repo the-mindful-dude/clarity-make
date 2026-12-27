@@ -69,6 +69,22 @@ export class DeployedExecutionService {
         const lockKey = `${deploymentId}:${clientIp}`;
 
         if (!isPublic) {
+            // Persisted records can be incomplete during migrations or manual
+            // repair. Reject missing credential identity before invoking the
+            // row-bound reader; never attempt an unscoped legacy fallback.
+            if (
+                typeof deployment.secretKey !== "string" ||
+                typeof deployment.userId !== "string" ||
+                typeof deployment.id !== "string"
+            ) {
+                lockout.recordFailure(lockKey);
+                return res.status(403).json({
+                    success: false,
+                    error: "Invalid Identity",
+                    message: "The deployment credential is unavailable or invalid."
+                });
+            }
+
             if (lockout.isLocked(lockKey)) {
                 return res.status(429).json({
                     success: false,
@@ -90,8 +106,8 @@ export class DeployedExecutionService {
 
             try {
                 const decryptedMaster = await this.deps.decryptDeploymentSecret(
-                    deployment.secretKey!,
-                    deployment.userId!,
+                    deployment.secretKey,
+                    deployment.userId,
                     deployment.id
                 );
                 const isMatch = timingSafeEqual(
