@@ -60,7 +60,13 @@ export type DeploymentExecutionRecord = Pick<
     DeployedWorkflow,
     "id" | "workflowId" | "userId" | "private" | "secretKey" | "nodes" | "edges" | "workflowVersionId" | "runtimeArtifactId"
 > & {
-    runtimeArtifact: Pick<WorkflowRuntimeArtifact, "providerId" | "artifactId" | "artifactRevision" | "artifactDigest" | "metadata"> | null;
+    runtimeArtifact: {
+        provider: string;
+        artifactId: string;
+        revision: string;
+        digest?: string;
+        metadata?: Readonly<Record<string, unknown>>;
+    } | null;
 };
 
 export type WorkflowRuntimeArtifact = InferSelectModel<typeof workflowRuntimeArtifacts>;
