@@ -1079,3 +1079,5 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - The API runtime now exposes its existing owned persistence adapter alongside the application and disposer; the API process still owns and closes that pool through its existing graceful-shutdown path.
 - Added HTTP route coverage for missing/invalid credentials, successful authenticated aggregate response, normalized persistence failure, cache prevention and weak-secret rejection.
 - Remaining: wire a real managed encryption key provider into invitation creation and the delivery worker, then source `SECRET_ENCRYPTION_ACTIVE_KEY_ID` from that same provider configuration rather than setting it independently. This endpoint currently monitors rotation state; it does not itself configure encryption or run the rotation worker.
+
+- Applied an IP-based 30-requests-per-minute limiter to the internal operations router in addition to the high-entropy bearer credential check, with standard rate-limit headers and a normalized 429 response.
