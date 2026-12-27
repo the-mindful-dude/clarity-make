@@ -29,6 +29,9 @@ type OwnerDeployment = {
     isActive: boolean;
     createdAt: Date;
     updatedAt: Date;
+    secretKey: string;
+    nodes: unknown[];
+    edges: unknown[];
 };
 
 type RecordedCall = { kind: string; where?: unknown };
@@ -167,6 +170,9 @@ function ownerDeployment(): OwnerDeployment {
         isActive: true,
         createdAt: CREATED_AT,
         updatedAt: UPDATED_AT,
+        secretKey: "encrypted-secret-ciphertext",
+        nodes: [{ id: "node-1", type: "Trigger.Manual" }],
+        edges: [],
     };
 }
 
@@ -303,7 +309,18 @@ describe("deployment controller cross-user authorization", () => {
         await getAllDeploymentController(makeRequest(OWNER_ID, WORKFLOW_ID), response);
 
         expect(response.statusCode).toBe(200);
-        expect(response.body).toEqual([ownerDeployment()]);
+        expect(response.body).toEqual([{
+            id: "deployment-1",
+            workflowId: WORKFLOW_ID,
+            name: "Deploy",
+            private: false,
+            isActive: true,
+            createdAt: CREATED_AT,
+            updatedAt: UPDATED_AT,
+        }]);
+        expect(response.body).not.toEqual(expect.arrayContaining([
+            expect.objectContaining({ secretKey: expect.anything() }),
+        ]));
     });
 
     it("returns 404 for a cross-user deployment delete and leaves the row intact", async () => {
@@ -325,8 +342,17 @@ describe("deployment controller cross-user authorization", () => {
         expect(response.body).toEqual({
             success: true,
             message: "Orchestration terminated successfully.",
-            data: ownerDeployment(),
+            data: {
+                id: "deployment-1",
+                workflowId: WORKFLOW_ID,
+                name: "Deploy",
+                private: false,
+                isActive: true,
+                createdAt: CREATED_AT,
+                updatedAt: UPDATED_AT,
+            },
         });
+        expect((response.body as any).data).not.toHaveProperty("secretKey");
         expect(store.deployments).toHaveLength(0);
     });
 });
