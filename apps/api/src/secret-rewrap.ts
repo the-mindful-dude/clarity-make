@@ -26,6 +26,10 @@ function readBatchSize(): number {
 }
 
 async function main(): Promise<void> {
+  let stopRequested = false;
+  const requestStop = () => { stopRequested = true; };
+  process.once("SIGINT", requestStop);
+  process.once("SIGTERM", requestStop);
   const client = createDatabaseClient();
   const persistence = createPostgresPersistenceAdapter(client);
   let keyring: ReturnType<typeof createEnvironmentSecretEncryptionKeyProvider> | undefined;
@@ -53,6 +57,10 @@ async function main(): Promise<void> {
     let totalDeployments = 0;
     let batches = 0;
     for (;;) {
+      if (stopRequested) {
+        process.stdout.write("Credential rewrap stopped between committed batches; it is safe to resume.\\n");
+        break;
+      }
       const result = await rewrapper.runBatch();
       if (!result.ok) throw new Error("Credential rewrap batch failed; the transaction was rolled back.");
       batches += 1;
@@ -73,7 +81,7 @@ async function main(): Promise<void> {
         throw new Error("Credential rewrap made no progress; inspect locked or unclassified records and retry.");
       }
     }
-    process.stdout.write(JSON.stringify({
+    if (!stopRequested) process.stdout.write(JSON.stringify({
       status: "complete",
       batches,
       vaultMigrated: totalVault,
