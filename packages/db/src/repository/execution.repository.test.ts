@@ -167,6 +167,12 @@ describe("runtime execution identity persistence", () => {
 
     it("rejects a conflicting or unauthorized runtime identity", async () => {
         mocks.updatedRows = [];
+        mocks.existingRuntimeExecution = {
+            id: "execution-1",
+            runtimeProviderId: "xiron",
+            runtimeInstanceId: "instance-other",
+            runtimeExecutionId: "runtime-execution-other",
+        };
         await expect(attachRuntimeExecutionIdentity({
             executionId: "execution-1",
             userId: "attacker",
