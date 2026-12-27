@@ -133,6 +133,8 @@ export function createOperationalHealthReader(options: OperationalHealthReaderOp
             rotation.value.oldestPendingRotationAgeMs, thresholds.pendingAgeWarningMs);
           add("invitationDeliveryKeyRotation", "INVITATION_KEY_ROTATION_LEASED_HISTORICAL_KEYS",
             rotation.value.leasedHistoricalCount, thresholds.leasedHistoricalWarningCount);
+          add("invitationDeliveryKeyRotation", "INVITATION_KEY_ROTATION_UNKNOWN_ENVELOPES",
+            rotation.value.unknownEnvelopeCount, 0, "critical");
         }
 
         const sampledAt = clock();
