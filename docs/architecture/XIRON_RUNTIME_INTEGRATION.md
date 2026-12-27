@@ -92,3 +92,12 @@ Clarity node behavior is injected through `XironNodeCompiler` implementations ke
 The compiler validates the immutable Clarity artifact identity/revision/digest and graph references, emits deterministic provider artifact content and a SHA-256 digest, and observes cancellation. It is deliberately not auto-configured with speculative translators. Clarity must implement and test concrete translators for each supported node type before routing production workflows through this compiler.
 
 **Upstream contract reference:** `xiron-runtime/xiron`, revision `68a30a4db6712e34f1d30af386914efff1472ed7`, particularly `packages/assembly-sdks/typescript/src/manifest.ts`, `packages/assembly-sdks/typescript/src/assembly.ts`, and `examples/durable_execution_ts/assembly.ts`.
+
+
+## Workflow version registration orchestration
+
+The API application now composes the existing immutable canonical artifact persistence, provider compiler resolver, runtime provider resolver, remote artifact registration, and owner-authorized provider mapping persistence into one operation. Provider selection is explicit. Compiler and runtime provider IDs must agree; the runtime must advertise artifact-registration support; and the returned provider reference must identify that same provider before Clarity persists it.
+
+Compilation and runtime failures short-circuit before the mapping write. The canonical Clarity digest is retained independently from the provider-compiled artifact digest and the provider's registration digest. The service does not start executions or implement scheduling, retry, or recovery; those remain the selected runtime's responsibility.
+
+A remote registration may succeed before the subsequent Clarity database mapping write fails. The remote artifact can then be orphaned from Clarity's perspective. The provider registration operation should be idempotent; automated compensation must wait until provider artifact deletion semantics are part of the runtime contract.
