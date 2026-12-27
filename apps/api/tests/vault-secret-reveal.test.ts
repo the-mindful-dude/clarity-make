@@ -128,7 +128,7 @@ describe("HTTP vault reveal minimization", () => {
 
         await getDecryptedSecret(makeRequest(ATTACKER_ID, SECRET_ID), response);
 
-        expect(mocks.findSecretById).toHaveBeenCalledWith(SECRET_ID, ATTACKER_ID);
+        expect(mocks.findSecretMetadataById).toHaveBeenCalledWith(SECRET_ID, ATTACKER_ID);
         expect(response.statusCode).toBe(404);
         expect(response.body).toEqual({ error: "No Secret found" });
 
