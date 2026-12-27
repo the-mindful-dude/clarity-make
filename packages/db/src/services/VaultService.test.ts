@@ -48,6 +48,21 @@ describe("VaultService.resolve contract", () => {
         expect(repository.findSecretByName).toHaveBeenCalledWith("API_KEY", USER_ID);
     });
 
+    it("delegates encrypted row decoding with the persisted row identity", async () => {
+        const decoder = vi.fn(async (_content: string, _secretId: string) => "versioned-value");
+        repository.findSecretByName.mockResolvedValue({
+            id: "secret-row-1",
+            name: "VERSIONED_KEY",
+            content: '{"formatVersion":1}',
+            userId: USER_ID,
+        });
+
+        const service = new VaultService(USER_ID, decoder);
+
+        await expect(service.resolve("VERSIONED_KEY")).resolves.toBe("versioned-value");
+        expect(decoder).toHaveBeenCalledWith('{"formatVersion":1}', "secret-row-1");
+    });
+
     it("returns an already-plaintext prefixed secret unchanged", async () => {
         const plaintext = `${SECRET_PREFIX}already-plain`;
         repository.findSecretByName.mockResolvedValue({
