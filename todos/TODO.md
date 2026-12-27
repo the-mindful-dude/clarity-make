@@ -1472,7 +1472,7 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 ## Provider-backed deployed execution and outcome reconciliation
 
-- **Execution identity:** migration `0025_execution_runtime_identity` persists provider ID, runtime instance ID, runtime execution ID, and the last observed provider status on each Clarity execution. A unique provider/instance/execution index prevents duplicate external identity attachment.
+- **Execution identity:** migration `0025_execution_runtime_identity` persists provider ID, runtime instance ID, runtime execution ID, and the last observed provider status on each Clarity execution. A database check requires the three identity fields to be either all null or all non-empty; a unique provider/instance/execution index prevents duplicate external identity attachment.
 - **Deployment hydration:** the execution-only deployment query joins the pinned provider artifact mapping and projects a normalized provider-neutral artifact reference. Public deployment metadata remains unchanged and excludes provider resource IDs.
 - **Launch path:** deployments with immutable version/runtime pins provision the already-registered provider artifact and start a detached runtime execution using the Clarity execution ID as the idempotency and correlation key. They do not recompile or re-register the artifact.
 - **Fail-closed routing:** a pinned deployment never falls back to the legacy graph executor when its provider is unavailable or cannot satisfy required capabilities. Legacy deployments without version pins retain the existing graph execution path.
