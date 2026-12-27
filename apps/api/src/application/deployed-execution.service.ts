@@ -68,15 +68,28 @@ export class DeployedExecutionService {
         const lockout = this.deps.privateAuthLockout ?? defaultPrivateAuthLockout;
         const lockKey = `${deploymentId}:${clientIp}`;
 
+        // Both public and private executions require a complete persisted
+        // execution identity and graph. Public visibility bypasses key auth,
+        // never ownership or execution-integrity requirements.
+        if (
+            typeof deployment.id !== "string" ||
+            typeof deployment.userId !== "string" ||
+            typeof deployment.workflowId !== "string" ||
+            !Array.isArray(deployment.nodes) ||
+            !Array.isArray(deployment.edges)
+        ) {
+            if (!isPublic) lockout.recordFailure(lockKey);
+            return res.status(403).json({
+                success: false,
+                error: "Invalid Deployment",
+                message: "The deployment identity or workflow graph is unavailable or invalid."
+            });
+        }
+
         if (!isPublic) {
-            // Persisted records can be incomplete during migrations or manual
-            // repair. Reject missing credential identity before invoking the
-            // row-bound reader; never attempt an unscoped legacy fallback.
-            if (
-                typeof deployment.secretKey !== "string" ||
-                typeof deployment.userId !== "string" ||
-                typeof deployment.id !== "string"
-            ) {
+            // Persisted credentials can be incomplete during migrations or
+            // manual repair. Reject them before invoking the row-bound reader.
+            if (typeof deployment.secretKey !== "string") {
                 lockout.recordFailure(lockKey);
                 return res.status(403).json({
                     success: false,
@@ -128,8 +141,8 @@ export class DeployedExecutionService {
         }
 
         const execution = await this.deps.createExecution({
-            workflowId: deployment.workflowId!,
-            userId: deployment.userId!,
+            workflowId: deployment.workflowId,
+            userId: deployment.userId,
         });
 
         if (!execution) throw new Error("Failed to initialize execution record");
@@ -147,12 +160,12 @@ export class DeployedExecutionService {
 
         const command: ExecuteWorkflowCommand = {
             executionId: execution.id,
-            workflowId: deployment.workflowId!,
+            workflowId: deployment.workflowId,
             graph: {
                 nodes: deployment.nodes as any[],
                 edges: deployment.edges as any[],
             },
-            userId: deployment.userId!,
+            userId: deployment.userId,
             request: req
         };
 
@@ -162,18 +175,18 @@ export class DeployedExecutionService {
             await this.deps.updateExecutionStatus({
                 executionId: execution.id,
                 status: "success",
-                userId: deployment.userId!,
+                userId: deployment.userId,
                 result: finalContext.response?.body ?? "Executed",
-            }, deployment.workflowId!);
+            }, deployment.workflowId);
 
             return HttpExecutionProjector.projectDeployedSuccess(res, finalContext);
         } catch (execError: any) {
             await this.deps.updateExecutionStatus({
                 executionId: execution.id,
                 status: "failed",
-                userId: deployment.userId!,
+                userId: deployment.userId,
                 result: execError.message,
-            }, deployment.workflowId!);
+            }, deployment.workflowId);
 
             return HttpExecutionProjector.projectDeployedExecutionError(res, execError);
         }
