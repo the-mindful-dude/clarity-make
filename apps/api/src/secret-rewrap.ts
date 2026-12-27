@@ -70,7 +70,6 @@ async function main(): Promise<void> {
         batch: batches,
         vaultScanned: result.value.vaultScanned,
         vaultMigrated: result.value.vaultMigrated,
-        vaultOpaqueSkipped: result.value.vaultOpaqueSkipped,
         deploymentScanned: result.value.deploymentScanned,
         deploymentMigrated: result.value.deploymentMigrated,
         skippedConcurrentUpdates: result.value.skippedConcurrentUpdates,
