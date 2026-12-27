@@ -121,8 +121,12 @@ describe("public execution secret header contract", () => {
         expect(response.statusCode).toBe(200);
         expect(response.body).toEqual({ ok: true });
         expect(mocks.executeWorkflow).toHaveBeenCalledTimes(1);
-        expect(mocks.updateExecutionStatus).toHaveBeenCalledWith(
-            expect.objectContaining({ status: "success", executionId: "execution-1" }),
+        expect(mocks.updateExecutionStatus).toHaveBeenNthCalledWith(1,
+            expect.objectContaining({status: "running", executionId: "execution-1"}),
+            DEPLOYMENT.workflowId,
+        );
+        expect(mocks.updateExecutionStatus).toHaveBeenNthCalledWith(2,
+            expect.objectContaining({status: "success", executionId: "execution-1"}),
             DEPLOYMENT.workflowId,
         );
     });
