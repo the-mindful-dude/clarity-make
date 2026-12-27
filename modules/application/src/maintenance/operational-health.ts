@@ -79,7 +79,8 @@ function validThresholds(value: OperationalHealthThresholds): boolean {
     Number.isSafeInteger(value.processingAgeWarningMs) && value.processingAgeWarningMs > 0 &&
     Number.isSafeInteger(value.rebuildAgeWarningMs) && value.rebuildAgeWarningMs > 0 &&
     Number.isSafeInteger(value.rotationBacklogWarningCount) && value.rotationBacklogWarningCount >= 0 &&
-    Number.isSafeInteger(value.leasedHistoricalWarningCount) && value.leasedHistoricalWarningCount >= 0 &&\n    Number.isSafeInteger(value.legacyCiphertextWarningCount) && value.legacyCiphertextWarningCount >= 0;
+    Number.isSafeInteger(value.leasedHistoricalWarningCount) && value.leasedHistoricalWarningCount >= 0 &&
+    Number.isSafeInteger(value.legacyCiphertextWarningCount) && value.legacyCiphertextWarningCount >= 0;
 }
 
 /**
@@ -100,9 +101,10 @@ export function createOperationalHealthReader(options: OperationalHealthReaderOp
           options.eventOutbox.read(),
           options.invitationDelivery.read(),
           options.projectionRebuild.read(),
-          options.invitationDeliveryKeyRotation?.read()
+          options.invitationDeliveryKeyRotation?.read(),
+          options.legacySecretEncryption?.read()
         ]);
-        if (!outbox.ok || !invitations.ok || !rebuild.ok || (rotation && !rotation.ok)) return failure(HEALTH_UNAVAILABLE);
+        if (!outbox.ok || !invitations.ok || !rebuild.ok || (rotation && !rotation.ok) || (legacySecrets && !legacySecrets.ok)) return failure(HEALTH_UNAVAILABLE);
 
         const signals: OperationalHealthSignal[] = [];
         const add = (
@@ -131,7 +133,14 @@ export function createOperationalHealthReader(options: OperationalHealthReaderOp
         add("projectionRebuild", "PROJECTION_REBUILD_EXPIRED_LEASES", rebuild.value.expiredLeaseCount, 0);
         add("projectionRebuild", "PROJECTION_REBUILD_FAILURES", rebuild.value.failedCount, 0, "critical");
 
-        if (legacySecrets?.ok) {\n          add("legacySecretEncryption", "LEGACY_SECRET_CIPHERTEXT_REMAINING",\n            legacySecrets.value.legacyCiphertextReferenceCount, thresholds.legacyCiphertextWarningCount);\n          add("legacySecretEncryption", "LEGACY_SECRET_VALUES_UNCLASSIFIED",\n            legacySecrets.value.unclassifiedSecretValueCount, 0, "critical");\n        }\n\n        if (rotation?.ok) {
+        if (legacySecrets?.ok) {
+          add("legacySecretEncryption", "LEGACY_SECRET_CIPHERTEXT_REMAINING",
+            legacySecrets.value.legacyCiphertextReferenceCount, thresholds.legacyCiphertextWarningCount);
+          add("legacySecretEncryption", "LEGACY_SECRET_VALUES_UNCLASSIFIED",
+            legacySecrets.value.unclassifiedSecretValueCount, 0, "critical");
+        }
+
+        if (rotation?.ok) {
           add("invitationDeliveryKeyRotation", "INVITATION_KEY_ROTATION_BACKLOG",
             rotation.value.pendingRotationCount, thresholds.rotationBacklogWarningCount);
           add("invitationDeliveryKeyRotation", "INVITATION_KEY_ROTATION_OLDEST_PENDING_AGE",
@@ -151,7 +160,8 @@ export function createOperationalHealthReader(options: OperationalHealthReaderOp
           eventOutbox: outbox.value,
           invitationDelivery: invitations.value,
           projectionRebuild: rebuild.value,
-          ...(rotation?.ok ? { invitationDeliveryKeyRotation: rotation.value } : {}),\n          ...(legacySecrets?.ok ? { legacySecretEncryption: legacySecrets.value } : {}),
+          ...(rotation?.ok ? { invitationDeliveryKeyRotation: rotation.value } : {}),
+          ...(legacySecrets?.ok ? { legacySecretEncryption: legacySecrets.value } : {}),
           signals
         });
       } catch {
@@ -177,7 +187,8 @@ export function createPostgresOperationalHealthReaderForApplication(input: {
     eventOutbox: createPostgresEventOutboxHealthReaderForApplication({ persistence: input.persistence }),
     invitationDelivery: createPostgresInvitationDeliveryHealthReaderForApplication({ persistence: input.persistence }),
     projectionRebuild: createPostgresEventConsumerRebuildHealthReaderForApplication({ persistence: input.persistence }),
-    legacySecretEncryption: createPostgresLegacySecretEncryptionStorageInventory(input.persistence),\n    invitationDeliveryKeyRotation: createPostgresInvitationDeliveryKeyRotationHealthReader({
+    legacySecretEncryption: createPostgresLegacySecretEncryptionStorageInventory(input.persistence),
+    invitationDeliveryKeyRotation: createPostgresInvitationDeliveryKeyRotationHealthReader({
       persistence: input.persistence,
       activeKeyId: input.activeEncryptionKeyId
     }),
