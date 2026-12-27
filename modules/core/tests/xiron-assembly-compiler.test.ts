@@ -1,31 +1,31 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  compileAssembly,
   createXironAssemblyCompiler,
   createWorkflowArtifactCompilationApplication,
   createWorkflowArtifactCompilerResolver
 } from "../src/server.js";
 import type { RuntimeArtifact } from "../src/client.js";
 
-const artifact: RuntimeArtifact = {
-  identity: "orders", revision: "7", format: "clarity-assembly-v1",
-  digest: `sha256:${"a".repeat(64)}`,
-  content: {
-    schemaVersion: 1, workflowId: "orders", revision: 7,
-    nodes: [
-      { id: "validate", type: "operation", config: { operation: "orders.validate" } },
-      { id: "persist", type: "operation", config: { operation: "orders.persist" } }
-    ],
-    edges: [{ id: "validate-persist", source: "validate", target: "persist", sourceHandle: "result", targetHandle: "order" }]
-  }
-};
+const compiledSource = compileAssembly({
+  workflowId: "orders",
+  revision: 7,
+  nodes: [
+    { id: "validate", type: "operation", config: { operation: "orders.validate" } },
+    { id: "persist", type: "operation", config: { operation: "orders.persist" } }
+  ],
+  edges: [{ id: "validate-persist", source: "validate", target: "persist", sourceHandle: "result", targetHandle: "order" }]
+});
+if (!compiledSource.ok) throw new Error(compiledSource.error.message);
+const artifact: RuntimeArtifact = compiledSource.value;
 const nodeCompiler = {
   nodeType: "operation",
   compile: vi.fn((node: { id: string; config: Readonly<Record<string, unknown>> }) => ({
     ok: true as const,
     value: {
       executor: { name: "xiron:core:set" },
-      params: [{ name: "value", type: "any" as const, required: true, nullable: false }],
-      results: [{ name: "value", type: "any" as const, required: true, nullable: false }],
+      params: [{ name: "order", type: "any" as const, required: true, nullable: false }],
+      results: [{ name: "result", type: "any" as const, required: true, nullable: false }],
       config: { operation: node.config.operation }
     }
   }))
@@ -157,6 +157,44 @@ describe("Xiron Assembly compiler", () => {
     const compiler = createXironAssemblyCompiler({ nodeCompilers: [invalidNodeCompiler], edgeCompiler });
     await expect(compiler.compile(artifact)).resolves.toMatchObject({
       ok: false, error: { code: "XIRON_MANIFEST_NOT_SERIALIZABLE" }
+    });
+  });
+
+
+  it("rejects content tampering when the supplied canonical digest is unchanged", async () => {
+    const compiler = createXironAssemblyCompiler({ nodeCompilers: [nodeCompiler], edgeCompiler });
+    const tampered = {
+      ...artifact,
+      content: {
+        ...(artifact.content as object),
+        nodes: (artifact.content as { nodes: Array<{id:string;type:string;config:Record<string,unknown>}> }).nodes.map(node =>
+          node.id === "validate" ? { ...node, config: { operation: "orders.delete" } } : node
+        )
+      }
+    };
+    await expect(compiler.compile(tampered)).resolves.toMatchObject({
+      ok: false, error: { code: "XIRON_SOURCE_DIGEST_MISMATCH" }
+    });
+  });
+
+  it("rejects bindings to undeclared target inputs and source outputs", async () => {
+    const invalidTarget = createXironAssemblyCompiler({
+      nodeCompilers: [nodeCompiler],
+      edgeCompiler: { compile: () => ({ ok: true as const, value: {
+        mappings: [{ target: "not-an-input", source: { kind: "capabilityResult", path: ["result"] } }]
+      }}) }
+    });
+    await expect(invalidTarget.compile(artifact)).resolves.toMatchObject({
+      ok: false, error: { code: "XIRON_BINDING_REFERENCE_INVALID" }
+    });
+    const invalidSource = createXironAssemblyCompiler({
+      nodeCompilers: [nodeCompiler],
+      edgeCompiler: { compile: () => ({ ok: true as const, value: {
+        mappings: [{ target: "order", source: { kind: "capabilityResult", path: ["missing"] } }]
+      }}) }
+    });
+    await expect(invalidSource.compile(artifact)).resolves.toMatchObject({
+      ok: false, error: { code: "XIRON_BINDING_SOURCE_PORT_INVALID" }
     });
   });
 
