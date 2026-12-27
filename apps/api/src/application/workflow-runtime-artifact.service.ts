@@ -17,8 +17,10 @@ export async function persistRegisteredWorkflowRuntimeArtifact(input: {
     providerArtifactFormat: string;
     reference: RuntimeArtifactReference;
 }): Promise<Result<Awaited<ReturnType<typeof persistWorkflowRuntimeArtifact>>>> {
-    if (!input.reference.provider?.trim() || !input.reference.artifactId?.trim() ||
-        !input.reference.revision?.trim() || !input.providerArtifactFormat.trim()) {
+    if (typeof input.reference.provider !== "string" || !input.reference.provider.trim() ||
+        typeof input.reference.artifactId !== "string" || !input.reference.artifactId.trim() ||
+        typeof input.reference.revision !== "string" || !input.reference.revision.trim() ||
+        typeof input.providerArtifactFormat !== "string" || !input.providerArtifactFormat.trim()) {
         return failure({
             code: "WORKFLOW_RUNTIME_ARTIFACT_REFERENCE_INVALID",
             message: "Provider, artifact format, artifact ID, and revision are required.",
