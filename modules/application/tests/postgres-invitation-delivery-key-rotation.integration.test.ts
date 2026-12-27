@@ -4,7 +4,7 @@ import { createDatabaseClient } from "@neuron/db/server";
 import { success } from "@repo/core/client";
 import type { PersistencePort, SecretCiphertextEnvelope, SecretEncryptionPort } from "@repo/core/client";
 import { createPostgresPersistenceAdapter } from "@repo/core/server";
-import { createPostgresInvitationDeliveryIntentRepository, rotatePostgresInvitationDeliveryKeys } from "../src/maintenance/invitation-delivery.js";
+import { createPostgresInvitationDeliveryIntentRepository, createPostgresInvitationDeliveryKeyRotationHealthReader, rotatePostgresInvitationDeliveryKeys } from "../src/maintenance/invitation-delivery.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describeWithDatabase = databaseUrl ? describe : describe.skip;
@@ -164,4 +164,33 @@ describeWithDatabase("PostgreSQL invitation delivery key rotation", () => {
     expect(rows.value).toHaveLength(2);
     expect(rows.value.every(row => row.encrypted_payload && JSON.stringify(row.encrypted_payload) === JSON.stringify(envelope))).toBe(true);
   });
+
+  it("measures only unexpired pending ciphertext still using historical keys", async () => {
+    const historicalId = randomUUID();
+    const activeId = randomUUID();
+    const expiredId = randomUUID();
+    await create("organization", historicalId);
+    await create("workspace", activeId);
+    await persistence!.query({
+      text: 'UPDATE "invitation_delivery_intents" SET "encrypted_payload" = $3::jsonb WHERE "tenant_id" = $1 AND "resource_id" = $2',
+      values: [tenantId, activeId, JSON.stringify({ ...envelope, keyId: "integration-key-v2" })]
+    });
+    await persistence!.query({
+      text: 'INSERT INTO "invitation_delivery_intents" ("tenant_id", "resource_type", "resource_id", "expires_at", "encrypted_payload", "created_at", "updated_at") VALUES ($1, \'organization\', $2, \'2000-01-01T00:00:00.000Z\', $3::jsonb, \'1999-01-01T00:00:00.000Z\', \'1999-01-01T00:00:00.000Z\')',
+      values: [tenantId, expiredId, JSON.stringify(envelope)]
+    });
+
+    const health = await createPostgresInvitationDeliveryKeyRotationHealthReader({
+      persistence: persistence!,
+      activeKeyId: "integration-key-v2"
+    }).read();
+    expect(health).toMatchObject({
+      ok: true,
+      value: { pendingRotationCount: 1, historicalKeyCount: 1 }
+    });
+    if (!health.ok) throw new Error("Invitation key-rotation health query failed");
+    expect(health.value.oldestPendingRotationAgeMs).toBeGreaterThanOrEqual(0);
+    expect(JSON.stringify(health.value)).not.toContain("integration-key");
+  });
+
 });
