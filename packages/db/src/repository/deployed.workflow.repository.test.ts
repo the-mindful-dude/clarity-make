@@ -5,17 +5,41 @@ const mocks = vi.hoisted(() => ({
     selectedRows: [] as Array<Array<{ id: string }>>,
     insertedRows: [{ id: "deployment-1" }],
     insertedValues: undefined as Record<string, unknown> | undefined,
+    deploymentListQuery: undefined as Record<string, unknown> | undefined,
+    updateReturning: vi.fn(async () => [{ id: "deployment-1" }]),
+    updateSetValues: undefined as Record<string, unknown> | undefined,
 }));
 
 vi.mock("../client.js", () => ({
     db: {
         transaction: (callback: (tx: unknown) => unknown) => mocks.transaction(callback),
+        query: {
+            deployedWorkflows: {
+                findMany: vi.fn(async (query: Record<string, unknown>) => {
+                    mocks.deploymentListQuery = query;
+                    return [];
+                }),
+            },
+        },
+        update: vi.fn(() => ({
+            set: vi.fn((values: Record<string, unknown>) => {
+                mocks.updateSetValues = values;
+                return {
+                    where: vi.fn(() => ({
+                        returning: vi.fn(() => mocks.updateReturning()),
+                    })),
+                };
+            }),
+        })),
     },
 }));
 
 import {
     DeploymentOwnershipError,
     saveDeployWorkflowData,
+    getDeploymentsByUserId,
+    activateDeployment,
+    deactivateDeployment,
 } from "./deployed.workflow.repository.js";
 
 function createTransaction() {
@@ -56,6 +80,9 @@ describe("saveDeployWorkflowData tenant ownership", () => {
         mocks.selectedRows = [];
         mocks.insertedRows = [{ id: "deployment-1" }];
         mocks.insertedValues = undefined;
+        mocks.deploymentListQuery = undefined;
+        mocks.updateSetValues = undefined;
+        mocks.updateReturning.mockResolvedValue([{ id: "deployment-1" }]);
         const tx = createTransaction();
         mocks.transaction.mockImplementation((callback) => callback(tx));
     });
@@ -81,6 +108,33 @@ describe("saveDeployWorkflowData tenant ownership", () => {
             .rejects.toBeInstanceOf(DeploymentOwnershipError);
 
         expect(mocks.insertedValues).toBeUndefined();
+    });
+
+    it("lists deployments with metadata columns only", async () => {
+        await getDeploymentsByUserId("user-1");
+
+        expect(mocks.deploymentListQuery?.columns).toEqual({
+            id: true,
+            workflowId: true,
+            name: true,
+            private: true,
+            isActive: true,
+            createdAt: true,
+            updatedAt: true,
+        });
+        expect(mocks.deploymentListQuery?.columns).not.toHaveProperty("secretKey");
+        expect(mocks.deploymentListQuery?.columns).not.toHaveProperty("nodes");
+        expect(mocks.deploymentListQuery?.columns).not.toHaveProperty("edges");
+    });
+
+    it.each([
+        ["activate", activateDeployment],
+        ["deactivate", deactivateDeployment],
+    ])("%s returns metadata only", async (_operation, operation) => {
+        await operation("workflow-1", "user-1");
+
+        const returned = await mocks.updateReturning.mock.results[0]?.value;
+        expect(returned).toEqual([{ id: "deployment-1" }]);
     });
 
     it("does not persist caller-supplied fields outside the deployment allowlist", async () => {
