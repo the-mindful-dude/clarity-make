@@ -4,7 +4,7 @@ import {
     getAllVaultSecrets,
     insertVaultSecret,
     deleteVaultSecretById,
-    findSecretById
+    findSecretMetadataById
 } from "@neuron/db";
 import {AuthRequest} from "./execution.controller";
 import {encryptSecret, SECRET_PREFIX } from "@neuron/shared/server";
@@ -82,7 +82,7 @@ export const getDecryptedSecret = async (req: AuthRequest, res: Response) => {
     try {
         const { id } = req.params as any;
         const userId = req.user.id;
-        const secret = await findSecretById(id, userId);
+        const secret = await findSecretMetadataById(id, userId);
 
         if (!secret) return res.status(404).json({ error: 'No Secret found' });
 
