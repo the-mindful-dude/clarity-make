@@ -177,28 +177,39 @@ Each module must document:
 - Its persistence and authorization assumptions.
 - How it is tested.
 
-## 5. Xiron boundary
+## 5. Workflow runtime boundary
 
-Xiron is the software-composition framework, canonical Assembly compiler, and project execution runtime. Its canonical upstream source is [xiron-runtime/xiron](https://github.com/xiron-runtime/xiron); integration decisions must be checked against that repository's documented public contracts.
+Clarity is a runtime-agnostic control plane. It owns project identity, authorization, Assembly authoring, deployment policy, and the mapping between Clarity resources and runtime resources. It does not own execution scheduling, durability, retries, or recovery.
 
-Clarity responsibilities:
-- Authoring a visual Assembly draft.
-- Maintaining project identity, revisions, editor layout, and metadata.
+### Provider-neutral contract
+
+All application and domain code interacts with the `WorkflowRuntimePort` in `modules/core/src/ports/workflow-runtime.ts`. The contract uses Clarity-owned concepts: immutable artifact references, runtime instances, normalized execution states, execution requests/results, cancellation, and signals. It must not expose vendor DTOs, SDK classes, HTTP paths, provider-specific status enums, or provider-specific identifiers as domain types.
+
+The server-side provider resolver selects an explicitly configured provider by stable provider ID. Missing or duplicate providers fail during composition; the system must never silently fail over an in-flight execution to a different provider. Provider choice is an infrastructure configuration, not a project-domain dependency.
+
+Provider adapters live behind the core boundary. Xiron is the first planned/implemented adapter, not the canonical runtime abstraction. Another runtime must be addable by implementing the same port and its capability contract, without changing project, Assembly, deployment, or API domain logic. Provider-specific mapping and compatibility code stays inside that adapter.
+
+### Clarity responsibilities
+- Authoring visual Assembly drafts and maintaining project identity, revisions, editor layout, and metadata.
 - Discovering and searching the Capability catalogue.
-- Requesting validation, build, registration, and execution through a Xiron adapter.
-- Presenting build results, execution events, logs, and results.
-- Managing deployment targets and authorization.
+- Validating and producing immutable runtime-neutral artifact references.
+- Selecting an allowed runtime provider through server-side deployment configuration.
+- Enforcing tenant authorization and mapping Clarity projects to provider-scoped artifact/instance identities.
+- Presenting normalized execution state, events, logs, and results.
 
-Xiron responsibilities:
-- Canonical Assembly contracts and validation.
-- Assembly compilation and execution planning.
-- Capability Runtime resolution and version freezing.
-- Assembly registration, instance lifecycle, scheduling, and execution.
-- Execution persistence, event history, event streaming, results, cancellation, and signal delivery within its supported contract.
+### Runtime provider responsibilities
+- Canonical executable artifact validation/compilation where supported.
+- Runtime instance lifecycle and execution scheduling.
+- Execution persistence, durability, retry/recovery semantics, and cancellation.
+- Event history/streaming, result retrieval, and signal delivery where supported.
 
-The Clarity adapter uses Xiron's supported public CLI/API/SDK contracts. It must not import Xiron Go internals or duplicate N.O.R.E. semantics in TypeScript.
+Clarity must not reproduce a provider's durable execution engine. The legacy Clarity runtime remains a temporary migration source only; it is not the fallback when a selected external provider is unavailable. Runtime-provider capabilities are explicit, and use cases must reject unsupported operations rather than infer support from provider identity.
 
-Pin or record the Xiron tool/runtime version and the exact Assembly artifact hash used for each build/deployment. Compatibility checks must fail clearly on unsupported contracts.
+### Xiron adapter constraints
+The Xiron adapter uses only the public API/CLI/SDK contracts documented in [xiron-runtime/xiron](https://github.com/xiron-runtime/xiron). It must not import Xiron Go internals or reproduce N.O.R.E. semantics in TypeScript. Xiron is still under active development: pin the tested revision, isolate all wire DTOs and compatibility behavior in its adapter, and expect contract changes to be handled there. Do not make Xiron-specific assumptions part of the generic port.
+
+For every provider, record the provider ID, compatibility/version, immutable artifact digest, and provider-scoped artifact/instance references. A provider migration requires an explicit artifact compatibility/export/import strategy; never assume one provider can execute another provider's artifact or that a live execution can be moved between providers.
+
 
 ### Assembly document and editor layout
 
