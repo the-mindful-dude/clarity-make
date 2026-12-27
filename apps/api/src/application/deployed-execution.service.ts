@@ -13,10 +13,10 @@ import type {ExecuteWorkflowCommand, WorkflowExecutionResult} from "./execute-wo
 
 export interface DeploymentRecord {
     id: string;
-    workflowId?: string | null;
-    userId?: string | null;
+    workflowId: string;
+    userId: string;
     private: boolean;
-    secretKey?: string | null;
+    secretKey: string | null;
     nodes: any;
     edges: any;
 }
@@ -29,7 +29,7 @@ export type ExecuteWorkflowFn = (command: ExecuteWorkflowCommand) => Promise<Wor
 
 export interface DeployedExecutionDeps {
     executeWorkflow: ExecuteWorkflowFn;
-    getDeploymentById: (id: string) => Promise<Partial<DeploymentRecord> | null | undefined>;
+    getDeploymentById: (id: string) => Promise<DeploymentRecord | null | undefined>;
     createExecution: (input: {workflowId: string; userId: string}) => Promise<ExecutionRecord | null | undefined>;
     updateExecutionStatus: (
         params: {executionId: string; userId: string; status: "success" | "failed"; result?: any},
