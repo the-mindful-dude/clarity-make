@@ -1277,3 +1277,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Follow-up on the rewrap integration setup: the Organization row and its required Owner membership are now created in the same transaction, matching the deferred database invariant. Teardown also deletes the Organization in one transaction so the owner-membership invariant observes the cascade rather than an intermediate ownerless Organization.
 - Rewrap integration fixture correction committed as `b9556c814906f39f5a8b0e9caac11404aad0d25a`; CI run #2318 is queued/pending for that SHA. The subsequent TODO update will trigger the final validation run.
 
+## Deployment API credential and payload minimization
+
+- Audited deployment metadata, creation, history-list, and deletion response paths. The previous handlers could return raw repository rows, which contain the persisted encrypted `secretKey` and, for list reads, the full workflow graph. Ciphertext is not plaintext, but it is still credential material and does not belong in routine metadata responses.
+- `getDeploymentByWorkflowId` and `getALLDeploymentByWorkflowId` now select only the deployment metadata columns required by their consumers; neither query loads `secretKey`, `nodes`, or `edges`.
+- Deployment creation and deletion repository operations now return an explicit metadata projection rather than full inserted/deleted rows.
+- Controller responses apply a second explicit metadata projection for create, history-list, and delete paths. This protects the HTTP boundary even if a future repository implementation returns additional columns.
+- Regression tests now assert metadata query projections omit credential and graph columns, creation/list/delete response bodies do not include secret ciphertext or graph data, and existing owner-scoping and response status behavior remains covered.
+- Latest branch validation still needs to complete after these commits. Versioned writes and rewrapping remain disabled pending the complete consumer and deployment-environment compatibility audit.
+
