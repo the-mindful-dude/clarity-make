@@ -175,8 +175,9 @@ export interface PersistWorkflowVersionArtifactInput {
  * Repeated identical writes are idempotent; a different artifact cannot replace it.
  */
 export async function persistWorkflowVersionArtifact(input: PersistWorkflowVersionArtifactInput): Promise<WorkflowVersion> {
-    if (!input.format.trim() || !/^sha256:[a-f0-9]{64}$/.test(input.digest)) {
-        throw new Error("Invalid workflow artifact format or SHA-256 digest");
+    if (!input.format.trim() || !/^sha256:[a-f0-9]{64}$/.test(input.digest) ||
+        !Number.isSafeInteger(input.versionNumber) || input.versionNumber < 1) {
+        throw new Error("Invalid workflow artifact identity, format, or SHA-256 digest");
     }
 
     return db.transaction(async (tx) => {
@@ -194,16 +195,27 @@ export async function persistWorkflowVersionArtifact(input: PersistWorkflowVersi
         });
         if (!version) throw new Error("Workflow version not found");
 
+        const artifactContent = input.content as {
+            schemaVersion?: unknown;
+            workflowId?: unknown;
+            revision?: unknown;
+            nodes?: unknown;
+            edges?: unknown;
+        } | null;
         const artifactIdentityValid =
             input.format === "clarity-assembly-v1" &&
-            (input.content as { workflowId?: unknown; revision?: unknown } | null)?.workflowId === input.workflowId &&
-            (input.content as { revision?: unknown } | null)?.revision === input.versionNumber;
+            artifactContent?.schemaVersion === 1 &&
+            artifactContent.workflowId === input.workflowId &&
+            artifactContent.revision === input.versionNumber &&
+            Array.isArray(artifactContent.nodes) &&
+            Array.isArray(artifactContent.edges);
         if (!artifactIdentityValid) {
             throw new Error("Artifact identity or revision does not match the persisted workflow version");
         }
 
         if (version.artifactDigest !== null) {
-            if (version.artifactDigest !== input.digest || version.artifactFormat !== input.format) {
+            if (version.artifactDigest !== input.digest || version.artifactFormat !== input.format ||
+                JSON.stringify(version.artifactContent) !== JSON.stringify(input.content)) {
                 throw new Error("Workflow version already has a different immutable artifact");
             }
             return version;
@@ -229,7 +241,8 @@ export async function persistWorkflowVersionArtifact(input: PersistWorkflowVersi
         const current = await tx.query.workflowVersions.findFirst({
             where: eq(workflowVersions.id, version.id),
         });
-        if (current?.artifactDigest === input.digest && current.artifactFormat === input.format) {
+        if (current?.artifactDigest === input.digest && current.artifactFormat === input.format &&
+            JSON.stringify(current.artifactContent) === JSON.stringify(input.content)) {
             return current;
         }
         throw new Error("Workflow artifact persistence raced with a conflicting immutable write");
