@@ -38,6 +38,16 @@ describe("read-only legacy secret decryptor", () => {
     }
   });
 
+  it("zeroizes provider-owned key copies after decryption", async () => {
+    const key = new Uint8Array(32).fill(0x53);
+    const supplied = new Uint8Array(key);
+    const decryptor = createNodeLegacySecretDecryptor({getLegacyKey: async () => supplied});
+    await expect(decryptor.decrypt(legacyEncrypt("secret", key))).resolves.toEqual({
+      ok: true, value: "secret"
+    });
+    expect(supplied.every(byte => byte === 0)).toBe(true);
+  });
+
   it("fails closed when the historical key is unavailable or not 256-bit", async () => {
     await expect(createNodeLegacySecretDecryptor({
       getLegacyKey: async () => { throw new Error("private provider failure"); }
