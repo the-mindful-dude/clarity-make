@@ -382,8 +382,8 @@ describe("PostgreSQL project command adapter", () => {
     await expect(adapter.create(actor, { workspaceId, name: "Project", description: "   " })).resolves.toMatchObject({
       ok: true, value: { id: projectId }
     });
-    expect(statements[1]?.values).toEqual([actor.actorId, workspaceId, "Project", null]);
-    expect(statements[1]?.text).toContain('RETURNING "id", "name", "workspace_id", "description"');
+    expect(statements[4]?.values).toEqual([actor.actorId, workspaceId, "Project", null]);
+    expect(statements[4]?.text).toContain('RETURNING "id", "name", "workspace_id", "description"');
   });
 
   it("normalizes whitespace-only descriptions to null on metadata updates", async () => {
