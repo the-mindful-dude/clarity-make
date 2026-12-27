@@ -2,7 +2,8 @@ import { createCipheriv, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabaseClient } from "@neuron/db/server";
 import { success } from "@repo/core/client";
-import type { PersistencePort, SecretEncryptionKeyProvider } from "@repo/core/client";
+import type { PersistencePort } from "@repo/core/client";
+import type { SecretEncryptionKeyProvider } from "@repo/core/server";
 import {
   createNodeLegacySecretDecryptor,
   createNodeSecretEncryptionAdapter,
