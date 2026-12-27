@@ -14,8 +14,10 @@ import {logger} from "@neuron/shared";
 import {deployPayloadSchema} from "../schemas/deployment";
 import {executeWorkflow} from "@/composition/executeWorkflow";
 import {DeployedExecutionService} from "../application/index.js";
-import {createWorkflowRuntimeResolver, createXironHttpAdapter} from "@repo/application/api";
+import {createConfiguredWorkflowRuntimeResolver} from "../runtime/workflow-runtime.js";
 import {credentialSecretReader} from "../adapters/credentialSecretReader.js";
+
+const workflowRuntimeResolver = createConfiguredWorkflowRuntimeResolver();
 
 
 const deploymentMetadata = (deployment: {
@@ -248,16 +250,8 @@ export const executeDeployedWorkflowController = async (req: any, res: any) => {
             createExecution,
             updateExecutionStatus,
             attachRuntimeExecutionIdentity,
-            runtimeResolver: createWorkflowRuntimeResolver(
-                process.env.WORKFLOW_RUNTIME_PROVIDER_ID === "xiron" &&
-                process.env.XIRON_RUNTIME_BASE_URL &&
-                process.env.XIRON_RUNTIME_TOKEN
-                    ? [createXironHttpAdapter({
-                        baseUrl: process.env.XIRON_RUNTIME_BASE_URL,
-                        token: process.env.XIRON_RUNTIME_TOKEN,
-                    })]
-                    : []
-            ),
+            runtimeResolver: workflowRuntimeResolver,
+            attachRuntimeExecutionIdentity,
             decryptDeploymentSecret: (value, userId, id) =>
                 credentialSecretReader.decryptDeploymentSecret(value, userId, id)
         });
