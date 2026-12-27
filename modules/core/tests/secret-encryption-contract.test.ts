@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   createSecretEncryptionAad,
+  parseSecretCiphertextEnvelope,
+  serializeSecretCiphertextEnvelope,
   secretEncryptionPort,
   type SecretCiphertextMetadata,
   type SecretEncryptionContext,
@@ -82,6 +84,25 @@ describe("secret encryption contract", () => {
     { ...metadata, formatVersion: 2 }
   ])("rejects unsupported or malformed ciphertext metadata", invalid => {
     expect(() => createSecretEncryptionAad(context, invalid as SecretCiphertextMetadata)).toThrow(TypeError);
+  });
+
+
+  it("round-trips persisted envelopes and rejects malformed or oversized records", () => {
+    const envelope = {
+      formatVersion: 1 as const,
+      algorithm: "AES-256-GCM",
+      keyId: "key-v1",
+      nonce: Buffer.alloc(12, 1).toString("base64url"),
+      authenticationTag: Buffer.alloc(16, 2).toString("base64url"),
+      ciphertext: Buffer.from("credential").toString("base64url")
+    };
+    const serialized = serializeSecretCiphertextEnvelope(envelope);
+    expect(parseSecretCiphertextEnvelope(serialized)).toEqual(envelope);
+    expect(parseSecretCiphertextEnvelope("not-json")).toBeNull();
+    expect(parseSecretCiphertextEnvelope(JSON.stringify({ ...envelope, extra: true }))).toBeNull();
+    expect(parseSecretCiphertextEnvelope(JSON.stringify({ ...envelope, nonce: "AAAAAAAAAAAAAAAB" }))).toBeNull();
+    expect(parseSecretCiphertextEnvelope("x".repeat(1_048_577))).toBeNull();
+    expect(() => serializeSecretCiphertextEnvelope({ ...envelope, keyId: " bad" })).toThrow(TypeError);
   });
 
   it("exposes a typed port token for server-side provider registration", () => {
