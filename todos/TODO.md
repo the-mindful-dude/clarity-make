@@ -1120,3 +1120,15 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - [ ] Select and deploy a real email gateway with idempotent acceptance, token-safe logging and provider-level delivery monitoring.
 - [ ] Select a managed KMS/HSM provider, automate key rotation scheduling and establish a conservative historical-key retirement policy covering pending, leased and retryable delivery records.
 - [ ] Add deployment-level smoke tests against a real PostgreSQL instance and approved gateway; no production credentials or gateway endpoint are available in repository context.
+
+
+### CI test-suite failure analysis and corrections
+
+- The maintenance executable's first full CI test run passed package build, strict type-check, lint and migrations, then exposed test failures in existing PostgreSQL integration fixtures and new maintenance coverage.
+- Corrected key-rotation unit expectations to assert the persisted resource ID verbatim (the implementation correctly uses the exact ID in authenticated encryption context).
+- Corrected the PostgreSQL rotation integration test to import the intent repository from its actual public `@repo/core/server` export rather than from the application maintenance module.
+- Corrected the maintenance composition test to make the mocked HTTP transport reject invalid remote HTTP configuration, so the cleanup assertion exercises the failure path it claims to cover.
+- Updated worker integration tests to claim a bounded full batch and select their own intent by ID; queue claims are global and tests must not assume their fixture is the first tenant selected while other PostgreSQL integration suites run concurrently.
+- Normalized JSONB string/object representations in rollback assertions, fixed the Project creation statement index after the added parent-lock queries, and supplied the missing viewer ID in the Project PostgreSQL membership fixture.
+- Relaxed the rate-limit header assertion to accept the standard policy header or Retry-After header emitted by the installed express-rate-limit version.
+- Re-run the complete CI workflow after these corrections; the prior test run had 12 failures (10 failed tests and 2 failed suites). No new CI result is claimed yet.
