@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { success } from "@repo/core/client";
-import { createInvitationExpiryWorkerSupervisor, createEventHistoryRetentionWorkerSupervisor } from "../src/maintenance.js";
+import { createInvitationExpiryWorkerSupervisor, createEventHistoryRetentionWorkerSupervisor, createInvitationDeliveryKeyRotationWorkerSupervisor } from "../src/maintenance.js";
 
 describe("maintenance worker supervisors", () => {
   it("supervises bounded invitation expiry and stops without another pass", async () => {
