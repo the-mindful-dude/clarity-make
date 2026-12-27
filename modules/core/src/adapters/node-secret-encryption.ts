@@ -54,7 +54,8 @@ function isCanonicalBase64Url(value: unknown, allowEmpty = false): value is stri
   return Buffer.from(value, "base64url").toString("base64url") === value;
 }
 
-function isContextUnexpired(context: { readonly expiresAt: string }, now: () => Date): boolean {
+function isContextUnexpired(context: { readonly expiresAt: string | null }, now: () => Date): boolean {
+  if (context.expiresAt === null) return true;
   try {
     const currentTime = now().getTime();
     const expiry = Date.parse(context.expiresAt);
