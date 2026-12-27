@@ -63,6 +63,8 @@ function timestamp(value: number | undefined): string | undefined {
 function execution(value: XironExecution, instanceId: string): RuntimeExecution {
   const id = value.id ?? value.execution_id;
   if (!id) throw new TypeError("Runtime response omitted execution identity.");
+  const startedAt = timestamp(value.started_at);
+  const completedAt = timestamp(value.completed_at);
   return {
     id,
     instanceId,
@@ -70,8 +72,8 @@ function execution(value: XironExecution, instanceId: string): RuntimeExecution 
     providerStatus: value.status,
     ...(value.correlation_id ? { correlationId: value.correlation_id } : {}),
     ...(value.parent_execution_id ? { parentExecutionId: value.parent_execution_id } : {}),
-    ...(timestamp(value.started_at) ? { startedAt: timestamp(value.started_at) } : {}),
-    ...(timestamp(value.completed_at) ? { completedAt: timestamp(value.completed_at) } : {})
+    ...(startedAt ? { startedAt } : {}),
+    ...(completedAt ? { completedAt } : {})
   };
 }
 
