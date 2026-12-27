@@ -34,7 +34,7 @@ export interface DeployedExecutionDeps {
     getDeploymentById: (id: string) => Promise<DeploymentRecord | null | undefined>;
     createExecution: (input: {workflowId: string; userId: string}) => Promise<ExecutionRecord | null | undefined>;
     updateExecutionStatus: (
-        params: {executionId: string; userId: string; status: "success" | "failed"; result?: any},
+        params: {executionId: string; userId: string; status: "success" | "failed" | "timeout" | "cancelled"; result?: any},
         workflowId?: string
     ) => Promise<any>;
     /** Test seams; production uses the module-level defaults below. */
