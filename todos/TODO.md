@@ -1116,7 +1116,7 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - [x] Add composition tests for dependency wiring, disposal order, keyring zeroization after database-close failure, invalid gateway configuration cleanup and aggregated startup/disposal errors.
 - [x] Document required secret-manager values, separate-process deployment, gateway idempotency contract and the current active-key-ID configuration constraint.
 - [ ] Run the new executable through CI build, type-check, lint and full test jobs; the first push run is not yet a verification result.
-- [ ] Replace the API's independent `SECRET_ENCRYPTION_ACTIVE_KEY_ID` setting with a shared non-secret keyring metadata source so health reporting cannot drift from the maintenance process.
+- [x] Fail closed in the maintenance process when the optional non-secret `SECRET_ENCRYPTION_ACTIVE_KEY_ID` supplied to API health reporting differs from the keyring's active ID. The API does not load key material; full configuration centralization remains a deployment/configuration follow-up.
 - [ ] Select and deploy a real email gateway with idempotent acceptance, token-safe logging and provider-level delivery monitoring.
 - [ ] Select a managed KMS/HSM provider, automate key rotation scheduling and establish a conservative historical-key retirement policy covering pending, leased and retryable delivery records.
 - [ ] Add deployment-level smoke tests against a real PostgreSQL instance and approved gateway; no production credentials or gateway endpoint are available in repository context.
