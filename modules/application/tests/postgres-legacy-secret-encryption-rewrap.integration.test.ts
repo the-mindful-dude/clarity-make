@@ -47,14 +47,17 @@ describeWithDatabase("PostgreSQL legacy credential rewrap", () => {
 
   beforeAll(async () => {
     await query('INSERT INTO "auth"."users" ("id") VALUES ($1)', [userId]);
-    await query(
-      'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
-      [organizationId, "rewrap-integration-org", userId]
-    );
-    await query(
-      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3)',
-      [organizationId, userId, "owner"]
-    );
+    const organizationSetup = await persistence!.transaction(async session => {
+      await session.query({
+        text: 'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
+        values: [organizationId, "rewrap-integration-org", userId]
+      });
+      await session.query({
+        text: 'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3)',
+        values: [organizationId, userId, "owner"]
+      });
+    });
+    if (!organizationSetup.ok) throw new Error("Credential rewrap Organization fixture setup failed.");
     await query(
       'INSERT INTO "workspaces" ("id", "organization_id", "name", "user_id", "is_personal") VALUES ($1, $2, $3, $4, false)',
       [workspaceId, organizationId, "rewrap-integration-workspace", userId]
