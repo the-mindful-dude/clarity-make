@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { randomUUID } from 'node:crypto';
 import {
     getAllVaultSecrets,
     insertVaultSecret,
@@ -6,8 +7,9 @@ import {
     findSecretById
 } from "@neuron/db";
 import {AuthRequest} from "./execution.controller";
-import {encryptSecret, SECRET_PREFIX } from "@neuron/shared/server";
+import {SECRET_PREFIX } from "@neuron/shared/server";
 import {logger} from "@neuron/shared";
+import {credentialSecretReader} from "../adapters/credentialSecretReader.js";
 
 export const listSecrets = async (req: AuthRequest, res: Response) => {
     try {
@@ -30,10 +32,14 @@ export const createSecret = async (req: AuthRequest, res: Response) => {
 
         logger.info("Vault", "Creating encrypted secret...");
 
-        const encryptedKey = value.startsWith(SECRET_PREFIX) ? value : encryptSecret(value);
+        const id = randomUUID();
+        const encryptedKey = value.startsWith(SECRET_PREFIX)
+            ? value
+            : await credentialSecretReader.encryptVaultSecret(value, userId, id);
 
         // TODO: Remove iv and tag from vault schema
         const newSecret = await insertVaultSecret({
+            id,
             name,
             content: encryptedKey,
             iv: encryptedKey,
