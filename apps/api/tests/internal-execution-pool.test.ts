@@ -86,7 +86,33 @@ describe("InternalExecutionService bounded execution", () => {
         expect(observedSignal.aborted).toBe(true);
         expect(updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({
             executionId: "execution-3",
-            status: "failed"
+            status: "cancelled"
         }), "workflow-3");
+    });
+});
+
+
+describe("InternalExecutionService deadline outcomes", () => {
+    it("persists a deadline as timeout rather than generic failure", async () => {
+        vi.stubEnv("WORKFLOW_EXECUTION_TIMEOUT_MS", "5");
+        let observedSignal!: AbortSignal;
+        const updateExecutionStatus = vi.fn(async () => undefined);
+        const service = new InternalExecutionService({
+            createExecution: async () => ({id:"execution-timeout"}),
+            executeWorkflow: async command => new Promise<any>((_, reject) => {
+                observedSignal = command.signal!;
+                if (observedSignal.aborted) return reject(observedSignal.reason);
+                observedSignal.addEventListener("abort", () => reject(observedSignal.reason), {once:true});
+            }),
+            updateExecutionStatus,
+        }, new ExecutionPool({maxConcurrentExecutions:1}));
+
+        await service.start({workflowId:"workflow-timeout",userId:"user-1",graph:{nodes:[],edges:[]},request:{}});
+        await vi.waitFor(() => expect(updateExecutionStatus).toHaveBeenCalled());
+        expect(observedSignal.aborted).toBe(true);
+        expect(updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({
+            executionId:"execution-timeout",status:"timeout",userId:"user-1",
+        }),"workflow-timeout");
+        vi.unstubAllEnvs();
     });
 });
