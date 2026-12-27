@@ -5,7 +5,7 @@ import {
   parseSecretCiphertextEnvelope,
   type LegacySecretDecryptor,
   type SecretEncryptionPort,
-} from "@repo/core/server";
+} from "@repo/application/api";
 import {
   createLegacyVaultSecretEncryptionContext,
   createLegacyWorkflowDeploymentSecretEncryptionContext,
