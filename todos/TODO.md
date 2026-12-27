@@ -1334,3 +1334,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - **Coverage added:** regression cases cover duplicate IDs, dangling edge references, malformed node records, and oversized persisted graphs. GitHub CI is the validation source; local test execution is not available in this repository workflow.
 
 - **Additional enforcement:** the central `ExecuteWorkflowUseCase` now applies the same graph contract before constructing the runtime, protecting internal execution paths and any future caller that does not pass through the deployment HTTP controller. Invalid graphs fail before runtime initialization; valid editor metadata is retained.
+
+
+## Durable execution terminal outcomes
+
+- **Implemented:** execution persistence now represents the runtime pool's distinct `timeout` and `cancelled` outcomes rather than collapsing both into generic failure. PostgreSQL enum migration `0021_execution_terminal_outcomes` adds the states without rewriting existing rows.
+- **Lifecycle invariant:** terminal status updates are conditional on the persisted row still being `pending` or `running`; the first terminal writer wins. Terminal transitions always persist `finishedAt` even when callers omit it. Duplicate/racing terminal writes cannot overwrite the original outcome or emit a second contradictory broadcast.
+- **Runtime mapping:** internal execution maps pool timeout/cancellation states into their matching database outcomes. The authenticated status endpoint accepts the expanded enum.
+- **Validation:** repository and service regression coverage plus PostgreSQL migration CI are required. No local execution was performed through the GitHub connector workflow.
