@@ -1,4 +1,4 @@
-import type { Result, WorkflowRuntimeResolver, RuntimeExecutionResult } from "@repo/application/api";
+import type { Result, WorkflowRuntimeResolver } from "@repo/application/api";
 import { failure, success } from "@repo/application/api";
 
 export interface RuntimeExecutionSnapshot {
