@@ -175,6 +175,7 @@ describeWithDatabase("PostgreSQL invitation delivery key rotation", () => {
     const activeId = randomUUID();
     const expiredId = randomUUID();
     const leasedId = randomUUID();
+    const expiredLeasedId = randomUUID();
     await create("organization", historicalId);
     await create("workspace", activeId);
     await create("organization", leasedId);
@@ -191,6 +192,11 @@ describeWithDatabase("PostgreSQL invitation delivery key rotation", () => {
       values: [tenantId, expiredId, JSON.stringify(envelope)]
     });
 
+    await persistence!.query({
+      text: 'INSERT INTO "invitation_delivery_intents" ("tenant_id", "resource_type", "resource_id", "status", "expires_at", "encrypted_payload", "lease_token", "lease_expires_at", "created_at", "updated_at") VALUES ($1, \'organization\', $2, \'leased\', \'2000-01-01T00:00:00.000Z\', $3::jsonb, $4, clock_timestamp() + interval \'10 minutes\', clock_timestamp(), clock_timestamp())',
+      values: [tenantId, expiredLeasedId, JSON.stringify({ ...envelope, keyId: "integration-expired-lease-key" }), randomUUID()]
+    });
+
     const health = await createPostgresInvitationDeliveryKeyRotationHealthReader({
       persistence: persistence!,
       activeKeyId: "integration-key-v2"
@@ -201,8 +207,10 @@ describeWithDatabase("PostgreSQL invitation delivery key rotation", () => {
     // may share this CI database. Assert our categories are represented without
     // assuming this test owns every pending/leased row in the database.
     expect(health.value.pendingRotationCount).toBeGreaterThanOrEqual(1);
-    expect(health.value.leasedHistoricalCount).toBeGreaterThanOrEqual(1);
-    expect(health.value.historicalKeyCount).toBeGreaterThanOrEqual(1);
+    expect(health.value.leasedHistoricalCount).toBeGreaterThanOrEqual(2);
+    // The expired leased fixture uses a unique historical key. It must remain
+    // visible to retirement health even though its invitation expiry passed.
+    expect(health.value.historicalKeyCount).toBeGreaterThanOrEqual(2);
     expect(health.value.unknownEnvelopeCount).toBeGreaterThanOrEqual(0);
     expect(health.value.oldestPendingRotationAgeMs).toBeGreaterThanOrEqual(0);
     expect(JSON.stringify(health.value)).not.toContain("integration-key");
