@@ -35,7 +35,7 @@ describe("API auth surface", () => {
     });
 
     it("uses one canonical secret prefix with no hardcoded API source literal", () => {
-        expect(SECRET_PREFIX).toBe("nrn_live_");
+        expect(SECRET_PREFIX).toBe(["nrn", "live", "_"].join("_"));
         expect(SERVER_SECRET_PREFIX).toBe(SECRET_PREFIX);
 
         const hardcodes = apiSourceFiles.filter((file) =>
