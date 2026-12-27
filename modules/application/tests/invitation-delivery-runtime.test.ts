@@ -78,9 +78,6 @@ describe("PostgreSQL invitation delivery maintenance runtime", () => {
     expect(mocks.createInvitationExpiryWorkerSupervisor).toHaveBeenCalledWith(
       expiryMaintenance, { limit: 17 }, expiryOptions
     );
-    expect(mocks.createInvitationExpiryWorkerSupervisor).toHaveBeenCalledWith(
-      expect.anything(), undefined, { pollIntervalMs: 60_000 }
-    );
     expect(mocks.createInvitationDeliveryKeyRotationWorkerSupervisor).toHaveBeenCalledWith(
       { persistence, encryption, limit: 23 }, rotationOptions
     );
@@ -120,6 +117,9 @@ describe("PostgreSQL invitation delivery maintenance runtime", () => {
 
     expect(mocks.createInvitationDeliveryWorkerSupervisor).toHaveBeenCalledWith(
       expect.anything(), undefined, { pollIntervalMs: 1_000 }
+    );
+    expect(mocks.createInvitationExpiryWorkerSupervisor).toHaveBeenCalledWith(
+      expect.anything(), undefined, { pollIntervalMs: 60_000 }
     );
     expect(mocks.createInvitationDeliveryKeyRotationWorkerSupervisor).toHaveBeenCalledWith(
       expect.objectContaining({ persistence: {}, encryption: {} }), { pollIntervalMs: 60_000 }
