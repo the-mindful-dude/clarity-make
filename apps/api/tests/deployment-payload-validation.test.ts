@@ -218,7 +218,9 @@ describe("deployment controller payload validation", () => {
         expect(mocks.encryptDeploymentSecret).toHaveBeenCalledWith("plaintext-secret", "owner-1", expect.any(String));
         const [, data] = mocks.saveDeployWorkflowData.mock.calls[0];
         expect(data.private).toBe(true);
+        expect(data.id).toEqual(expect.any(String));
         expect(data.secretKey).toBe("v1:plaintext-secret");
+        expect(mocks.encryptDeploymentSecret.mock.calls[0]![2]).toBe(data.id);
     });
 
     it("returns not found when the workflow is not owned by the authenticated user", async () => {
@@ -246,5 +248,7 @@ describe("deployment controller payload validation", () => {
         const [, data] = mocks.saveDeployWorkflowData.mock.calls[0];
         expect(data.secretKey).toBe("v1:plaintext-secret");
         expect(data.private).toBe(true);
+        expect(data.id).toEqual(expect.any(String));
+        expect(mocks.encryptDeploymentSecret.mock.calls[0]![2]).toBe(data.id);
     });
 });
