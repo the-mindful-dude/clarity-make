@@ -1067,3 +1067,5 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Consolidated health fails closed if the configured rotation-health source is unavailable, and it omits the optional snapshot field when rotation health is not configured to preserve existing consumers.
 - Added regression coverage for backlog/leased-key signals, threshold validation and normalized health-source failures.
 - Remaining: wire the reader into the deployment's actual health endpoint/maintenance composition with the configured active key ID; this repository currently exposes the composition primitive but no dedicated API operational-health route was found in the inspected route set.
+
+- Added a rotation-age warning using the existing pending-age threshold, alongside count-based backlog and leased-key signals. Count thresholds explicitly accept zero so any leased historical ciphertext can trigger a warning; duration thresholds remain strictly positive.
