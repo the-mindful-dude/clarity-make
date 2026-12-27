@@ -1093,3 +1093,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added `createEnvironmentSecretEncryptionKeyProvider` to the server-only core adapter surface. It parses a secret-manager-injected JSON keyring, validates canonical unpadded base64url 256-bit material and key identifiers, requires the active key to be present, serves active and historical key copies, and zeroizes provider-owned buffers on idempotent close.
 - Added an end-to-end adapter test proving ciphertext written under an old key remains decryptable when that key is retained as historical, and can be rewrapped under the new active key without changing the authenticated invitation context.
 - Documented the keyring format and its security boundary in `modules/core/README.md`. This is a practical secret-manager environment-injection provider, not a remote KMS/HSM implementation; remote custody, permissions, automated key distribution and retirement remain outstanding.
+
+### Maintenance composition exact-optional build correction
+
+- The first complete CI build after adding the invitation maintenance runtime exposed three TypeScript errors under `exactOptionalPropertyTypes`: the runtime passed explicit `undefined` for dispatcher options and rotation limits, and the PostgreSQL operational-health composition did the same for thresholds and clock.
+- Corrected both composition boundaries to conditionally spread optional properties only when values are supplied. This preserves the public optional-property contracts rather than weakening them to accept explicit undefined.
+- Commits: `6054c4d` and `d2c27a6`. CI re-verification is pending; the prior run stopped at the application package build, so typecheck, lint, migrations and tests did not execute in that run.
