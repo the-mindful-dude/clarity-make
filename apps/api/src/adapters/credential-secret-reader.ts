@@ -3,6 +3,7 @@ import {
   createNodeSecretEncryptionAdapter,
   createEnvironmentSecretEncryptionKeyProvider,
   parseSecretCiphertextEnvelope,
+  serializeSecretCiphertextEnvelope,
   type LegacySecretDecryptor,
   type SecretEncryptionPort,
 } from "@repo/application/api";
@@ -12,6 +13,8 @@ import {
 } from "@repo/application/server";
 
 export interface CredentialSecretReader {
+  encryptVaultSecret(value: string, userId: string, secretId: string): Promise<string>;
+  encryptDeploymentSecret(value: string, userId: string, deploymentId: string): Promise<string>;
   decryptVaultSecret(value: string, userId: string, secretId: string): Promise<string>;
   decryptDeploymentSecret(value: string, userId: string, deploymentId: string): Promise<string>;
   close(): void;
@@ -54,7 +57,20 @@ export function createCredentialSecretReader(
     return result.value;
   }
 
+  async function encrypt(value: string, context: ReturnType<typeof createLegacyVaultSecretEncryptionContext>): Promise<string> {
+    if (!options.encryption) throw new Error("Versioned credential encryption is unavailable.");
+    const result = await options.encryption.encrypt({plaintext:value, context});
+    if (!result.ok) throw new Error("Credential encryption failed.");
+    return serializeSecretCiphertextEnvelope(result.value);
+  }
+
   return {
+    encryptVaultSecret(value, userId, secretId) {
+      return encrypt(value, createLegacyVaultSecretEncryptionContext(userId, secretId));
+    },
+    encryptDeploymentSecret(value, userId, deploymentId) {
+      return encrypt(value, createLegacyWorkflowDeploymentSecretEncryptionContext(userId, deploymentId));
+    },
     decryptVaultSecret(value, userId, secretId) {
       // Prefixed Neuron credentials are already opaque bearer values, not AES-GCM ciphertext.
       // Preserve their historical runtime semantics and never feed them to a decryptor.
