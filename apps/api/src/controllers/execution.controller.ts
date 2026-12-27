@@ -160,7 +160,13 @@ export async function getExecutionByIdController(req: AuthRequest, res: Response
         if (execution.runtimeProviderId && execution.runtimeInstanceId && execution.runtimeExecutionId) {
             const reconciled = await reconcileRuntimeExecution(execution, {
                 runtimeResolver: workflowRuntimeResolver,
-                updateExecutionStatus,
+                updateExecutionStatus: async (input, workflowId) => {
+                    const updated = await updateExecutionStatus(input, workflowId);
+                    return {
+                        result: updated.result,
+                        ...(updated.finishedAt instanceof Date ? { finishedAt: updated.finishedAt } : {}),
+                    };
+                },
             });
             if (reconciled.ok) {
                 return res.status(200).json({
