@@ -58,9 +58,9 @@ export class ExecuteWorkflowUseCase {
 
         if (triggerNode) {
             triggerNode.config = {
-                ...(triggerNode.config ?? {}),
+                ...((triggerNode.config ?? {}) as Record<string, unknown>),
                 webhookData: sanitizeWebhookData(command.request)
-            };
+            } as typeof triggerNode.config;
         }
 
         const runtime = new Runtime({
