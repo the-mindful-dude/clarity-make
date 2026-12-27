@@ -48,7 +48,10 @@ describeWithDatabase("PostgreSQL invitation delivery key rotation", () => {
     await create("organization", organizationResourceId);
     await create("workspace", workspaceResourceId);
     await create("organization", leasedResourceId);
-    await create("organization", expiredResourceId, "2000-01-01T00:00:00.000Z");
+    await persistence!.query({
+      text: 'INSERT INTO "invitation_delivery_intents" ("tenant_id", "resource_type", "resource_id", "expires_at", "encrypted_payload", "created_at", "updated_at") VALUES ($1, \'organization\', $2, \'2000-01-01T00:00:00.000Z\', $3::jsonb, \'1999-01-01T00:00:00.000Z\', \'1999-01-01T00:00:00.000Z\')',
+      values: [tenantId, expiredResourceId, JSON.stringify(envelope)]
+    });
 
     const leaseToken = randomUUID();
     await persistence!.query({
