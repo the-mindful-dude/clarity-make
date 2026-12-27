@@ -1149,3 +1149,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Expanded PostgreSQL integration coverage with an expired-but-still-leased row using a distinct historical key. The health query must continue reporting both the leased reference and its distinct key after invitation expiry.
 - Bounded the environment-injected keyring parser to 16 KiB and 64 entries before decoding key material, preventing unbounded JSON parsing and excessive in-memory historical-key retention. Added boundary regression coverage and documented the limits.
 - Status: code and integration coverage committed; full CI verification pending. These safeguards improve retirement visibility but do not replace a deployment-level lease-drain/grace procedure or explicit key-retirement approval.
+
+
+### Key-rotation CI regression follow-up
+
+- The latest full CI run passed workspace build, strict type-check, lint and database migrations, then reported two failures in the new key-rotation coverage (1,031 of 1,033 tests passed).
+- Corrected the health-reader unit fixtures to include the newly required unknown-envelope aggregate column. Corrected the expired-but-still-leased PostgreSQL fixture to use a historical creation timestamp; its prior current creation timestamp violated the schema invariant that invitation expiry must be later than intent creation, so the intended leased row was never inserted.
+- The integration assertion now exercises the intended state: an expired invitation can still have an active lease, and its historical key must remain represented in retirement health. Full CI re-run pending.
