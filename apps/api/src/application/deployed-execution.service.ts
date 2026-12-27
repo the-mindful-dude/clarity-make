@@ -11,12 +11,14 @@ import {
 import {HttpExecutionProjector} from "./projectors/http-execution.projector.js";
 import type {ExecuteWorkflowCommand, WorkflowExecutionResult} from "./execute-workflow.use-case.js";
 import {deploymentGraphSchema} from "../schemas/deployment.js";
+import type {WorkflowRuntimeResolver, RuntimeArtifactReference, RuntimeExecutionStatus} from "@repo/application/api";
 
 export interface DeploymentRecord {
     id: string;
     workflowId: string;
     workflowVersionId: string | null;
     runtimeArtifactId: string | null;
+    runtimeArtifact?: RuntimeArtifactReference | null;
     userId: string;
     private: boolean;
     secretKey: string | null;
@@ -34,7 +36,12 @@ export type ExecuteWorkflowFn = (command: ExecuteWorkflowCommand) => Promise<Wor
 export interface DeployedExecutionDeps {
     executeWorkflow: ExecuteWorkflowFn;
     getDeploymentById: (id: string) => Promise<DeploymentRecord | null | undefined>;
-    createExecution: (input: {workflowId: string; userId: string}) => Promise<ExecutionRecord | null | undefined>;
+    createExecution: (input: {workflowId: string; userId: string; workflowVersionId?: string}) => Promise<ExecutionRecord | null | undefined>;
+    runtimeResolver?: WorkflowRuntimeResolver;
+    attachRuntimeExecutionIdentity?: (input: {
+        executionId: string; userId: string; workflowId: string; providerId: string;
+        instanceId: string; runtimeExecutionId: string; providerStatus: string;
+    }) => Promise<unknown>;
     updateExecutionStatus: (
         params: {executionId: string; userId: string; status: "running" | "success" | "failed" | "timeout" | "cancelled"; result?: any},
         workflowId?: string
@@ -53,6 +60,124 @@ const defaultPrivateAuthLockout = createPrivateAuthLockout();
 
 export class DeployedExecutionService {
     constructor(private readonly deps: DeployedExecutionDeps) {}
+
+
+    private async executePinnedRuntime(res: Response, deployment: DeploymentRecord, executionId: string) {
+        const failExecution = async (message: string, status = 502) => {
+            try {
+                await this.deps.updateExecutionStatus({
+                    executionId, userId: deployment.userId, status: "failed", result: { message },
+                }, deployment.workflowId);
+            } catch (persistenceError) {
+                logger.error("DeployedExecution", "Failed to persist pinned runtime launch failure", persistenceError);
+            }
+            return res.status(status).json({
+                success: false,
+                error: "Runtime Execution Unavailable",
+                message,
+                executionId,
+            });
+        };
+
+        if (!deployment.workflowVersionId || !deployment.runtimeArtifactId || !deployment.runtimeArtifact) {
+            return failExecution("The deployment has an incomplete immutable runtime artifact reference.", 409);
+        }
+        if (!this.deps.runtimeResolver || !this.deps.attachRuntimeExecutionIdentity) {
+            return failExecution("The pinned runtime provider is not configured for deployed execution.", 503);
+        }
+        const reference = deployment.runtimeArtifact;
+        if (typeof reference.provider !== "string" || !reference.provider.trim() ||
+            typeof reference.artifactId !== "string" || !reference.artifactId.trim() ||
+            typeof reference.revision !== "string" || !reference.revision.trim()) {
+            return failExecution("The pinned runtime artifact reference is malformed.", 409);
+        }
+        const resolved = this.deps.runtimeResolver.resolve(reference.provider);
+        if (!resolved.ok) return failExecution(resolved.error.message, 503);
+        const runtime = resolved.value;
+        if (runtime.providerId !== reference.provider ||
+            !runtime.capabilities.instanceProvisioning || !runtime.capabilities.detachedExecution) {
+            return failExecution("The pinned runtime provider cannot provision and start detached executions.", 503);
+        }
+
+        const provisioned = await runtime.provision(reference);
+        if (!provisioned.ok) return failExecution(provisioned.error.message);
+        if (provisioned.value.provider !== reference.provider ||
+            provisioned.value.artifact.artifactId !== reference.artifactId ||
+            provisioned.value.artifact.revision !== reference.revision) {
+            return failExecution("The runtime provisioned an instance for a different artifact revision.", 502);
+        }
+
+        const started = await runtime.start(provisioned.value.id, {
+            waitForCompletion: false,
+            idempotencyKey: executionId,
+            correlationId: executionId,
+            metadata: { deploymentId: deployment.id, workflowVersionId: deployment.workflowVersionId },
+        });
+        if (!started.ok) return failExecution(started.error.message);
+        if (started.value.instanceId !== provisioned.value.id) {
+            return failExecution("The runtime execution references a different instance.", 502);
+        }
+
+        try {
+            await this.deps.attachRuntimeExecutionIdentity({
+                executionId,
+                userId: deployment.userId,
+                workflowId: deployment.workflowId,
+                providerId: runtime.providerId,
+                instanceId: provisioned.value.id,
+                runtimeExecutionId: started.value.id,
+                providerStatus: started.value.providerStatus,
+            });
+        } catch (error) {
+            if (runtime.capabilities.cancellation) {
+                await runtime.cancel(provisioned.value.id, started.value.id, "Clarity could not persist runtime execution identity");
+            }
+            return failExecution(error instanceof Error ? error.message : "Could not persist runtime execution identity.");
+        }
+
+        const terminal = started.value.status === "succeeded" || started.value.status === "failed" ||
+            started.value.status === "cancelled" || started.value.status === "timed_out";
+        if (terminal) {
+            let status: "success" | "failed" | "cancelled" | "timeout" =
+                started.value.status === "succeeded" ? "success" :
+                started.value.status === "cancelled" ? "cancelled" :
+                started.value.status === "timed_out" ? "timeout" : "failed";
+            let result: unknown = { providerStatus: started.value.providerStatus };
+            if (started.value.status === "succeeded" && runtime.capabilities.resultRetrieval) {
+                const retrieved = await runtime.retrieveResult(provisioned.value.id, started.value.id);
+                if (retrieved.ok) result = retrieved.value.output ?? result;
+            } else if (started.value.status === "failed") {
+                result = { error: "Runtime execution failed", providerStatus: started.value.providerStatus };
+            }
+            await this.deps.updateExecutionStatus({ executionId, userId: deployment.userId, status, result }, deployment.workflowId);
+            return res.status(status === "success" ? 200 : 502).json({
+                success: status === "success",
+                executionId,
+                runtimeExecutionId: started.value.id,
+                status,
+                result,
+            });
+        }
+
+        await this.deps.updateExecutionStatus({
+            executionId,
+            userId: deployment.userId,
+            status: "running",
+            result: { provider: runtime.providerId, runtimeExecutionId: started.value.id },
+        }, deployment.workflowId);
+        return res.status(202).json({
+            success: true,
+            message: "Execution accepted by the configured workflow runtime.",
+            executionId,
+            runtime: {
+                provider: runtime.providerId,
+                instanceId: provisioned.value.id,
+                executionId: started.value.id,
+                status: started.value.status,
+                providerStatus: started.value.providerStatus,
+            },
+        });
+    }
 
     async execute(req: any, res: Response, deploymentId: string) {
         const deployment = await this.deps.getDeploymentById(deploymentId);
@@ -151,6 +276,7 @@ export class DeployedExecutionService {
         const execution = await this.deps.createExecution({
             workflowId: deployment.workflowId,
             userId: deployment.userId,
+            ...(deployment.workflowVersionId ? { workflowVersionId: deployment.workflowVersionId } : {}),
         });
 
         if (!execution) throw new Error("Failed to initialize execution record");
@@ -164,6 +290,10 @@ export class DeployedExecutionService {
                     clientIp,
                 })
             );
+        }
+
+        if (deployment.runtimeArtifactId !== null || deployment.workflowVersionId !== null) {
+            return this.executePinnedRuntime(res, deployment, execution.id);
         }
 
         const command: ExecuteWorkflowCommand = {
