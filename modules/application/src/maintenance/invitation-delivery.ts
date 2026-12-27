@@ -33,8 +33,9 @@ const INVALID_ROTATION_ROW = {
  * hold their previous envelope in memory, so historical keys must remain
  * available until those leases finish or expire.
  *
- * The row locks, ciphertext updates and batch outcome share one transaction.
- * A malformed row or cryptographic failure aborts the batch before any update.
+ * The row locks, ciphertext updates and scan-progress timestamps share one
+ * transaction. A malformed row or cryptographic failure aborts before writes.
+ * Already-current rows advance their scan timestamp to avoid batch starvation.
  */
 export async function rotatePostgresInvitationDeliveryKeys(input: {
   readonly persistence: PersistencePort;
@@ -52,13 +53,14 @@ export async function rotatePostgresInvitationDeliveryKeys(input: {
         FROM "invitation_delivery_intents"
         WHERE "status" = 'pending'
           AND "expires_at" > clock_timestamp()
-        ORDER BY "created_at" ASC, "id" ASC
+        ORDER BY "updated_at" ASC, "created_at" ASC, "id" ASC
         LIMIT $1
         FOR UPDATE SKIP LOCKED`,
       values: [limit]
     });
 
     const updates: Array<{ id: string; envelope: SecretCiphertextEnvelope }> = [];
+    const unchangedIds: string[] = [];
     let unchanged = 0;
     for (const row of rows) {
       let envelope: unknown = row.encrypted_payload;
@@ -97,6 +99,7 @@ export async function rotatePostgresInvitationDeliveryKeys(input: {
       if (!rewrapped.ok) return failure(rewrapped.error);
       if (rewrapped.value.keyId === current.keyId) {
         unchanged += 1;
+        unchangedIds.push(row.id);
       } else {
         updates.push({ id: row.id, envelope: rewrapped.value });
       }
@@ -108,6 +111,16 @@ export async function rotatePostgresInvitationDeliveryKeys(input: {
           SET "encrypted_payload" = $2::jsonb, "updated_at" = clock_timestamp()
           WHERE "id" = $1 AND "status" = 'pending'`,
         values: [update.id, JSON.stringify(update.envelope)]
+      });
+    }
+    // Advance unchanged rows through the ordered scan so a large queue of
+    // already-current ciphertext cannot permanently starve older-key rows.
+    for (const id of unchangedIds) {
+      await session.query({
+        text: `UPDATE "invitation_delivery_intents"
+          SET "updated_at" = clock_timestamp()
+          WHERE "id" = $1 AND "status" = 'pending'`,
+        values: [id]
       });
     }
     return success({ scanned: rows.length, rewrapped: updates.length, unchanged });
