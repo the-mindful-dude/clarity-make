@@ -110,3 +110,12 @@ Before any provider translation, the Xiron compiler now recomputes the canonical
 Translator output is validated against Xiron's pinned manifest contract. Capability input and result ports must be valid and uniquely named. Each binding target must exist on the destination capability's declared params; a capability-result source must exist on the source capability's declared results. Structured value references are restricted to the documented discriminated kinds. Recursive arrays and objects are validated as value-reference trees.
 
 Canonical source and translated provider content are rejected if they contain cycles, non-finite numbers, non-plain objects, unsafe keys, or non-JSON values. These checks occur before remote registration, so invalid translations cannot create provider artifacts.
+
+
+## Deployment pinning to immutable runtime artifacts
+
+Migration `0024_deployment_workflow_version_pinning` adds nullable `workflow_version_id` and `runtime_artifact_id` references to deployments. The database enforces that the references are set together and restricts deletion while a deployment still pins either record. Existing deployments remain unpinned and continue using the existing execution path.
+
+The deployment API accepts `workflowVersionNumber` and `runtimeProviderId` as a pair. The repository resolves the version within the authenticated workflow, requires its persisted `clarity-assembly-v1` canonical artifact, compares the submitted executable graph against the canonical artifact graph (ignoring editor-only position/metadata and normalizing object-key order), then resolves a provider mapping whose canonical digest exactly matches the version. Only after all checks does it persist both foreign keys.
+
+The deployed-execution read model carries the two reference IDs, but this change does not yet invoke the provider runtime. Existing deployments and requests without an explicit version/provider pair remain on the legacy graph executor. The next integration step must load the full provider artifact reference and add an explicit, rollout-gated runtime launch path with status/result projection; it must not fall back silently between providers.
