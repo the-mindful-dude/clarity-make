@@ -251,7 +251,6 @@ export const executeDeployedWorkflowController = async (req: any, res: any) => {
             updateExecutionStatus,
             attachRuntimeExecutionIdentity,
             runtimeResolver: workflowRuntimeResolver,
-            attachRuntimeExecutionIdentity,
             decryptDeploymentSecret: (value, userId, id) =>
                 credentialSecretReader.decryptDeploymentSecret(value, userId, id)
         });
