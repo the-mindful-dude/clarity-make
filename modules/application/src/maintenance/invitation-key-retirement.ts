@@ -101,12 +101,14 @@ export async function assessPostgresInvitationDeliveryKeyRetirement(input: {
               OR "envelope" ->> 'algorithm' <> 'AES-256-GCM'
               OR jsonb_typeof("envelope" -> 'nonce') <> 'string'
               OR BTRIM(COALESCE("envelope" ->> 'nonce', '')) = ''
-              OR COALESCE("envelope" ->> 'nonce' !~ '^[A-Za-z0-9_-]{16}
+              OR COALESCE(char_length("envelope" ->> 'nonce') <> 16, TRUE)
+              OR COALESCE("envelope" ->> 'nonce' ~ '[^A-Za-z0-9_-]', TRUE)
               OR jsonb_typeof("envelope" -> 'authenticationTag') <> 'string'
               OR BTRIM(COALESCE("envelope" ->> 'authenticationTag', '')) = ''
-              OR COALESCE("envelope" ->> 'authenticationTag' !~ '^[A-Za-z0-9_-]{22}
+              OR COALESCE(char_length("envelope" ->> 'authenticationTag') <> 22, TRUE)
+              OR COALESCE("envelope" ->> 'authenticationTag' ~ '[^A-Za-z0-9_-]', TRUE)
               OR jsonb_typeof("envelope" -> 'ciphertext') <> 'string'
-              OR COALESCE("envelope" ->> 'ciphertext' !~ '^[A-Za-z0-9_-]*
+              OR COALESCE("envelope" ->> 'ciphertext' ~ '[^A-Za-z0-9_-]', TRUE)
             )
         ) AS text) AS "unknown_live_envelope_count"
       FROM "intents"`,
