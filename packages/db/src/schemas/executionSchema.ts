@@ -51,6 +51,8 @@ export const executions = pgTable("executions", {
     runtimeInstanceId: text("runtime_instance_id"),
     runtimeExecutionId: text("runtime_execution_id"),
     runtimeProviderStatus: text("runtime_provider_status"),
+    runtimeReconciliationLeaseToken: text("runtime_reconciliation_lease_token"),
+    runtimeReconciliationLeaseUntil: timestamp("runtime_reconciliation_lease_until", { withTimezone: true }),
 }, (table) => ({
     runtimeIdentityUnique: uniqueIndex("executions_runtime_identity_uidx")
         .on(table.runtimeProviderId, table.runtimeInstanceId, table.runtimeExecutionId),
