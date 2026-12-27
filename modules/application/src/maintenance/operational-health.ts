@@ -64,7 +64,11 @@ const HEALTH_UNAVAILABLE = {
 } as const;
 
 function validThresholds(value: OperationalHealthThresholds): boolean {
-  return Object.values(value).every(item => Number.isSafeInteger(item) && item > 0);
+  return Number.isSafeInteger(value.pendingAgeWarningMs) && value.pendingAgeWarningMs > 0 &&
+    Number.isSafeInteger(value.processingAgeWarningMs) && value.processingAgeWarningMs > 0 &&
+    Number.isSafeInteger(value.rebuildAgeWarningMs) && value.rebuildAgeWarningMs > 0 &&
+    Number.isSafeInteger(value.rotationBacklogWarningCount) && value.rotationBacklogWarningCount >= 0 &&
+    Number.isSafeInteger(value.leasedHistoricalWarningCount) && value.leasedHistoricalWarningCount >= 0;
 }
 
 /**
