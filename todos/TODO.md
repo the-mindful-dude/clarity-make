@@ -1107,3 +1107,16 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - HTTP 408/425/429/5xx and network/timeout failures are retryable; other non-2xx statuses are terminal. Provider exception details are not exposed through application errors.
 - Added adapter tests for payload/header contract, idempotency, retry classification, terminal classification, network error normalization, endpoint validation and malformed intents.
 - This is a transport adapter, not an email vendor integration: deployment still needs an approved gateway that honors idempotency and does not log bearer tokens. CI verification pending.
+
+
+## Invitation delivery deployment integration
+
+- [x] Add an application composition root that creates the PostgreSQL persistence runtime, environment-injected encryption keyring, Node AES-256-GCM adapter and HTTP gateway transport as one owned maintenance runtime.
+- [x] Add a dedicated API-package maintenance executable and build/start/dev scripts. It starts delivery and key-rotation supervisors outside API replicas, coordinates SIGTERM/SIGINT shutdown, monitors terminal worker failure, closes the database pool after workers stop and zeroizes provider-owned key material.
+- [x] Add composition tests for dependency wiring, disposal order, keyring zeroization after database-close failure, invalid gateway configuration cleanup and aggregated startup/disposal errors.
+- [x] Document required secret-manager values, separate-process deployment, gateway idempotency contract and the current active-key-ID configuration constraint.
+- [ ] Run the new executable through CI build, type-check, lint and full test jobs; the first push run is not yet a verification result.
+- [ ] Replace the API's independent `SECRET_ENCRYPTION_ACTIVE_KEY_ID` setting with a shared non-secret keyring metadata source so health reporting cannot drift from the maintenance process.
+- [ ] Select and deploy a real email gateway with idempotent acceptance, token-safe logging and provider-level delivery monitoring.
+- [ ] Select a managed KMS/HSM provider, automate key rotation scheduling and establish a conservative historical-key retirement policy covering pending, leased and retryable delivery records.
+- [ ] Add deployment-level smoke tests against a real PostgreSQL instance and approved gateway; no production credentials or gateway endpoint are available in repository context.
