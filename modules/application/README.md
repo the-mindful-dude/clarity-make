@@ -165,3 +165,10 @@ Organization discovery continuation cursors carry the normalized literal search 
 ## Organization HTTP-to-PostgreSQL tenant boundary
 
 The API package integration suite mounts the production Organization Express router over the composed application and a real PostgreSQL persistence adapter. It verifies authenticated access to the caller's Organization, membership-scoped discovery, and HTTP denial for cross-tenant directory reads, metadata updates, invitation issuance, membership role changes/removal, ownership transfer and deletion. It also checks missing bearer credentials and re-reads tenant rows, memberships and invitations to prove denied requests leave persisted state unchanged. The suite is skipped when `DATABASE_URL` is not configured; CI must provide its PostgreSQL service for this coverage to execute.
+
+
+## Invitation encryption-key retirement assessment
+
+The maintenance facade exports `assessPostgresInvitationDeliveryKeyRetirement` for a key-targeted, fail-closed assessment before an operator retires an invitation-delivery encryption key. It counts references to the requested key across every retained delivery-intent state (including terminal rows), and separately blocks on live pending/leased rows whose envelope key cannot be decoded. It also requires an explicit deployment attestation that every delivery consumer has drained and a drain timestamp; the configured grace interval must have elapsed after that timestamp. The result exposes only counts, remaining grace and stable blocker codes, never the requested key ID.
+
+This is intentionally not an automatic deletion or global key-retirement command. The attestation must cover API replicas, maintenance processes and external dispatchers. The query covers only invitation-delivery storage: other encrypted domains, secret-manager/KMS replicas, snapshots and backups must be inventoried independently. Keep the historical key available until every relevant system has independently cleared its references and retention obligations.
