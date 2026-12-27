@@ -137,6 +137,9 @@ export function createXironHttpAdapter(options: XironHttpAdapterOptions): Workfl
       if (!artifact.identity.trim() || !artifact.revision.trim() || !artifact.format.trim()) {
         return failure({ code: "RUNTIME_ARTIFACT_INVALID", message: "Artifact identity, revision, and format are required.", retryable: false });
       }
+      if (artifact.format !== "xiron-assembly") {
+        return failure({ code: "RUNTIME_ARTIFACT_FORMAT_UNSUPPORTED", message: `Xiron cannot register artifact format "${artifact.format}".`, retryable: false });
+      }
       const key: XironKey = {
         assembly_id: artifact.identity,
         version: artifact.revision,
