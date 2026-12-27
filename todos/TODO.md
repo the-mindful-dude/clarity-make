@@ -1178,3 +1178,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Tightened the invitation-delivery retirement SQL: unknown live work now includes structurally malformed ciphertext envelopes, not only absent/blank key IDs. It validates object shape, format version, string key ID, algorithm, nonce, authentication tag and ciphertext; malformed JSONB string envelopes fail closed. A valid-looking key ID on an incomplete envelope can no longer make the unknown-envelope aggregate appear clear.
 - Expanded unit SQL assertions and the PostgreSQL integration scenario to cover both a completely unknown envelope and a partially populated envelope with a key ID but missing required cryptographic fields. The test also verifies that all retained terminal-state references remain counted.
 - CI verification remains pending; each direct push supersedes the previous CI run due to branch-level cancel-in-progress.
+
+
+### AES-256-GCM envelope validation parity
+
+- Extended unknown-live-envelope detection to match the current Node encryption adapter's supported envelope contract: exact AES-256-GCM algorithm identifier, version 1, non-empty key ID, 12-byte nonce base64url length, 16-byte authentication-tag base64url length and base64url ciphertext syntax. Empty ciphertext remains valid for empty plaintext.
+- Added unit assertions for the SQL validation predicates and documented the envelope compatibility boundary. This closes the gap where a row could carry a non-empty key ID but unusable cryptographic metadata and therefore evade the unknown-envelope retirement blocker.
+- Full CI verification of the consolidated change set is pending.
