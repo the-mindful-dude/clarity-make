@@ -71,7 +71,18 @@ beforeEach(() => {
     vi.stubEnv("SECRET_ENCRYPTION_WRITE_VERSIONED_CREDENTIALS", "true");
     mocks.getUser.mockResolvedValue({ data: { user: { id: "owner-1" } }, error: null });
     mocks.encryptDeploymentSecret.mockImplementation(async (value: string) => `v1:${value}`);
-    mocks.saveDeployWorkflowData.mockImplementation(async () => ({ id: "deployment-1" }));
+    mocks.saveDeployWorkflowData.mockImplementation(async () => ({
+        id: "deployment-1",
+        workflowId: "workflow-1",
+        name: "Deployed",
+        private: false,
+        isActive: true,
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+        secretKey: "must-not-be-returned",
+        nodes: [{ id: "n1" }],
+        edges: [],
+    }));
 });
 
 afterEach(() => vi.unstubAllEnvs());
@@ -188,7 +199,17 @@ describe("deployment controller payload validation", () => {
         await deployWorkflowController(makeRequest(validPayload()), response);
 
         expect(response.statusCode).toBe(200);
-        expect(response.body).toEqual({ id: "deployment-1" });
+        expect(response.body).toEqual({
+            id: "deployment-1",
+            workflowId: "workflow-1",
+            name: "Deployed",
+            private: false,
+            isActive: true,
+            createdAt: new Date("2026-01-01T00:00:00.000Z"),
+            updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+        });
+        expect(response.body).not.toHaveProperty("secretKey");
+        expect(response.body).not.toHaveProperty("nodes");
         expect(mocks.saveDeployWorkflowData).toHaveBeenCalledTimes(1);
         const [workflowId, data] = mocks.saveDeployWorkflowData.mock.calls[0];
         expect(workflowId).toBe("workflow-1");
