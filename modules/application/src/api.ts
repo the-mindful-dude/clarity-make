@@ -42,3 +42,7 @@ export type { OperationalHealthReader, OperationalHealthSnapshot, OperationalHea
 export { createNodeLegacySecretDecryptor, createNodeSecretEncryptionAdapter, createEnvironmentSecretEncryptionKeyProvider, createPostgresPersistenceAdapter, parseSecretCiphertextEnvelope, serializeSecretCiphertextEnvelope } from "@repo/core/server";
 export { success } from "@repo/core/client";
 export type { LegacySecretDecryptor, SecretEncryptionPort } from "@repo/core/server";
+
+// Workflow artifact compilation and runtime contracts are exposed through the API facade.
+export { compileAssembly, failure } from "@repo/core/server";
+export type { ImmutableAssembly, Result, RuntimeArtifactReference } from "@repo/core/server";
