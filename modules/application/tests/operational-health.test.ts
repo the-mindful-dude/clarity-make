@@ -166,7 +166,46 @@ describe("consolidated operational health", () => {
   });
 
 
-  it("composes all PostgreSQL health readers, including key rotation, from one persistence adapter", async () => {
+
+  it("surfaces legacy ciphertext backlog and treats unclassified secret values as critical", async () => {
+    const readers = setup();
+    const inventory = {
+      vaultRecordCount: 4, vaultLegacyCiphertextCount: 2, vaultPrefixedOpaqueCredentialCount: 1,
+      vaultUnclassifiedRecordCount: 1, deploymentSecretCount: 3, deploymentLegacyCiphertextCount: 1,
+      deploymentUnclassifiedSecretCount: 1, legacyCiphertextReferenceCount: 3,
+      unclassifiedSecretValueCount: 2, coverage: "known_legacy_database_stores_only" as const,
+      globalRetirementApproved: false as const
+    };
+    const readInventory = vi.fn(async () => success(inventory));
+    const result = await createOperationalHealthReader({
+      ...readers, legacySecretEncryption: { read: readInventory }
+    }).read();
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        status: "degraded",
+        legacySecretEncryption: inventory,
+        signals: expect.arrayContaining([
+          expect.objectContaining({ component: "legacySecretEncryption", code: "LEGACY_SECRET_CIPHERTEXT_REMAINING", observed: 3, severity: "warning" }),
+          expect.objectContaining({ component: "legacySecretEncryption", code: "LEGACY_SECRET_VALUES_UNCLASSIFIED", observed: 2, severity: "critical" })
+        ])
+      }
+    });
+    expect(readInventory).toHaveBeenCalledOnce();
+  });
+
+  it("fails closed when the legacy secret inventory is unavailable", async () => {
+    const readers = setup();
+    const result = await createOperationalHealthReader({
+      ...readers,
+      legacySecretEncryption: {
+        read: vi.fn(async () => failure({ code: "PRIVATE_DB_ERROR", message: "private db detail", retryable: true }))
+      }
+    }).read();
+    expect(result).toMatchObject({ ok: false, error: { code: "OPERATIONAL_HEALTH_UNAVAILABLE" } });
+    expect(JSON.stringify(result)).not.toContain("private db detail");
+  });
+\n  it("composes all PostgreSQL health readers, including key rotation and legacy secret inventory, from one persistence adapter", async () => {
     const query = vi.fn(async ({ text, values }: { text: string; values?: readonly unknown[] }) => {
       if (text.includes("pending_rotation_count")) expect(values).toEqual(["active-key"]);
       if (text.includes('FROM "event_outbox"')) return success([{
@@ -177,6 +216,12 @@ describe("consolidated operational health", () => {
       if (text.includes('FROM "event_consumer_rebuilds"')) return success([{
         running_count: "0", completed_count: "0", failed_count: "0", expired_lease_count: "0",
         oldest_running_age_ms: "0", oldest_failed_age_ms: "0", batches_processed: "0", events_processed: "0"
+      }]);
+      if (text.includes('FROM "secrets"')) return success([{
+        vault_record_count: "0", vault_legacy_ciphertext_count: "0",
+        vault_prefixed_opaque_credential_count: "0", vault_unclassified_record_count: "0",
+        deployment_secret_count: "0", deployment_legacy_ciphertext_count: "0",
+        deployment_unclassified_secret_count: "0"
       }]);
       if (text.includes("pending_rotation_count")) return success([{
         pending_rotation_count: "0", leased_historical_count: "0", historical_key_count: "0",
@@ -210,7 +255,7 @@ describe("consolidated operational health", () => {
         signals: []
       }
     });
-    expect(query).toHaveBeenCalledTimes(4);
+    expect(query).toHaveBeenCalledTimes(5);
   });
 
 });
