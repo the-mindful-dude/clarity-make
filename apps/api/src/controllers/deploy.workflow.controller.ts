@@ -110,6 +110,9 @@ export const deployWorkflowController = async (req: any, res: any) => {
         });
 
        const deployment = await saveDeployWorkflowData(workflowId, data);
+       if (!deployment) {
+           return res.status(500).json({ error: "Deployment could not be persisted" });
+       }
 
        return res.status(200).json(deploymentMetadata(deployment));
    }catch (e: any) {
