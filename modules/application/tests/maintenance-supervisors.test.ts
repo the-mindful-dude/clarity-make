@@ -27,4 +27,24 @@ describe("maintenance worker supervisors", () => {
     expect(supervisor.getSnapshot().status).toBe("stopped");
     expect(worker.run).toHaveBeenCalledOnce();
   });
+
+  it("supervises bounded invitation ciphertext rotation and stops cleanly", async () => {
+    const persistence = {
+      query: vi.fn(async () => success([])),
+      transaction: vi.fn(async () => success({ scanned: 0, rewrapped: 0, unchanged: 0 }))
+    };
+    const encryption = { rewrap: vi.fn() };
+    const supervisor = createInvitationDeliveryKeyRotationWorkerSupervisor(
+      { persistence: persistence as never, encryption: encryption as never, limit: 17 },
+      { pollIntervalMs: 60_000 }
+    );
+    const lifecycle = supervisor.start();
+    await vi.waitFor(() => expect(persistence.transaction).toHaveBeenCalledOnce());
+    await supervisor.stop();
+    await lifecycle;
+    expect(supervisor.getSnapshot().status).toBe("stopped");
+    expect(persistence.transaction).toHaveBeenCalledOnce();
+    expect(encryption.rewrap).not.toHaveBeenCalled();
+  });
+
 });
