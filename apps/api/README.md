@@ -122,3 +122,17 @@ The command requires DATABASE_URL, ENCRYPTION_KEY (the historical 32-byte hexade
 Each batch locks bounded candidate rows with FOR UPDATE SKIP LOCKED, decrypts and encrypts inside the same transaction, and updates only the exact row/value selected. A failed decrypt, encryption, or persistence operation rolls back the entire batch. Re-run the command to resume; rows already carrying v1 envelopes are not selected again. The command stops rather than spinning if concurrent locks or an anomalous backlog prevent progress. Output contains aggregate counts only.
 
 The inventory reports legacy ciphertext, v1 envelopes, opaque vault credentials and unclassified values separately. This operation does not inventory backups, WAL, replicas, exports or runtime caches, and it does not authorize removal of the historical key. Keep dual-format readers and both key domains available until those external copies have been independently assessed.
+
+## Versioned vault and deployment credential writes
+
+API instances always support dual-format reads when `SECRET_ENCRYPTION_KEYRING_JSON` and the historical `ENCRYPTION_KEY` are configured. New writes remain on the historical AES-GCM format during a rolling deployment unless `SECRET_ENCRYPTION_WRITE_VERSIONED_CREDENTIALS=true` is explicitly set. This prevents a new replica from writing a v1 envelope that an older replica cannot read.
+
+Rollout sequence:
+
+1. Deploy the dual-format reader to every API replica while leaving the write flag unset.
+2. Verify all replicas are healthy and old instances have drained.
+3. Confirm the active versioned keyring and historical key are configured on every reader.
+4. Enable `SECRET_ENCRYPTION_WRITE_VERSIONED_CREDENTIALS=true` for the API deployment.
+5. Monitor credential decryption errors and the aggregate legacy/v1 inventory before scheduling bounded rewrap.
+
+Vault and deployment writes generate the immutable row UUID before encryption and bind the envelope's authenticated context to that UUID and owner. The database insert persists the same UUID. The flag is not a substitute for deployment-wide coordination: do not enable it until every process that may read these rows supports v1 envelopes. Keep historical key material available until all legacy rows and external copies have been inventoried and retired under an approved procedure.
