@@ -130,7 +130,7 @@ export function createXironHttpAdapter(options: XironHttpAdapterOptions): Workfl
     capabilities: {
       artifactRegistration: true, instanceProvisioning: true, detachedExecution: true,
       executionInspection: true, resultRetrieval: true, cancellation: true,
-      signals: true, eventStreaming: true
+      signals: true, eventStreaming: false
     },
 
     async registerArtifact(artifact: RuntimeArtifact, signal?: AbortSignal) {
