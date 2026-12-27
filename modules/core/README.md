@@ -196,3 +196,8 @@ The server adapter `createEnvironmentSecretEncryptionKeyProvider(serializedKeyri
 ```
 
 The provider validates every key as a canonical, unpadded 256-bit base64url value, requires the active key to exist, returns independent byte copies, and exposes only the non-secret active key ID for health composition. Call `close()` after all workers have stopped to zeroize provider-owned buffers. Do not log the serialized keyring or store it in PostgreSQL. This is a secret-manager environment injection adapter, not a KMS/HSM implementation; managed remote key custody, access policy, rotation automation and retirement approval remain deployment requirements.
+
+
+## HTTP invitation delivery gateway adapter
+
+The server entry point exports `createHttpInvitationDeliveryTransport`, a provider-neutral adapter for a deployment-owned email gateway. It sends a minimal JSON payload over HTTPS with bearer authentication and the durable invitation intent ID as an idempotency key. Redirects are rejected to prevent credential forwarding. Network errors, timeouts, HTTP 408/425/429 and 5xx responses are retryable; other non-success responses are terminal. Remote plaintext HTTP endpoints are rejected (localhost is allowed for local integration). This adapter does not select or provision an email vendor: the gateway must implement idempotent acceptance and must never log invitation bearer tokens.
