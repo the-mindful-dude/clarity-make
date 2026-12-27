@@ -272,7 +272,5 @@ describe("deployment controller payload validation", () => {
         expect(data.private).toBe(true);
         expect(data.id).toEqual(expect.any(String));
         expect(mocks.encryptDeploymentSecret.mock.calls[0]![2]).toBe(data.id);
-        expect(data.id).toEqual(expect.any(String));
-        expect(mocks.encryptDeploymentSecret.mock.calls[0]![2]).toBe(data.id);
     });
 });
