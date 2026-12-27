@@ -50,13 +50,11 @@ export async function getDeploymentById(id: string): Promise<DeploymentExecution
             workflowId: deployedWorkflows.workflowId,
             workflowVersionId: deployedWorkflows.workflowVersionId,
             runtimeArtifactId: deployedWorkflows.runtimeArtifactId,
-            runtimeArtifact: {
-                providerId: workflowRuntimeArtifacts.providerId,
-                artifactId: workflowRuntimeArtifacts.artifactId,
-                revision: workflowRuntimeArtifacts.artifactRevision,
-                digest: workflowRuntimeArtifacts.artifactDigest,
-                metadata: workflowRuntimeArtifacts.metadata,
-            },
+            runtimeProviderId: workflowRuntimeArtifacts.providerId,
+            runtimeArtifactExternalId: workflowRuntimeArtifacts.artifactId,
+            runtimeArtifactRevision: workflowRuntimeArtifacts.artifactRevision,
+            runtimeArtifactDigest: workflowRuntimeArtifacts.artifactDigest,
+            runtimeArtifactMetadata: workflowRuntimeArtifacts.metadata,
         })
         .from(deployedWorkflows)
         .leftJoin(workflowRuntimeArtifacts, eq(deployedWorkflows.runtimeArtifactId, workflowRuntimeArtifacts.id))
@@ -73,7 +71,21 @@ export async function getDeploymentById(id: string): Promise<DeploymentExecution
         )
         .limit(1);
 
-    return deployment ?? null;
+    if (!deployment) return null;
+    return {
+        ...deployment,
+        runtimeArtifact: deployment.runtimeProviderId && deployment.runtimeArtifactExternalId && deployment.runtimeArtifactRevision
+            ? {
+                provider: deployment.runtimeProviderId,
+                artifactId: deployment.runtimeArtifactExternalId,
+                revision: deployment.runtimeArtifactRevision,
+                ...(deployment.runtimeArtifactDigest ? { digest: deployment.runtimeArtifactDigest } : {}),
+                ...(deployment.runtimeArtifactMetadata && typeof deployment.runtimeArtifactMetadata === "object"
+                    ? { metadata: deployment.runtimeArtifactMetadata as Readonly<Record<string, unknown>> }
+                    : {}),
+            }
+            : null,
+    };
 }
 
 
