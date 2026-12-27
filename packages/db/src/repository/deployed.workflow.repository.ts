@@ -199,7 +199,7 @@ export async function activateDeployment(workflowId: string, userId: string) {
                 deploymentWorkflowOwnerMatches(userId),
             )
         )
-        .returning()
+        .returning(deploymentMetadataColumns)
 
     return updated ?? null
 }
