@@ -40,6 +40,7 @@ function createTransaction() {
 }
 
 const deploymentInput = {
+    id: "deployment-fixed-id",
     userId: "user-1",
     name: "Production",
     nodes: [],
@@ -66,6 +67,7 @@ describe("saveDeployWorkflowData tenant ownership", () => {
             .resolves.toEqual({ id: "deployment-1" });
 
         expect(mocks.insertedValues).toMatchObject({
+            id: "deployment-fixed-id",
             workflowId: "workflow-1",
             userId: "user-1",
             name: "Production",
