@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deployWorkflowController } from "../src/controllers/deploy.workflow.controller";
 import { deployPayloadSchema } from "../src/schemas/deployment";
 
@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     getDeploymentByWorkflowId: vi.fn(),
     updateExecutionStatus: vi.fn(),
     encryptDeploymentSecret: vi.fn(),
+    encryptSecret: vi.fn((value: string) => `legacy:${value}`),
     decryptSecret: vi.fn(),
     getUser: vi.fn(),
     executeWorkflow: vi.fn(),
@@ -27,6 +28,7 @@ vi.mock("@neuron/db", () => ({
 }));
 vi.mock("@neuron/auth", () => ({ supabase: { auth: { getUser: mocks.getUser } } }));
 vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: mocks.executeWorkflow }));
+vi.mock("@neuron/shared/server", () => ({ encryptSecret: mocks.encryptSecret }));
 vi.mock("../src/adapters/credentialSecretReader.js", () => ({
     credentialSecretReader: { encryptDeploymentSecret: mocks.encryptDeploymentSecret }
 }));
@@ -66,10 +68,13 @@ function validPayload(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv("SECRET_ENCRYPTION_WRITE_VERSIONED_CREDENTIALS", "true");
     mocks.getUser.mockResolvedValue({ data: { user: { id: "owner-1" } }, error: null });
     mocks.encryptDeploymentSecret.mockImplementation(async (value: string) => `v1:${value}`);
     mocks.saveDeployWorkflowData.mockImplementation(async () => ({ id: "deployment-1" }));
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe("deployment payload schema", () => {
     it("accepts a well-formed payload and preserves extra graph fields", () => {
@@ -223,6 +228,23 @@ describe("deployment controller payload validation", () => {
         expect(mocks.encryptDeploymentSecret.mock.calls[0]![2]).toBe(data.id);
     });
 
+    it("retains legacy writes until every API replica has dual-format readers", async () => {
+        vi.stubEnv("SECRET_ENCRYPTION_WRITE_VERSIONED_CREDENTIALS", "false");
+        const response = makeResponse();
+
+        await deployWorkflowController(
+            makeRequest(validPayload({ private: true, secretKey: "rolling-upgrade-secret" })),
+            response,
+        );
+
+        expect(response.statusCode).toBe(200);
+        expect(mocks.encryptSecret).toHaveBeenCalledWith("rolling-upgrade-secret");
+        expect(mocks.encryptDeploymentSecret).not.toHaveBeenCalled();
+        const [, data] = mocks.saveDeployWorkflowData.mock.calls[0];
+        expect(data.secretKey).toBe("legacy:rolling-upgrade-secret");
+        expect(data.id).toEqual(expect.any(String));
+    });
+
     it("returns not found when the workflow is not owned by the authenticated user", async () => {
         const response = makeResponse();
         const ownershipError = new Error("Workflow not found or unauthorized");
@@ -248,6 +270,8 @@ describe("deployment controller payload validation", () => {
         const [, data] = mocks.saveDeployWorkflowData.mock.calls[0];
         expect(data.secretKey).toBe("v1:plaintext-secret");
         expect(data.private).toBe(true);
+        expect(data.id).toEqual(expect.any(String));
+        expect(mocks.encryptDeploymentSecret.mock.calls[0]![2]).toBe(data.id);
         expect(data.id).toEqual(expect.any(String));
         expect(mocks.encryptDeploymentSecret.mock.calls[0]![2]).toBe(data.id);
     });
