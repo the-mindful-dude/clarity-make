@@ -102,6 +102,27 @@ describe("default invitation-delivery maintenance composition", () => {
     expect(mocks.createPostgresInvitationDeliveryMaintenanceRuntime).not.toHaveBeenCalled();
   });
 
+  it("fails closed when the API health key ID differs from the active keyring", async () => {
+    const closeDatabase = vi.fn(async () => undefined);
+    const closeKeyProvider = vi.fn();
+    mocks.createPostgresPersistenceRuntime.mockReturnValue({ persistence: {}, close: closeDatabase });
+    mocks.createEnvironmentSecretEncryptionKeyProvider.mockReturnValue({
+      activeKeyId: "key-current",
+      close: closeKeyProvider
+    });
+
+    await expect(createDefaultPostgresInvitationDeliveryMaintenanceRuntime({
+      keyringJson: "secret-json",
+      gatewayEndpoint: "https://mailer.example.test/send",
+      gatewayToken: "a".repeat(32),
+      expectedActiveKeyId: "key-stale"
+    })).rejects.toThrow(/does not match the encryption keyring/);
+    expect(closeDatabase).toHaveBeenCalledOnce();
+    expect(closeKeyProvider).toHaveBeenCalledOnce();
+    expect(mocks.createNodeSecretEncryptionAdapter).not.toHaveBeenCalled();
+    expect(mocks.createPostgresInvitationDeliveryMaintenanceRuntime).not.toHaveBeenCalled();
+  });
+
   it("aggregates composition and resource-disposal failures without losing the cause", async () => {
     const compositionError = new Error("transport configuration failed");
     const disposalError = new Error("pool close failed");
