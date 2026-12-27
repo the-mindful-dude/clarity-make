@@ -29,6 +29,10 @@ describe("Xiron provider implements the provider-neutral runtime contract", () =
       key: { assembly_id: "billing", version: "1.2.0", hash: "canonical-xiron-hash" }, status: "registered"
     }));
     const runtime = createXironHttpAdapter({ baseUrl: "https://runtime.example/api", token: "secret", fetch });
+    await expect(runtime.registerArtifact({ ...artifact, format: "other-format" })).resolves.toMatchObject({
+      ok: false, error: { code: "RUNTIME_ARTIFACT_FORMAT_UNSUPPORTED", retryable: false }
+    });
+    expect(fetch).not.toHaveBeenCalled();
     const result = await runtime.registerArtifact(artifact);
     expect(result).toEqual({
       ok: true, value: {
