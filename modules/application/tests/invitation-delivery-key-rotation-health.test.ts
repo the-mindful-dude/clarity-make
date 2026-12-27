@@ -13,7 +13,8 @@ describe("invitation delivery key-rotation health", () => {
         pending_rotation_count: "12",
         leased_historical_count: "3",
         historical_key_count: "2",
-        oldest_pending_rotation_age_ms: "90000"
+        oldest_pending_rotation_age_ms: "90000",
+        unknown_envelope_count: "0"
       }]);
     });
     const reader = createPostgresInvitationDeliveryKeyRotationHealthReader({
@@ -34,7 +35,8 @@ describe("invitation delivery key-rotation health", () => {
       pending_rotation_count: "-1",
       leased_historical_count: "0",
       historical_key_count: "0",
-      oldest_pending_rotation_age_ms: "0"
+      oldest_pending_rotation_age_ms: "0",
+      unknown_envelope_count: "0"
     }]));
     const persistence = { query } as unknown as PersistencePort;
     await expect(createPostgresInvitationDeliveryKeyRotationHealthReader({
