@@ -5,6 +5,7 @@ import { success } from "@repo/core/client";
 import type { PersistencePort, SecretCiphertextEnvelope, SecretEncryptionPort } from "@repo/core/client";
 import { createPostgresPersistenceAdapter, createPostgresInvitationDeliveryIntentRepository } from "@repo/core/server";
 import { createPostgresInvitationDeliveryKeyRotationHealthReader, rotatePostgresInvitationDeliveryKeys } from "../src/maintenance/invitation-delivery.js";
+import { assessPostgresInvitationDeliveryKeyRetirement } from "../src/maintenance/invitation-key-retirement.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describeWithDatabase = databaseUrl ? describe : describe.skip;
@@ -215,5 +216,55 @@ describeWithDatabase("PostgreSQL invitation delivery key rotation", () => {
     expect(health.value.oldestPendingRotationAgeMs).toBeGreaterThanOrEqual(0);
     expect(JSON.stringify(health.value)).not.toContain("integration-key");
   });
+
+  it("assesses a retiring key across retained terminal rows and blocks unknown live envelopes", async () => {
+    const targetKeyId = `integration-retirement-${randomUUID()}`;
+    const resources = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    for (let index = 0; index < resources.length; index += 1) {
+      await create("organization", resources[index]!);
+      const status = ["delivered", "failed", "cancelled", "expired"][index]!;
+      await persistence!.query({
+        text: `UPDATE "invitation_delivery_intents"
+          SET "encrypted_payload" = $3::jsonb,
+              "status" = $4,
+              "delivered_at" = CASE WHEN $4 = 'delivered' THEN clock_timestamp() ELSE NULL END,
+              "updated_at" = clock_timestamp()
+          WHERE "tenant_id" = $1 AND "resource_id" = $2`,
+        values: [
+          tenantId,
+          resources[index],
+          JSON.stringify({ ...envelope, keyId: targetKeyId }),
+          status
+        ]
+      });
+    }
+
+    const unknownResourceId = randomUUID();
+    await create("workspace", unknownResourceId);
+    await persistence!.query({
+      text: `UPDATE "invitation_delivery_intents"
+        SET "encrypted_payload" = '{}'::jsonb
+        WHERE "tenant_id" = $1 AND "resource_id" = $2`,
+      values: [tenantId, unknownResourceId]
+    });
+
+    const assessment = await assessPostgresInvitationDeliveryKeyRetirement({
+      persistence: persistence!,
+      targetKeyId,
+      allDeliveryConsumersDrained: false,
+      consumersDrainedAt: new Date(),
+      gracePeriodMs: 0
+    });
+    expect(assessment.ok).toBe(true);
+    if (!assessment.ok) throw new Error("Invitation key retirement assessment failed");
+    expect(assessment.value.targetKeyReferenceCount).toBe(4);
+    expect(assessment.value.unknownLiveEnvelopeCount).toBeGreaterThanOrEqual(1);
+    expect(assessment.value.eligible).toBe(false);
+    expect(assessment.value.blockers).toContain("delivery_consumers_not_drained");
+    expect(assessment.value.blockers).toContain("historical_key_still_referenced");
+    expect(assessment.value.blockers).toContain("unknown_live_envelope");
+    expect(JSON.stringify(assessment.value)).not.toContain(targetKeyId);
+  });
+
 
 });
