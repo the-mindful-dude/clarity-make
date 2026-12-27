@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { encryptSecret, SECRET_PREFIX } from "@neuron/shared/server";
+import { decryptSecret, encryptSecret, SECRET_PREFIX } from "@neuron/shared/server";
 
 const repository = vi.hoisted(() => ({
     findSecretByName: vi.fn(),
@@ -40,7 +40,7 @@ describe("VaultService.resolve contract", () => {
             userId: USER_ID,
         });
 
-        const service = new VaultService(USER_ID);
+        const service = new VaultService(USER_ID, async (value) => decryptSecret(value));
 
         await expect(service.resolve("API_KEY")).resolves.toBe(plaintext);
         await expect(service.resolve("API_KEY")).resolves.toBe(plaintext);
@@ -71,7 +71,7 @@ describe("VaultService.resolve contract", () => {
             userId: USER_ID,
         });
 
-        const service = new VaultService(USER_ID);
+        const service = new VaultService(USER_ID, async (value) => value);
 
         await expect(service.resolve("PREFIXED_KEY")).resolves.toBe(plaintext);
     });
@@ -79,7 +79,7 @@ describe("VaultService.resolve contract", () => {
     it("keeps the missing-secret error and userId-scoped lookup unchanged", async () => {
         repository.findSecretByName.mockResolvedValue(null);
 
-        const service = new VaultService(USER_ID);
+        const service = new VaultService(USER_ID, async (value) => value);
 
         await expect(service.resolve("MISSING")).rejects.toThrow(
             "Vault secret not found: MISSING",
