@@ -30,6 +30,7 @@ export interface LegacySecretEncryptionRewrapBatch {
   readonly deploymentFailed: number;
   readonly skippedConcurrentUpdates: number;
   readonly remainingLegacyCiphertext: number;
+  readonly remainingUnclassifiedValues: number;
   readonly complete: boolean;
 }
 
@@ -48,7 +49,6 @@ const REWRAP_UNAVAILABLE = {
   retryable: true
 } as const;
 
-const LEGACY_HEX = /^[0-9A-Fa-f]{24}:[0-9A-Fa-f]{32}:(?:[0-9A-Fa-f]{2})*$/;
 const OPAQUE_PREFIX = "nrn_live_";
 
 function validId(value: unknown): value is string {
@@ -164,17 +164,177 @@ export function createPostgresLegacySecretEncryptionRewrapper(
           }
 
           const remaining = await session.query<Record<string, unknown>>({
-            text: `SELECT (
-              (SELECT COUNT(*) FROM "secrets"
-                WHERE "content" ~ '^[0-9A-Fa-f]{24}:[0-9A-Fa-f]{32}:(?:[0-9A-Fa-f]{2})*$')
-              +
-              (SELECT COUNT(*) FROM "deployed_workflows"
-                WHERE "secret_key" ~ '^[0-9A-Fa-f]{24}:[0-9A-Fa-f]{32}:(?:[0-9A-Fa-f]{2})*$')
-            )::text AS "remaining"`,
+            text: `SELECT
+              (
+                (SELECT COUNT(*) FROM "secrets"
+                  WHERE "content" ~ '^[0-9A-Fa-f]{24}:[0-9A-Fa-f]{32}:(?:[0-9A-Fa-f]{2})*
+
+          return {
+            vaultScanned: vaultRows.length,
+            vaultMigrated,
+            vaultFailed: 0,
+            vaultOpaqueSkipped,
+            deploymentScanned: deploymentRows.length,
+            deploymentMigrated,
+            deploymentFailed: 0,
+            skippedConcurrentUpdates,
+            remainingLegacyCiphertext: remainingCount,
+            remainingUnclassifiedValues: unclassifiedCount,
+            complete: remainingCount === 0 && unclassifiedCount === 0
+          };
+        });
+
+        if (!transaction.ok) return failure(REWRAP_UNAVAILABLE);
+        return success(transaction.value);
+      } catch {
+        return failure(REWRAP_UNAVAILABLE);
+      }
+    }
+  };
+}
+)
+                +
+                (SELECT COUNT(*) FROM "deployed_workflows"
+                  WHERE "secret_key" ~ '^[0-9A-Fa-f]{24}:[0-9A-Fa-f]{32}:(?:[0-9A-Fa-f]{2})*
+
+          return {
+            vaultScanned: vaultRows.length,
+            vaultMigrated,
+            vaultFailed: 0,
+            vaultOpaqueSkipped,
+            deploymentScanned: deploymentRows.length,
+            deploymentMigrated,
+            deploymentFailed: 0,
+            skippedConcurrentUpdates,
+            remainingLegacyCiphertext: remainingCount,
+            complete: remainingCount === 0
+          };
+        });
+
+        if (!transaction.ok) return failure(REWRAP_UNAVAILABLE);
+        return success(transaction.value);
+      } catch {
+        return failure(REWRAP_UNAVAILABLE);
+      }
+    }
+  };
+}
+)
+              )::text AS "remaining",
+              (
+                (SELECT COUNT(*) FROM "secrets"
+                  WHERE "content" <> ''
+                    AND "content" !~ '^[0-9A-Fa-f]{24}:[0-9A-Fa-f]{32}:(?:[0-9A-Fa-f]{2})*
+
+          return {
+            vaultScanned: vaultRows.length,
+            vaultMigrated,
+            vaultFailed: 0,
+            vaultOpaqueSkipped,
+            deploymentScanned: deploymentRows.length,
+            deploymentMigrated,
+            deploymentFailed: 0,
+            skippedConcurrentUpdates,
+            remainingLegacyCiphertext: remainingCount,
+            complete: remainingCount === 0
+          };
+        });
+
+        if (!transaction.ok) return failure(REWRAP_UNAVAILABLE);
+        return success(transaction.value);
+      } catch {
+        return failure(REWRAP_UNAVAILABLE);
+      }
+    }
+  };
+}
+
+                    AND "content" !~ '^[{]"formatVersion":1,"algorithm":"AES-256-GCM","keyId":"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}","nonce":"[A-Za-z0-9_-]{16}","authenticationTag":"[A-Za-z0-9_-]{22}","ciphertext":"[A-Za-z0-9_-]*"[}]
+
+          return {
+            vaultScanned: vaultRows.length,
+            vaultMigrated,
+            vaultFailed: 0,
+            vaultOpaqueSkipped,
+            deploymentScanned: deploymentRows.length,
+            deploymentMigrated,
+            deploymentFailed: 0,
+            skippedConcurrentUpdates,
+            remainingLegacyCiphertext: remainingCount,
+            complete: remainingCount === 0
+          };
+        });
+
+        if (!transaction.ok) return failure(REWRAP_UNAVAILABLE);
+        return success(transaction.value);
+      } catch {
+        return failure(REWRAP_UNAVAILABLE);
+      }
+    }
+  };
+}
+
+                    AND left("content", 9) <> 'nrn_live_')
+                +
+                (SELECT COUNT(*) FROM "deployed_workflows"
+                  WHERE "secret_key" IS NOT NULL AND BTRIM("secret_key") <> ''
+                    AND "secret_key" !~ '^[0-9A-Fa-f]{24}:[0-9A-Fa-f]{32}:(?:[0-9A-Fa-f]{2})*
+
+          return {
+            vaultScanned: vaultRows.length,
+            vaultMigrated,
+            vaultFailed: 0,
+            vaultOpaqueSkipped,
+            deploymentScanned: deploymentRows.length,
+            deploymentMigrated,
+            deploymentFailed: 0,
+            skippedConcurrentUpdates,
+            remainingLegacyCiphertext: remainingCount,
+            complete: remainingCount === 0
+          };
+        });
+
+        if (!transaction.ok) return failure(REWRAP_UNAVAILABLE);
+        return success(transaction.value);
+      } catch {
+        return failure(REWRAP_UNAVAILABLE);
+      }
+    }
+  };
+}
+
+                    AND "secret_key" !~ '^[{]"formatVersion":1,"algorithm":"AES-256-GCM","keyId":"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}","nonce":"[A-Za-z0-9_-]{16}","authenticationTag":"[A-Za-z0-9_-]{22}","ciphertext":"[A-Za-z0-9_-]*"[}]
+
+          return {
+            vaultScanned: vaultRows.length,
+            vaultMigrated,
+            vaultFailed: 0,
+            vaultOpaqueSkipped,
+            deploymentScanned: deploymentRows.length,
+            deploymentMigrated,
+            deploymentFailed: 0,
+            skippedConcurrentUpdates,
+            remainingLegacyCiphertext: remainingCount,
+            complete: remainingCount === 0
+          };
+        });
+
+        if (!transaction.ok) return failure(REWRAP_UNAVAILABLE);
+        return success(transaction.value);
+      } catch {
+        return failure(REWRAP_UNAVAILABLE);
+      }
+    }
+  };
+}
+)
+              )::text AS "unclassified"`,
             values: []
           });
           const remainingCount = Number(remaining[0]?.remaining);
-          if (!Number.isSafeInteger(remainingCount) || remainingCount < 0) {
+          const unclassifiedCount = Number(remaining[0]?.unclassified);
+          if (!Number.isSafeInteger(remainingCount) || remainingCount < 0 ||
+            !Number.isSafeInteger(unclassifiedCount) || unclassifiedCount < 0) {
             throw new Error("Legacy credential backlog aggregate is malformed.");
           }
 
