@@ -52,6 +52,10 @@ describeWithDatabase("PostgreSQL legacy credential rewrap", () => {
       [organizationId, "rewrap-integration-org", userId]
     );
     await query(
+      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, $3)',
+      [organizationId, userId, "owner"]
+    );
+    await query(
       'INSERT INTO "workspaces" ("id", "organization_id", "name", "user_id", "is_personal") VALUES ($1, $2, $3, $4, false)',
       [workspaceId, organizationId, "rewrap-integration-workspace", userId]
     );
@@ -76,6 +80,7 @@ describeWithDatabase("PostgreSQL legacy credential rewrap", () => {
         await query('DELETE FROM "secrets" WHERE "id" = $1', [secretId]);
         await query('DELETE FROM "workflows" WHERE "id" = $1', [workflowId]);
         await query('DELETE FROM "workspaces" WHERE "id" = $1', [workspaceId]);
+        await query('DELETE FROM "organization_memberships" WHERE "organization_id" = $1 AND "user_id" = $2', [organizationId, userId]);
         await query('DELETE FROM "organizations" WHERE "id" = $1', [organizationId]);
         await query('DELETE FROM "auth"."users" WHERE "id" = $1', [userId]);
       }
