@@ -27,9 +27,10 @@ export interface CredentialSecretReaderOptions {
 }
 
 /**
- * Reads both persisted formats without writing or mutating stored values.
+ * Reads historical and versioned persisted formats and writes v1 envelopes.
  * Versioned envelopes are always preferred; malformed JSON-shaped values fail
- * closed and are never passed to the legacy decoder.
+ * closed and are never passed to the legacy decoder. Controllers gate v1 writes
+ * until every deployed reader supports this format.
  */
 export function createCredentialSecretReader(
   options: CredentialSecretReaderOptions
