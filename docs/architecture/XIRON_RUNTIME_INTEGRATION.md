@@ -58,3 +58,10 @@ For each upstream compatibility update:
 Clarity's canonical immutable artifact is compiled as `clarity-assembly-v1` by `modules/core/src/assemblies/assembly-artifact.ts`. It includes a schema version, workflow identity, revision, normalized graph, and SHA-256 digest. The compiler provides structural validation and deterministic serialization; it does not replace node-type-specific semantic validation or provider compilation.
 
 The current Xiron HTTP adapter accepts `xiron-assembly` and rejects other formats. Therefore `clarity-assembly-v1` must not be sent directly to Xiron or relabeled as `xiron-assembly`. Add a dedicated, versioned Clarity-to-Xiron compiler only after the upstream Assembly contract and supported node semantics are verified against a pinned Xiron revision. Preserve both the canonical Clarity digest and the provider-compiled artifact digest in deployment metadata.
+
+
+## Persisted canonical artifacts
+
+Canonical Assembly compilation is now anchored to a persisted `workflow_versions` row. The API application service first loads the requested version through an owner-scoped repository query, compiles only that stored snapshot, and stores the `clarity-assembly-v1` payload, SHA-256 digest, and format on the same version record. Artifact metadata is an all-or-none database bundle. Persistence is write-once: identical retries return the existing artifact, while a different digest cannot replace it. This prevents a mutable editor graph or a later workflow edit from silently changing the source artifact associated with a version.
+
+Provider-compiled artifacts and remote provider references must remain separate from this canonical record. A provider adapter may transform the canonical artifact, but it must retain the canonical digest as source provenance and record its own compiled digest/reference independently. The current Xiron adapter accepts `xiron-assembly`, so this persisted Clarity artifact is not yet eligible for direct Xiron registration.
