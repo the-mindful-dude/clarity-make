@@ -12,6 +12,9 @@ async function main(): Promise<void> {
   const runtime = await createDefaultPostgresInvitationDeliveryMaintenanceRuntime({
     keyringJson: requiredEnvironment("SECRET_ENCRYPTION_KEYRING_JSON"),
     gatewayEndpoint: requiredEnvironment("INVITATION_DELIVERY_GATEWAY_URL"),
+    ...(process.env.SECRET_ENCRYPTION_ACTIVE_KEY_ID
+      ? { expectedActiveKeyId: process.env.SECRET_ENCRYPTION_ACTIVE_KEY_ID }
+      : {}),
     gatewayToken: requiredEnvironment("INVITATION_DELIVERY_GATEWAY_TOKEN")
   });
 
