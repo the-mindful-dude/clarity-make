@@ -7,5 +7,4 @@ ALTER TABLE executions
 --> statement-breakpoint
 
 CREATE UNIQUE INDEX executions_runtime_identity_uidx
-    ON executions (runtime_provider_id, runtime_instance_id, runtime_execution_id)
-    WHERE runtime_execution_id IS NOT NULL;
+    ON executions (runtime_provider_id, runtime_instance_id, runtime_execution_id);
