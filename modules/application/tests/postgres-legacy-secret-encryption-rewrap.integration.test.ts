@@ -10,7 +10,7 @@ import {
 } from "@repo/core/server";
 import { createPostgresLegacySecretEncryptionRewrapper } from "../src/maintenance/legacy-secret-encryption-rewrap.js";
 import { createPostgresLegacySecretEncryptionStorageInventory } from "../src/maintenance/legacy-secret-encryption-inventory.js";
-import { createLegacyVaultSecretEncryptionContext } from "../src/maintenance/legacy-secret-encryption-context.js";
+import { createLegacyVaultSecretEncryptionContext, createLegacyWorkflowDeploymentSecretEncryptionContext } from "../src/maintenance/legacy-secret-encryption-context.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describeWithDatabase = databaseUrl ? describe : describe.skip;
@@ -22,6 +22,10 @@ describeWithDatabase("PostgreSQL legacy credential rewrap", () => {
     : undefined;
   const userId = randomUUID();
   const secretId = randomUUID();
+  const organizationId = randomUUID();
+  const workspaceId = randomUUID();
+  const workflowId = randomUUID();
+  const deploymentId = randomUUID();
   const legacyKey = randomBytes(32);
   const versionedKey = randomBytes(32);
 
@@ -44,6 +48,22 @@ describeWithDatabase("PostgreSQL legacy credential rewrap", () => {
   beforeAll(async () => {
     await query('INSERT INTO "auth"."users" ("id") VALUES ($1)', [userId]);
     await query(
+      'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
+      [organizationId, "rewrap-integration-org", userId]
+    );
+    await query(
+      'INSERT INTO "workspaces" ("id", "organization_id", "name", "user_id", "is_personal") VALUES ($1, $2, $3, $4, false)',
+      [workspaceId, organizationId, "rewrap-integration-workspace", userId]
+    );
+    await query(
+      'INSERT INTO "workflows" ("id", "user_id", "workspace_id", "name") VALUES ($1, $2, $3, $4)',
+      [workflowId, userId, workspaceId, "rewrap-integration-workflow"]
+    );
+    await query(
+      'INSERT INTO "deployed_workflows" ("id", "workflow_id", "user_id", "name", "nodes", "edges", "secret_key", "private") VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, true)',
+      [deploymentId, workflowId, userId, "rewrap-integration-deployment", "[]", "[]", legacyEncrypt("integration-deployment-secret")]
+    );
+    await query(
       'INSERT INTO "secrets" ("id", "name", "content", "user_id", "iv", "tag") VALUES ($1, $2, $3, $4, \'\', \'\')',
       [secretId, "rewrap-integration", legacyEncrypt("integration-vault-secret"), userId]
     );
@@ -52,7 +72,11 @@ describeWithDatabase("PostgreSQL legacy credential rewrap", () => {
   afterAll(async () => {
     try {
       if (persistence) {
+        await query('DELETE FROM "deployed_workflows" WHERE "id" = $1', [deploymentId]);
         await query('DELETE FROM "secrets" WHERE "id" = $1', [secretId]);
+        await query('DELETE FROM "workflows" WHERE "id" = $1', [workflowId]);
+        await query('DELETE FROM "workspaces" WHERE "id" = $1', [workspaceId]);
+        await query('DELETE FROM "organizations" WHERE "id" = $1', [organizationId]);
         await query('DELETE FROM "auth"."users" WHERE "id" = $1', [userId]);
       }
     } finally {
@@ -92,12 +116,12 @@ describeWithDatabase("PostgreSQL legacy credential rewrap", () => {
     expect(migrated.value).toMatchObject({
       vaultScanned:1,
       vaultMigrated:1,
-      deploymentScanned:0,
-      deploymentMigrated:0,
+      deploymentScanned:1,
+      deploymentMigrated:1,
       skippedConcurrentUpdates:0
     });
     expect(migrated.value.remainingLegacyCiphertext).toBe(
-      inventoryBefore.value.legacyCiphertextReferenceCount - 1
+      inventoryBefore.value.legacyCiphertextReferenceCount - 2
     );
 
     const rows = await query<{content:string}>(
@@ -113,6 +137,19 @@ describeWithDatabase("PostgreSQL legacy credential rewrap", () => {
     });
     expect(decrypted).toEqual(success("integration-vault-secret"));
 
+    const deploymentRows = await query<{secret_key:string}>(
+      'SELECT "secret_key" FROM "deployed_workflows" WHERE "id" = $1',
+      [deploymentId]
+    );
+    expect(deploymentRows).toHaveLength(1);
+    const deploymentEnvelope = JSON.parse(deploymentRows[0]!.secret_key);
+    expect(deploymentEnvelope).toMatchObject({formatVersion:1,algorithm:"AES-256-GCM",keyId:"integration-v1"});
+    const deploymentDecrypted = await encryption.decrypt({
+      envelope: deploymentEnvelope,
+      context: createLegacyWorkflowDeploymentSecretEncryptionContext(userId,deploymentId)
+    });
+    expect(deploymentDecrypted).toEqual(success("integration-deployment-secret"));
+
     const inventory = await createPostgresLegacySecretEncryptionStorageInventory(persistence!).read();
     expect(inventory.ok).toBe(true);
     if (!inventory.ok) throw new Error("Post-migration inventory failed");
@@ -124,6 +161,15 @@ describeWithDatabase("PostgreSQL legacy credential rewrap", () => {
     );
     expect(inventory.value.vaultUnclassifiedRecordCount).toBe(
       inventoryBefore.value.vaultUnclassifiedRecordCount
+    );
+    expect(inventory.value.deploymentVersionedEnvelopeCount).toBe(
+      inventoryBefore.value.deploymentVersionedEnvelopeCount + 1
+    );
+    expect(inventory.value.deploymentLegacyCiphertextCount).toBe(
+      inventoryBefore.value.deploymentLegacyCiphertextCount - 1
+    );
+    expect(inventory.value.deploymentUnclassifiedSecretCount).toBe(
+      inventoryBefore.value.deploymentUnclassifiedSecretCount
     );
   });
 });
