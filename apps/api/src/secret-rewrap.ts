@@ -1,6 +1,4 @@
-import {
-  createDatabaseClient,
-} from "@neuron/db/server";
+import { createDatabaseClient } from "@neuron/db/server";
 import {
   createEnvironmentSecretEncryptionKeyProvider,
   createNodeLegacySecretDecryptor,
@@ -58,7 +56,7 @@ async function main(): Promise<void> {
     let batches = 0;
     for (;;) {
       if (stopRequested) {
-        process.stdout.write("Credential rewrap stopped between committed batches; it is safe to resume.\\n");
+        process.stdout.write("Credential rewrap stopped between committed batches; it is safe to resume.\n");
         break;
       }
       const result = await rewrapper.runBatch();
