@@ -1,5 +1,5 @@
-import { compileAssembly, failure, success } from "@repo/core/server";
-import type { ImmutableAssembly, Result } from "@repo/core/server";
+import { compileAssembly, failure, success } from "@repo/application/api";
+import type { ImmutableAssembly, Result } from "@repo/application/api";
 import {
     getAuthorizedWorkflowVersion,
     persistWorkflowVersionArtifact,
