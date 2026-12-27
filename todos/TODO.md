@@ -1286,3 +1286,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Regression tests now assert metadata query projections omit credential and graph columns, creation/list/delete response bodies do not include secret ciphertext or graph data, and existing owner-scoping and response status behavior remains covered.
 - Latest branch validation still needs to complete after these commits. Versioned writes and rewrapping remain disabled pending the complete consumer and deployment-environment compatibility audit.
 
+## Vault list credential minimization
+
+- Extended the API data-exposure audit to the vault list route. It previously returned full `secrets` rows, including encrypted `content`, `iv`, `tag`, and the owning user ID, even though the UI consumes only metadata.
+- `getAllVaultSecrets` now performs a Drizzle projection of `id`, `name`, `createdAt`, and `updatedAt`, scoped to the authenticated user. It no longer selects credential ciphertext or legacy encryption columns.
+- `listSecrets` applies a second HTTP response projection, so additional repository fields cannot silently become part of the public response.
+- Added repository projection and controller regression coverage using deliberately populated ciphertext, IV, tag, and owner fields; the expected response contains only the vault metadata DTO.
+- Together with deployment API response minimization, routine list/create/delete metadata routes no longer return persisted encrypted credential material. Runtime-only `findSecretByName` and deployment execution lookups still retrieve the credential fields required for authenticated decryption.
+
