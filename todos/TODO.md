@@ -1263,3 +1263,14 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Current CI run #2305 was superseded while the latest implementation commits were being pushed. Its workspace package build completed successfully, but type-check, lint, migration, and test steps were cancelled/skipped; the latest commits require a fresh CI run before validation can be claimed.
 - Rewrapping remains operationally blocked until every production consumer and deployment environment is confirmed to support versioned envelopes and the keyring is provisioned. The inventory explicitly covers only the two known persisted stores and does not approve global key retirement.
 
+## CI test-stage failures and remediation
+
+- Latest full run against `986572a897b00d9c9ff2f6113f72cefef09fec9b`: workspace builds, TypeScript, lint, migration-history validation, and PostgreSQL migrations passed. Test stage failed with 5 failed files / 139 passed files (1,073 tests: 3 failed, 1,069 passed, 1 skipped).
+- Fixed malformed literal backslash-n in the Node secret-encryption adapter test fixture, which caused a parser-level invalid Unicode escape.
+- Canonicalized the API credential reader's opaque-token prefix check by importing `SECRET_PREFIX`; updated source-boundary test fixtures to avoid duplicating the literal.
+- Fixed the PostgreSQL rewrap integration fixture to create the required Organization owner membership and remove it during cleanup, satisfying the database's owner-membership invariant.
+- Updated the operational-health PostgreSQL composition fixture with the newly required vault/deployment versioned-envelope aggregate columns.
+- Fixed the invitation-delivery integration key provider to return isolated key copies. The encryption adapter intentionally zeroizes key buffers returned by providers; returning the shared fixture buffer destroyed the key before the decrypt assertion.
+- These remediations are committed but require a new full CI run. The invitation and rewrap PostgreSQL tests should be checked specifically in that run; no success is claimed yet.
+- Public deployment graph validation remains in place. Versioned credential writes and maintenance rewrapping remain disabled pending the complete consumer and deployment-environment compatibility audit.
+
