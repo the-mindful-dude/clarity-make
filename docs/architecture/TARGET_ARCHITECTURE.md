@@ -187,6 +187,8 @@ All application and domain code interacts with the `WorkflowRuntimePort` in `mod
 
 The server-side provider resolver selects an explicitly configured provider by stable provider ID. Missing or duplicate providers fail during composition; the system must never silently fail over an in-flight execution to a different provider. Provider choice is an infrastructure configuration, not a project-domain dependency.
 
+The server-only workflow runtime application service (`modules/core/src/runtime/workflow-runtime-application.ts`) coordinates artifact registration, instance provisioning, and execution start through the selected port. It validates provider ownership and resource consistency, requires a stable idempotency key for launch, and propagates cancellation. It is an orchestration boundary, not a second execution engine: durable scheduling, retries, and recovery remain provider responsibilities. Production API routing is not considered migrated until Assembly persistence, authorization, deployment mapping, and application composition are wired to this service.
+
 Provider adapters live behind the core boundary. Xiron is the first implemented adapter, not the canonical runtime abstraction. Its upstream source, reviewed revision, verified capabilities, and production acceptance gates are maintained in the [Xiron runtime integration reference](XIRON_RUNTIME_INTEGRATION.md). Another runtime must be addable by implementing the same port and its capability contract, without changing project, Assembly, deployment, or API domain logic. Provider-specific mapping and compatibility code stays inside that adapter.
 
 ### Clarity responsibilities
