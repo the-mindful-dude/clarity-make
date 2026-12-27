@@ -1294,3 +1294,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added repository projection and controller regression coverage using deliberately populated ciphertext, IV, tag, and owner fields; the expected response contains only the vault metadata DTO.
 - Together with deployment API response minimization, routine list/create/delete metadata routes no longer return persisted encrypted credential material. Runtime-only `findSecretByName` and deployment execution lookups still retrieve the credential fields required for authenticated decryption.
 
+## Complete deployment repository metadata projection
+
+- Continued the repository-level audit beyond the controller call sites. `getDeploymentsByUserId` was still loading complete deployment rows, and activation/deactivation updates used unqualified `returning()`. Both could expose persisted `secretKey`, graph nodes, and edges to downstream callers.
+- Added a shared Drizzle column projection for deployment metadata and applied it to single/list-by-workflow reads, insert/delete returns, and activation/deactivation returns.
+- Changed user deployment history to Drizzle's explicit `columns` selection, excluding credential and graph payloads at SQL selection time.
+- Added repository regression coverage for user deployment list columns and both activation state-change return projections.
+- The execution-only `getDeploymentById` remains intentionally separate: it must retrieve the private credential and graph for runtime authentication and execution, and it is not used as a metadata API response.
+
