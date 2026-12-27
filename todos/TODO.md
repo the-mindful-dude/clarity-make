@@ -1448,3 +1448,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - **Failure handling:** provider compilation or registration failures stop the pipeline before mapping persistence. Canonical and provider artifact digests remain separate. The provider mapping remains owner-authorized and write-once through the existing DB repository.
 - **Coverage added:** tests exercise the successful pipeline, missing compiler/runtime, unsupported node translation, runtime registration failure, provider mismatch, missing registration capability, and pre-side-effect cancellation.
 - **Operational note:** if remote registration succeeds but the subsequent database write fails, the remote artifact may remain registered without a Clarity mapping. Registration should therefore be idempotent at the provider boundary; cleanup/compensation is a follow-up once provider deletion semantics are confirmed.
+
+
+## Xiron compiler source-integrity and binding validation
+
+- **Implemented:** Xiron compilation now recomputes the canonical Clarity artifact digest from the exact immutable content and configuration before translation. A well-formed but stale or forged digest is rejected.
+- **Graph validation:** validates duplicate identities and dangling endpoints before digest comparison, preserving actionable structural errors.
+- **Contract validation:** node translators must return unique, valid Xiron input/output ports. Edge mappings must target declared target inputs and use supported structured value-reference kinds; capability-result references must point to a declared source result port.
+- **Serialization safety:** rejects cycles, non-finite numbers, non-plain objects, unsafe object keys, and non-JSON values in canonical source or provider translation output.
+- **Coverage added:** regression cases cover digest tampering, undeclared target inputs, undeclared source outputs, and canonical fixture generation through the production Assembly compiler.
+- **CI:** validation is running for the latest implementation; no test/build success is claimed until GitHub Actions completes.
