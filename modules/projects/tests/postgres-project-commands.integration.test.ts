@@ -454,8 +454,8 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
     let roleChangeReachedMutation!: () => void;
     const commitAllowed = new Promise<void>(resolve => { allowRoleChangeCommit = resolve; });
     const roleChangePaused = new Promise<void>(resolve => { roleChangeReachedMutation = resolve; });
-    // Match the production Workspace membership mutation lock order and hold
-    // both parent locks through the membership write and transaction commit.
+    // Match the production Workspace membership lock order and hold both
+    // tenant parents through the membership write and transaction commit.
     const roleChange = persistence!.transaction(async session => {
       await session.query({
         text: 'SELECT "id" FROM "organizations" WHERE "id" = $1::uuid FOR KEY SHARE',
@@ -465,46 +465,57 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
         text: 'SELECT "id" FROM "workspaces" WHERE "id" = $1::uuid AND "organization_id" = $2::uuid FOR UPDATE',
         values: [workspaceId, organizationId]
       });
-      await session.query({
-        text: 'UPDATE "workspace_memberships" SET "role" = \'editor\' WHERE "workspace_id" = $1::uuid AND "organization_id" = $2::uuid AND "user_id" = $3::uuid AND "role" = \'admin\'',
+      const changed = await session.query<{ user_id: string }>({
+        text: 'UPDATE "workspace_memberships" SET "role" = \'editor\' WHERE "workspace_id" = $1::uuid AND "organization_id" = $2::uuid AND "user_id" = $3::uuid AND "role" = \'admin\' RETURNING "user_id"',
         values: [workspaceId, organizationId, raceUserId]
       });
       roleChangeReachedMutation();
       await commitAllowed;
-      return true;
+      return changed.length === 1;
     });
 
-    await roleChangePaused;
+    let pendingTransition: ReturnType<typeof commands.transition> | undefined;
+    let waitingOnWorkspace = false;
+    let downgraded: Awaited<typeof roleChange> | undefined;
+    try {
+      await roleChangePaused;
+      const transitionActor: ActorContext = {
+        actorId: raceUserId,
+        correlationId: raceCorrelation + "-archive"
+      };
+      pendingTransition = commands.transition(transitionActor, {
+        projectId: created.value.id,
+        expectedUpdatedAt: created.value.updatedAt,
+        status: "archived"
+      });
+
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const activity = await query<{ waiting: boolean }>(
+          `SELECT EXISTS (
+            SELECT 1 FROM pg_stat_activity
+            WHERE wait_event_type = 'Lock'
+              AND cardinality(pg_blocking_pids(pid)) > 0
+              AND query LIKE '%FROM "workspaces" WHERE "id" = $1::uuid AND "organization_id" = $2::uuid FOR SHARE%'
+          ) AS waiting`
+        );
+        if (activity[0]?.waiting) {
+          waitingOnWorkspace = true;
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+    } finally {
+      // Always release the held parent locks, even if lock observation or the
+      // transition assertion fails; otherwise a failed test can hang teardown.
+      allowRoleChangeCommit();
+      downgraded = await roleChange;
+    }
+
     const transitionActor: ActorContext = {
       actorId: raceUserId,
       correlationId: raceCorrelation + "-archive"
     };
-    const pendingTransition = commands.transition(transitionActor, {
-      projectId: created.value.id,
-      expectedUpdatedAt: created.value.updatedAt,
-      status: "archived"
-    });
-
-    let waitingOnWorkspace = false;
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      const activity = await query<{ waiting: boolean }>(
-        `SELECT EXISTS (
-          SELECT 1 FROM pg_stat_activity
-          WHERE wait_event_type = 'Lock'
-            AND cardinality(pg_blocking_pids(pid)) > 0
-            AND query LIKE '%FROM "workspaces" WHERE "id" = $1::uuid AND "organization_id" = $2::uuid FOR SHARE%'
-        ) AS waiting`
-      );
-      if (activity[0]?.waiting) {
-        waitingOnWorkspace = true;
-        break;
-      }
-      await new Promise(resolve => setTimeout(resolve, 10));
-    }
-
-    allowRoleChangeCommit();
-    const downgraded = await roleChange;
-    const transition = await pendingTransition;
+    const transition = pendingTransition ? await pendingTransition : undefined;
     expect(waitingOnWorkspace).toBe(true);
     expect(downgraded).toEqual({ ok: true, value: true });
     expect(transition).toMatchObject({
