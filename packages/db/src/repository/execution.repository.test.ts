@@ -203,7 +203,12 @@ describe("execution terminal status persistence", () => {
                 result: "terminal-result",
             }, "workflow-1");
 
-            expect(mocks.updateSet).toMatchObject({status, result: "terminal-result"});
+            expect(mocks.updateSet).toMatchObject({
+                status,
+                result: "terminal-result",
+                runtimeReconciliationLeaseToken: null,
+                runtimeReconciliationLeaseUntil: null,
+            });
             expect((mocks.updateSet as any).finishedAt).toBeInstanceOf(Date);
             expect(mocks.updateWhere).toBeDefined();
             expect(mocks.dispatch).toHaveBeenCalledOnce();
