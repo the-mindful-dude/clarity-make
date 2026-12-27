@@ -22,6 +22,13 @@ const deploymentMetadataColumns = {
     updatedAt: deployedWorkflows.updatedAt,
 };
 
+export class DeploymentRuntimePinError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = "DeploymentRuntimePinError";
+    }
+}
+
 export class DeploymentOwnershipError extends Error {
     constructor() {
         super("Workflow not found or unauthorized");
@@ -134,7 +141,7 @@ export async function saveDeployWorkflowData(workflowId: string, data: SaveDeplo
         if (hasVersionPin) {
             if (!Number.isSafeInteger(data.workflowVersionNumber) || (data.workflowVersionNumber ?? 0) < 1 ||
                 typeof data.runtimeProviderId !== "string" || !data.runtimeProviderId.trim()) {
-                throw new Error("A valid workflow version number and runtime provider are both required");
+                throw new DeploymentRuntimePinError("A valid workflow version number and runtime provider are both required");
             }
             const version = await tx.query.workflowVersions.findFirst({
                 where: and(
@@ -144,10 +151,10 @@ export async function saveDeployWorkflowData(workflowId: string, data: SaveDeplo
             });
             if (!version || version.artifactFormat !== "clarity-assembly-v1" ||
                 typeof version.artifactDigest !== "string" || !version.artifactDigest) {
-                throw new Error("The requested workflow version has no persisted canonical Assembly artifact");
+                throw new DeploymentRuntimePinError("The requested workflow version has no persisted canonical Assembly artifact");
             }
             if (!deploymentGraphMatchesArtifact(data.nodes, data.edges, version.artifactContent)) {
-                throw new Error("Deployment graph does not match the selected immutable workflow version");
+                throw new DeploymentRuntimePinError("Deployment graph does not match the selected immutable workflow version");
             }
             const runtimeArtifact = await tx.query.workflowRuntimeArtifacts.findFirst({
                 where: and(
@@ -157,7 +164,7 @@ export async function saveDeployWorkflowData(workflowId: string, data: SaveDeplo
                 ),
             });
             if (!runtimeArtifact) {
-                throw new Error("The requested workflow version has no registered artifact for this runtime provider");
+                throw new DeploymentRuntimePinError("The requested workflow version has no registered artifact for this runtime provider");
             }
             workflowVersionId = version.id;
             runtimeArtifactId = runtimeArtifact.id;
