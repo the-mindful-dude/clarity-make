@@ -75,7 +75,7 @@ describe("invitation delivery key rotation", () => {
         purpose: "invitation-delivery",
         tenantId: "tenant-1",
         resourceType: "organization-invitation",
-        resourceId: "invitation-1",
+        resourceId: "workspace-invitation-1",
         expiresAt: "2027-01-03T00:00:00.000Z"
       }
     });
