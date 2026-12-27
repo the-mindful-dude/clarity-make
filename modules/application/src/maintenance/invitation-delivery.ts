@@ -155,3 +155,67 @@ export function createPostgresInvitationDeliveryHealthReaderForApplication(input
 export function createPostgresEventOutboxHealthReaderForApplication(input: { readonly persistence: PersistencePort }): import("@repo/core/server").EventOutboxHealthReader {
   return createPostgresEventOutboxHealthReader(input.persistence);
 }
+
+
+interface RotationHealthRow extends Record<string, unknown> {
+  pending_rotation_count: unknown;
+  historical_key_count: unknown;
+  oldest_pending_rotation_age_ms: unknown;
+}
+
+export interface InvitationDeliveryKeyRotationHealthSnapshot {
+  readonly pendingRotationCount: number;
+  readonly historicalKeyCount: number;
+  readonly oldestPendingRotationAgeMs: number;
+}
+
+export interface InvitationDeliveryKeyRotationHealthReader {
+  read(): Promise<Result<InvitationDeliveryKeyRotationHealthSnapshot>>;
+}
+
+const ROTATION_HEALTH_UNAVAILABLE = {
+  code: "INVITATION_DELIVERY_ROTATION_HEALTH_UNAVAILABLE",
+  message: "Invitation delivery key-rotation health could not be read.",
+  retryable: true
+} as const;
+
+function nonNegativeCount(value: unknown): number | undefined {
+  const parsed = typeof value === "number" || typeof value === "string" ? Number(value) : Number.NaN;
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined;
+}
+
+/**
+ * Reports only aggregate pending ciphertext still using a non-active key.
+ * Key identifiers, tenant scope, ciphertext and plaintext never leave SQL.
+ */
+export function createPostgresInvitationDeliveryKeyRotationHealthReader(input: {
+  readonly persistence: PersistencePort;
+  readonly activeKeyId: string;
+}): InvitationDeliveryKeyRotationHealthReader {
+  return {
+    async read() {
+      if (!input.activeKeyId || input.activeKeyId.length > 128) return failure(ROTATION_HEALTH_UNAVAILABLE);
+      try {
+        const result = await input.persistence.query<RotationHealthRow>({
+          text: "SELECT CAST(COUNT(*) FILTER (WHERE \\\"status\\\" = 'pending' AND \\\"expires_at\\\" > clock_timestamp() AND \\\"encrypted_payload\\\" ->> 'keyId' IS DISTINCT FROM $1) AS text) AS \\\"pending_rotation_count\\\", CAST(COUNT(DISTINCT \\\"encrypted_payload\\\" ->> 'keyId') FILTER (WHERE \\\"status\\\" = 'pending' AND \\\"expires_at\\\" > clock_timestamp() AND \\\"encrypted_payload\\\" ->> 'keyId' IS DISTINCT FROM $1) AS text) AS \\\"historical_key_count\\\", CAST(COALESCE(FLOOR(EXTRACT(EPOCH FROM (clock_timestamp() - MIN(\\\"created_at\\\") FILTER (WHERE \\\"status\\\" = 'pending' AND \\\"expires_at\\\" > clock_timestamp() AND \\\"encrypted_payload\\\" ->> 'keyId' IS DISTINCT FROM $1))) * 1000), 0) AS text) AS \\\"oldest_pending_rotation_age_ms\\\" FROM \\\"invitation_delivery_intents\\\"",
+          values: [input.activeKeyId]
+        });
+        if (!result.ok || !result.value[0]) return failure(ROTATION_HEALTH_UNAVAILABLE);
+        const row = result.value[0];
+        const values = [nonNegativeCount(row.pending_rotation_count), nonNegativeCount(row.historical_key_count), nonNegativeCount(row.oldest_pending_rotation_age_ms)];
+        if (values.some(value => value === undefined)) return failure(ROTATION_HEALTH_UNAVAILABLE);
+        return success({ pendingRotationCount: values[0]!, historicalKeyCount: values[1]!, oldestPendingRotationAgeMs: values[2]! });
+      } catch {
+        return failure(ROTATION_HEALTH_UNAVAILABLE);
+      }
+    }
+  };
+}
+
+/** Runs bounded ciphertext rewrap passes serially with supervisor retry and shutdown semantics. */
+export function createInvitationDeliveryKeyRotationWorkerSupervisor(
+  input: { readonly persistence: PersistencePort; readonly encryption: SecretEncryptionPort; readonly limit?: number },
+  options: WorkerSupervisorOptions
+): WorkerSupervisor {
+  return createWorkerSupervisor(() => rotatePostgresInvitationDeliveryKeys(input), options);
+}
