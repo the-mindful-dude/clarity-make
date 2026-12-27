@@ -178,6 +178,44 @@ export async function updateExecutionStatus(params: {
 }
 
 
+
+export async function attachRuntimeExecutionIdentity(input: {
+    executionId: string;
+    userId: string;
+    workflowId: string;
+    providerId: string;
+    instanceId: string;
+    runtimeExecutionId: string;
+    providerStatus: string;
+}) {
+    const [updated] = await db.update(executions).set({
+        runtimeProviderId: input.providerId,
+        runtimeInstanceId: input.instanceId,
+        runtimeExecutionId: input.runtimeExecutionId,
+        runtimeProviderStatus: input.providerStatus,
+    }).where(and(
+        eq(executions.id, input.executionId),
+        eq(executions.userId, input.userId),
+        eq(executions.workflowId, input.workflowId),
+        executionWorkflowOwnerMatches(input.userId),
+        inArray(executions.status, ["pending", "running"]),
+    )).returning();
+
+    if (updated) return updated;
+    const existing = await db.query.executions.findFirst({
+        where: and(
+            eq(executions.id, input.executionId),
+            eq(executions.userId, input.userId),
+            eq(executions.workflowId, input.workflowId),
+            eq(executions.runtimeProviderId, input.providerId),
+            eq(executions.runtimeInstanceId, input.instanceId),
+            eq(executions.runtimeExecutionId, input.runtimeExecutionId),
+        ),
+    });
+    if (existing) return existing;
+    throw new Error(`Execution ${input.executionId} cannot accept the supplied runtime identity`);
+}
+
 export async function deleteExecution(userId: string, executionId: string) {
     const [deleted] = await db
         .delete(executions)
