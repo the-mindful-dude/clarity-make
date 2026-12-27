@@ -62,7 +62,7 @@ export async function createExecution(input: CreateExecutionInput) {
                 workflowId: input.workflowId,
                 workflowVersionId: input.workflowVersionId,
                 userId: input.userId,
-                status: "running",
+                status: "pending",
             })
             .returning();
 
