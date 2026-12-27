@@ -115,6 +115,12 @@ export const deployWorkflowController = async (req: any, res: any) => {
                error: "Workflow not found or unauthorized",
            });
        }
+       if (e instanceof Error && e.name === "DeploymentRuntimePinError") {
+           return res.status(409).json({
+               error: "Deployment version is not ready",
+               message: e.message,
+           });
+       }
 
        logger.error("DeployWorkflowController", "Deployment request failed", e);
        return res.status(500).json({
