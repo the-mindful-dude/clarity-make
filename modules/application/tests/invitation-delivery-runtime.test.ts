@@ -101,7 +101,7 @@ describe("PostgreSQL invitation delivery maintenance runtime", () => {
       expect.anything(), undefined, { pollIntervalMs: 1_000 }
     );
     expect(mocks.createInvitationDeliveryKeyRotationWorkerSupervisor).toHaveBeenCalledWith(
-      expect.objectContaining({ limit: undefined }), { pollIntervalMs: 60_000 }
+      expect.objectContaining({ persistence: {}, encryption: {} }), { pollIntervalMs: 60_000 }
     );
   });
 
