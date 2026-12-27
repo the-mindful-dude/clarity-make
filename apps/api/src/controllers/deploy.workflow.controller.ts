@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
     createExecution,
     deleteDeploymentByWorkflowId, getALLDeploymentByWorkflowId,
@@ -7,7 +8,6 @@ import {
 } from "@neuron/db";
 import {supabase} from "@neuron/auth";
 import {NewDeployedWorkflow} from "@neuron/db";
-import {encryptSecret} from "@neuron/shared/server";
 import {logger} from "@neuron/shared";
 import {deployPayloadSchema} from "../schemas/deployment";
 import {executeWorkflow} from "@/composition/executeWorkflow";
@@ -59,11 +59,13 @@ export const deployWorkflowController = async (req: any, res: any) => {
         }
 
         const { name, nodes, edges, secretKey, private: isPrivate } = parsed.data;
+        const deploymentId = randomUUID();
         const encryptedKey = isPrivate && secretKey
-            ? encryptSecret(secretKey)
+            ? await credentialSecretReader.encryptDeploymentSecret(secretKey, userId, deploymentId)
             : null;
 
         const data: NewDeployedWorkflow = {
+            id: deploymentId,
             userId,
             workflowId,
             name: name ?? "Deploy",
