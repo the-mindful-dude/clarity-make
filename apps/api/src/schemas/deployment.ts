@@ -79,7 +79,13 @@ export const deployPayloadSchema = z
 
         const graphResult = deploymentGraphSchema.safeParse({nodes: payload.nodes, edges: payload.edges});
         if (!graphResult.success) {
-            for (const issue of graphResult.error.issues) ctx.addIssue(issue);
+            for (const issue of graphResult.error.issues) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: issue.path,
+                    message: issue.message,
+                });
+            }
         }
     });
 
