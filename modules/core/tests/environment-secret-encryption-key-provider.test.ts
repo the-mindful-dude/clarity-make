@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { createEnvironmentSecretEncryptionKeyProvider } from "../src/adapters/environment-secret-encryption-key-provider.js";
+import { createNodeSecretEncryptionAdapter } from "../src/adapters/node-secret-encryption.js";
 
 function key(): string {
   return randomBytes(32).toString("base64url");
@@ -32,7 +33,7 @@ describe("environment secret encryption key provider", () => {
     expect(Buffer.from((await provider.getKey("key-2026-12"))!).toString("base64url")).toBe(active);
   });
 
-  it("zeroizes provider-owned key buffers and rejects use after close", async () => {
+  it("closes the provider and rejects subsequent key access", async () => {
     const provider = createEnvironmentSecretEncryptionKeyProvider(JSON.stringify({
       activeKeyId: "active",
       keys: { active: key(), old: key() }
@@ -65,4 +66,42 @@ describe("environment secret encryption key provider", () => {
       activeKeyId: "bad key", keys: { "bad key": key() }
     }))).toThrow(/configuration is invalid/);
   });
+  it("decrypts historical ciphertext and rewraps it under the newly active key", async () => {
+    const oldKey = key();
+    const newKey = key();
+    const context = {
+      purpose: "invitation-delivery",
+      tenantId: "tenant-rotation",
+      resourceType: "organization-invitation",
+      resourceId: "invitation-42",
+      expiresAt: new Date(Date.now() + 60_000).toISOString()
+    };
+
+    const oldProvider = createEnvironmentSecretEncryptionKeyProvider(JSON.stringify({
+      activeKeyId: "old-key",
+      keys: { "old-key": oldKey }
+    }));
+    const oldEncryption = createNodeSecretEncryptionAdapter(oldProvider);
+    const encrypted = await oldEncryption.encrypt({ plaintext: "opaque invitation token", context });
+    expect(encrypted.ok).toBe(true);
+    oldProvider.close();
+
+    const rotatedProvider = createEnvironmentSecretEncryptionKeyProvider(JSON.stringify({
+      activeKeyId: "new-key",
+      keys: { "new-key": newKey, "old-key": oldKey }
+    }));
+    providers.push(rotatedProvider);
+    const rotatedEncryption = createNodeSecretEncryptionAdapter(rotatedProvider);
+    const decrypted = await rotatedEncryption.decrypt({ envelope: encrypted.ok ? encrypted.value : ({} as never), context });
+    expect(decrypted).toEqual({ ok: true, value: "opaque invitation token" });
+
+    const rewrapped = await rotatedEncryption.rewrap({ envelope: encrypted.ok ? encrypted.value : ({} as never), context });
+    expect(rewrapped.ok).toBe(true);
+    if (!rewrapped.ok) return;
+    expect(rewrapped.value.keyId).toBe("new-key");
+    expect(await rotatedEncryption.decrypt({ envelope: rewrapped.value, context })).toEqual({
+      ok: true, value: "opaque invitation token"
+    });
+  });
+
 });
