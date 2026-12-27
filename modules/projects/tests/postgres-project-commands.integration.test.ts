@@ -6,6 +6,7 @@ import type { ActorContext, PersistencePort } from "@repo/core/client";
 import { createPostgresEventOutboxTransactionAdapter, createPostgresPersistenceAdapter } from "@repo/core/server";
 import { createPostgresProjectAccessAdapter } from "../src/postgres-project-access.js";
 import { createPostgresProjectCommandAdapter } from "../src/postgres-project-commands.js";
+import { createPostgresWorkspaceMembershipRepository } from "../../workspace/src/postgres-memberships.repository.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describeWithDatabase = databaseUrl ? describe : describe.skip;
@@ -426,6 +427,107 @@ describeWithDatabase("PostgreSQL Project mutation audit integration", () => {
       'SELECT "event_id" FROM "event_log" WHERE "correlation_id" = $1',
       [transitionActor.correlationId]
     )).toHaveLength(1);
+  });
+
+
+  it("revalidates lifecycle authorization after a concurrent Workspace Admin downgrade", async () => {
+    const raceUserId = randomUUID();
+    const raceCorrelation = prefix + "-admin-downgrade-race";
+    await query('INSERT INTO "auth"."users" ("id") VALUES ($1)', [raceUserId]);
+    await query(
+      'INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") VALUES ($1, $2, \'member\')',
+      [organizationId, raceUserId]
+    );
+    await query(
+      'INSERT INTO "workspace_memberships" ("workspace_id", "organization_id", "user_id", "role") VALUES ($1, $2, $3, \'admin\')',
+      [workspaceId, organizationId, raceUserId]
+    );
+
+    const commands = createPostgresProjectCommandAdapter(persistence!);
+    const created = await commands.create(
+      { actorId: raceUserId, correlationId: raceCorrelation + "-create" },
+      { workspaceId, name: raceCorrelation }
+    );
+    expect(created.ok).toBe(true);
+    if (!created.ok) throw new Error(created.error.message);
+
+    let allowRoleChangeCommit!: () => void;
+    let roleChangeReachedOutbox!: () => void;
+    const commitAllowed = new Promise<void>(resolve => { allowRoleChangeCommit = resolve; });
+    const roleChangePaused = new Promise<void>(resolve => { roleChangeReachedOutbox = resolve; });
+    const membershipRepository = createPostgresWorkspaceMembershipRepository(
+      persistence!,
+      session => ({
+        async enqueue(event) {
+          roleChangeReachedOutbox();
+          await commitAllowed;
+          return createPostgresEventOutboxTransactionAdapter(session).enqueue(event);
+        }
+      })
+    );
+    const roleChange = membershipRepository.changeRole({
+      correlationId: raceCorrelation + "-downgrade",
+      workspaceId,
+      organizationId,
+      userId: raceUserId,
+      actorId: ownerId,
+      expectedRole: "admin",
+      nextRole: "editor",
+      allowedRoles: ["admin", "editor", "viewer"]
+    });
+
+    await roleChangePaused;
+    const transitionActor: ActorContext = {
+      actorId: raceUserId,
+      correlationId: raceCorrelation + "-archive"
+    };
+    const pendingTransition = commands.transition(transitionActor, {
+      projectId: created.value.id,
+      expectedUpdatedAt: created.value.updatedAt,
+      status: "archived"
+    });
+
+    let waitingOnWorkspace = false;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const activity = await query<{ waiting: boolean }>(
+        `SELECT EXISTS (
+          SELECT 1 FROM pg_stat_activity
+          WHERE wait_event_type = 'Lock'
+            AND cardinality(pg_blocking_pids(pid)) > 0
+            AND query LIKE '%FROM "workspaces" WHERE "id" = $1::uuid AND "organization_id" = $2::uuid FOR SHARE%'
+        ) AS waiting`
+      );
+      if (activity[0]?.waiting) {
+        waitingOnWorkspace = true;
+        break;
+      }
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+
+    allowRoleChangeCommit();
+    const downgraded = await roleChange;
+    const transition = await pendingTransition;
+    expect(waitingOnWorkspace).toBe(true);
+    expect(downgraded).toEqual({ ok: true, value: "changed" });
+    expect(transition).toMatchObject({
+      ok: false,
+      error: { code: "PROJECT_WORKSPACE_FORBIDDEN" }
+    });
+    expect(await query(
+      'SELECT "role" FROM "workspace_memberships" WHERE "workspace_id" = $1 AND "user_id" = $2',
+      [workspaceId, raceUserId]
+    )).toEqual([{ role: "editor" }]);
+    expect(await query(
+      'SELECT "status" FROM "workflows" WHERE "id" = $1',
+      [created.value.id]
+    )).toEqual([{ status: "draft" }]);
+    expect(await query(
+      'SELECT "event_id" FROM "event_log" WHERE "correlation_id" = $1',
+      [transitionActor.correlationId]
+    )).toEqual([]);
+
+    await query('DELETE FROM "workflows" WHERE "id" = $1', [created.value.id]);
+    await query('DELETE FROM "auth"."users" WHERE "id" = $1', [raceUserId]);
   });
 
   it("rolls back the project write and the already-enqueued audit event when enqueue is rejected", async () => {
