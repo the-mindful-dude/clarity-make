@@ -1141,3 +1141,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Unknown live envelopes now raise a critical operational-health signal. This prevents a malformed or legacy-encoded row from being mistaken for evidence that every historical key is safe to retire.
 - Corrected the latest CI failures: workspace invitation encryption context must retain the exact persisted resource ID; PostgreSQL JSONB values are normalized in integration assertions; aggregate health assertions no longer assume a globally shared integration database contains only one suite's fixtures; and the Project membership-race fixture now initializes the description it later asserts.
 - Status: implementation and regression coverage committed; re-run full CI verification pending. Real gateway, managed KMS/HSM, deployment smoke tests and a formal historical-key retirement approval process remain outstanding.
+
+
+### Historical-key retirement safety and keyring input bounds
+
+- Corrected the rotation health semantics: unexpired pending intents remain eligible historical-key references, while every leased intent remains a reference regardless of invitation expiry. A leased dispatcher may still hold work after the invitation's expiry timestamp; expiry alone is not proof that its historical key can be retired.
+- Expanded PostgreSQL integration coverage with an expired-but-still-leased row using a distinct historical key. The health query must continue reporting both the leased reference and its distinct key after invitation expiry.
+- Bounded the environment-injected keyring parser to 16 KiB and 64 entries before decoding key material, preventing unbounded JSON parsing and excessive in-memory historical-key retention. Added boundary regression coverage and documented the limits.
+- Status: code and integration coverage committed; full CI verification pending. These safeguards improve retirement visibility but do not replace a deployment-level lease-drain/grace procedure or explicit key-retirement approval.
