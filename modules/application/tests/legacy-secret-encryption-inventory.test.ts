@@ -7,10 +7,12 @@ describe("legacy secret-encryption storage inventory", () => {
   const row = {
     vault_record_count: "8",
     vault_legacy_ciphertext_count: "3",
+    vault_versioned_envelope_count: "1",
     vault_prefixed_opaque_credential_count: "2",
     vault_unclassified_record_count: "3",
     deployment_secret_count: "5",
     deployment_legacy_ciphertext_count: "4",
+    deployment_versioned_envelope_count: "2",
     deployment_unclassified_secret_count: "1"
   };
 
@@ -20,6 +22,7 @@ describe("legacy secret-encryption storage inventory", () => {
       expect(statement.text).toContain('FROM "deployed_workflows"');
       expect(statement.text).toContain("nrn_live_");
       expect(statement.text).toContain("legacy_ciphertext_count");
+      expect(statement.text).toContain("versioned_envelope_count");
       expect(statement.values).toEqual([]);
       return success([row]);
     });
@@ -30,10 +33,12 @@ describe("legacy secret-encryption storage inventory", () => {
     expect(result).toEqual(success({
       vaultRecordCount: 8,
       vaultLegacyCiphertextCount: 3,
+      vaultVersionedEnvelopeCount: 1,
       vaultPrefixedOpaqueCredentialCount: 2,
       vaultUnclassifiedRecordCount: 3,
       deploymentSecretCount: 5,
       deploymentLegacyCiphertextCount: 4,
+      deploymentVersionedEnvelopeCount: 2,
       deploymentUnclassifiedSecretCount: 1,
       legacyCiphertextReferenceCount: 7,
       unclassifiedSecretValueCount: 4,
