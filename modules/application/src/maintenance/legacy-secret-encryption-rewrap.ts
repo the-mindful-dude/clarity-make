@@ -1,12 +1,10 @@
-import { failure, success } from "@repo/core/client";
-import type { PersistencePort, Result } from "@repo/core/client";
-import type { SecretEncryptionPort } from "@repo/core/client";
+import { failure, serializeSecretCiphertextEnvelope, success } from "@repo/core/client";
+import type { PersistencePort, Result, SecretEncryptionPort } from "@repo/core/client";
 import type { LegacySecretDecryptor } from "@repo/core/server";
 import {
   createLegacyVaultSecretEncryptionContext,
   createLegacyWorkflowDeploymentSecretEncryptionContext
 } from "./legacy-secret-encryption-context.js";
-import { serializeSecretCiphertextEnvelope } from "@repo/core/client";
 
 interface VaultCandidate extends Record<string, unknown> {
   id: unknown;
