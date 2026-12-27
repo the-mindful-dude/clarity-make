@@ -15,7 +15,7 @@ describe("Xiron provider implements the provider-neutral runtime contract", () =
     expect(runtime.providerId).toBe("xiron");
     expect(runtime.capabilities).toEqual({
       artifactRegistration: true, instanceProvisioning: true, detachedExecution: true,
-      executionInspection: true, resultRetrieval: true, cancellation: true, signals: true, eventStreaming: true
+      executionInspection: true, resultRetrieval: true, cancellation: true, signals: true, eventStreaming: false
     });
     expect(runtime).toHaveProperty("registerArtifact");
     expect(runtime).toHaveProperty("provision");
@@ -69,7 +69,7 @@ describe("Xiron provider implements the provider-neutral runtime contract", () =
     });
     expect(result).toMatchObject({
       ok: true, value: {
-        id: "exec_1", instanceId: "inst_1", status: "waiting", providerStatus: "suspended",
+        id: "exec_1", instanceId: "inst_1", status: "suspended", providerStatus: "suspended",
         correlationId: "corr_1", parentExecutionId: "exec_parent"
       }
     });
@@ -102,13 +102,15 @@ describe("Xiron provider implements the provider-neutral runtime contract", () =
     ]);
   });
 
-  it("maps timeout, failure and unknown provider states without losing raw state", async () => {
+  it("maps waiting, suspended, timeout and unknown provider states without losing raw state", async () => {
     const fetch = vi.fn()
       .mockResolvedValueOnce(response({ id: "e1", status: "timeout" }))
-      .mockResolvedValueOnce(response({ id: "e2", status: "provider_new_state" }));
+      .mockResolvedValueOnce(response({ id: "e2", status: "waiting" }))
+      .mockResolvedValueOnce(response({ id: "e3", status: "provider_new_state" }));
     const runtime = createXironHttpAdapter({ baseUrl: "https://runtime.example", token: "secret", fetch });
     await expect(runtime.inspect("i1", "e1")).resolves.toMatchObject({ ok: true, value: { status: "timed_out", providerStatus: "timeout" } });
-    await expect(runtime.inspect("i1", "e2")).resolves.toMatchObject({ ok: true, value: { status: "unknown", providerStatus: "provider_new_state" } });
+    await expect(runtime.inspect("i1", "e2")).resolves.toMatchObject({ ok: true, value: { status: "waiting", providerStatus: "waiting" } });
+    await expect(runtime.inspect("i1", "e3")).resolves.toMatchObject({ ok: true, value: { status: "unknown", providerStatus: "provider_new_state" } });
   });
 
   it("maps retryability, rejects invalid envelopes and bounds response sizes", async () => {
