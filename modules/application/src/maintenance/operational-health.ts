@@ -123,6 +123,8 @@ export function createOperationalHealthReader(options: OperationalHealthReaderOp
         if (rotation?.ok) {
           add("invitationDeliveryKeyRotation", "INVITATION_KEY_ROTATION_BACKLOG",
             rotation.value.pendingRotationCount, thresholds.rotationBacklogWarningCount);
+          add("invitationDeliveryKeyRotation", "INVITATION_KEY_ROTATION_OLDEST_PENDING_AGE",
+            rotation.value.oldestPendingRotationAgeMs, thresholds.pendingAgeWarningMs);
           add("invitationDeliveryKeyRotation", "INVITATION_KEY_ROTATION_LEASED_HISTORICAL_KEYS",
             rotation.value.leasedHistoricalCount, thresholds.leasedHistoricalWarningCount);
         }
