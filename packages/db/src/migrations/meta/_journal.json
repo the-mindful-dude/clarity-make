@@ -155,6 +155,13 @@
       "when": 1798300001000,
       "tag": "0021_execution_terminal_outcomes",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798300002000,
+      "tag": "0022_workflow_version_assembly_artifacts",
+      "breakpoints": true
     }
   ]
 }
