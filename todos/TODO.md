@@ -1524,3 +1524,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Corrected the malformed leading-path separator regular expression in the Xiron HTTP adapter that blocked workspace compilation.
 - Extended the request-deadline regression test to cover a response whose headers resolve but whose body stream stalls, ensuring the timeout remains effective through body consumption.
 - Validation: CI run #2610 stopped at the core package build due to the malformed regular expression; downstream checks were skipped. A new CI run is required after this correction.
+
+
+### Runtime integrity hardening (2026-12-28)
+- Hardened runtime execution identity idempotency: a fallback database read is accepted only when provider, instance, and execution IDs all match the requested identity. Conflicting rows fail closed even if a repository/query adapter returns an unexpected row.
+- Hardened immutable workflow artifact persistence by verifying that the loaded version belongs to the requested workflow and has the exact requested version number before accepting or writing its artifact.
+- Validation: GitHub Actions will run against the resulting commit. Existing tests will be aligned separately to the established graph and immutable-artifact contracts.

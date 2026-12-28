@@ -231,7 +231,12 @@ export async function attachRuntimeExecutionIdentity(input: {
             eq(executions.runtimeExecutionId, input.runtimeExecutionId),
         ),
     });
-    if (existing) return existing;
+    if (existing &&
+        existing.runtimeProviderId === input.providerId &&
+        existing.runtimeInstanceId === input.instanceId &&
+        existing.runtimeExecutionId === input.runtimeExecutionId) {
+        return existing;
+    }
     throw new Error(`Execution ${input.executionId} cannot accept the supplied runtime identity`);
 }
 

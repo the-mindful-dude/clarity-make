@@ -194,7 +194,10 @@ export async function persistWorkflowVersionArtifact(input: PersistWorkflowVersi
                 eq(workflowVersions.versionNumber, input.versionNumber),
             ),
         });
-        if (!version) throw new Error("Workflow version not found");
+        if (!version || version.workflowId !== input.workflowId ||
+            version.versionNumber !== input.versionNumber) {
+            throw new Error("Workflow version not found or does not match the requested workflow revision");
+        }
 
         const artifactContent = input.content as {
             schemaVersion?: unknown;
