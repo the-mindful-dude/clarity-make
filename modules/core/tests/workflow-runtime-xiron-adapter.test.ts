@@ -153,6 +153,24 @@ describe("Xiron provider implements the provider-neutral runtime contract", () =
       const timed = runtime.inspect("instance-1", "execution-1");
       await vi.advanceTimersByTimeAsync(1_000);
       await expect(timed).resolves.toMatchObject({ ok: false, error: { code: "RUNTIME_REQUEST_TIMEOUT", retryable: true } });
+      const bodyStalledFetch = vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
+        Promise.resolve(new Response(new ReadableStream<Uint8Array>({
+          start(controller) {
+            init?.signal?.addEventListener("abort", () => {
+              controller.error(new DOMException("Aborted", "AbortError"));
+            }, { once: true });
+          }
+        })))
+      );
+      const bodyRuntime = createXironHttpAdapter({
+        baseUrl: "https://runtime.example", token: "secret", requestTimeoutMs: 1_000, fetch: bodyStalledFetch
+      });
+      const bodyTimed = bodyRuntime.inspect("instance-1", "execution-body");
+      await vi.advanceTimersByTimeAsync(1_000);
+      await expect(bodyTimed).resolves.toMatchObject({
+        ok: false, error: { code: "RUNTIME_REQUEST_TIMEOUT", retryable: true }
+      });
+
       const caller = new AbortController();
       const aborted = runtime.inspect("instance-1", "execution-2", caller.signal);
       caller.abort();

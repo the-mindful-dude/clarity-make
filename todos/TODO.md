@@ -1518,3 +1518,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added regression coverage for deadline expiry, caller cancellation, timeout configuration bounds, and corrected the malformed-envelope test fixture so it actually omits the required `data` property.
 - Updated the Xiron integration reference with timeout semantics and the ownership boundary.
 - Validation gate: the preceding CI run passed builds, type checking, lint, and migrations, but the full test suite failed (32 failures across 13 files; 1,178 tests passed). The timeout change must be checked in the next CI run; the pre-existing suite failures remain a separate remediation task.
+
+
+### Xiron HTTP request deadline follow-up (2026-12-28)
+- Corrected the malformed leading-path separator regular expression in the Xiron HTTP adapter that blocked workspace compilation.
+- Extended the request-deadline regression test to cover a response whose headers resolve but whose body stream stalls, ensuring the timeout remains effective through body consumption.
+- Validation: CI run #2610 stopped at the core package build due to the malformed regular expression; downstream checks were skipped. A new CI run is required after this correction.
