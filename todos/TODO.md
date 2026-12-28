@@ -1630,3 +1630,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 ### Prometheus test source formatting correction — 2026-12-28
 - Corrected escaped newline text in the metrics integration test into actual source line breaks, including the snapshot fixture and metric assertions. The previous automated replacement did not match the single-backslash representation; this commit applies the exact source correction.
 - Why: restore syntactically valid TypeScript before CI validation.
+
+
+### Wire deployment thresholds into API composition — 2026-12-28
+- Connected the strict reconciliation-threshold environment parser to the API's PostgreSQL operational-health reader construction. The parser had been imported but was not passed to the reader, so documented deployment overrides were not affecting runtime thresholds.
+- Why: ensure operators can actually tune due-age, retry-count, and failure-depth alert thresholds per deployment; parser validation now runs when the protected health endpoint is enabled.
+- Validation: GitHub Actions on the latest branch commit.

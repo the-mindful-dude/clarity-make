@@ -95,7 +95,8 @@ if (operationalHealthToken && activeEncryptionKeyId) {
     app.use("/internal/ops", createOperationalHealthRouter({
         reader: createPostgresOperationalHealthReaderForApplication({
             persistence: apiRuntime.persistence,
-            activeEncryptionKeyId
+            activeEncryptionKeyId,
+            thresholds: parseOperationalHealthReconciliationThresholds(process.env)
         }),
         token: operationalHealthToken
     }));
