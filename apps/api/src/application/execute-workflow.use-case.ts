@@ -57,10 +57,9 @@ export class ExecuteWorkflowUseCase {
         const triggerNode = graph.nodes.find(n => n.type === NODE_KIND.TRIGGER_WEBHOOK);
 
         if (triggerNode) {
-            triggerNode.config = {
-                ...((triggerNode.config ?? {}) as Record<string, unknown>),
+            Object.assign(triggerNode.config, {
                 webhookData: sanitizeWebhookData(command.request)
-            } as typeof triggerNode.config;
+            });
         }
 
         const runtime = new Runtime({
