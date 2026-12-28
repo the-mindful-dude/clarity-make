@@ -99,6 +99,8 @@ describe("workflow version canonical artifact persistence", () => {
     it("returns an existing identical artifact without attempting an update", async () => {
         mocks.versionRows = [{
             id: "version-row-1",
+            workflowId: "workflow-1",
+            versionNumber: 3,
             artifactFormat: artifact.format,
             artifactDigest: artifact.digest,
             artifactContent: artifact.content,
