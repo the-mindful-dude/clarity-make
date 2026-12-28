@@ -87,7 +87,7 @@ describe("authenticated operational health route", () => {
       expect(response.headers.get("content-type")).toContain("text/plain");
       expect(response.headers.get("cache-control")).toContain("no-store");
       const body = await response.text();
-      expect(body).toContain('clarity_operational_health_status{status="degraded"} 1');
+      expect(body).toContain("clarity_operational_health_status 0");
       expect(body).toContain('clarity_operational_health_signal_observed{component="runtimeExecutionReconciliation",code="RUNTIME_RECONCILIATION_FAILURE_DEPTH",severity="critical"} 7');
       expect(body).toContain('clarity_operational_health_signal_threshold{component="runtimeExecutionReconciliation",code="RUNTIME_RECONCILIATION_FAILURE_DEPTH",severity="critical"} 5');
       expect(body).not.toContain("executionId");

@@ -12,7 +12,7 @@ function renderOperationalHealthMetrics(snapshot: OperationalHealthSnapshot): st
   const lines = [
     "# HELP clarity_operational_health_status Whether the latest aggregate health sample is healthy (1) or degraded (0).",
     "# TYPE clarity_operational_health_status gauge",
-    'clarity_operational_health_status{status="' + snapshot.status + '"} 1',
+    "clarity_operational_health_status " + (snapshot.status === "healthy" ? 1 : 0), + snapshot.status + '"} 1',
     "# HELP clarity_operational_health_last_sample_timestamp_seconds Unix timestamp of the latest successful health sample.",
     "# TYPE clarity_operational_health_last_sample_timestamp_seconds gauge",
     "clarity_operational_health_last_sample_timestamp_seconds " + (Date.parse(snapshot.sampledAt) / 1000),

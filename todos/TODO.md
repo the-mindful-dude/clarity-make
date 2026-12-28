@@ -1606,3 +1606,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - CI run [#52308705825](https://github.com/the-mindful-dude/clarity-make/actions/runs/52308705825) completed workspace compilation and identified that the environment parser returned a fully required `Pick` despite supporting omitted overrides; it also exposed readonly mutation in the temporary accumulator. The parser now returns a partial pick and uses a matching partial accumulator.
 - Added the missing Prometheus exposition renderer used by the new authenticated metrics route, including Prometheus label escaping and bounded signal dimensions.
 - Validation: the next CI run must confirm application build, API typecheck, lint, migration checks, and tests.
+
+
+### Prometheus health gauge semantics — 2026-12-28
+- Corrected the primary Prometheus health gauge to emit a numeric 1 for healthy and 0 for degraded, matching its HELP contract and enabling straightforward alert expressions. The previous status-label representation incorrectly emitted 1 for both states.
+- Updated the route regression assertion to verify the degraded value is zero.
+- Why: monitoring systems need an unambiguous scalar health signal; signal-specific observed/threshold gauges remain available for diagnosis.
