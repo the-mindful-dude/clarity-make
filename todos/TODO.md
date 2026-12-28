@@ -1499,3 +1499,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - **Correction:** the execution use case now rejects a webhook trigger with no configuration object before injecting sanitized request data. This preserves the required webhook input behavior and avoids fabricating an incomplete runtime configuration.
 - **Validation:** commit `f07b701b22b89502a5d6e6cf9780e50361bc8b2b` is on `dev`; its CI run has not yet been confirmed. No test or type-check success is claimed.
 - **Next:** after the type-check gate is green, implement provider-neutral authenticated cancellation using the existing owner-scoped execution lookup, cancellation capability, and conditional terminal transition. The runtime remains authoritative for cancellation execution and durability.
+
+
+## Provider-backed execution cancellation — 2026-12-28
+
+- Implemented an owner-scoped cancellation application service and authenticated `POST /api/v1/executions/:executionId/cancel` endpoint for provider-backed executions.
+- Cancellation requires a complete persisted provider/instance/execution identity and provider cancellation capability. Provider-returned identities are verified before any state mutation.
+- Clarity marks an execution cancelled only after the provider confirms the cancelled terminal state. Asynchronous cancellation remains active and is completed by the existing reconciliation worker.
+- Database first-terminal-writer semantics protect completion/cancellation races; already-cancelled requests are idempotent. Non-owner requests return 404.
+- Added service tests for owner isolation, terminal-state rejection, missing identity, capability checks, asynchronous acceptance, provider identity mismatch, race handling, and idempotency.
+- Validation: CI run #2607 was active while this change was prepared; the cancellation implementation requires the subsequent CI run for typecheck and test confirmation.

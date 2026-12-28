@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import {logger} from "@neuron/shared";
 import {reconcileRuntimeExecution} from "../application/runtime-execution-reconciliation.service.js";
+import {cancelRuntimeExecution} from "../application/runtime-execution-cancellation.service.js";
 import {createConfiguredWorkflowRuntimeResolver} from "../runtime/workflow-runtime.js";
 
 const workflowRuntimeResolver = createConfiguredWorkflowRuntimeResolver();
@@ -190,6 +191,36 @@ export async function getExecutionByIdController(req: AuthRequest, res: Response
         return res.status(200).json(execution);
     } catch (err) {
         return handleError(res, err, "Failed to fetch execution");
+    }
+}
+
+export async function cancelExecutionController(req: AuthRequest, res: Response) {
+    try {
+        const { executionId } = req.params;
+        if (typeof executionId !== "string" || executionId.length === 0) {
+            return res.status(400).json({ message: "Missing executionId" });
+        }
+        const body = req.body ?? {};
+        if (body.reason !== undefined &&
+            (typeof body.reason !== "string" || body.reason.trim().length === 0 || body.reason.length > 500)) {
+            return res.status(400).json({ message: "reason must be a non-empty string of at most 500 characters" });
+        }
+
+        const outcome = await cancelRuntimeExecution({
+            executionId,
+            userId: req.user.id,
+            ...(body.reason ? { reason: body.reason.trim() } : {}),
+        }, {
+            getExecutionById,
+            runtimeResolver: workflowRuntimeResolver,
+            updateExecutionStatus: async (input, workflowId) => updateExecutionStatus(input, workflowId),
+        });
+        if (!outcome.ok) {
+            return res.status(outcome.status).json({ message: outcome.message, code: outcome.code });
+        }
+        return res.status(outcome.status).json(outcome.body);
+    } catch (err) {
+        return handleError(res, err, "Failed to cancel execution");
     }
 }
 

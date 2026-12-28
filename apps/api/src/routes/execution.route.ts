@@ -7,6 +7,7 @@ import {
     getExecutionsByWorkflowController,
     getExecutionByIdController,
     updateExecutionStatusController,
+    cancelExecutionController,
     deleteExecutionController,
     deleteExecutionsByWorkflowController,
     getExecutionMetricsController,
@@ -40,6 +41,7 @@ router.delete("/workflow/:workflowId", authenticate, deleteExecutionsByWorkflowC
  * Single execution
  */
 router.get("/:executionId", authenticate, getExecutionByIdController);
+router.post("/:executionId/cancel", authenticate, cancelExecutionController);
 router.patch("/:executionId/status", authenticate, updateExecutionStatusController);
 router.delete("/:executionId", authenticate, deleteExecutionController);
 
