@@ -1,10 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { success, failure } from "@repo/application/api";
+import { success } from "@repo/application/api";
 import type { WorkflowRuntimePort, WorkflowRuntimeResolver } from "@repo/application/api";
 import { cancelRuntimeExecution } from "../src/application/runtime-execution-cancellation.service.js";
 
-function fixture(overrides: Record<string, unknown> = {}) {
-    const execution = {
+type FixtureExecution = {
+    id: string; workflowId: string; userId: string;
+    status: "pending" | "running" | "success" | "failed" | "timeout" | "cancelled";
+    runtimeProviderId: string | null; runtimeInstanceId: string | null; runtimeExecutionId: string | null;
+};
+
+function fixture(overrides: Partial<FixtureExecution> = {}) {
+    const execution: FixtureExecution = {
         id: "execution-1", workflowId: "workflow-1", userId: "owner-1", status: "running" as const,
         runtimeProviderId: "provider-a", runtimeInstanceId: "instance-1", runtimeExecutionId: "runtime-1",
         ...overrides,
