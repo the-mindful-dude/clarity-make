@@ -155,6 +155,7 @@ export async function updateExecutionStatus(params: {
 
     const isTerminal = ["success", "failed", "timeout", "cancelled"].includes(params.status);
     const isStarting = params.status === "running";
+    const isPending = params.status === "pending";
     const [updated] = await db
         .update(executions)
         .set({
@@ -170,7 +171,7 @@ export async function updateExecutionStatus(params: {
         .where(and(
             ...ownershipConditions,
             ...(isTerminal ? [inArray(executions.status, ["pending", "running"])] : []),
-            ...(isStarting ? [eq(executions.status, "pending")] : []),
+            ...(isStarting || isPending ? [eq(executions.status, "pending")] : []),
         ))
         .returning();
 

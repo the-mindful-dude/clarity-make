@@ -222,6 +222,30 @@ describe("execution terminal status persistence", () => {
         },
     );
 
+    it("does not allow a pending update to reset an active or terminal execution", async () => {
+        mocks.updatedRows = [];
+        mocks.existingExecutionStatus = { id: "execution-1", status: "running" };
+        await expect(updateExecutionStatus({
+            executionId: "execution-1",
+            userId: "user-1",
+            status: "pending",
+        }, "workflow-1")).rejects.toMatchObject({
+            code: "EXECUTION_STATE_CONFLICT",
+            currentStatus: "running",
+        });
+
+        mocks.existingExecutionStatus = { id: "execution-1", status: "success" };
+        await expect(updateExecutionStatus({
+            executionId: "execution-1",
+            userId: "user-1",
+            status: "pending",
+        }, "workflow-1")).rejects.toMatchObject({
+            code: "EXECUTION_STATE_CONFLICT",
+            currentStatus: "success",
+        });
+        expect(mocks.dispatch).not.toHaveBeenCalled();
+    });
+
     it("does not allow a late running transition to replace a terminal outcome", async () => {
         mocks.updatedRows = [];
         mocks.existingExecutionStatus = { id: "execution-1", status: "cancelled" };

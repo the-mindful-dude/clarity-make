@@ -1694,3 +1694,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added repository and reconciliation regression tests for terminal-winner races and missing-record behavior.
 - Why: a stale provider observation must not be retried as though the database were unavailable after another terminal transition has already won.
 - Validation: CI triggered; pending.
+
+
+### Pending-state regression protection — 2026-12-28
+- Restricted explicit `pending` status writes to rows that are already pending, matching the existing first-transition compare-and-set policy.
+- Prevented a caller from resetting a running or terminal execution to pending through the general status repository method.
+- Added regression coverage for active and terminal rows.
+- Why: pending is an initialization state, not a valid backward lifecycle transition; allowing it unconditionally could reopen completed work and invalidate its audit history.
+- Validation: CI triggered; pending.
