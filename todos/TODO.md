@@ -1619,3 +1619,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Metric names are derived only from fixed snapshot field names; values remain aggregate-only and no execution, tenant, provider-instance, event-payload, or credential labels are introduced.
 - Added regression assertions for queue backlog and runtime reconciliation gauges.
 - Why: operators need trendable baseline queue and worker metrics, not only threshold breaches, to build capacity dashboards and detect gradual degradation before alert thresholds fire.
+
+
+### Metrics route regression fixture correction — 2026-12-28
+- Replaced literal escaped newline tokens accidentally written into the Prometheus route test source with actual line breaks. The tokens occurred between object properties and assertions, where they are invalid TypeScript syntax.
+- Why: ensure the HTTP integration coverage is executable by the workspace test/typecheck pipeline rather than merely present in source.
+- Validation: GitHub Actions on the corrected commit.
