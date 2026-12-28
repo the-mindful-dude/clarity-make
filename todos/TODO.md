@@ -1530,3 +1530,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Hardened runtime execution identity idempotency: a fallback database read is accepted only when provider, instance, and execution IDs all match the requested identity. Conflicting rows fail closed even if a repository/query adapter returns an unexpected row.
 - Hardened immutable workflow artifact persistence by verifying that the loaded version belongs to the requested workflow and has the exact requested version number before accepting or writing its artifact.
 - Validation: GitHub Actions will run against the resulting commit. Existing tests will be aligned separately to the established graph and immutable-artifact contracts.
+
+
+### Runtime integrity regression fixtures (2026-12-28)
+- Updated immutable Assembly tests to use valid edge endpoints, and changed the Xiron determinism test to compile a reordered source graph into a fresh canonical artifact rather than tampering with an existing digest.
+- Aligned compiler error assertions with the capability-translation validation boundary.
+- Updated vault controller tests to mock and assert the metadata-only lookup, preserving the no-secret-material HTTP contract.
+- Updated public execution fixtures to satisfy the non-empty deployment graph schema and the deployment repository assertion for the explicit nullable runtime artifact projection.
+- Isolated the registration abort assertion from earlier calls within the same test.
+- Validation remains pending in GitHub Actions.

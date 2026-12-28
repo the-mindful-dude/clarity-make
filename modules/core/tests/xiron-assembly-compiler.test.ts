@@ -112,11 +112,15 @@ describe("Xiron Assembly compiler", () => {
   it("emits deterministic provider artifacts and observes cancellation", async () => {
     const compiler = createXironAssemblyCompiler({ nodeCompilers: [nodeCompiler], edgeCompiler });
     const first = await compiler.compile(artifact);
-    const reordered = {
-      ...artifact,
-      content: { ...(artifact.content as object), nodes: [...(artifact.content as { nodes: unknown[] }).nodes].reverse() }
-    };
-    const second = await compiler.compile(reordered);
+    const reorderedSource = compileAssembly({
+      workflowId: artifact.identity,
+      revision: Number(artifact.revision),
+      nodes: [...(artifact.content as { nodes: Array<{id:string;type:string;config:Readonly<Record<string,unknown>>}> }).nodes].reverse(),
+      edges: [...(artifact.content as { edges: Array<{id:string;source:string;target:string;sourceHandle?:string|null;targetHandle?:string|null;config?:Readonly<Record<string,unknown>>}> }).edges].reverse(),
+    });
+    expect(reorderedSource.ok).toBe(true);
+    if (!reorderedSource.ok) return;
+    const second = await compiler.compile(reorderedSource.value);
     expect(first).toEqual(second);
     const controller = new AbortController();
     controller.abort();
@@ -156,7 +160,7 @@ describe("Xiron Assembly compiler", () => {
     };
     const compiler = createXironAssemblyCompiler({ nodeCompilers: [invalidNodeCompiler], edgeCompiler });
     await expect(compiler.compile(artifact)).resolves.toMatchObject({
-      ok: false, error: { code: "XIRON_MANIFEST_NOT_SERIALIZABLE" }
+      ok: false, error: { code: "XIRON_CAPABILITY_TRANSLATION_INVALID" }
     });
   });
 

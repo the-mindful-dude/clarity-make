@@ -68,7 +68,7 @@ const DEPLOYMENT = {
     userId: "owner-1",
     private: true,
     secretKey: "master-secret",
-    nodes: [],
+    nodes: [{ id: "node-1", type: "trigger", config: {} }],
     edges: [],
     isActive: true,
 };

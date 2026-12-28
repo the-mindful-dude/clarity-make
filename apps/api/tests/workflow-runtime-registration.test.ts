@@ -151,6 +151,7 @@ describe("compileRegisterWorkflowVersionRuntimeArtifact", () => {
     expect(result).toMatchObject({ ok: false, error: { code: "WORKFLOW_RUNTIME_REGISTRATION_UNSUPPORTED" } });
     expect(unsupported.registerArtifact).not.toHaveBeenCalled();
 
+    mocks.compileCanonical.mockClear();
     const controller = new AbortController();
     controller.abort();
     const aborted = await compileRegisterWorkflowVersionRuntimeArtifact({ ...command, signal: controller.signal }, {

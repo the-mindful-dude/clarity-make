@@ -335,7 +335,10 @@ describe("getDeploymentById execution projection", () => {
         };
         mocks.executionRows = [[record]];
 
-        await expect(getDeploymentById("deployment-1")).resolves.toEqual(record);
+        await expect(getDeploymentById("deployment-1")).resolves.toEqual({
+            ...record,
+            runtimeArtifact: null,
+        });
         expect(mocks.executionSelection).toEqual({
             id: expect.anything(),
             nodes: expect.anything(),

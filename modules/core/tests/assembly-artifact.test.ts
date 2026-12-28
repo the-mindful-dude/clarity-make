@@ -25,7 +25,7 @@ describe("immutable Assembly artifact compiler", () => {
 
   it("detaches editor objects and recursively freezes the artifact snapshot", () => {
     const mutableConfig = { nested: { enabled: true } };
-    const result = compileAssembly({ ...base, nodes: [{ id: "a", type: "trigger", config: mutableConfig }] });
+    const result = compileAssembly({ ...base, nodes: [{ id: "a", type: "trigger", config: mutableConfig }], edges: [] });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     mutableConfig.nested.enabled = false;
@@ -55,8 +55,8 @@ describe("immutable Assembly artifact compiler", () => {
   it("rejects cyclic and non-JSON executable configuration", () => {
     const circular: Record<string, unknown> = {};
     circular.self = circular;
-    expect(compileAssembly({ ...base, nodes: [{ id: "a", type: "trigger", config: circular }] })).toMatchObject({ ok: false, error: { code: "ASSEMBLY_CONTENT_NOT_SERIALIZABLE" } });
-    expect(compileAssembly({ ...base, nodes: [{ id: "a", type: "trigger", config: { value: Number.NaN } }] })).toMatchObject({ ok: false, error: { code: "ASSEMBLY_CONTENT_NOT_SERIALIZABLE" } });
+    expect(compileAssembly({ ...base, nodes: [{ id: "a", type: "trigger", config: circular }], edges: [] })).toMatchObject({ ok: false, error: { code: "ASSEMBLY_CONTENT_NOT_SERIALIZABLE" } });
+    expect(compileAssembly({ ...base, nodes: [{ id: "a", type: "trigger", config: { value: Number.NaN } }], edges: [] })).toMatchObject({ ok: false, error: { code: "ASSEMBLY_CONTENT_NOT_SERIALIZABLE" } });
   });
 
   it("normalizes omitted edge handles and configuration", () => {

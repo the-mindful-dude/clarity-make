@@ -73,11 +73,11 @@ const DEPLOYMENT = {
     userId: "owner-1",
     private: false,
     secretKey: null,
-    nodes: [],
+    nodes: [{ id: "node-1", type: "trigger", config: {} }],
     edges: [],
 };
 
-const GRAPH = { nodes: [], edges: [] };
+const GRAPH = { nodes: [{ id: "node-1", type: "trigger", config: {} }], edges: [] };
 
 const TERMINAL_RESULT = {
     nodesContext: { node: { ok: true } },

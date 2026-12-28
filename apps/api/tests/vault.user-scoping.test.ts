@@ -77,6 +77,7 @@ const dbMocks = vi.hoisted(() => ({
     insertVaultSecret: vi.fn(),
     deleteVaultSecretById: vi.fn(),
     findSecretById: vi.fn(),
+    findSecretMetadataById: vi.fn(),
 }));
 
 // The fake repository models both states of the contract: with no userId
@@ -143,6 +144,10 @@ beforeEach(() => {
             (secret) => secret.id === id && (userId === undefined || secret.userId === userId),
         ) ?? null,
     );
+    dbMocks.findSecretMetadataById.mockImplementation(async (id: string, userId: string) => {
+        const secret = store.secrets.find((entry) => entry.id === id && entry.userId === userId);
+        return secret ? { id: secret.id, name: secret.name } : null;
+    });
     dbMocks.deleteVaultSecretById.mockImplementation(async (id: string, userId?: string) => {
         const removed = store.secrets.filter(
             (secret) => secret.id === id && (userId === undefined || secret.userId === userId),
@@ -221,7 +226,7 @@ describe("vault controller cross-user authorization", () => {
 
         await getDecryptedSecret(makeRequest(ATTACKER_ID, SECRET_ID), response);
 
-        expect(dbMocks.findSecretById).toHaveBeenCalledWith(SECRET_ID, ATTACKER_ID);
+        expect(dbMocks.findSecretMetadataById).toHaveBeenCalledWith(SECRET_ID, ATTACKER_ID);
         expect(response.statusCode).toBe(404);
         expect(response.body).toEqual({ error: 'No Secret found' });
         expect(JSON.stringify(response.body)).not.toContain(SECRET_CONTENT);
