@@ -1600,3 +1600,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added HTTP regression coverage for authentication, exposition content type, signal values/thresholds, and normalized reader failures.
 - Why: enables standard Prometheus scraping and downstream alert rules without introducing an unconfigured notification destination or duplicating health evaluation.
 - Validation: awaiting GitHub Actions.
+
+
+### Follow-up CI corrections — 2026-12-28
+- CI run [#52308705825](https://github.com/the-mindful-dude/clarity-make/actions/runs/52308705825) completed workspace compilation and identified that the environment parser returned a fully required `Pick` despite supporting omitted overrides; it also exposed readonly mutation in the temporary accumulator. The parser now returns a partial pick and uses a matching partial accumulator.
+- Added the missing Prometheus exposition renderer used by the new authenticated metrics route, including Prometheus label escaping and bounded signal dimensions.
+- Validation: the next CI run must confirm application build, API typecheck, lint, migration checks, and tests.

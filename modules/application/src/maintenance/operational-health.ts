@@ -90,8 +90,8 @@ const RECONCILIATION_THRESHOLD_ENV: Readonly<Record<string, keyof Pick<Operation
 /** Parse deployment overrides strictly; malformed values must not silently disable alert thresholds. */
 export function parseOperationalHealthReconciliationThresholds(
   environment: Readonly<Record<string, string | undefined>>
-): Pick<OperationalHealthThresholds, "reconciliationDueAgeWarningMs" | "reconciliationRetryingWarningCount" | "reconciliationMaxFailureWarningCount"> {
-  const parsed: Partial<OperationalHealthThresholds> = {};
+): Partial<Pick<OperationalHealthThresholds, "reconciliationDueAgeWarningMs" | "reconciliationRetryingWarningCount" | "reconciliationMaxFailureWarningCount">> {
+  const parsed: Partial<Pick<OperationalHealthThresholds, "reconciliationDueAgeWarningMs" | "reconciliationRetryingWarningCount" | "reconciliationMaxFailureWarningCount">> = {};
   for (const [name, field] of Object.entries(RECONCILIATION_THRESHOLD_ENV)) {
     const raw = environment[name];
     if (raw === undefined || raw === "") continue;
