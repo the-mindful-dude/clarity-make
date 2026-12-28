@@ -250,6 +250,7 @@ export interface ClaimedRuntimeExecution {
     runtimeInstanceId: string;
     runtimeExecutionId: string;
     runtimeReconciliationLeaseToken: string;
+    runtimeReconciliationFailureCount: number;
 }
 
 /**
@@ -279,6 +280,7 @@ export async function claimRuntimeExecutionsForReconciliation(input: {
             runtimeProviderId: executions.runtimeProviderId,
             runtimeInstanceId: executions.runtimeInstanceId,
             runtimeExecutionId: executions.runtimeExecutionId,
+            runtimeReconciliationFailureCount: executions.runtimeReconciliationFailureCount,
         }).from(executions).where(and(
             inArray(executions.status, ["pending", "running"]),
             isNotNull(executions.runtimeProviderId),
@@ -304,6 +306,7 @@ export async function claimRuntimeExecutionsForReconciliation(input: {
             runtimeProviderId: executions.runtimeProviderId,
             runtimeInstanceId: executions.runtimeInstanceId,
             runtimeExecutionId: executions.runtimeExecutionId,
+            runtimeReconciliationFailureCount: executions.runtimeReconciliationFailureCount,
         });
 
         const result: ClaimedRuntimeExecution[] = [];
@@ -321,6 +324,7 @@ export async function claimRuntimeExecutionsForReconciliation(input: {
                 runtimeInstanceId: row.runtimeInstanceId,
                 runtimeExecutionId: row.runtimeExecutionId,
                 runtimeReconciliationLeaseToken: leaseToken,
+                runtimeReconciliationFailureCount: row.runtimeReconciliationFailureCount,
             });
         }
         return result;
@@ -332,19 +336,26 @@ export async function releaseRuntimeExecutionReconciliationLease(input: {
     executionId: string;
     leaseToken: string;
     retryAfterMs?: number;
+    failureCountAction?: "increment" | "reset";
 }): Promise<boolean> {
     const retryAfterMs = input.retryAfterMs ?? 0;
     if (!Number.isSafeInteger(retryAfterMs) || retryAfterMs < 0 || retryAfterMs > 30 * 60_000) {
         throw new RangeError("Runtime reconciliation retry delay is invalid.");
     }
-    const [released] = await db.update(executions).set(retryAfterMs > 0 ? {
+    const schedule = retryAfterMs > 0 ? {
         // Keep the current fencing token until the scheduled time. A new claimant
         // replaces it atomically after expiry; stale claimants cannot release it.
         runtimeReconciliationLeaseUntil: new Date(Date.now() + retryAfterMs),
     } : {
         runtimeReconciliationLeaseToken: null,
         runtimeReconciliationLeaseUntil: null,
-    }).where(and(
+    };
+    const failureCount = input.failureCountAction === "increment"
+        ? { runtimeReconciliationFailureCount: sql`least(${executions.runtimeReconciliationFailureCount} + 1, 30)` }
+        : input.failureCountAction === "reset"
+            ? { runtimeReconciliationFailureCount: 0 }
+            : {};
+    const [released] = await db.update(executions).set({ ...schedule, ...failureCount }).where(and(
         eq(executions.id, input.executionId),
         eq(executions.runtimeReconciliationLeaseToken, input.leaseToken),
     )).returning({ id: executions.id });

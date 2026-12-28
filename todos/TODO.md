@@ -1563,3 +1563,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - **Coverage:** added repository assertions for deferred fenced leases and invalid delays, plus worker assertions for active polling and retryable-failure scheduling. Corrected the immutable artifact test to assert the repository current workflow/version identity rejection message.
 - **Why:** prevents repeated provider inspection on every supervisor tick while keeping retry scheduling in Clarity reconciliation; provider execution durability and workflow retry policy remain external-runtime responsibilities.
 - **Validation:** awaiting GitHub Actions for type checking, lint, migration checks, and the full test suite.
+
+
+## Exponential reconciliation retry backoff — 2026-12-28
+
+- Added a non-negative, database-constrained per-execution reconciliation failure counter and migration `0027_runtime_reconciliation_failure_count`.
+- Claims now return the persisted counter. Retryable inspection failures atomically increment it under the current fencing token; successful inspections reset it. The counter is capped at 30 to avoid unbounded growth.
+- Replaced fixed retry delay with capped exponential backoff (initial delay doubled per consecutive retryable failure, bounded by the configured maximum). Non-retryable failures remain throttled at the maximum; active executions continue using the polling interval.
+- Added worker and repository regression coverage for exponential/capped delay calculation, counter propagation, increment/reset behavior, and existing lease semantics.
+- Why: reduces repeated provider pressure during sustained outages while preserving per-execution scheduling, fenced ownership, and the external runtime's responsibility for workflow durability/retries.
+- Validation: pending GitHub Actions for type checking, lint, migration application, and the full test suite.

@@ -82,6 +82,7 @@ describe("runtime execution reconciliation leases", () => {
                 runtimeProviderId: "xiron",
                 runtimeInstanceId: "instance-1",
                 runtimeExecutionId: "runtime-1",
+                runtimeReconciliationFailureCount: 2,
             },
         ];
         mocks.updatedRows = mocks.rows;
@@ -95,6 +96,7 @@ describe("runtime execution reconciliation leases", () => {
         expect(claimed).toHaveLength(1);
         expect(claimed[0]).toMatchObject({
             id: "execution-1",
+            runtimeReconciliationFailureCount: 2,
             runtimeReconciliationLeaseToken: expect.any(String),
         });
         expect(mocks.updateSet).toMatchObject({
@@ -135,6 +137,15 @@ describe("runtime execution reconciliation leases", () => {
         expect(mocks.updateSet).not.toHaveProperty("runtimeReconciliationLeaseToken");
         const until = (mocks.updateSet as { runtimeReconciliationLeaseUntil: Date }).runtimeReconciliationLeaseUntil;
         expect(until.getTime()).toBeGreaterThanOrEqual(before + 5_000);
+    });
+
+    it("increments or resets the persisted retry count under the same fencing condition", async () => {
+        mocks.updateReturning = [{ id: "execution-1" }];
+        await releaseRuntimeExecutionReconciliationLease({ executionId: "execution-1", leaseToken: "lease-token", retryAfterMs: 5_000, failureCountAction: "increment" });
+        expect(mocks.updateSet).toMatchObject({ runtimeReconciliationLeaseUntil: expect.any(Date) });
+        expect(mocks.updateSet).toHaveProperty("runtimeReconciliationFailureCount");
+        await releaseRuntimeExecutionReconciliationLease({ executionId: "execution-1", leaseToken: "lease-token", failureCountAction: "reset" });
+        expect(mocks.updateSet).toMatchObject({ runtimeReconciliationFailureCount: 0, runtimeReconciliationLeaseToken: null });
     });
 
     it("rejects invalid retry delays before updating the database", async () => {

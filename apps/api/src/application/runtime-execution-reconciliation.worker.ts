@@ -20,11 +20,12 @@ export interface RuntimeReconciliationClaim {
     readonly runtimeInstanceId: string;
     readonly runtimeExecutionId: string;
     readonly runtimeReconciliationLeaseToken: string;
+    readonly runtimeReconciliationFailureCount: number;
 }
 
 export interface RuntimeExecutionReconciliationWorkerOptions {
     readonly claimBatch: (input: { batchSize: number; leaseMs: number }) => Promise<readonly RuntimeReconciliationClaim[]>;
-    readonly releaseLease: (input: { executionId: string; leaseToken: string; retryAfterMs?: number }) => Promise<boolean>;
+    readonly releaseLease: (input: { executionId: string; leaseToken: string; retryAfterMs?: number; failureCountAction?: "increment" | "reset" }) => Promise<boolean>;
     readonly updateExecutionStatus: Parameters<typeof reconcileRuntimeExecution>[1]["updateExecutionStatus"];
     readonly runtimeResolver: WorkflowRuntimeResolver;
     readonly batchSize?: number;
@@ -40,6 +41,15 @@ export interface RuntimeExecutionReconciliationBatch {
     readonly reconciled: number;
     readonly deferred: number;
     readonly rejected: number;
+}
+
+export function calculateRuntimeReconciliationRetryDelay(failureCount: number, initialDelayMs: number, maxDelayMs: number): number {
+    if (!Number.isSafeInteger(failureCount) || failureCount < 0 ||
+        !Number.isSafeInteger(initialDelayMs) || initialDelayMs < 1 ||
+        !Number.isSafeInteger(maxDelayMs) || maxDelayMs < initialDelayMs) {
+        throw new RangeError("Runtime reconciliation retry delay inputs are invalid.");
+    }
+    return Math.min(maxDelayMs, initialDelayMs * (2 ** Math.min(failureCount, 30)));
 }
 
 function validateOptions(options: RuntimeExecutionReconciliationWorkerOptions): {
@@ -92,12 +102,14 @@ export async function runRuntimeExecutionReconciliationBatch(
         const group = claims.slice(offset, offset + concurrency);
         await Promise.all(group.map(async claim => {
             let retryAfterMs = 0;
+            let failureCountAction: "increment" | "reset" | undefined;
             try {
                 const result = await reconcileRuntimeExecution(claim, {
                     runtimeResolver: options.runtimeResolver,
                     updateExecutionStatus: options.updateExecutionStatus,
                 });
                 if (result.ok) {
+                    failureCountAction = "reset";
                     if (result.value.status === "pending" || result.value.status === "running") {
                         deferred += 1;
                         retryAfterMs = pollIntervalMs;
@@ -105,18 +117,23 @@ export async function runRuntimeExecutionReconciliationBatch(
                 } else {
                     rejected += 1;
                     retryableFailure ||= result.error.retryable;
-                    retryAfterMs = result.error.retryable ? retryInitialDelayMs : retryMaxDelayMs;
+                    retryAfterMs = result.error.retryable
+                        ? calculateRuntimeReconciliationRetryDelay(claim.runtimeReconciliationFailureCount, retryInitialDelayMs, retryMaxDelayMs)
+                        : retryMaxDelayMs;
+                    if (result.error.retryable) failureCountAction = "increment";
                 }
             } catch {
                 rejected += 1;
                 retryableFailure = true;
-                retryAfterMs = retryInitialDelayMs;
+                retryAfterMs = calculateRuntimeReconciliationRetryDelay(claim.runtimeReconciliationFailureCount, retryInitialDelayMs, retryMaxDelayMs);
+                failureCountAction = "increment";
             } finally {
                 try {
                     await options.releaseLease({
                         executionId: claim.id,
                         leaseToken: claim.runtimeReconciliationLeaseToken,
                         ...(retryAfterMs > 0 ? { retryAfterMs } : {}),
+                        ...(failureCountAction ? { failureCountAction } : {}),
                     });
                 } catch {
                     retryableFailure = true;

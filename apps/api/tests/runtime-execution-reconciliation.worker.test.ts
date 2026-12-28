@@ -4,6 +4,7 @@ import type { WorkflowRuntimePort, WorkflowRuntimeResolver } from "@repo/applica
 import {
     runRuntimeExecutionReconciliationBatch,
     type RuntimeReconciliationClaim,
+    calculateRuntimeReconciliationRetryDelay,
 } from "../src/application/runtime-execution-reconciliation.worker.js";
 
 function fixture(overrides: Partial<WorkflowRuntimePort> = {}) {
@@ -52,6 +53,7 @@ function fixture(overrides: Partial<WorkflowRuntimePort> = {}) {
             runtimeInstanceId: "instance-1",
             runtimeExecutionId: "runtime-success",
             runtimeReconciliationLeaseToken: "lease-1",
+            runtimeReconciliationFailureCount: 0,
         },
         {
             id: "execution-waiting",
@@ -62,6 +64,7 @@ function fixture(overrides: Partial<WorkflowRuntimePort> = {}) {
             runtimeInstanceId: "instance-1",
             runtimeExecutionId: "runtime-waiting",
             runtimeReconciliationLeaseToken: "lease-2",
+            runtimeReconciliationFailureCount: 0,
         },
     ];
     return {
@@ -95,7 +98,7 @@ describe("durable runtime execution reconciliation worker", () => {
             runtimeProviderStatus: "succeeded",
         }), "workflow-1");
         expect(f.releaseLease).toHaveBeenCalledTimes(2);
-        expect(f.releaseLease).toHaveBeenCalledWith({ executionId: "execution-waiting", leaseToken: "lease-2", retryAfterMs: 15_000 });
+        expect(f.releaseLease).toHaveBeenCalledWith({ executionId: "execution-waiting", leaseToken: "lease-2", retryAfterMs: 15_000, failureCountAction: "reset" });
         expect(result).toMatchObject({
             ok: true,
             value: { claimed: 2, reconciled: 1, deferred: 1, rejected: 0 },
@@ -122,8 +125,15 @@ describe("durable runtime execution reconciliation worker", () => {
             error: { code: "RUNTIME_RECONCILIATION_BATCH_INCOMPLETE", retryable: true },
         });
         expect(f.releaseLease).toHaveBeenCalledTimes(2);
-        expect(f.releaseLease).toHaveBeenCalledWith({ executionId: "execution-success", leaseToken: "lease-1", retryAfterMs: 5_000 });
+        expect(f.releaseLease).toHaveBeenCalledWith({ executionId: "execution-success", leaseToken: "lease-1", retryAfterMs: 5_000, failureCountAction: "increment" });
         expect(f.updateExecutionStatus).not.toHaveBeenCalled();
+    });
+
+    it("uses capped exponential retry delays and validates retry state", () => {
+        expect([0, 1, 2, 3, 4].map(count => calculateRuntimeReconciliationRetryDelay(count, 5_000, 20_000)))
+            .toEqual([5_000, 10_000, 20_000, 20_000, 20_000]);
+        expect(calculateRuntimeReconciliationRetryDelay(1_000_000, 5_000, 300_000)).toBe(300_000);
+        expect(() => calculateRuntimeReconciliationRetryDelay(-1, 5_000, 300_000)).toThrow(RangeError);
     });
 
     it("does not start provider inspection when no executions are due", async () => {
