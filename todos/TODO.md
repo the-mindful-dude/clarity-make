@@ -1625,3 +1625,8 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Replaced literal escaped newline tokens accidentally written into the Prometheus route test source with actual line breaks. The tokens occurred between object properties and assertions, where they are invalid TypeScript syntax.
 - Why: ensure the HTTP integration coverage is executable by the workspace test/typecheck pipeline rather than merely present in source.
 - Validation: GitHub Actions on the corrected commit.
+
+
+### Prometheus test source formatting correction — 2026-12-28
+- Corrected escaped newline text in the metrics integration test into actual source line breaks, including the snapshot fixture and metric assertions. The previous automated replacement did not match the single-backslash representation; this commit applies the exact source correction.
+- Why: restore syntactically valid TypeScript before CI validation.
