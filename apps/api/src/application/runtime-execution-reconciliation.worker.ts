@@ -120,7 +120,10 @@ export async function runRuntimeExecutionReconciliationBatch(
                     retryAfterMs = result.error.retryable
                         ? calculateRuntimeReconciliationRetryDelay(claim.runtimeReconciliationFailureCount, retryInitialDelayMs, retryMaxDelayMs)
                         : retryMaxDelayMs;
-                    if (result.error.retryable) failureCountAction = "increment";
+                    // Count every failed reconciliation, including permanent failures. The
+                    // maximum delay throttles non-retryable failures; the counter keeps
+                    // them visible to aggregate health diagnostics instead of hiding them.
+                    failureCountAction = "increment";
                 }
             } catch {
                 rejected += 1;

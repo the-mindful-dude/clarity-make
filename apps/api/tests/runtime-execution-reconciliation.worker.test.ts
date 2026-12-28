@@ -129,6 +129,35 @@ describe("durable runtime execution reconciliation worker", () => {
         expect(f.updateExecutionStatus).not.toHaveBeenCalled();
     });
 
+    it("records non-retryable reconciliation failures while throttling the next inspection", async () => {
+        const f = fixture({
+            inspect: vi.fn(async () => failure({
+                code: "RUNTIME_EXECUTION_INSPECTION_UNAVAILABLE",
+                message: "inspection is not supported",
+                retryable: false,
+            })),
+        });
+        const result = await runRuntimeExecutionReconciliationBatch({
+            claimBatch: f.claimBatch,
+            releaseLease: f.releaseLease,
+            updateExecutionStatus: f.updateExecutionStatus,
+            runtimeResolver: f.runtimeResolver,
+            retryMaxDelayMs: 120_000,
+        });
+
+        expect(result).toMatchObject({
+            ok: true,
+            value: { claimed: 2, reconciled: 0, deferred: 0, rejected: 2 },
+        });
+        expect(f.releaseLease).toHaveBeenCalledWith({
+            executionId: "execution-success",
+            leaseToken: "lease-1",
+            retryAfterMs: 120_000,
+            failureCountAction: "increment",
+        });
+        expect(f.updateExecutionStatus).not.toHaveBeenCalled();
+    });
+
     it("uses capped exponential retry delays and validates retry state", () => {
         expect([0, 1, 2, 3, 4].map(count => calculateRuntimeReconciliationRetryDelay(count, 5_000, 20_000)))
             .toEqual([5_000, 10_000, 20_000, 20_000, 20_000]);

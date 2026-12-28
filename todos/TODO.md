@@ -1636,3 +1636,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Connected the strict reconciliation-threshold environment parser to the API's PostgreSQL operational-health reader construction. The parser had been imported but was not passed to the reader, so documented deployment overrides were not affecting runtime thresholds.
 - Why: ensure operators can actually tune due-age, retry-count, and failure-depth alert thresholds per deployment; parser validation now runs when the protected health endpoint is enabled.
 - Validation: GitHub Actions on the latest branch commit.
+
+
+### Reconciliation permanent-failure visibility — 2026-12-28
+- Changed reconciliation failure accounting to increment the persisted consecutive-failure counter for both retryable and non-retryable inspection/persistence failures.
+- Non-retryable failures remain throttled at the configured maximum delay; retryable failures retain capped exponential backoff.
+- Added worker regression coverage verifying non-retryable provider inspection failures are counted and scheduled at the maximum delay.
+- Why: previously permanent failures were deferred without incrementing the counter, allowing repeated unsupported/invalid executions to remain invisible to the aggregate maximum-failure health signal.
+- Validation: GitHub Actions on the resulting commit.
