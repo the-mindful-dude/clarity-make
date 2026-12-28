@@ -82,6 +82,38 @@ describe("provider runtime execution reconciliation", () => {
         });
     });
 
+    it("converts thrown provider inspection exceptions into retryable reconciliation failures", async () => {
+        const f = fixture({
+            inspect: vi.fn(async () => { throw new Error("provider transport reset"); }),
+        });
+        const result = await reconcileRuntimeExecution(f.execution, {
+            runtimeResolver: f.runtimeResolver,
+            updateExecutionStatus: f.updateExecutionStatus,
+        });
+
+        expect(result).toMatchObject({
+            ok: false,
+            error: { code: "RUNTIME_EXECUTION_INSPECTION_FAILED", retryable: true },
+        });
+        expect(f.updateExecutionStatus).not.toHaveBeenCalled();
+    });
+
+    it("converts thrown provider result retrieval exceptions into retryable failures", async () => {
+        const f = fixture({
+            retrieveResult: vi.fn(async () => { throw new Error("provider result endpoint reset"); }),
+        });
+        const result = await reconcileRuntimeExecution(f.execution, {
+            runtimeResolver: f.runtimeResolver,
+            updateExecutionStatus: f.updateExecutionStatus,
+        });
+
+        expect(result).toMatchObject({
+            ok: false,
+            error: { code: "RUNTIME_RESULT_RETRIEVAL_FAILED", retryable: true },
+        });
+        expect(f.updateExecutionStatus).not.toHaveBeenCalled();
+    });
+
     it("does not mutate Clarity state while the provider execution is still running", async () => {
         const f = fixture({
             inspect: vi.fn(async () => success({

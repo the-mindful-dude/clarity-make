@@ -76,7 +76,16 @@ export async function reconcileRuntimeExecution(
         });
     }
 
-    const inspected = await runtime.inspect(execution.runtimeInstanceId, execution.runtimeExecutionId);
+    let inspected;
+    try {
+        inspected = await runtime.inspect(execution.runtimeInstanceId, execution.runtimeExecutionId);
+    } catch (error) {
+        return failure({
+            code: "RUNTIME_EXECUTION_INSPECTION_FAILED",
+            message: error instanceof Error ? error.message : "The runtime execution inspection failed unexpectedly.",
+            retryable: true,
+        });
+    }
     if (!inspected.ok) return inspected;
     if (inspected.value.id !== execution.runtimeExecutionId ||
         inspected.value.instanceId !== execution.runtimeInstanceId) {
@@ -103,7 +112,16 @@ export async function reconcileRuntimeExecution(
     };
     let completedAt = inspected.value.completedAt;
     if (runtime.capabilities.resultRetrieval) {
-        const retrieved = await runtime.retrieveResult(execution.runtimeInstanceId, execution.runtimeExecutionId);
+        let retrieved;
+        try {
+            retrieved = await runtime.retrieveResult(execution.runtimeInstanceId, execution.runtimeExecutionId);
+        } catch (error) {
+            return failure({
+                code: "RUNTIME_RESULT_RETRIEVAL_FAILED",
+                message: error instanceof Error ? error.message : "The runtime result retrieval failed unexpectedly.",
+                retryable: true,
+            });
+        }
         if (!retrieved.ok) return retrieved;
         if (retrieved.value.executionId !== execution.runtimeExecutionId ||
             retrieved.value.instanceId !== execution.runtimeInstanceId) {

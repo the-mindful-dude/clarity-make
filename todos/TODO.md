@@ -1677,3 +1677,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added deployed-runtime regression tests for retrieval failure and explicit null output.
 - Why: immediate and asynchronous completion must enforce identical provider consistency and persistence semantics.
 - Validation: CI triggered for this commit; pending.
+
+
+### Provider transport exception handling — 2026-12-28
+- Wrapped provider inspection and result retrieval calls in explicit error boundaries.
+- Unexpected provider transport exceptions now become typed, retryable reconciliation failures instead of escaping the service as unclassified exceptions.
+- Added regression tests proving neither inspection nor result retrieval exceptions can persist a terminal execution outcome.
+- Why: immediate deployed execution and background reconciliation share this service; both require consistent retry classification for provider transport faults.
+- Validation: CI triggered for the latest implementation; pending.
