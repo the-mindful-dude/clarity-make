@@ -51,7 +51,7 @@ function fixture(overrides: Partial<WorkflowRuntimePort> = {}) {
         runtimeExecutionId: "runtime-execution-1",
         result: null,
     };
-    const updateExecutionStatus = vi.fn(async () => ({
+    const updateExecutionStatus = vi.fn(async (): Promise<{ result?: unknown; finishedAt?: Date }> => ({
         result: { value: 42 },
         finishedAt: new Date("2026-12-27T18:00:00.000Z"),
     }));
