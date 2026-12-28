@@ -158,6 +158,24 @@ describe("durable runtime execution reconciliation worker", () => {
         expect(f.updateExecutionStatus).not.toHaveBeenCalled();
     });
 
+    it("reports an incomplete batch when a fenced lease release is rejected", async () => {
+        const f = fixture();
+        f.releaseLease.mockResolvedValue(false);
+
+        const result = await runRuntimeExecutionReconciliationBatch({
+            claimBatch: f.claimBatch,
+            releaseLease: f.releaseLease,
+            updateExecutionStatus: f.updateExecutionStatus,
+            runtimeResolver: f.runtimeResolver,
+        });
+
+        expect(f.releaseLease).toHaveBeenCalledTimes(2);
+        expect(result).toMatchObject({
+            ok: false,
+            error: { code: "RUNTIME_RECONCILIATION_BATCH_INCOMPLETE", retryable: true },
+        });
+    });
+
     it("uses capped exponential retry delays and validates retry state", () => {
         expect([0, 1, 2, 3, 4].map(count => calculateRuntimeReconciliationRetryDelay(count, 5_000, 20_000)))
             .toEqual([5_000, 10_000, 20_000, 20_000, 20_000]);

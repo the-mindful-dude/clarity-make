@@ -132,12 +132,16 @@ export async function runRuntimeExecutionReconciliationBatch(
                 failureCountAction = "increment";
             } finally {
                 try {
-                    await options.releaseLease({
+                    const released = await options.releaseLease({
                         executionId: claim.id,
                         leaseToken: claim.runtimeReconciliationLeaseToken,
                         ...(retryAfterMs > 0 ? { retryAfterMs } : {}),
                         ...(failureCountAction ? { failureCountAction } : {}),
                     });
+                    // A false result means the lease fence rejected this update (for
+                    // example, because ownership expired or changed). Do not report the
+                    // batch as complete when durable scheduling was not confirmed.
+                    if (!released) retryableFailure = true;
                 } catch {
                     retryableFailure = true;
                 }
@@ -148,7 +152,7 @@ export async function runRuntimeExecutionReconciliationBatch(
     if (retryableFailure) {
         return failure({
             code: "RUNTIME_RECONCILIATION_BATCH_INCOMPLETE",
-            message: "One or more provider executions could not be reconciled; their next inspection has been scheduled.",
+            message: "One or more provider executions could not be reconciled or their lease update could not be confirmed.",
             retryable: true,
         });
     }

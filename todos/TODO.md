@@ -1644,3 +1644,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added worker regression coverage verifying non-retryable provider inspection failures are counted and scheduled at the maximum delay.
 - Why: previously permanent failures were deferred without incrementing the counter, allowing repeated unsupported/invalid executions to remain invisible to the aggregate maximum-failure health signal.
 - Validation: GitHub Actions on the resulting commit.
+
+
+### Runtime reconciliation lease-fence confirmation — 2026-12-28
+- The reconciliation worker now treats a rejected lease release/update as an incomplete batch instead of silently reporting success.
+- The worker retains lease-token fencing and reports retryable batch failure when persistence does not confirm release/scheduling.
+- Added regression coverage for false lease-release results.
+- Why: a stale or expired lease can reject a release without throwing; ignoring the boolean allowed the worker to report successful completion despite an unconfirmed durable next-inspection schedule.
+- Validation: GitHub Actions on the resulting commit.
