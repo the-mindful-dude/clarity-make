@@ -12,21 +12,22 @@ function renderOperationalHealthMetrics(snapshot: OperationalHealthSnapshot): st
   const lines = [
     "# HELP clarity_operational_health_status Whether the latest aggregate health sample is healthy (1) or degraded (0).",
     "# TYPE clarity_operational_health_status gauge",
-    \`clarity_operational_health_status{status="\${snapshot.status}"} 1\`,
+    'clarity_operational_health_status{status="' + snapshot.status + '"} 1',
     "# HELP clarity_operational_health_last_sample_timestamp_seconds Unix timestamp of the latest successful health sample.",
     "# TYPE clarity_operational_health_last_sample_timestamp_seconds gauge",
-    \`clarity_operational_health_last_sample_timestamp_seconds \${Date.parse(snapshot.sampledAt) / 1000}\`,
+    "clarity_operational_health_last_sample_timestamp_seconds " + (Date.parse(snapshot.sampledAt) / 1000),
     "# HELP clarity_operational_health_signal_observed Observed value for each active operational health signal.",
     "# TYPE clarity_operational_health_signal_observed gauge",
     "# HELP clarity_operational_health_signal_threshold Configured threshold for each active operational health signal.",
     "# TYPE clarity_operational_health_signal_threshold gauge"
   ];
   for (const signal of snapshot.signals) {
-    const labels = \`component="\${metricLabel(signal.component)}",code="\${metricLabel(signal.code)}",severity="\${signal.severity}"\`;
-    lines.push(\`clarity_operational_health_signal_observed{\${labels}} \${signal.observed}\`);
-    lines.push(\`clarity_operational_health_signal_threshold{\${labels}} \${signal.threshold}\`);
+    const labels = 'component="' + metricLabel(signal.component) + '",code="' +
+      metricLabel(signal.code) + '",severity="' + signal.severity + '"';
+    lines.push("clarity_operational_health_signal_observed{" + labels + "} " + signal.observed);
+    lines.push("clarity_operational_health_signal_threshold{" + labels + "} " + signal.threshold);
   }
-  return \`\${lines.join("\n")}\n\`;
+  return lines.join("\n") + "\n";
 }
 
 export interface OperationalHealthRouterOptions {
