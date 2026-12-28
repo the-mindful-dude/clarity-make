@@ -1660,3 +1660,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added regression coverage for status disagreement and null output persistence.
 - Why: prevents inconsistent provider reads from committing a contradictory terminal outcome and preserves the exact semantics of valid JSON-null workflow results.
 - Validation: GitHub Actions triggered for this commit; completion is pending.
+
+
+### Reconciliation persistence result semantics — 2026-12-28
+- Preserve an explicit `null` result returned by the persistence layer instead of replacing it with the provider result.
+- Normalize valid completion timestamps to ISO-8601 and omit invalid provider timestamps from the returned reconciliation outcome.
+- Added regression coverage for persisted null values and invalid timestamps.
+- Why: the reconciliation response must reflect the durable record exactly and must not expose malformed completion metadata.
+- Validation: CI run triggered for this commit; pending.

@@ -139,6 +139,47 @@ describe("provider runtime execution reconciliation", () => {
         expect(result).toMatchObject({ ok: true, value: { status: "success", result: null } });
     });
 
+    it("preserves an explicitly null result returned by persistence", async () => {
+        const f = fixture();
+        f.updateExecutionStatus.mockResolvedValue({
+            result: null,
+            finishedAt: new Date("2026-12-27T18:00:00.000Z"),
+        });
+        const result = await reconcileRuntimeExecution(f.execution, {
+            runtimeResolver: f.runtimeResolver,
+            updateExecutionStatus: f.updateExecutionStatus,
+        });
+
+        expect(result).toMatchObject({ ok: true, value: { status: "success", result: null } });
+    });
+
+    it("omits an invalid provider completion timestamp from the reconciled result", async () => {
+        const f = fixture({
+            inspect: vi.fn(async () => success({
+                id: "runtime-execution-1",
+                instanceId: "instance-1",
+                status: "succeeded" as const,
+                providerStatus: "succeeded",
+                completedAt: "not-a-timestamp",
+            })),
+            retrieveResult: vi.fn(async () => success({
+                executionId: "runtime-execution-1",
+                instanceId: "instance-1",
+                status: "succeeded" as const,
+                output: { value: 42 },
+                completedAt: "also-invalid",
+            })),
+        });
+        const result = await reconcileRuntimeExecution(f.execution, {
+            runtimeResolver: f.runtimeResolver,
+            updateExecutionStatus: f.updateExecutionStatus,
+        });
+
+        expect(result).toMatchObject({ ok: true, value: { status: "success" } });
+        expect(result.ok && result.value.completedAt).toBeUndefined();
+        expect(f.updateExecutionStatus.mock.calls[0]?.[0]).not.toHaveProperty("finishedAt");
+    });
+
     it("rejects a retrieved result whose terminal status differs from inspection", async () => {
         const f = fixture({
             retrieveResult: vi.fn(async () => success({

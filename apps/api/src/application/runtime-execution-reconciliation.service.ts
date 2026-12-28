@@ -146,10 +146,19 @@ export async function reconcileRuntimeExecution(
         });
     }
 
+    const persistedResult = Object.prototype.hasOwnProperty.call(persisted, "result")
+        ? persisted.result
+        : result;
+    const persistedCompletedAt = persisted.finishedAt instanceof Date && Number.isFinite(persisted.finishedAt.getTime())
+        ? persisted.finishedAt.toISOString()
+        : completedAt && Number.isFinite(Date.parse(completedAt))
+            ? new Date(completedAt).toISOString()
+            : undefined;
+
     return success({
         status,
-        result: persisted.result ?? result,
+        result: persistedResult,
         providerStatus: inspected.value.providerStatus,
-        ...(persisted.finishedAt ? { completedAt: persisted.finishedAt.toISOString() } : completedAt ? { completedAt } : {}),
+        ...(persistedCompletedAt ? { completedAt: persistedCompletedAt } : {}),
     });
 }
