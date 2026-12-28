@@ -57,6 +57,9 @@ export class ExecuteWorkflowUseCase {
         const triggerNode = graph.nodes.find(n => n.type === NODE_KIND.TRIGGER_WEBHOOK);
 
         if (triggerNode) {
+            if (!triggerNode.config) {
+                throw new Error("Webhook trigger requires a configuration object");
+            }
             Object.assign(triggerNode.config, {
                 webhookData: sanitizeWebhookData(command.request)
             });
