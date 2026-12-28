@@ -124,6 +124,12 @@ describe("pinned deployment runtime execution", () => {
                 status: "succeeded" as const,
                 providerStatus: "succeeded",
             })),
+            inspect: vi.fn(async () => success({
+                id: "runtime-execution-1",
+                instanceId: "instance-1",
+                status: "succeeded" as const,
+                providerStatus: "succeeded",
+            })),
             retrieveResult: vi.fn(async () => success({
                 executionId: "runtime-execution-1",
                 instanceId: "instance-1",
@@ -151,6 +157,68 @@ describe("pinned deployment runtime execution", () => {
         });
         expect(provider.registerArtifact).not.toHaveBeenCalled();
         expect(dependencies.executeWorkflow).not.toHaveBeenCalled();
+    });
+
+    it("does not persist a terminal outcome when immediate result retrieval fails", async () => {
+        const { provider, resolver } = runtime({
+            start: vi.fn(async () => success({
+                id: "runtime-execution-1", instanceId: "instance-1",
+                status: "succeeded" as const, providerStatus: "succeeded",
+            })),
+            inspect: vi.fn(async () => success({
+                id: "runtime-execution-1", instanceId: "instance-1",
+                status: "succeeded" as const, providerStatus: "succeeded",
+            })),
+            retrieveResult: vi.fn(async () => ({
+                ok: false as const,
+                error: { code: "RUNTIME_RESULT_UNAVAILABLE", message: "temporarily unavailable", retryable: true },
+            })),
+        });
+        const dependencies = deps(resolver);
+        const res = response();
+
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+
+        expect(provider.retrieveResult).toHaveBeenCalledOnce();
+        expect(dependencies.updateExecutionStatus).not.toHaveBeenCalledWith(
+            expect.objectContaining({ status: "success" }), "workflow-1",
+        );
+        expect(res.statusCode).toBe(502);
+        expect(res.body).toMatchObject({
+            success: false,
+            error: "Runtime Outcome Pending Reconciliation",
+            code: "RUNTIME_RESULT_UNAVAILABLE",
+        });
+    });
+
+    it("preserves explicit null output for immediately completed provider executions", async () => {
+        const { resolver } = runtime({
+            start: vi.fn(async () => success({
+                id: "runtime-execution-1", instanceId: "instance-1",
+                status: "succeeded" as const, providerStatus: "succeeded",
+            })),
+            inspect: vi.fn(async () => success({
+                id: "runtime-execution-1", instanceId: "instance-1",
+                status: "succeeded" as const, providerStatus: "succeeded",
+            })),
+            retrieveResult: vi.fn(async () => success({
+                executionId: "runtime-execution-1", instanceId: "instance-1",
+                status: "succeeded" as const, output: null,
+            })),
+        });
+        const dependencies = deps(resolver);
+        const res = response();
+
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+
+        expect(dependencies.updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({
+            status: "success", result: null,
+        }), "workflow-1");
+        expect(res.body).toMatchObject({ success: true, status: "success", result: null });
     });
 
     it("fails closed for pinned deployments when no runtime provider is configured", async () => {

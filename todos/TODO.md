@@ -1668,3 +1668,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added regression coverage for persisted null values and invalid timestamps.
 - Why: the reconciliation response must reflect the durable record exactly and must not expose malformed completion metadata.
 - Validation: CI run triggered for this commit; pending.
+
+
+### Immediate deployed-runtime terminal reconciliation — 2026-12-28
+- Replaced the deployed execution path's bespoke immediate-terminal persistence with the shared provider reconciliation service.
+- Immediate completion now verifies inspected and retrieved provider identities/statuses, preserves null outputs, and validates completion timestamps through the same code used by the durable worker.
+- Provider inspection/result retrieval failures now return a pending-reconciliation response without incorrectly writing a terminal outcome; the persisted runtime identity remains available to background reconciliation.
+- Added deployed-runtime regression tests for retrieval failure and explicit null output.
+- Why: immediate and asynchronous completion must enforce identical provider consistency and persistence semantics.
+- Validation: CI triggered for this commit; pending.

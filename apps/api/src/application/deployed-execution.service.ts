@@ -12,6 +12,7 @@ import {HttpExecutionProjector} from "./projectors/http-execution.projector.js";
 import type {ExecuteWorkflowCommand, WorkflowExecutionResult} from "./execute-workflow.use-case.js";
 import {deploymentGraphSchema} from "../schemas/deployment.js";
 import type {WorkflowRuntimeResolver, RuntimeArtifactReference} from "@repo/application/api";
+import {reconcileRuntimeExecution} from "./runtime-execution-reconciliation.service.js";
 
 export interface DeploymentRecord {
     id: string;
@@ -43,7 +44,7 @@ export interface DeployedExecutionDeps {
         instanceId: string; runtimeExecutionId: string; providerStatus: string;
     }) => Promise<unknown>;
     updateExecutionStatus: (
-        params: {executionId: string; userId: string; status: "running" | "success" | "failed" | "timeout" | "cancelled"; result?: any; runtimeProviderStatus?: string},
+        params: {executionId: string; userId: string; status: "running" | "success" | "failed" | "timeout" | "cancelled"; result?: any; finishedAt?: Date; runtimeProviderStatus?: string},
         workflowId?: string
     ) => Promise<any>;
     /** Test seams; production uses the module-level defaults below. */
@@ -142,21 +143,31 @@ export class DeployedExecutionService {
         const terminal = started.value.status === "succeeded" || started.value.status === "failed" ||
             started.value.status === "cancelled" || started.value.status === "timed_out";
         if (terminal) {
-            let status: "success" | "failed" | "cancelled" | "timeout" =
-                started.value.status === "succeeded" ? "success" :
-                started.value.status === "cancelled" ? "cancelled" :
-                started.value.status === "timed_out" ? "timeout" : "failed";
-            let result: unknown = { providerStatus: started.value.providerStatus };
-            if (started.value.status === "succeeded" && runtime.capabilities.resultRetrieval) {
-                const retrieved = await runtime.retrieveResult(provisioned.value.id, started.value.id);
-                if (retrieved.ok) result = retrieved.value.output ?? result;
-            } else if (started.value.status === "failed") {
-                result = { error: "Runtime execution failed", providerStatus: started.value.providerStatus };
+            const reconciled = await reconcileRuntimeExecution({
+                id: executionId,
+                workflowId: deployment.workflowId,
+                userId: deployment.userId,
+                status: "running",
+                runtimeProviderId: runtime.providerId,
+                runtimeInstanceId: provisioned.value.id,
+                runtimeExecutionId: started.value.id,
+            }, {
+                runtimeResolver: this.deps.runtimeResolver,
+                updateExecutionStatus: (params, workflowId) => this.deps.updateExecutionStatus(params, workflowId),
+            });
+            if (!reconciled.ok) {
+                // Keep the execution eligible for the durable reconciliation worker.
+                // Never convert an unverified provider result into a terminal record.
+                return res.status(502).json({
+                    success: false,
+                    error: "Runtime Outcome Pending Reconciliation",
+                    code: reconciled.error.code,
+                    message: reconciled.error.message,
+                    executionId,
+                    runtimeExecutionId: started.value.id,
+                });
             }
-            await this.deps.updateExecutionStatus({
-                executionId, userId: deployment.userId, status, result,
-                runtimeProviderStatus: started.value.providerStatus,
-            }, deployment.workflowId);
+            const {status, result} = reconciled.value;
             return res.status(status === "success" ? 200 : 502).json({
                 success: status === "success",
                 executionId,
