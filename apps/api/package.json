@@ -1,0 +1,51 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "dist/index.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsup",
+    "check-types": "tsc --noEmit --incremental false",
+    "dev": "tsx --watch -r dotenv/config src/index.ts",
+    "start": "node -r dotenv/config dist/index.js",
+    "clean": "rm -rf dist",
+    "dev:maintenance": "tsx --watch -r dotenv/config src/maintenance.ts",
+    "start:maintenance": "node -r dotenv/config dist/maintenance.js",
+    "start:secret-rewrap": "node -r dotenv/config dist/secret-rewrap.js",
+    "dev:secret-rewrap": "tsx -r dotenv/config src/secret-rewrap.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@ai-sdk/google": "^3.0.23",
+    "@neuron/auth": "workspace:*",
+    "@neuron/db": "workspace:*",
+    "@neuron/shared": "workspace:*",
+    "@neuron/runtime": "workspace:*",
+    "ai": "^6.0.78",
+    "cors": "^2.8.6",
+    "date-fns": "^4.1.0",
+    "dotenv": "^17.3.1",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.3.2",
+    "isolated-vm": "5.0.4",
+    "jsonwebtoken": "^9.0.3",
+    "nanoid": "^5.1.6",
+    "zod": "^4.3.6",
+    "@neuron/nodes": "workspace:*",
+    "@repo/application": "workspace:*",
+    "@repo/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^25.2.3",
+    "drizzle-kit": "^0.31.9",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "@neuron/node-http-request": "workspace:*",
+    "undici": "^6.29.1"
+  }
+}

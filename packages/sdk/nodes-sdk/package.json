@@ -1,0 +1,34 @@
+{
+  "name": "@neuron/nodes-sdk",
+  "version": "1.0.0",
+  "type": "module",
+
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+
+  "files": ["dist"],
+
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts",
+    "check-types": "tsc --noEmit --incremental false"
+  },
+
+  "dependencies": {
+    "@neuron/shared": "workspace:*"
+  },
+
+  "devDependencies": {
+    "@types/node": "^25.2.3",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "tsup": "^8.0.1"
+  }
+}

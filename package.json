@@ -1,0 +1,32 @@
+{
+  "name": "neuron-runtime",
+  "private": true,
+  "scripts": {
+    "dev": "dotenv -e .env -- turbo run dev",
+    "build": "dotenv -e .env -- turbo run build",
+    "lint": "turbo run lint",
+    "format": "prettier --write \"**/*.{ts,tsx,md}\"",
+    "check-types": "turbo run check-types --continue",
+    "test": "vitest run",
+    "start:api": "dotenv -e .env -- turbo run start --filter=backend",
+    "start:web": "dotenv -e .env -- turbo run start --filter=frontend",
+    "start": "dotenv -e .env -- turbo run start",
+    "check-boundaries": "bash scripts/check-module-boundaries.sh",
+    "check-client-boundaries": "node --test apps/web/scripts/next-client-boundary-plugin.test.mjs",
+    "check-db-migrations": "node scripts/check-db-migrations.mjs",
+    "dev:maintenance": "dotenv -e .env -- turbo run dev:maintenance --filter=backend",
+    "start:maintenance": "dotenv -e .env -- turbo run start:maintenance --filter=backend"
+  },
+  "devDependencies": {
+    "dotenv-cli": "^11.0.0",
+    "prettier": "^3.7.4",
+    "tsup": "^8.0.1",
+    "turbo": "^2.9.6",
+    "typescript": "5.9.2",
+    "vitest": "^5.1.1"
+  },
+  "packageManager": "pnpm@9.0.0",
+  "engines": {
+    "node": ">=22 <23"
+  }
+}

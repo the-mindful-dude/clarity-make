@@ -1,0 +1,90 @@
+import {logger} from "@neuron/shared";
+import type {BaseNodeConfig, NodeCompensationContext, NodeExecutorRegistry, NodeType} from "@neuron/shared";
+import { createExecutionResult, normalizeExecutionPolicy, delay, runWithTimeout, ExecutionTimeoutError } from "../utils";
+import type { ExecutionSignal } from "@neuron/shared";
+import type { RuntimeGraphNode } from "../types";
+
+export class NodeRunner {
+    constructor(private readonly registry: NodeExecutorRegistry) {}
+
+    public async run(
+        node: RuntimeGraphNode,
+        resolvedConfig: Record<string, any>,
+        signal?: AbortSignal,
+        compensationContext?: NodeCompensationContext
+    ) {
+        const startTime = performance.now();
+        const policy = normalizeExecutionPolicy(node.config as BaseNodeConfig);
+        const executor = this.registry[node.type as NodeType];
+
+        if (!executor) {
+            return {
+                result: createExecutionResult("failed", null, startTime, {
+                    message: `Executor not found for ${node.type}`,
+                    code: "EXECUTOR_NOT_FOUND"
+                }),
+                signal: "error" as ExecutionSignal,
+                attempts: 0
+            };
+        }
+
+        let lastError: any;
+        let attempts = 0;
+
+        for (let i = 0; i < policy.retryAttempts; i++) {
+            if (signal?.aborted) throw signal.reason ?? new Error("Execution cancelled");
+            attempts++;
+
+            try {
+                const execution = await runWithTimeout(
+                    executionSignal => executor({
+                        nodeType: node.type as NodeType,
+                        config: resolvedConfig as BaseNodeConfig,
+                        input: resolvedConfig,
+                        signal: executionSignal,
+                        compensationContext
+                    }),
+                    policy.timeoutMs,
+                    signal
+                );
+
+                return {
+                    result: createExecutionResult("success", execution.output, startTime),
+                    signal: "success" as ExecutionSignal,
+                    attempts
+                };
+            } catch (err: any) {
+                if (signal?.aborted) throw signal.reason ?? err;
+                lastError = err;
+                logger.debug("Execution error", err);
+
+                if (err instanceof ExecutionTimeoutError) {
+                    return {
+                        result: createExecutionResult("timeout", null, startTime, {
+                            message: err.message,
+                            code: "TIMEOUT"
+                        }),
+                        signal: "timeout" as ExecutionSignal,
+                        attempts
+                    };
+                }
+
+                if (attempts < policy.retryAttempts) {
+                    const delayMs = policy.retryStrategy === "exponential"
+                        ? policy.retryDelayMs * Math.pow(2, attempts - 1)
+                        : policy.retryDelayMs;
+                    await delay(delayMs, signal);
+                }
+            }
+        }
+
+        return {
+            result: createExecutionResult("failed", null, startTime, {
+                message: lastError?.message || "Execution failed",
+                code: "RETRY_EXHAUSTED"
+            }),
+            signal: "retry_exhausted" as ExecutionSignal,
+            attempts
+        };
+    }
+}

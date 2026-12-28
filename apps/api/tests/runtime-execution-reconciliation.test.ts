@@ -1,0 +1,137 @@
+import { describe, expect, it, vi } from "vitest";
+import { success } from "@repo/application/api";
+import type { WorkflowRuntimePort, WorkflowRuntimeResolver } from "@repo/application/api";
+import { reconcileRuntimeExecution } from "../src/application/runtime-execution-reconciliation.service.js";
+
+function fixture(overrides: Partial<WorkflowRuntimePort> = {}) {
+    const runtime: WorkflowRuntimePort = {
+        providerId: "xiron",
+        capabilities: {
+            artifactRegistration: true,
+            instanceProvisioning: true,
+            detachedExecution: true,
+            executionInspection: true,
+            resultRetrieval: true,
+            cancellation: true,
+            signals: true,
+            eventStreaming: false,
+        },
+        registerArtifact: vi.fn(),
+        provision: vi.fn(),
+        start: vi.fn(),
+        inspect: vi.fn(async () => success({
+            id: "runtime-execution-1",
+            instanceId: "instance-1",
+            status: "succeeded" as const,
+            providerStatus: "succeeded",
+            completedAt: "2026-12-27T18:00:00.000Z",
+        })),
+        retrieveResult: vi.fn(async () => success({
+            executionId: "runtime-execution-1",
+            instanceId: "instance-1",
+            status: "succeeded" as const,
+            output: { value: 42 },
+            completedAt: "2026-12-27T18:00:00.000Z",
+        })),
+        cancel: vi.fn(),
+        publishSignal: vi.fn(),
+        ...overrides,
+    };
+    const runtimeResolver: WorkflowRuntimeResolver = {
+        resolve: vi.fn(() => success(runtime)),
+        list: () => ["xiron"],
+    };
+    const execution = {
+        id: "execution-1",
+        workflowId: "workflow-1",
+        userId: "user-1",
+        status: "running" as const,
+        runtimeProviderId: "xiron",
+        runtimeInstanceId: "instance-1",
+        runtimeExecutionId: "runtime-execution-1",
+        result: null,
+    };
+    const updateExecutionStatus = vi.fn(async () => ({
+        result: { value: 42 },
+        finishedAt: new Date("2026-12-27T18:00:00.000Z"),
+    }));
+    return { runtime, runtimeResolver, execution, updateExecutionStatus };
+}
+
+describe("provider runtime execution reconciliation", () => {
+    it("persists authoritative terminal result and timestamp from the provider", async () => {
+        const f = fixture();
+        const result = await reconcileRuntimeExecution(f.execution, {
+            runtimeResolver: f.runtimeResolver,
+            updateExecutionStatus: f.updateExecutionStatus,
+        });
+
+        expect(f.runtime.inspect).toHaveBeenCalledWith("instance-1", "runtime-execution-1");
+        expect(f.runtime.retrieveResult).toHaveBeenCalledWith("instance-1", "runtime-execution-1");
+        expect(f.updateExecutionStatus).toHaveBeenCalledWith({
+            executionId: "execution-1",
+            userId: "user-1",
+            status: "success",
+            result: { value: 42 },
+            runtimeProviderStatus: "succeeded",
+            finishedAt: new Date("2026-12-27T18:00:00.000Z"),
+        }, "workflow-1");
+        expect(result).toMatchObject({
+            ok: true,
+            value: { status: "success", result: { value: 42 }, providerStatus: "succeeded" },
+        });
+    });
+
+    it("does not mutate Clarity state while the provider execution is still running", async () => {
+        const f = fixture({
+            inspect: vi.fn(async () => success({
+                id: "runtime-execution-1",
+                instanceId: "instance-1",
+                status: "waiting" as const,
+                providerStatus: "waiting",
+            })),
+        });
+        const result = await reconcileRuntimeExecution(f.execution, {
+            runtimeResolver: f.runtimeResolver,
+            updateExecutionStatus: f.updateExecutionStatus,
+        });
+        expect(result).toMatchObject({ ok: true, value: { status: "running", providerStatus: "waiting" } });
+        expect(f.updateExecutionStatus).not.toHaveBeenCalled();
+        expect(f.runtime.retrieveResult).not.toHaveBeenCalled();
+    });
+
+    it("rejects provider identity mismatches without persisting an outcome", async () => {
+        const f = fixture({
+            inspect: vi.fn(async () => success({
+                id: "other-execution",
+                instanceId: "instance-1",
+                status: "succeeded" as const,
+                providerStatus: "succeeded",
+            })),
+        });
+        const result = await reconcileRuntimeExecution(f.execution, {
+            runtimeResolver: f.runtimeResolver,
+            updateExecutionStatus: f.updateExecutionStatus,
+        });
+        expect(result).toMatchObject({
+            ok: false,
+            error: { code: "RUNTIME_EXECUTION_IDENTITY_MISMATCH" },
+        });
+        expect(f.updateExecutionStatus).not.toHaveBeenCalled();
+    });
+
+    it("does not overwrite an already terminal Clarity outcome", async () => {
+        const f = fixture();
+        const result = await reconcileRuntimeExecution({
+            ...f.execution,
+            status: "cancelled",
+            result: { reason: "user cancellation" },
+        }, {
+            runtimeResolver: f.runtimeResolver,
+            updateExecutionStatus: f.updateExecutionStatus,
+        });
+        expect(result).toMatchObject({ ok: true, value: { status: "cancelled" } });
+        expect(f.runtime.inspect).not.toHaveBeenCalled();
+        expect(f.updateExecutionStatus).not.toHaveBeenCalled();
+    });
+});

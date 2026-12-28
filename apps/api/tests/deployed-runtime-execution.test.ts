@@ -1,0 +1,204 @@
+import { describe, expect, it, vi } from "vitest";
+import { DeployedExecutionService } from "../src/application/deployed-execution.service.js";
+import { success } from "@repo/application/api";
+import type { WorkflowRuntimePort, WorkflowRuntimeResolver } from "@repo/application/api";
+
+function response() {
+    return {
+        statusCode: 200,
+        body: undefined as unknown,
+        status(code: number) { this.statusCode = code; return this; },
+        json(body: unknown) { this.body = body; return this; },
+    };
+}
+
+function runtime(overrides: Partial<WorkflowRuntimePort> = {}) {
+    const provider: WorkflowRuntimePort = {
+        providerId: "xiron",
+        capabilities: {
+            artifactRegistration: true,
+            instanceProvisioning: true,
+            detachedExecution: true,
+            executionInspection: true,
+            resultRetrieval: true,
+            cancellation: true,
+            signals: true,
+            eventStreaming: false,
+        },
+        registerArtifact: vi.fn(),
+        provision: vi.fn(async (artifact) => success({
+            id: "instance-1", provider: "xiron", artifact, status: "ready" as const,
+        })),
+        start: vi.fn(async () => success({
+            id: "runtime-execution-1", instanceId: "instance-1", status: "running" as const,
+            providerStatus: "running",
+        })),
+        inspect: vi.fn(),
+        retrieveResult: vi.fn(),
+        cancel: vi.fn(async () => success({
+            id: "runtime-execution-1", instanceId: "instance-1", status: "cancelled" as const,
+            providerStatus: "cancelled",
+        })),
+        publishSignal: vi.fn(),
+        ...overrides,
+    };
+    const resolver: WorkflowRuntimeResolver = {
+        resolve: vi.fn(() => success(provider)),
+        list: () => ["xiron"],
+    };
+    return { provider, resolver };
+}
+
+function deps(runtimeResolver?: WorkflowRuntimeResolver) {
+    return {
+        executeWorkflow: vi.fn(async () => ({ nodesContext: {}, response: undefined })),
+        getDeploymentById: vi.fn(async () => ({
+            id: "deployment-1",
+            workflowId: "workflow-1",
+            workflowVersionId: "version-1",
+            runtimeArtifactId: "mapping-1",
+            runtimeArtifact: {
+                provider: "xiron", artifactId: "assembly-7", revision: "7",
+                digest: "sha256:abc",
+            },
+            userId: "user-1",
+            private: false,
+            secretKey: null,
+            nodes: [{ id: "node-1", type: "task", config: {} }],
+            edges: [],
+        })),
+        createExecution: vi.fn(async () => ({ id: "execution-1" })),
+        updateExecutionStatus: vi.fn(async () => ({})),
+        attachRuntimeExecutionIdentity: vi.fn(async () => ({})),
+        decryptDeploymentSecret: vi.fn(async (value: string) => value),
+        ...(runtimeResolver ? { runtimeResolver } : {}),
+    };
+}
+
+describe("pinned deployment runtime execution", () => {
+    it("provisions the already-registered artifact and starts a detached execution", async () => {
+        const { provider, resolver } = runtime();
+        const dependencies = deps(resolver);
+        const res = response();
+        const service = new DeployedExecutionService(dependencies as any);
+
+        await service.execute({ headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1");
+
+        expect(provider.registerArtifact).not.toHaveBeenCalled();
+        expect(provider.provision).toHaveBeenCalledWith({
+            provider: "xiron", artifactId: "assembly-7", revision: "7", digest: "sha256:abc",
+        });
+        expect(provider.start).toHaveBeenCalledWith("instance-1", expect.objectContaining({
+            waitForCompletion: false,
+            idempotencyKey: "execution-1",
+            correlationId: "execution-1",
+            metadata: { deploymentId: "deployment-1", workflowVersionId: "version-1" },
+        }));
+        expect(dependencies.createExecution).toHaveBeenCalledWith({
+            workflowId: "workflow-1", userId: "user-1", workflowVersionId: "version-1",
+        });
+        expect(dependencies.attachRuntimeExecutionIdentity).toHaveBeenCalledWith(expect.objectContaining({
+            executionId: "execution-1",
+            providerId: "xiron",
+            instanceId: "instance-1",
+            runtimeExecutionId: "runtime-execution-1",
+        }));
+        expect(dependencies.updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({
+            executionId: "execution-1", status: "running",
+        }), "workflow-1");
+        expect(dependencies.executeWorkflow).not.toHaveBeenCalled();
+        expect(res.statusCode).toBe(202);
+        expect(res.body).toMatchObject({
+            success: true,
+            executionId: "execution-1",
+            runtime: { provider: "xiron", executionId: "runtime-execution-1", status: "running" },
+        });
+    });
+
+
+    it("persists an immediately completed provider execution without invoking the legacy executor", async () => {
+        const { provider, resolver } = runtime({
+            start: vi.fn(async () => success({
+                id: "runtime-execution-1",
+                instanceId: "instance-1",
+                status: "succeeded" as const,
+                providerStatus: "succeeded",
+            })),
+            retrieveResult: vi.fn(async () => success({
+                executionId: "runtime-execution-1",
+                instanceId: "instance-1",
+                status: "succeeded" as const,
+                output: { completed: true },
+            })),
+        });
+        const dependencies = deps(resolver);
+        const res = response();
+
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+
+        expect(dependencies.updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({
+            status: "success",
+            result: { completed: true },
+            runtimeProviderStatus: "succeeded",
+        }), "workflow-1");
+        expect(res.statusCode).toBe(200);
+        expect(res.body).toMatchObject({
+            success: true,
+            status: "success",
+            result: { completed: true },
+        });
+        expect(provider.registerArtifact).not.toHaveBeenCalled();
+        expect(dependencies.executeWorkflow).not.toHaveBeenCalled();
+    });
+
+    it("fails closed for pinned deployments when no runtime provider is configured", async () => {
+        const dependencies = deps();
+        const res = response();
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+        expect(res.statusCode).toBe(503);
+        expect(dependencies.executeWorkflow).not.toHaveBeenCalled();
+        expect(dependencies.updateExecutionStatus).toHaveBeenCalledWith(
+            expect.objectContaining({ status: "failed" }), "workflow-1",
+        );
+    });
+
+    it("cancels the provider execution if Clarity cannot persist its runtime identity", async () => {
+        const { provider, resolver } = runtime();
+        const dependencies = deps(resolver);
+        dependencies.attachRuntimeExecutionIdentity.mockRejectedValueOnce(new Error("database unavailable"));
+        const res = response();
+
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+
+        expect(provider.cancel).toHaveBeenCalledWith(
+            "instance-1", "runtime-execution-1", "Clarity could not persist runtime execution identity",
+        );
+        expect(res.statusCode).toBe(502);
+        expect(dependencies.executeWorkflow).not.toHaveBeenCalled();
+    });
+
+    it("does not fall back to the legacy graph executor when provider resolution fails", async () => {
+        const dependencies = deps({
+            resolve: vi.fn(() => ({ ok: false, error: {
+                code: "WORKFLOW_RUNTIME_PROVIDER_NOT_CONFIGURED",
+                message: "xiron is not configured",
+                retryable: false,
+            } })),
+            list: () => [],
+        } as unknown as WorkflowRuntimeResolver);
+        const res = response();
+
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+
+        expect(res.statusCode).toBe(503);
+        expect(dependencies.executeWorkflow).not.toHaveBeenCalled();
+    });
+});
