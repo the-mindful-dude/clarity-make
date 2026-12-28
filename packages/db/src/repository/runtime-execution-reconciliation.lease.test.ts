@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
-    process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:5432/test";
+    process.env.DATABASE_URL ||= "postgres://test:test@127.0.0.1:5432/test";
     return ({
     rows: [] as Array<Record<string, unknown>>,
     updatedRows: [] as Array<Record<string, unknown>>,

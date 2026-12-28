@@ -1582,3 +1582,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added regression coverage for aggregate decoding, sensitive-column exclusion and signal generation.
 - Why: makes sustained provider outages and stalled reconciliation visible without moving workflow durability into Clarity or exposing execution-level data.
 - Validation: CI run #2621 had passed migration history and workspace build; final checks remain pending.
+
+
+## CI regression fixtures — 2026-12-28 (reconciliation health)
+
+- Corrected the reconciliation-lease test's database URL fallback to handle an explicitly empty environment variable, not only an undefined one.
+- Updated the deployment execution-projection test to assert the existing active-state field selected by the owner-scoped production query.
+- Why: the previous CI run passed workspace build, type checking, lint and migrations, then failed on these two test fixture mismatches. These corrections align test setup/assertions with runtime behavior; they do not alter production query semantics.
+- Validation: the subsequent CI run is checking the aggregate reconciliation health implementation; this fixture correction requires its own CI confirmation.
