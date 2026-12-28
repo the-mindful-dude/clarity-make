@@ -113,7 +113,18 @@ export async function reconcileRuntimeExecution(
                 retryable: false,
             });
         }
-        result = retrieved.value.output ?? retrieved.value.error ?? result;
+        if (retrieved.value.status !== inspected.value.status) {
+            return failure({
+                code: "RUNTIME_RESULT_STATUS_MISMATCH",
+                message: "The runtime result status does not match the inspected terminal execution status.",
+                retryable: false,
+            });
+        }
+        // Null is a valid provider output. Fall back to the error envelope only
+        // when the output property is absent, not when it is explicitly null.
+        result = Object.prototype.hasOwnProperty.call(retrieved.value, "output")
+            ? retrieved.value.output
+            : retrieved.value.error ?? result;
         completedAt = retrieved.value.completedAt ?? completedAt;
     }
 

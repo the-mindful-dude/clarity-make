@@ -120,6 +120,46 @@ describe("provider runtime execution reconciliation", () => {
         expect(f.updateExecutionStatus).not.toHaveBeenCalled();
     });
 
+    it("preserves an explicitly null provider output", async () => {
+        const f = fixture({
+            retrieveResult: vi.fn(async () => success({
+                executionId: "runtime-execution-1",
+                instanceId: "instance-1",
+                status: "succeeded" as const,
+                output: null,
+            })),
+        });
+        f.updateExecutionStatus.mockResolvedValue({ result: null });
+        const result = await reconcileRuntimeExecution(f.execution, {
+            runtimeResolver: f.runtimeResolver,
+            updateExecutionStatus: f.updateExecutionStatus,
+        });
+
+        expect(f.updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({ result: null }), "workflow-1");
+        expect(result).toMatchObject({ ok: true, value: { status: "success", result: null } });
+    });
+
+    it("rejects a retrieved result whose terminal status differs from inspection", async () => {
+        const f = fixture({
+            retrieveResult: vi.fn(async () => success({
+                executionId: "runtime-execution-1",
+                instanceId: "instance-1",
+                status: "failed" as const,
+                error: { message: "provider failure" },
+            })),
+        });
+        const result = await reconcileRuntimeExecution(f.execution, {
+            runtimeResolver: f.runtimeResolver,
+            updateExecutionStatus: f.updateExecutionStatus,
+        });
+
+        expect(result).toMatchObject({
+            ok: false,
+            error: { code: "RUNTIME_RESULT_STATUS_MISMATCH", retryable: false },
+        });
+        expect(f.updateExecutionStatus).not.toHaveBeenCalled();
+    });
+
     it("does not overwrite an already terminal Clarity outcome", async () => {
         const f = fixture();
         const result = await reconcileRuntimeExecution({

@@ -1652,3 +1652,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added regression coverage for false lease-release results.
 - Why: a stale or expired lease can reject a release without throwing; ignoring the boolean allowed the worker to report successful completion despite an unconfirmed durable next-inspection schedule.
 - Validation: GitHub Actions on the resulting commit.
+
+
+### Provider result consistency and null-output preservation — 2026-12-28
+- Reconciliation now verifies that a retrieved result's terminal status matches the preceding authoritative execution inspection; mismatched provider snapshots are rejected before persistence.
+- Explicit `null` output is preserved as a legitimate result instead of being replaced by the error envelope or synthetic provider metadata.
+- Added regression coverage for status disagreement and null output persistence.
+- Why: prevents inconsistent provider reads from committing a contradictory terminal outcome and preserves the exact semantics of valid JSON-null workflow results.
+- Validation: GitHub Actions triggered for this commit; completion is pending.
