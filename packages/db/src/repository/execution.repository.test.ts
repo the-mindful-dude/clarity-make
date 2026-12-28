@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
     metricsResult: {total:8,success:2,failed:1,timeout:1,cancelled:1,pending:1,running:2},
     insertValues: undefined as unknown,
     existingRuntimeExecution: undefined as unknown,
+    existingExecutionStatus: undefined as unknown,
 }));
 
 vi.mock("../client.js", () => ({
@@ -22,7 +23,7 @@ vi.mock("../client.js", () => ({
         }),
         query: {
             executions: {
-                findFirst: vi.fn(async () => mocks.existingRuntimeExecution),
+                findFirst: vi.fn(async () => mocks.existingRuntimeExecution ?? mocks.existingExecutionStatus),
             },
         },
         transaction: (callback: (tx: unknown) => unknown) => mocks.transaction(callback),
@@ -42,7 +43,7 @@ vi.mock("../realtime/workflowBroadcast.js", () => ({
     workflowRuntimeBroadcast: () => ({ dispatch: mocks.dispatch }),
 }));
 
-import { attachRuntimeExecutionIdentity, createExecution, ExecutionOwnershipError, getExecutionMetrics, updateExecutionStatus } from "./execution.repository.js";
+import { attachRuntimeExecutionIdentity, createExecution, ExecutionOwnershipError, ExecutionStateConflictError, getExecutionMetrics, updateExecutionStatus } from "./execution.repository.js";
 
 function createTransaction() {
     const tx = {
@@ -122,6 +123,7 @@ describe("runtime execution identity persistence", () => {
         mocks.updateSet = undefined;
         mocks.updateWhere = undefined;
         mocks.existingRuntimeExecution = undefined;
+        mocks.existingExecutionStatus = undefined;
     });
 
     it("attaches provider, instance, and execution identities to an owned active execution", async () => {
@@ -220,24 +222,41 @@ describe("execution terminal status persistence", () => {
 
     it("does not allow a late running transition to replace a terminal outcome", async () => {
         mocks.updatedRows = [];
+        mocks.existingExecutionStatus = { id: "execution-1", status: "cancelled" };
         await expect(updateExecutionStatus({
             executionId: "execution-1",
             userId: "user-1",
             status: "running",
-        }, "workflow-1")).rejects.toThrow("Execution execution-1 not found");
+        }, "workflow-1")).rejects.toMatchObject({
+            name: "ExecutionStateConflictError",
+            code: "EXECUTION_STATE_CONFLICT",
+            currentStatus: "cancelled",
+        });
         expect(mocks.updateSet).toMatchObject({status: "running"});
         expect(mocks.updateWhere).toBeDefined();
         expect(mocks.dispatch).not.toHaveBeenCalled();
     });
 
+    it("keeps missing and unauthorized executions distinct from transition conflicts", async () => {
+        mocks.updatedRows = [];
+        mocks.existingExecutionStatus = undefined;
+        await expect(updateExecutionStatus({
+            executionId: "missing-execution",
+            userId: "user-1",
+            status: "success",
+        }, "workflow-1")).rejects.toThrow("Execution missing-execution not found");
+        expect(mocks.dispatch).not.toHaveBeenCalled();
+    });
+
     it("does not broadcast when a competing terminal transition has already won", async () => {
         mocks.updatedRows = [];
+        mocks.existingExecutionStatus = { id: "execution-1", status: "success" };
         await expect(updateExecutionStatus({
             executionId: "execution-1",
             userId: "user-1",
             status: "cancelled",
             result: "cancelled",
-        }, "workflow-1")).rejects.toThrow("Execution execution-1 not found");
+        }, "workflow-1")).rejects.toBeInstanceOf(ExecutionStateConflictError);
         expect(mocks.dispatch).not.toHaveBeenCalled();
     });
 });

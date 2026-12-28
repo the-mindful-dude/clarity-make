@@ -27,6 +27,14 @@ export class ExecutionOwnershipError extends Error {
     }
 }
 
+export class ExecutionStateConflictError extends Error {
+    readonly code = "EXECUTION_STATE_CONFLICT";
+    constructor(readonly executionId: string, readonly currentStatus: string, attemptedStatus: string) {
+        super("Execution " + executionId + " is already in state " + currentStatus + "; cannot transition to " + attemptedStatus);
+        this.name = "ExecutionStateConflictError";
+    }
+}
+
 export async function createExecution(input: CreateExecutionInput) {
     const execution = await db.transaction(async (tx) => {
         const [workflow] = await tx
@@ -167,6 +175,16 @@ export async function updateExecutionStatus(params: {
         .returning();
 
     if (!updated) {
+        // The UPDATE is the compare-and-set boundary. Read only within the
+        // caller ownership scope to distinguish a lost transition race from
+        // a genuinely missing or unauthorized execution.
+        const existing = await db.query.executions.findFirst({
+            where: and(...ownershipConditions),
+            columns: { id: true, status: true },
+        });
+        if (existing && (isTerminal || isStarting) && existing.status !== params.status) {
+            throw new ExecutionStateConflictError(params.executionId, existing.status, params.status);
+        }
         throw new Error(`Execution ${params.executionId} not found`);
     }
 

@@ -1685,3 +1685,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added regression tests proving neither inspection nor result retrieval exceptions can persist a terminal execution outcome.
 - Why: immediate deployed execution and background reconciliation share this service; both require consistent retry classification for provider transport faults.
 - Validation: CI triggered for the latest implementation; pending.
+
+
+### Execution transition conflict classification — 2026-12-28
+- Added a typed `ExecutionStateConflictError` for failed compare-and-set transitions where the owned execution still exists but has already moved to another state.
+- The repository now performs an ownership-scoped read after a rejected update, preserving existing not-found behavior for missing or unauthorized records.
+- Reconciliation maps transition conflicts to non-retryable `RUNTIME_EXECUTION_STATE_CHANGED`; transient persistence errors remain retryable.
+- Added repository and reconciliation regression tests for terminal-winner races and missing-record behavior.
+- Why: a stale provider observation must not be retried as though the database were unavailable after another terminal transition has already won.
+- Validation: CI triggered; pending.

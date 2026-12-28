@@ -114,6 +114,23 @@ describe("provider runtime execution reconciliation", () => {
         expect(f.updateExecutionStatus).not.toHaveBeenCalled();
     });
 
+    it("classifies a lost terminal-state compare-and-set as non-retryable", async () => {
+        const f = fixture();
+        f.updateExecutionStatus.mockRejectedValueOnce(Object.assign(
+            new Error("Execution execution-1 is already in state cancelled; cannot transition to success"),
+            { code: "EXECUTION_STATE_CONFLICT" },
+        ));
+        const result = await reconcileRuntimeExecution(f.execution, {
+            runtimeResolver: f.runtimeResolver,
+            updateExecutionStatus: f.updateExecutionStatus,
+        });
+
+        expect(result).toMatchObject({
+            ok: false,
+            error: { code: "RUNTIME_EXECUTION_STATE_CHANGED", retryable: false },
+        });
+    });
+
     it("does not mutate Clarity state while the provider execution is still running", async () => {
         const f = fixture({
             inspect: vi.fn(async () => success({

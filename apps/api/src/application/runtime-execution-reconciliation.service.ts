@@ -157,10 +157,14 @@ export async function reconcileRuntimeExecution(
             ...(completedAt && Number.isFinite(Date.parse(completedAt)) ? { finishedAt: new Date(completedAt) } : {}),
         }, execution.workflowId);
     } catch (error) {
+        const stateConflict = typeof error === "object" && error !== null &&
+            "code" in error && error.code === "EXECUTION_STATE_CONFLICT";
         return failure({
-            code: "RUNTIME_EXECUTION_PERSISTENCE_FAILED",
+            code: stateConflict ? "RUNTIME_EXECUTION_STATE_CHANGED" : "RUNTIME_EXECUTION_PERSISTENCE_FAILED",
             message: error instanceof Error ? error.message : "Could not persist the provider's terminal execution outcome.",
-            retryable: true,
+            // A compare-and-set conflict is authoritative: another lifecycle
+            // transition already won. Retrying this stale snapshot cannot help.
+            retryable: !stateConflict,
         });
     }
 
