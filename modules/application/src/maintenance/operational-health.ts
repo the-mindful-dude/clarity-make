@@ -95,7 +95,7 @@ export function parseOperationalHealthReconciliationThresholds(
   for (const [name, field] of Object.entries(RECONCILIATION_THRESHOLD_ENV)) {
     const raw = environment[name];
     if (raw === undefined || raw === "") continue;
-    if (!/^(0|[1-9]\\d*)$/.test(raw)) throw new Error(`${name} must be a non-negative integer.`);
+    if (!/^(0|[1-9]\d*)$/.test(raw)) throw new Error(`${name} must be a non-negative integer.`);
     const value = Number(raw);
     if (!Number.isSafeInteger(value) || (field === "reconciliationDueAgeWarningMs" && value === 0)) {
       throw new Error(`${name} is outside its supported range.`);
@@ -104,7 +104,7 @@ export function parseOperationalHealthReconciliationThresholds(
   }
   return parsed;
 }
-\nconst HEALTH_UNAVAILABLE = {
+const HEALTH_UNAVAILABLE = {
   code: "OPERATIONAL_HEALTH_UNAVAILABLE",
   message: "Operational health could not be read from every worker subsystem.",
   retryable: true
