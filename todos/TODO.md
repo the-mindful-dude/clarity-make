@@ -1492,3 +1492,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - **Why:** these changes restore explicit boundaries between permissive editor/persistence data and strict runtime/application contracts. They preserve nullable database semantics and avoid asserting terminal outcomes where none exist.
 - **Validation:** awaiting CI for the correction commits. No type-check, lint, migration, or test success is claimed until the new run completes.
 - **Runtime reference:** Xiron remains the external runtime target, upstream repository: https://github.com/xiron-runtime/xiron. Clarity retains provider-neutral runtime contracts and does not duplicate provider durability/recovery logic.
+
+## CI webhook configuration boundary correction — 2026-12-28
+
+- **Diagnosis:** CI run [#2605](https://github.com/the-mindful-dude/clarity-make/actions/runs/52299049411) passed workspace package builds and repository boundary/migration checks, then failed API type checking at webhook configuration injection. The trigger node's configuration is optional in the validated graph type, so passing it directly as the target of `Object.assign` was not type-safe.
+- **Correction:** the execution use case now rejects a webhook trigger with no configuration object before injecting sanitized request data. This preserves the required webhook input behavior and avoids fabricating an incomplete runtime configuration.
+- **Validation:** commit `f07b701b22b89502a5d6e6cf9780e50361bc8b2b` is on `dev`; its CI run has not yet been confirmed. No test or type-check success is claimed.
+- **Next:** after the type-check gate is green, implement provider-neutral authenticated cancellation using the existing owner-scoped execution lookup, cancellation capability, and conditional terminal transition. The runtime remains authoritative for cancellation execution and durability.
