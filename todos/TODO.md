@@ -1573,3 +1573,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added worker and repository regression coverage for exponential/capped delay calculation, counter propagation, increment/reset behavior, and existing lease semantics.
 - Why: reduces repeated provider pressure during sustained outages while preserving per-execution scheduling, fenced ownership, and the external runtime's responsibility for workflow durability/retries.
 - Validation: pending GitHub Actions for type checking, lint, migration application, and the full test suite.
+
+
+## Runtime reconciliation operational health — 2026-12-28
+
+- Added a PostgreSQL aggregate reader for active, due, leased, expired-lease and retrying provider executions, including oldest due age and maximum consecutive failure depth. Execution, workflow, tenant, provider-instance identifiers and fencing tokens are excluded from its projection.
+- Integrated reconciliation pressure into the authenticated operational-health snapshot with warning signals for expired leases, stale due backlog and retry volume, plus a critical signal for excessive consecutive failure depth.
+- Added regression coverage for aggregate decoding, sensitive-column exclusion and signal generation.
+- Why: makes sustained provider outages and stalled reconciliation visible without moving workflow durability into Clarity or exposing execution-level data.
+- Validation: CI run #2621 had passed migration history and workspace build; final checks remain pending.

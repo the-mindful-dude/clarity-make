@@ -9,6 +9,8 @@ import { createPostgresEventConsumerRebuildHealthReaderForApplication } from "./
 import { createPostgresLegacySecretEncryptionStorageInventory } from "./legacy-secret-encryption-inventory.js";
 import type { LegacySecretEncryptionStorageInventory } from "./legacy-secret-encryption-inventory.js";
 import type { InvitationDeliveryKeyRotationHealthReader, InvitationDeliveryKeyRotationHealthSnapshot } from "./invitation-delivery.js";
+import { createPostgresRuntimeExecutionReconciliationHealthReader } from "./runtime-execution-reconciliation-health.js";
+import type { RuntimeExecutionReconciliationHealthReader, RuntimeExecutionReconciliationHealthSnapshot } from "./runtime-execution-reconciliation-health.js";
 import type {
   EventConsumerRebuildHealthReader,
   EventConsumerRebuildHealthSnapshot,
@@ -25,10 +27,13 @@ export interface OperationalHealthThresholds {
   readonly rotationBacklogWarningCount: number;
   readonly leasedHistoricalWarningCount: number;
   readonly legacyCiphertextWarningCount: number;
+  readonly reconciliationDueAgeWarningMs: number;
+  readonly reconciliationRetryingWarningCount: number;
+  readonly reconciliationMaxFailureWarningCount: number;
 }
 
 export interface OperationalHealthSignal {
-  readonly component: "eventOutbox" | "invitationDelivery" | "projectionRebuild" | "invitationDeliveryKeyRotation" | "legacySecretEncryption";
+  readonly component: "eventOutbox" | "invitationDelivery" | "projectionRebuild" | "invitationDeliveryKeyRotation" | "legacySecretEncryption" | "runtimeExecutionReconciliation";
   readonly code: string;
   readonly severity: "warning" | "critical";
   readonly observed: number;
@@ -43,6 +48,7 @@ export interface OperationalHealthSnapshot {
   readonly projectionRebuild: EventConsumerRebuildHealthSnapshot;
   readonly invitationDeliveryKeyRotation?: InvitationDeliveryKeyRotationHealthSnapshot;
   readonly legacySecretEncryption?: LegacySecretEncryptionStorageInventory;
+  readonly runtimeExecutionReconciliation?: RuntimeExecutionReconciliationHealthSnapshot;
   readonly signals: readonly OperationalHealthSignal[];
 }
 
@@ -56,6 +62,7 @@ export interface OperationalHealthReaderOptions {
   readonly projectionRebuild: EventConsumerRebuildHealthReader;
   readonly invitationDeliveryKeyRotation?: InvitationDeliveryKeyRotationHealthReader;
   readonly legacySecretEncryption?: { read(): Promise<Result<LegacySecretEncryptionStorageInventory>> };
+  readonly runtimeExecutionReconciliation?: RuntimeExecutionReconciliationHealthReader;
   readonly thresholds?: Partial<OperationalHealthThresholds>;
   readonly clock?: () => Date;
 }
@@ -66,7 +73,10 @@ const DEFAULT_THRESHOLDS: OperationalHealthThresholds = {
   rebuildAgeWarningMs: 15 * 60_000,
   rotationBacklogWarningCount: 100,
   leasedHistoricalWarningCount: 0,
-  legacyCiphertextWarningCount: 0
+  legacyCiphertextWarningCount: 0,
+  reconciliationDueAgeWarningMs: 300_000,
+  reconciliationRetryingWarningCount: 10,
+  reconciliationMaxFailureWarningCount: 5
 };
 
 const HEALTH_UNAVAILABLE = {
@@ -81,7 +91,10 @@ function validThresholds(value: OperationalHealthThresholds): boolean {
     Number.isSafeInteger(value.rebuildAgeWarningMs) && value.rebuildAgeWarningMs > 0 &&
     Number.isSafeInteger(value.rotationBacklogWarningCount) && value.rotationBacklogWarningCount >= 0 &&
     Number.isSafeInteger(value.leasedHistoricalWarningCount) && value.leasedHistoricalWarningCount >= 0 &&
-    Number.isSafeInteger(value.legacyCiphertextWarningCount) && value.legacyCiphertextWarningCount >= 0;
+    Number.isSafeInteger(value.legacyCiphertextWarningCount) && value.legacyCiphertextWarningCount >= 0 &&
+    Number.isSafeInteger(value.reconciliationDueAgeWarningMs) && value.reconciliationDueAgeWarningMs > 0 &&
+    Number.isSafeInteger(value.reconciliationRetryingWarningCount) && value.reconciliationRetryingWarningCount >= 0 &&
+    Number.isSafeInteger(value.reconciliationMaxFailureWarningCount) && value.reconciliationMaxFailureWarningCount >= 0;
 }
 
 /**
@@ -98,14 +111,14 @@ export function createOperationalHealthReader(options: OperationalHealthReaderOp
       if (!validThresholds(thresholds)) return failure(HEALTH_UNAVAILABLE);
 
       try {
-        const [outbox, invitations, rebuild, rotation, legacySecrets] = await Promise.all([
+        const [outbox, invitations, rebuild, rotation, legacySecrets, reconciliation] = await Promise.all([
           options.eventOutbox.read(),
           options.invitationDelivery.read(),
           options.projectionRebuild.read(),
           options.invitationDeliveryKeyRotation?.read(),
-          options.legacySecretEncryption?.read()
+          options.legacySecretEncryption?.read(), options.runtimeExecutionReconciliation?.read()
         ]);
-        if (!outbox.ok || !invitations.ok || !rebuild.ok || (rotation && !rotation.ok) || (legacySecrets && !legacySecrets.ok)) return failure(HEALTH_UNAVAILABLE);
+        if (!outbox.ok || !invitations.ok || !rebuild.ok || (rotation && !rotation.ok) || (legacySecrets && !legacySecrets.ok) || (reconciliation && !reconciliation.ok)) return failure(HEALTH_UNAVAILABLE);
 
         const signals: OperationalHealthSignal[] = [];
         const add = (
@@ -152,6 +165,12 @@ export function createOperationalHealthReader(options: OperationalHealthReaderOp
             rotation.value.unknownEnvelopeCount, 0, "critical");
         }
 
+        if (reconciliation?.ok) {
+          add("runtimeExecutionReconciliation", "RUNTIME_RECONCILIATION_EXPIRED_LEASES", reconciliation.value.expiredLeaseCount, 0);
+          add("runtimeExecutionReconciliation", "RUNTIME_RECONCILIATION_DUE_BACKLOG_AGE", reconciliation.value.oldestDueAgeMs, thresholds.reconciliationDueAgeWarningMs);
+          add("runtimeExecutionReconciliation", "RUNTIME_RECONCILIATION_RETRYING_BACKLOG", reconciliation.value.retryingCount, thresholds.reconciliationRetryingWarningCount);
+          add("runtimeExecutionReconciliation", "RUNTIME_RECONCILIATION_FAILURE_DEPTH", reconciliation.value.maxFailureCount, thresholds.reconciliationMaxFailureWarningCount, "critical");
+        }
         const sampledAt = clock();
         if (!Number.isFinite(sampledAt.getTime())) return failure(HEALTH_UNAVAILABLE);
 
@@ -163,6 +182,7 @@ export function createOperationalHealthReader(options: OperationalHealthReaderOp
           projectionRebuild: rebuild.value,
           ...(rotation?.ok ? { invitationDeliveryKeyRotation: rotation.value } : {}),
           ...(legacySecrets?.ok ? { legacySecretEncryption: legacySecrets.value } : {}),
+          ...(reconciliation?.ok ? { runtimeExecutionReconciliation: reconciliation.value } : {}),
           signals
         });
       } catch {
@@ -189,6 +209,7 @@ export function createPostgresOperationalHealthReaderForApplication(input: {
     invitationDelivery: createPostgresInvitationDeliveryHealthReaderForApplication({ persistence: input.persistence }),
     projectionRebuild: createPostgresEventConsumerRebuildHealthReaderForApplication({ persistence: input.persistence }),
     legacySecretEncryption: createPostgresLegacySecretEncryptionStorageInventory(input.persistence),
+    runtimeExecutionReconciliation: createPostgresRuntimeExecutionReconciliationHealthReader(input.persistence),
     invitationDeliveryKeyRotation: createPostgresInvitationDeliveryKeyRotationHealthReader({
       persistence: input.persistence,
       activeKeyId: input.activeEncryptionKeyId

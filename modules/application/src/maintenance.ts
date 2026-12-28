@@ -17,6 +17,8 @@ export type { PostgresEventConsumerRebuildOptions } from "./maintenance/projecti
 export { createWorkerSupervisor } from "./maintenance/worker-supervisor.js";
 export type { WorkerSupervisor, WorkerSupervisorOptions, WorkerSupervisorSnapshot, WorkerSupervisorStatus } from "./maintenance/worker-supervisor.js";
 export { createOperationalHealthReader, createPostgresOperationalHealthReaderForApplication } from "./maintenance/operational-health.js";
+export { createPostgresRuntimeExecutionReconciliationHealthReader } from "./maintenance/runtime-execution-reconciliation-health.js";
+export type { RuntimeExecutionReconciliationHealthReader, RuntimeExecutionReconciliationHealthSnapshot } from "./maintenance/runtime-execution-reconciliation-health.js";
 export type { OperationalHealthReader, OperationalHealthReaderOptions, OperationalHealthSignal, OperationalHealthSnapshot, OperationalHealthThresholds } from "./maintenance/operational-health.js";
 
 export { createWorkerSupervisorGroup } from "./maintenance/worker-supervisor-group.js";
