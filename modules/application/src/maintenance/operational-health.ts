@@ -91,7 +91,9 @@ const RECONCILIATION_THRESHOLD_ENV: Readonly<Record<string, keyof Pick<Operation
 export function parseOperationalHealthReconciliationThresholds(
   environment: Readonly<Record<string, string | undefined>>
 ): Partial<Pick<OperationalHealthThresholds, "reconciliationDueAgeWarningMs" | "reconciliationRetryingWarningCount" | "reconciliationMaxFailureWarningCount">> {
-  const parsed: Partial<Pick<OperationalHealthThresholds, "reconciliationDueAgeWarningMs" | "reconciliationRetryingWarningCount" | "reconciliationMaxFailureWarningCount">> = {};
+  type ThresholdOverrides = Partial<Pick<OperationalHealthThresholds,
+    "reconciliationDueAgeWarningMs" | "reconciliationRetryingWarningCount" | "reconciliationMaxFailureWarningCount">>;
+  const parsed: { -readonly [Key in keyof ThresholdOverrides]?: ThresholdOverrides[Key] } = {};
   for (const [name, field] of Object.entries(RECONCILIATION_THRESHOLD_ENV)) {
     const raw = environment[name];
     if (raw === undefined || raw === "") continue;
