@@ -183,7 +183,7 @@ export async function updateExecutionStatus(params: {
             where: and(...ownershipConditions),
             columns: { id: true, status: true },
         });
-        if (existing && (isTerminal || isStarting) && existing.status !== params.status) {
+        if (existing && (isTerminal || isStarting || isPending) && existing.status !== params.status) {
             throw new ExecutionStateConflictError(params.executionId, existing.status, params.status);
         }
         throw new Error(`Execution ${params.executionId} not found`);
