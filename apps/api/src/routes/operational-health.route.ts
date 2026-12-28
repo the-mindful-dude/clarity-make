@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
-import type { OperationalHealthReader } from "@repo/application/api";
+import type { OperationalHealthReader, OperationalHealthSnapshot } from "@repo/application/api";
 
 export interface OperationalHealthRouterOptions {
   readonly reader: OperationalHealthReader;
@@ -56,6 +56,26 @@ export function createOperationalHealthRouter(options: OperationalHealthRouterOp
     }
 
     return response.status(200).json({ data: result.value });
+  });
+
+  router.get("/metrics", async (request, response) => {
+    response.setHeader("Cache-Control", "no-store, max-age=0");
+    response.setHeader("Pragma", "no-cache");
+    if (!matchesToken(options.token, request.header("authorization"))) {
+      response.setHeader("WWW-Authenticate", "Bearer");
+      return response.status(401).json({
+        error: { code: "OPS_CREDENTIALS_INVALID", message: "Valid operations credentials are required." }
+      });
+    }
+    const result = await options.reader.read();
+    if (!result.ok) {
+      return response.status(503).json({
+        error: { code: "OPERATIONAL_HEALTH_UNAVAILABLE", message: "Operational health is temporarily unavailable." }
+      });
+    }
+    response.status(200);
+    response.type("text/plain; version=0.0.4; charset=utf-8");
+    return response.send(renderOperationalHealthMetrics(result.value));
   });
   return router;
 }

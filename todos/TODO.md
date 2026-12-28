@@ -1591,3 +1591,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Why: the previous CI run passed workspace build, type checking, lint and migrations, then failed on these two test fixture mismatches. These corrections align test setup/assertions with runtime behavior; they do not alter production query semantics.
 - Validation: the subsequent CI run is checking the aggregate reconciliation health implementation; this fixture correction requires its own CI confirmation.
 \n\n## Reconciliation health deployment configuration — 2026-12-28\n\n- Corrected the PostgreSQL persistence adapter call to provide the required empty bind-value array for its parameter-free aggregate query.\n- Added strict parsing for three optional deployment overrides: due-backlog age, retrying-execution count, and maximum consecutive failure count. Malformed, negative, unsafe-integer, and zero due-age values fail startup rather than silently reverting to defaults.\n- Wired the parsed thresholds into the authenticated operational-health reader and documented defaults/semantics in `.env.example`.\n- Added parser regression coverage for valid overrides, defaults, malformed numeric forms, unsafe integers, and invalid due-age values.\n- Why: makes operational alerts tunable per deployment while preserving deterministic defaults and preventing typoed configuration from silently weakening monitoring.\n- Validation: awaiting GitHub Actions on the resulting commit.\n
+
+## Prometheus operational-health metrics — 2026-12-28
+
+- Added an authenticated `GET /internal/ops/metrics` endpoint alongside the existing JSON health snapshot.
+- Exposes Prometheus text exposition format with aggregate health state, last successful sample timestamp, and observed/threshold gauges for active operational signals. Signal labels are limited to fixed component, code, and severity values; no execution, tenant, provider-instance, or secret identifiers are emitted.
+- Reuses the existing dedicated bearer credential, rate limiter, fail-closed reader behavior, and no-store response policy.
+- Added HTTP regression coverage for authentication, exposition content type, signal values/thresholds, and normalized reader failures.
+- Why: enables standard Prometheus scraping and downstream alert rules without introducing an unconfigured notification destination or duplicating health evaluation.
+- Validation: awaiting GitHub Actions.

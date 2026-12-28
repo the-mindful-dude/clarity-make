@@ -69,7 +69,41 @@ describe("authenticated operational health route", () => {
     });
   });
 
-  it("rejects weak deployment credentials during route construction", () => {
+
+  it("exposes authenticated Prometheus metrics with bounded signal labels", async () => {
+    const snapshot = {
+      status: "degraded",
+      sampledAt: "2026-12-28T12:00:00.000Z",
+      eventOutbox: {}, invitationDelivery: {}, projectionRebuild: {},
+      signals: [{ component: "runtimeExecutionReconciliation", code: "RUNTIME_RECONCILIATION_FAILURE_DEPTH", severity: "critical", observed: 7, threshold: 5 }]
+    } as OperationalHealthSnapshot;
+    const read = vi.fn(async () => success(snapshot));
+    await withServer({ read } as OperationalHealthReader, async healthUrl => {
+      const url = healthUrl.replace("/health", "/metrics");
+      const denied = await fetch(url);
+      expect(denied.status).toBe(401);
+      const response = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toContain("text/plain");
+      expect(response.headers.get("cache-control")).toContain("no-store");
+      const body = await response.text();
+      expect(body).toContain('clarity_operational_health_status{status="degraded"} 1');
+      expect(body).toContain('clarity_operational_health_signal_observed{component="runtimeExecutionReconciliation",code="RUNTIME_RECONCILIATION_FAILURE_DEPTH",severity="critical"} 7');
+      expect(body).toContain('clarity_operational_health_signal_threshold{component="runtimeExecutionReconciliation",code="RUNTIME_RECONCILIATION_FAILURE_DEPTH",severity="critical"} 5');
+      expect(body).not.toContain("executionId");
+    });
+    expect(read).toHaveBeenCalledOnce();
+  });
+
+  it("normalizes metrics reader failures without exposing adapter details", async () => {
+    const read = vi.fn(async () => failure({ code: "DB_DOWN", message: "private database connection string", retryable: true }));
+    await withServer({ read } as unknown as OperationalHealthReader, async healthUrl => {
+      const response = await fetch(healthUrl.replace("/health", "/metrics"), { headers: { authorization: `Bearer ${token}` } });
+      expect(response.status).toBe(503);
+      expect(await response.text()).not.toContain("private database connection string");
+    });
+  });
+\n  it("rejects weak deployment credentials during route construction", () => {
     expect(() => createOperationalHealthRouter({
       token: "too-short",
       reader: { read: vi.fn() } as unknown as OperationalHealthReader
