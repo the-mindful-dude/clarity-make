@@ -107,7 +107,7 @@ export function createXironHttpAdapter(options: XironHttpAdapterOptions): Workfl
     let response: Response;
     let text: string;
     try {
-      response = await requestFetch(new URL(path.replace(/^\/+/, "")      response = await requestFetch(new URL(path.replace(/^\\/+/, ""), baseUrl), {
+      response = await requestFetch(new URL(path.replace(/^\/+/, ""), baseUrl), {
         method,
         headers: { Accept: "application/json", Authorization: authorization, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
