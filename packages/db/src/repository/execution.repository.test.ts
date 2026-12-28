@@ -190,6 +190,8 @@ describe("runtime execution identity persistence", () => {
 describe("execution terminal status persistence", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        mocks.existingRuntimeExecution = undefined;
+        mocks.existingExecutionStatus = undefined;
         mocks.updatedRows = [{id:"execution-1",status:"success",finishedAt:new Date("2026-12-27T00:00:00.000Z"),result:"terminal-result"}];
         mocks.updateSet = undefined;
         mocks.updateWhere = undefined;
