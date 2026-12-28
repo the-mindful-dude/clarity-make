@@ -103,6 +103,7 @@ export async function runRuntimeExecutionReconciliationBatch(
         await Promise.all(group.map(async claim => {
             let retryAfterMs = 0;
             let failureCountAction: "increment" | "reset" | undefined;
+            let leaseAlreadyInvalidated = false;
             try {
                 const result = await reconcileRuntimeExecution(claim, {
                     runtimeResolver: options.runtimeResolver,
@@ -114,6 +115,12 @@ export async function runRuntimeExecutionReconciliationBatch(
                         deferred += 1;
                         retryAfterMs = pollIntervalMs;
                     } else reconciled += 1;
+                } else if (result.error.code === "RUNTIME_EXECUTION_STATE_CHANGED") {
+                    // A competing terminal transition has already won the database
+                    // compare-and-set and cleared this execution's reconciliation lease.
+                    // It is not a provider failure and must not trigger a stale lease release.
+                    rejected += 1;
+                    leaseAlreadyInvalidated = true;
                 } else {
                     rejected += 1;
                     retryableFailure ||= result.error.retryable;
@@ -131,6 +138,7 @@ export async function runRuntimeExecutionReconciliationBatch(
                 retryAfterMs = calculateRuntimeReconciliationRetryDelay(claim.runtimeReconciliationFailureCount, retryInitialDelayMs, retryMaxDelayMs);
                 failureCountAction = "increment";
             } finally {
+                if (leaseAlreadyInvalidated) return;
                 try {
                     const released = await options.releaseLease({
                         executionId: claim.id,

@@ -105,6 +105,33 @@ describe("durable runtime execution reconciliation worker", () => {
         });
     });
 
+    it("does not treat a competing terminal transition as a failed lease release", async () => {
+        const f = fixture();
+        f.updateExecutionStatus.mockRejectedValueOnce(Object.assign(
+            new Error("Execution execution-success is already in state cancelled; cannot transition to success"),
+            { code: "EXECUTION_STATE_CONFLICT" },
+        ));
+
+        const result = await runRuntimeExecutionReconciliationBatch({
+            claimBatch: f.claimBatch,
+            releaseLease: f.releaseLease,
+            updateExecutionStatus: f.updateExecutionStatus,
+            runtimeResolver: f.runtimeResolver,
+        });
+
+        expect(result).toMatchObject({
+            ok: true,
+            value: { claimed: 2, reconciled: 0, deferred: 1, rejected: 1 },
+        });
+        expect(f.releaseLease).toHaveBeenCalledTimes(1);
+        expect(f.releaseLease).toHaveBeenCalledWith({
+            executionId: "execution-waiting",
+            leaseToken: "lease-2",
+            retryAfterMs: 15_000,
+            failureCountAction: "reset",
+        });
+    });
+
     it("releases leases and requests supervisor backoff when a provider is temporarily unavailable", async () => {
         const f = fixture({
             inspect: vi.fn(async () => failure({

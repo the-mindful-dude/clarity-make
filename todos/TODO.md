@@ -1702,3 +1702,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added regression coverage for active and terminal rows.
 - Why: pending is an initialization state, not a valid backward lifecycle transition; allowing it unconditionally could reopen completed work and invalidate its audit history.
 - Validation: CI triggered; pending.
+
+
+### Reconciliation lease handling after terminal race — 2026-12-28
+- Updated the reconciliation worker to recognize `RUNTIME_EXECUTION_STATE_CHANGED` as a completed compare-and-set race rather than a provider failure.
+- The worker no longer attempts to release a lease that the winning terminal database update has already cleared.
+- Added a worker regression test proving the batch completes without a false lease-release failure while other claims continue to be scheduled normally.
+- Why: a successful competing cancellation/completion must not create spurious worker backoff or stale lease operations.
+- Validation: CI triggered; pending.
