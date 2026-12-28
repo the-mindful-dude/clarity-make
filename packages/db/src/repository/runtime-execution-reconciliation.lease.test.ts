@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({
+const mocks = vi.hoisted(() => {
+    process.env.DATABASE_URL ??= "postgres://test:test@127.0.0.1:5432/test";
+    return ({
     rows: [] as Array<Record<string, unknown>>,
     updatedRows: [] as Array<Record<string, unknown>>,
     selectProjection: undefined as unknown,
@@ -8,7 +10,8 @@ const mocks = vi.hoisted(() => ({
     updateSet: undefined as unknown,
     updateWhere: undefined as unknown,
     updateReturning: [] as Array<Record<string, unknown>>,
-}));
+    });
+});
 
 const tx = {
     select: vi.fn((projection: unknown) => {

@@ -82,6 +82,8 @@ describe("workflow version canonical artifact persistence", () => {
         const result = await persistWorkflowVersionArtifact(artifact);
         expect(result).toMatchObject({
             id: "version-row-1",
+            workflowId: "workflow-1",
+            versionNumber: 3,
             artifactFormat: artifact.format,
             artifactDigest: artifact.digest,
             artifactContent: artifact.content,
@@ -109,9 +111,11 @@ describe("workflow version canonical artifact persistence", () => {
     it("accepts a concurrent identical writer after losing the conditional update", async () => {
         mocks.updatedRows = [];
         mocks.versionRows = [
-            { id: "version-row-1", artifactFormat: null, artifactDigest: null, artifactContent: null },
+            { id: "version-row-1", workflowId: "workflow-1", versionNumber: 3, artifactFormat: null, artifactDigest: null, artifactContent: null },
             {
                 id: "version-row-1",
+                workflowId: "workflow-1",
+                versionNumber: 3,
                 artifactFormat: artifact.format,
                 artifactDigest: artifact.digest,
                 artifactContent: artifact.content,
@@ -125,6 +129,8 @@ describe("workflow version canonical artifact persistence", () => {
     it("rejects replacement of a version's canonical artifact", async () => {
         mocks.versionRows = [{
             id: "version-row-1",
+            workflowId: "workflow-1",
+            versionNumber: 3,
             artifactFormat: artifact.format,
             artifactDigest: `sha256:${"b".repeat(64)}`,
             artifactContent: artifact.content,
@@ -140,7 +146,7 @@ describe("workflow version canonical artifact persistence", () => {
             .rejects.toThrow("Workflow not found or unauthorized");
 
         mocks.workflowRows = [{ id: "workflow-1" }];
-        mocks.versionRows = [{ id: "version-row-1", versionNumber: 4, artifactDigest: null }];
+        mocks.versionRows = [{ id: "version-row-1", workflowId: "workflow-1", versionNumber: 4, artifactDigest: null }];
         await expect(persistWorkflowVersionArtifact(artifact))
             .rejects.toThrow("Artifact identity or revision");
     });

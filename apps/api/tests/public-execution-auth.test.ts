@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
     getDeploymentById: vi.fn(),
     createExecution: vi.fn(),
     updateExecutionStatus: vi.fn(),
+    attachRuntimeExecutionIdentity: vi.fn(),
     saveDeployWorkflowData: vi.fn(),
     getDeploymentByWorkflowId: vi.fn(),
     getALLDeploymentByWorkflowId: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock("@neuron/db", () => ({
     getDeploymentByWorkflowId: mocks.getDeploymentByWorkflowId,
     saveDeployWorkflowData: mocks.saveDeployWorkflowData,
     updateExecutionStatus: mocks.updateExecutionStatus,
+    attachRuntimeExecutionIdentity: mocks.attachRuntimeExecutionIdentity,
 }));
 vi.mock("@neuron/auth", () => ({ supabase: { auth: { getUser: vi.fn() } } }));
 vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: mocks.executeWorkflow }));

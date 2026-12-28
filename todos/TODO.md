@@ -1545,3 +1545,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Excluded test source files from the API production-source scan so test-only imports cannot be reported as active middleware wiring.
 - Changed the asynchronous execution-redaction test to wait for the terminal failed-state write, rather than the earlier running-state write, before asserting error logging.
 - These changes correct test observation boundaries without altering production middleware or execution behavior.
+
+
+### CI regression remediation — 2026-12-28
+- Corrected API test database mocks to expose the new immutable runtime-execution identity attachment dependency, preventing mocked legacy deployment requests from failing during service construction.
+- Updated workflow-version persistence fixtures to include the persisted workflow/version identity now checked by the repository before accepting an immutable artifact.
+- Updated the deployment execution-projection fixture to include all newly selected runtime-artifact metadata columns, preserving assertions against the actual projection contract.
+- Made the reconciliation-lease repository test provide the required database connection setting before importing the database client; the test uses an isolated mock transaction and does not connect to that URL.
+- Validation: CI run #2615 identified these regressions (22 test failures; 1,190 passed). The fixes require a new CI run; no success is claimed.
