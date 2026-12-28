@@ -19,10 +19,16 @@ interface XironResult { readonly execution_id: string; readonly instance_id?: st
 export interface XironHttpAdapterOptions {
   readonly baseUrl: string;
   readonly token: string;
+  /** Request deadline in milliseconds. Defaults to 30 seconds; valid range is 1–120 seconds. */
+  readonly requestTimeoutMs?: number;
   readonly fetch?: typeof fetch;
 }
 
 function validateOptions(options: XironHttpAdapterOptions): URL {
+  const timeout = options.requestTimeoutMs ?? 30_000;
+  if (!Number.isInteger(timeout) || timeout < 1_000 || timeout > 120_000) {
+    throw new TypeError("Runtime requestTimeoutMs must be an integer between 1000 and 120000 milliseconds.");
+  }
   if (typeof options.token !== "string" || options.token.trim().length === 0) throw new TypeError("Runtime API token is required.");
   let base: URL;
   try { base = new URL(options.baseUrl); } catch { throw new TypeError("Runtime baseUrl must be an absolute HTTP(S) URL."); }
@@ -87,29 +93,38 @@ export function createXironHttpAdapter(options: XironHttpAdapterOptions): Workfl
   const authorization = `Bearer ${options.token.trim()}`;
 
   async function request<T>(path: string, method: "GET" | "POST", body?: unknown, signal?: AbortSignal): Promise<Result<T>> {
+    const controller = new AbortController();
+    const timeoutMs = options.requestTimeoutMs ?? 30_000;
+    let timedOut = false;
+    const abortFromCaller = () => controller.abort(signal?.reason);
+    if (signal?.aborted) abortFromCaller();
+    else signal?.addEventListener("abort", abortFromCaller, { once: true });
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort(new Error("Runtime request deadline exceeded."));
+    }, timeoutMs);
+
     let response: Response;
+    let text: string;
     try {
-      response = await requestFetch(new URL(path.replace(/^\/+/, ""), baseUrl), {
+      response = await requestFetch(new URL(path.replace(/^\\/+/, ""), baseUrl), {
         method,
         headers: { Accept: "application/json", Authorization: authorization, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        ...(signal ? { signal } : {})
+        signal: controller.signal
       });
+      // Keep the deadline active while consuming the body; fetch may resolve headers before a stalled stream delivers its payload.
+      text = await response.text();
     } catch (error) {
-      return failure({
-        code: signal?.aborted ? "RUNTIME_REQUEST_ABORTED" : "RUNTIME_TRANSPORT_UNAVAILABLE",
-        message: signal?.aborted ? "The runtime request was aborted." : error instanceof Error ? error.message : "The runtime could not be reached.",
-        retryable: true
-      });
+      if (timedOut) return failure({ code: "RUNTIME_REQUEST_TIMEOUT", message: "The runtime request exceeded its " + timeoutMs + " ms deadline.", retryable: true });
+      if (signal?.aborted) return failure({ code: "RUNTIME_REQUEST_ABORTED", message: "The runtime request was aborted by its caller.", retryable: true });
+      return failure({ code: "RUNTIME_TRANSPORT_UNAVAILABLE", message: error instanceof Error ? error.message : "The runtime could not be reached.", retryable: true });
+    } finally {
+      clearTimeout(timeout);
+      signal?.removeEventListener("abort", abortFromCaller);
     }
 
-    let text: string;
-    try { text = await response.text(); } catch {
-      return failure({ code: "RUNTIME_RESPONSE_UNREADABLE", message: "The runtime response could not be read.", retryable: response.status >= 500 });
-    }
-    if (new TextEncoder().encode(text).byteLength > MAX_RESPONSE_BYTES) {
-      return failure({ code: "RUNTIME_RESPONSE_TOO_LARGE", message: "The runtime response exceeded the 2 MiB limit.", retryable: false });
-    }
+    if (new TextEncoder().encode(text).byteLength > MAX_RESPONSE_BYTES) return failure({ code: "RUNTIME_RESPONSE_TOO_LARGE", message: "The runtime response exceeded the 2 MiB limit.", retryable: false });
     let payload: unknown;
     if (text.length) {
       try { payload = JSON.parse(text); } catch {
@@ -117,13 +132,11 @@ export function createXironHttpAdapter(options: XironHttpAdapterOptions): Workfl
       }
     }
     const result = envelope<T>(payload);
-    if (!response.ok) {
-      return failure({
-        code: typeof result?.code === "string" && result.code ? result.code : `RUNTIME_HTTP_${response.status}`,
-        message: typeof result?.message === "string" && result.message ? result.message : `Runtime request failed with HTTP ${response.status}.`,
-        retryable: response.status === 408 || response.status === 429 || response.status >= 500
-      });
-    }
+    if (!response.ok) return failure({
+      code: typeof result?.code === "string" && result.code ? result.code : "RUNTIME_HTTP_" + response.status,
+      message: typeof result?.message === "string" && result.message ? result.message : "Runtime request failed with HTTP " + response.status + ".",
+      retryable: response.status === 408 || response.status === 429 || response.status >= 500
+    });
     if (!result || !("data" in result)) return failure({ code: "RUNTIME_RESPONSE_INVALID", message: "The runtime response did not contain a data payload.", retryable: false });
     return success(result.data as T);
   }

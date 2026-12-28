@@ -117,7 +117,7 @@ describe("Xiron provider implements the provider-neutral runtime contract", () =
     const fetch = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ code: "busy", message: "Busy" }), { status: 503 }))
       .mockResolvedValueOnce(new Response("Unauthorized", { status: 401 }))
-      .mockResolvedValueOnce(response({ message: "missing data" }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: "missing data" }), { status: 200 }))
       .mockResolvedValueOnce(new Response("x".repeat(2 * 1024 * 1024 + 1), { status: 200 }));
     const runtime = createXironHttpAdapter({ baseUrl: "https://runtime.example", token: "secret", fetch });
     await expect(runtime.provision({ provider: "xiron", artifactId: "a", revision: "1" })).resolves.toMatchObject({ ok: false, error: { code: "busy", retryable: true } });
@@ -140,5 +140,29 @@ describe("Xiron provider implements the provider-neutral runtime contract", () =
     expect(() => createXironHttpAdapter({ baseUrl: "file:///tmp/runtime", token: "secret" })).toThrow("HTTP(S)");
     expect(() => createXironHttpAdapter({ baseUrl: "https://user:pass@runtime.example", token: "secret" })).toThrow("HTTP(S)");
     expect(() => createXironHttpAdapter({ baseUrl: "https://runtime.example", token: " " })).toThrow("token");
+  });
+  it("enforces request deadlines across response-body reads and distinguishes caller aborts", async () => {
+    vi.useFakeTimers();
+    try {
+      const stalledFetch = vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+        })
+      );
+      const runtime = createXironHttpAdapter({ baseUrl: "https://runtime.example", token: "secret", requestTimeoutMs: 1_000, fetch: stalledFetch });
+      const timed = runtime.inspect("instance-1", "execution-1");
+      await vi.advanceTimersByTimeAsync(1_000);
+      await expect(timed).resolves.toMatchObject({ ok: false, error: { code: "RUNTIME_REQUEST_TIMEOUT", retryable: true } });
+      const caller = new AbortController();
+      const aborted = runtime.inspect("instance-1", "execution-2", caller.signal);
+      caller.abort();
+      await expect(aborted).resolves.toMatchObject({ ok: false, error: { code: "RUNTIME_REQUEST_ABORTED", retryable: true } });
+      expect(stalledFetch).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("rejects request deadlines outside the supported operational range", () => {
+    expect(() => createXironHttpAdapter({ baseUrl: "https://runtime.example", token: "secret", requestTimeoutMs: 999 })).toThrow("between 1000 and 120000");
+    expect(() => createXironHttpAdapter({ baseUrl: "https://runtime.example", token: "secret", requestTimeoutMs: 120_001 })).toThrow("between 1000 and 120000");
   });
 });

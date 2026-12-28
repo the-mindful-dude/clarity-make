@@ -1509,3 +1509,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Database first-terminal-writer semantics protect completion/cancellation races; already-cancelled requests are idempotent. Non-owner requests return 404.
 - Added service tests for owner isolation, terminal-state rejection, missing identity, capability checks, asynchronous acceptance, provider identity mismatch, race handling, and idempotency.
 - Validation: CI run #2607 was active while this change was prepared; the cancellation implementation requires the subsequent CI run for typecheck and test confirmation.
+
+
+## Xiron provider request deadlines — 2026-12-28
+
+- Added a configurable Xiron HTTP request deadline (30-second default; accepted range 1–120 seconds).
+- The deadline remains active through response-body consumption, not only until response headers arrive. Caller aborts are preserved and distinguished from adapter timeout and ordinary transport failures.
+- Added regression coverage for deadline expiry, caller cancellation, timeout configuration bounds, and corrected the malformed-envelope test fixture so it actually omits the required `data` property.
+- Updated the Xiron integration reference with timeout semantics and the ownership boundary.
+- Validation gate: the preceding CI run passed builds, type checking, lint, and migrations, but the full test suite failed (32 failures across 13 files; 1,178 tests passed). The timeout change must be checked in the next CI run; the pre-existing suite failures remain a separate remediation task.
