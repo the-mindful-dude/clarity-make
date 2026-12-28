@@ -1612,3 +1612,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Corrected the primary Prometheus health gauge to emit a numeric 1 for healthy and 0 for degraded, matching its HELP contract and enabling straightforward alert expressions. The previous status-label representation incorrectly emitted 1 for both states.
 - Updated the route regression assertion to verify the degraded value is zero.
 - Why: monitoring systems need an unambiguous scalar health signal; signal-specific observed/threshold gauges remain available for diagnosis.
+
+
+### Prometheus subsystem gauges — 2026-12-28
+- Extended the scrape output beyond active alerts to publish every finite numeric aggregate from event outbox, invitation delivery, projection rebuild, key rotation, legacy-secret inventory, and runtime reconciliation snapshots.
+- Metric names are derived only from fixed snapshot field names; values remain aggregate-only and no execution, tenant, provider-instance, event-payload, or credential labels are introduced.
+- Added regression assertions for queue backlog and runtime reconciliation gauges.
+- Why: operators need trendable baseline queue and worker metrics, not only threshold breaches, to build capacity dashboards and detect gradual degradation before alert thresholds fire.

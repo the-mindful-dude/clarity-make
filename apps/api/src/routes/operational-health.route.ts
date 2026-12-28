@@ -7,6 +7,16 @@ function metricLabel(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/"/g, '\\"');
 }
 
+function appendAggregateMetrics(lines: string[], prefix: string, values: object): void {
+  for (const [field, value] of Object.entries(values)) {
+    if (typeof value !== "number" || !Number.isFinite(value)) continue;
+    const metric = prefix + field.replace(/[A-Z]/g, letter => "_" + letter.toLowerCase());
+    lines.push("# HELP " + metric + " Aggregate operational count or age in milliseconds.");
+    lines.push("# TYPE " + metric + " gauge");
+    lines.push(metric + " " + value);
+  }
+}
+
 /** Render a bounded-cardinality Prometheus exposition using application-owned signal labels. */
 function renderOperationalHealthMetrics(snapshot: OperationalHealthSnapshot): string {
   const lines = [
@@ -21,6 +31,18 @@ function renderOperationalHealthMetrics(snapshot: OperationalHealthSnapshot): st
     "# HELP clarity_operational_health_signal_threshold Configured threshold for each active operational health signal.",
     "# TYPE clarity_operational_health_signal_threshold gauge"
   ];
+  appendAggregateMetrics(lines, "clarity_event_outbox_", snapshot.eventOutbox);
+  appendAggregateMetrics(lines, "clarity_invitation_delivery_", snapshot.invitationDelivery);
+  appendAggregateMetrics(lines, "clarity_projection_rebuild_", snapshot.projectionRebuild);
+  if (snapshot.invitationDeliveryKeyRotation) {
+    appendAggregateMetrics(lines, "clarity_invitation_key_rotation_", snapshot.invitationDeliveryKeyRotation);
+  }
+  if (snapshot.legacySecretEncryption) {
+    appendAggregateMetrics(lines, "clarity_legacy_secret_encryption_", snapshot.legacySecretEncryption);
+  }
+  if (snapshot.runtimeExecutionReconciliation) {
+    appendAggregateMetrics(lines, "clarity_runtime_execution_reconciliation_", snapshot.runtimeExecutionReconciliation);
+  }
   for (const signal of snapshot.signals) {
     const labels = 'component="' + metricLabel(signal.component) + '",code="' +
       metricLabel(signal.code) + '",severity="' + signal.severity + '"';

@@ -74,7 +74,7 @@ describe("authenticated operational health route", () => {
     const snapshot = {
       status: "degraded",
       sampledAt: "2026-12-28T12:00:00.000Z",
-      eventOutbox: {}, invitationDelivery: {}, projectionRebuild: {},
+      eventOutbox: { pendingCount: 12, failedCount: 1 }, invitationDelivery: { pendingCount: 4 }, projectionRebuild: { runningCount: 2 },\n      runtimeExecutionReconciliation: { dueCount: 8, oldestDueAgeMs: 120000 },
       signals: [{ component: "runtimeExecutionReconciliation", code: "RUNTIME_RECONCILIATION_FAILURE_DEPTH", severity: "critical", observed: 7, threshold: 5 }]
     } as OperationalHealthSnapshot;
     const read = vi.fn(async () => success(snapshot));
@@ -87,7 +87,7 @@ describe("authenticated operational health route", () => {
       expect(response.headers.get("content-type")).toContain("text/plain");
       expect(response.headers.get("cache-control")).toContain("no-store");
       const body = await response.text();
-      expect(body).toContain("clarity_operational_health_status 0");
+      expect(body).toContain("clarity_operational_health_status 0");\n      expect(body).toContain("clarity_event_outbox_pending_count 12");\n      expect(body).toContain("clarity_runtime_execution_reconciliation_due_count 8");
       expect(body).toContain('clarity_operational_health_signal_observed{component="runtimeExecutionReconciliation",code="RUNTIME_RECONCILIATION_FAILURE_DEPTH",severity="critical"} 7');
       expect(body).toContain('clarity_operational_health_signal_threshold{component="runtimeExecutionReconciliation",code="RUNTIME_RECONCILIATION_FAILURE_DEPTH",severity="critical"} 5');
       expect(body).not.toContain("executionId");
