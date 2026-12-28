@@ -39,7 +39,7 @@ export function createPostgresRuntimeExecutionReconciliationHealthReader(
         CAST(COALESCE(MAX("runtime_reconciliation_failure_count"), 0) AS text) AS "max_failure_count",
         CAST(COALESCE(FLOOR(EXTRACT(EPOCH FROM (clock_timestamp() - MIN("activity_started_at")
           FILTER (WHERE "runtime_reconciliation_lease_until" IS NULL OR "runtime_reconciliation_lease_until" <= clock_timestamp()))) * 1000), 0) AS text) AS "oldest_due_age_ms"
-      FROM "active"` });
+      FROM "active"`, values: [] });
       if (!result.ok || !result.value[0]) return failure(UNAVAILABLE);
       const row = result.value[0];
       const values = [count(row.active_count), count(row.due_count), count(row.leased_count),

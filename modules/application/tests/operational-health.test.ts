@@ -11,7 +11,7 @@ import type {
 } from "@repo/core/server";
 import { createOperationalHealthReader, createPostgresOperationalHealthReaderForApplication } from "../src/maintenance.js";
 import type { InvitationDeliveryKeyRotationHealthSnapshot } from "../src/maintenance.js";
-import { createPostgresRuntimeExecutionReconciliationHealthReader } from "../src/maintenance.js";
+import { createPostgresRuntimeExecutionReconciliationHealthReader, parseOperationalHealthReconciliationThresholds } from "../src/maintenance.js";
 
 const outbox: EventOutboxHealthSnapshot = {
   pendingCount: 0, processingCount: 0, publishedCount: 10, failedCount: 0,
@@ -275,7 +275,7 @@ describe("consolidated operational health", () => {
     expect(query).toHaveBeenCalledOnce();
   });
 
-  it("adds reconciliation backlog and retry-depth signals to consolidated operational health", async () => {
+  it("parses deployment reconciliation thresholds and rejects malformed or unsafe values", () => {\n    expect(parseOperationalHealthReconciliationThresholds({\n      OPERATIONAL_HEALTH_RECONCILIATION_DUE_AGE_WARNING_MS: "120000",\n      OPERATIONAL_HEALTH_RECONCILIATION_RETRYING_WARNING_COUNT: "0",\n      OPERATIONAL_HEALTH_RECONCILIATION_MAX_FAILURE_WARNING_COUNT: "8"\n    })).toEqual({ reconciliationDueAgeWarningMs: 120000, reconciliationRetryingWarningCount: 0, reconciliationMaxFailureWarningCount: 8 });\n    expect(parseOperationalHealthReconciliationThresholds({})).toEqual({});\n    for (const value of ["-1", "1.5", "1e3", " 5", "9007199254740992"]) {\n      expect(() => parseOperationalHealthReconciliationThresholds({ OPERATIONAL_HEALTH_RECONCILIATION_RETRYING_WARNING_COUNT: value })).toThrow();\n    }\n    expect(() => parseOperationalHealthReconciliationThresholds({ OPERATIONAL_HEALTH_RECONCILIATION_DUE_AGE_WARNING_MS: "0" })).toThrow();\n  });\n\n  it("adds reconciliation backlog and retry-depth signals to consolidated operational health", async () => {
     const reconciliation = { activeCount: 14, dueCount: 8, leasedCount: 6, expiredLeaseCount: 2, retryingCount: 4, maxFailureCount: 7, oldestDueAgeMs: 720000 };
     const result = await createOperationalHealthReader({ ...setup(), runtimeExecutionReconciliation: { read: vi.fn(async () => success(reconciliation)) } }).read();
     expect(result).toMatchObject({ ok: true, value: { status: "degraded", runtimeExecutionReconciliation: reconciliation,
