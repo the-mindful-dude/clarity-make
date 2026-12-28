@@ -24,12 +24,15 @@ export interface RuntimeReconciliationClaim {
 
 export interface RuntimeExecutionReconciliationWorkerOptions {
     readonly claimBatch: (input: { batchSize: number; leaseMs: number }) => Promise<readonly RuntimeReconciliationClaim[]>;
-    readonly releaseLease: (input: { executionId: string; leaseToken: string }) => Promise<boolean>;
+    readonly releaseLease: (input: { executionId: string; leaseToken: string; retryAfterMs?: number }) => Promise<boolean>;
     readonly updateExecutionStatus: Parameters<typeof reconcileRuntimeExecution>[1]["updateExecutionStatus"];
     readonly runtimeResolver: WorkflowRuntimeResolver;
     readonly batchSize?: number;
     readonly leaseMs?: number;
     readonly concurrency?: number;
+    readonly pollIntervalMs?: number;
+    readonly retryInitialDelayMs?: number;
+    readonly retryMaxDelayMs?: number;
 }
 
 export interface RuntimeExecutionReconciliationBatch {
@@ -43,23 +46,32 @@ function validateOptions(options: RuntimeExecutionReconciliationWorkerOptions): 
     batchSize: number;
     leaseMs: number;
     concurrency: number;
+    pollIntervalMs: number;
+    retryInitialDelayMs: number;
+    retryMaxDelayMs: number;
 } {
     const batchSize = options.batchSize ?? 25;
     const leaseMs = options.leaseMs ?? 10 * 60_000;
     const concurrency = options.concurrency ?? 5;
+    const pollIntervalMs = options.pollIntervalMs ?? 15_000;
+    const retryInitialDelayMs = options.retryInitialDelayMs ?? 5_000;
+    const retryMaxDelayMs = options.retryMaxDelayMs ?? 300_000;
     if (!Number.isSafeInteger(batchSize) || batchSize < 1 || batchSize > 250 ||
         !Number.isSafeInteger(leaseMs) || leaseMs < 1_000 || leaseMs > 30 * 60_000 ||
-        !Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > 25) {
+        !Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > 25 ||
+        !Number.isSafeInteger(pollIntervalMs) || pollIntervalMs < 1_000 || pollIntervalMs > 30 * 60_000 ||
+        !Number.isSafeInteger(retryInitialDelayMs) || retryInitialDelayMs < 1_000 || retryInitialDelayMs > 30 * 60_000 ||
+        !Number.isSafeInteger(retryMaxDelayMs) || retryMaxDelayMs < retryInitialDelayMs || retryMaxDelayMs > 30 * 60_000) {
         throw new RangeError("Runtime reconciliation worker configuration is invalid.");
     }
-    return { batchSize, leaseMs, concurrency };
+    return { batchSize, leaseMs, concurrency, pollIntervalMs, retryInitialDelayMs, retryMaxDelayMs };
 }
 
 /** Executes one durable, bounded reconciliation batch; exposed for deterministic integration tests. */
 export async function runRuntimeExecutionReconciliationBatch(
     options: RuntimeExecutionReconciliationWorkerOptions,
 ): Promise<Result<RuntimeExecutionReconciliationBatch>> {
-    const { batchSize, leaseMs, concurrency } = validateOptions(options);
+    const { batchSize, leaseMs, concurrency, pollIntervalMs, retryInitialDelayMs, retryMaxDelayMs } = validateOptions(options);
     let claims: readonly RuntimeReconciliationClaim[];
     try {
         claims = await options.claimBatch({ batchSize, leaseMs });
@@ -79,26 +91,32 @@ export async function runRuntimeExecutionReconciliationBatch(
     for (let offset = 0; offset < claims.length; offset += concurrency) {
         const group = claims.slice(offset, offset + concurrency);
         await Promise.all(group.map(async claim => {
+            let retryAfterMs = 0;
             try {
                 const result = await reconcileRuntimeExecution(claim, {
                     runtimeResolver: options.runtimeResolver,
                     updateExecutionStatus: options.updateExecutionStatus,
                 });
                 if (result.ok) {
-                    if (result.value.status === "pending" || result.value.status === "running") deferred += 1;
-                    else reconciled += 1;
+                    if (result.value.status === "pending" || result.value.status === "running") {
+                        deferred += 1;
+                        retryAfterMs = pollIntervalMs;
+                    } else reconciled += 1;
                 } else {
                     rejected += 1;
                     retryableFailure ||= result.error.retryable;
+                    retryAfterMs = result.error.retryable ? retryInitialDelayMs : retryMaxDelayMs;
                 }
             } catch {
                 rejected += 1;
                 retryableFailure = true;
+                retryAfterMs = retryInitialDelayMs;
             } finally {
                 try {
                     await options.releaseLease({
                         executionId: claim.id,
                         leaseToken: claim.runtimeReconciliationLeaseToken,
+                        ...(retryAfterMs > 0 ? { retryAfterMs } : {}),
                     });
                 } catch {
                     retryableFailure = true;
@@ -110,7 +128,7 @@ export async function runRuntimeExecutionReconciliationBatch(
     if (retryableFailure) {
         return failure({
             code: "RUNTIME_RECONCILIATION_BATCH_INCOMPLETE",
-            message: "One or more provider executions could not be reconciled; their leases will expire or be reclaimed.",
+            message: "One or more provider executions could not be reconciled; their next inspection has been scheduled.",
             retryable: true,
         });
     }

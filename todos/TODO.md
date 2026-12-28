@@ -1553,3 +1553,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Updated the deployment execution-projection fixture to include all newly selected runtime-artifact metadata columns, preserving assertions against the actual projection contract.
 - Made the reconciliation-lease repository test provide the required database connection setting before importing the database client; the test uses an isolated mock transaction and does not connect to that URL.
 - Validation: CI run #2615 identified these regressions (22 test failures; 1,190 passed). The fixes require a new CI run; no success is claimed.
+
+
+## Per-execution reconciliation scheduling — 2026-12-28
+
+- **Implemented:** reconciliation claims now retain their fenced lease until a per-execution next-inspection deadline. Active provider executions use the configured polling interval; retryable inspection/persistence failures use the configured retry-initial delay; non-retryable failures are throttled at the configured retry maximum instead of being hot-looped.
+- **Safety:** scheduled deferral preserves the current lease token and changes only its expiry. Once expired, a new claimant atomically replaces the token; stale claimants remain unable to release or modify a newer lease. Immediate release remains in place for terminal outcomes.
+- **Configuration:** `RUNTIME_RECONCILIATION_POLL_INTERVAL_MS`, `RUNTIME_RECONCILIATION_RETRY_INITIAL_MS`, and `RUNTIME_RECONCILIATION_RETRY_MAX_MS` are validated against bounded values and wired into the worker.
+- **Coverage:** added repository assertions for deferred fenced leases and invalid delays, plus worker assertions for active polling and retryable-failure scheduling. Corrected the immutable artifact test to assert the repository current workflow/version identity rejection message.
+- **Why:** prevents repeated provider inspection on every supervisor tick while keeping retry scheduling in Clarity reconciliation; provider execution durability and workflow retry policy remain external-runtime responsibilities.
+- **Validation:** awaiting GitHub Actions for type checking, lint, migration checks, and the full test suite.

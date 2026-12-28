@@ -50,6 +50,9 @@ const runtimeReconciliationWorker = runtimeResolver.list().length > 0
         batchSize: Number(process.env.RUNTIME_RECONCILIATION_BATCH_SIZE ?? 25),
         concurrency: Number(process.env.RUNTIME_RECONCILIATION_CONCURRENCY ?? 5),
         leaseMs: Number(process.env.RUNTIME_RECONCILIATION_LEASE_MS ?? 600_000),
+        pollIntervalMs: Number(process.env.RUNTIME_RECONCILIATION_POLL_INTERVAL_MS ?? 15_000),
+        retryInitialDelayMs: Number(process.env.RUNTIME_RECONCILIATION_RETRY_INITIAL_MS ?? 5_000),
+        retryMaxDelayMs: Number(process.env.RUNTIME_RECONCILIATION_RETRY_MAX_MS ?? 300_000),
         supervisor: {
             pollIntervalMs: Number(process.env.RUNTIME_RECONCILIATION_POLL_INTERVAL_MS ?? 15_000),
             retryInitialDelayMs: Number(process.env.RUNTIME_RECONCILIATION_RETRY_INITIAL_MS ?? 5_000),

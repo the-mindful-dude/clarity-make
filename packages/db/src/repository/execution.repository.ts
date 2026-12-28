@@ -331,8 +331,17 @@ export async function claimRuntimeExecutionsForReconciliation(input: {
 export async function releaseRuntimeExecutionReconciliationLease(input: {
     executionId: string;
     leaseToken: string;
+    retryAfterMs?: number;
 }): Promise<boolean> {
-    const [released] = await db.update(executions).set({
+    const retryAfterMs = input.retryAfterMs ?? 0;
+    if (!Number.isSafeInteger(retryAfterMs) || retryAfterMs < 0 || retryAfterMs > 30 * 60_000) {
+        throw new RangeError("Runtime reconciliation retry delay is invalid.");
+    }
+    const [released] = await db.update(executions).set(retryAfterMs > 0 ? {
+        // Keep the current fencing token until the scheduled time. A new claimant
+        // replaces it atomically after expiry; stale claimants cannot release it.
+        runtimeReconciliationLeaseUntil: new Date(Date.now() + retryAfterMs),
+    } : {
         runtimeReconciliationLeaseToken: null,
         runtimeReconciliationLeaseUntil: null,
     }).where(and(

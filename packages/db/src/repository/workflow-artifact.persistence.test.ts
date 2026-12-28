@@ -150,7 +150,7 @@ describe("workflow version canonical artifact persistence", () => {
         mocks.workflowRows = [{ id: "workflow-1" }];
         mocks.versionRows = [{ id: "version-row-1", workflowId: "workflow-1", versionNumber: 4, artifactDigest: null }];
         await expect(persistWorkflowVersionArtifact(artifact))
-            .rejects.toThrow("Artifact identity or revision");
+            .rejects.toThrow("Workflow version not found or does not match the requested workflow revision");
     });
 
     it("rejects malformed digests before opening a transaction", async () => {

@@ -95,6 +95,7 @@ describe("durable runtime execution reconciliation worker", () => {
             runtimeProviderStatus: "succeeded",
         }), "workflow-1");
         expect(f.releaseLease).toHaveBeenCalledTimes(2);
+        expect(f.releaseLease).toHaveBeenCalledWith({ executionId: "execution-waiting", leaseToken: "lease-2", retryAfterMs: 15_000 });
         expect(result).toMatchObject({
             ok: true,
             value: { claimed: 2, reconciled: 1, deferred: 1, rejected: 0 },
@@ -121,6 +122,7 @@ describe("durable runtime execution reconciliation worker", () => {
             error: { code: "RUNTIME_RECONCILIATION_BATCH_INCOMPLETE", retryable: true },
         });
         expect(f.releaseLease).toHaveBeenCalledTimes(2);
+        expect(f.releaseLease).toHaveBeenCalledWith({ executionId: "execution-success", leaseToken: "lease-1", retryAfterMs: 5_000 });
         expect(f.updateExecutionStatus).not.toHaveBeenCalled();
     });
 

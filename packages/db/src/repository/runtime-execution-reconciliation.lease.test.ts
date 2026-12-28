@@ -124,6 +124,25 @@ describe("runtime execution reconciliation leases", () => {
         expect(mocks.updateWhere).toBeDefined();
     });
 
+    it("defers the next inspection without clearing the fencing token", async () => {
+        mocks.updateReturning = [{ id: "execution-1" }];
+        const before = Date.now();
+        const released = await releaseRuntimeExecutionReconciliationLease({
+            executionId: "execution-1", leaseToken: "lease-token", retryAfterMs: 5_000,
+        });
+        expect(released).toBe(true);
+        expect(mocks.updateSet).toHaveProperty("runtimeReconciliationLeaseUntil");
+        expect(mocks.updateSet).not.toHaveProperty("runtimeReconciliationLeaseToken");
+        const until = (mocks.updateSet as { runtimeReconciliationLeaseUntil: Date }).runtimeReconciliationLeaseUntil;
+        expect(until.getTime()).toBeGreaterThanOrEqual(before + 5_000);
+    });
+
+    it("rejects invalid retry delays before updating the database", async () => {
+        await expect(releaseRuntimeExecutionReconciliationLease({
+            executionId: "execution-1", leaseToken: "lease-token", retryAfterMs: 30 * 60_000 + 1,
+        })).rejects.toThrow("Runtime reconciliation retry delay is invalid.");
+    });
+
     it("rejects unsafe claim bounds before touching the database", async () => {
         await expect(claimRuntimeExecutionsForReconciliation({ batchSize: 251 })).rejects.toThrow(
             "Runtime reconciliation claim configuration is invalid.",
