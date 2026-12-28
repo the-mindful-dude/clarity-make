@@ -2,7 +2,7 @@
 
 This backlog contains only the engineering foundation required before Clarity feature development proceeds on the target architecture. It intentionally does not carry forward the legacy Runtime remediation tasks or the previous audit task IDs.
 
-The target contracts and boundaries are defined in [Target Architecture](../docs/architecture/TARGET_ARCHITECTURE.md). Xiron's upstream source, reviewed revision, adapter coverage, and production acceptance gates are recorded in the [Xiron runtime integration reference](../docs/architecture/XIRON_RUNTIME_INTEGRATION.md) ([upstream repository](https://github.com/xiron-runtime/xiron)). The baseline ownership/dependency inventory is recorded in [Current-to-target map](../docs/architecture/CURRENT_TO_TARGET_MAP.md). Product direction is in [Vision](../docs/VISION.md).
+Operational health scraping and alert rules are documented in [Operational Health Monitoring](../docs/architecture/OPERATIONAL_HEALTH_MONITORING.md). The target contracts and boundaries are defined in [Target Architecture](../docs/architecture/TARGET_ARCHITECTURE.md). Xiron's upstream source, reviewed revision, adapter coverage, and production acceptance gates are recorded in the [Xiron runtime integration reference](../docs/architecture/XIRON_RUNTIME_INTEGRATION.md) ([upstream repository](https://github.com/xiron-runtime/xiron)). The baseline ownership/dependency inventory is recorded in [Current-to-target map](../docs/architecture/CURRENT_TO_TARGET_MAP.md). Product direction is in [Vision](../docs/VISION.md).
 
 ## Rules for this backlog
 
