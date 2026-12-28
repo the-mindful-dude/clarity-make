@@ -17,7 +17,7 @@ function sourceFilesIn(directory: string): string[] {
         if (entry.isDirectory()) {
             return sourceFilesIn(fullPath);
         }
-        return entry.isFile() && entry.name.endsWith(".ts") ? [fullPath] : [];
+        return entry.isFile() && entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [fullPath] : [];
     });
 }
 

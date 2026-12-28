@@ -142,7 +142,10 @@ describe("API engine/service console redaction", () => {
             graph: { nodes: [], edges: [] },
             request: {},
         });
-        await vi.waitFor(() => expect(fakes.updateExecutionStatus).toHaveBeenCalled());
+        await vi.waitFor(() => expect(fakes.updateExecutionStatus).toHaveBeenCalledWith(
+            expect.objectContaining({ status: "failed" }),
+            "workflow-1",
+        ));
 
         const errorSpy = loggerSpies[0]!;
         restoreConsole();

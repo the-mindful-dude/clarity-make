@@ -1539,3 +1539,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Updated public execution fixtures to satisfy the non-empty deployment graph schema and the deployment repository assertion for the explicit nullable runtime artifact projection.
 - Isolated the registration abort assertion from earlier calls within the same test.
 - Validation remains pending in GitHub Actions.
+
+
+### Test isolation corrections (2026-12-28)
+- Excluded test source files from the API production-source scan so test-only imports cannot be reported as active middleware wiring.
+- Changed the asynchronous execution-redaction test to wait for the terminal failed-state write, rather than the earlier running-state write, before asserting error logging.
+- These changes correct test observation boundaries without altering production middleware or execution behavior.
