@@ -39,6 +39,7 @@ const tx = {
 };
 
 vi.mock("@neuron/shared", () => ({ RuntimeActionType: { ADD_EXECUTION: "ADD_EXECUTION", UPDATE_EXECUTION: "UPDATE_EXECUTION" } }));
+vi.mock("@neuron/auth", () => ({ supabase: { channel: () => ({ send: vi.fn() }) } }));
 
 vi.mock("../client.js", () => ({
     db: {

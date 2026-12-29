@@ -1828,3 +1828,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Isolated the lease repository unit test from the legacy shared package's environment initialization by mocking the only imported runtime action constants.
 - Why: the latest CI run passed workspace build, type checking, lint, and migrations, but the test stage exposed two stale release-count expectations and one test-module environment initialization failure. These changes correct the assertions to match the worker's persistence contract and keep the repository unit test independent of unrelated runtime configuration.
 - Validation: rerun full GitHub Actions workflow on the resulting commit.
+
+
+### Reconciliation lease test isolation follow-up — 2026-12-29
+- Mocked the database broadcast adapter's authentication dependency in the lease repository unit test. The repository test already mocked the database client and shared action constants, but importing the repository also evaluates its broadcast module, which imports the auth client and requires deployment environment configuration.
+- Why: the latest CI run reported one failed suite before test execution (`Missing environment variable`); the other 162 suites and 1,253 tests passed. This isolates the repository unit test from external auth configuration rather than weakening runtime configuration validation.
+- Validation: full CI rerun required.
