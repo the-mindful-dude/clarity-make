@@ -15,7 +15,8 @@ export interface RuntimeReconciliationClaim {
     readonly id: string;
     readonly workflowId: string;
     readonly userId: string;
-    readonly status: "pending" | "running";
+    readonly status: "pending" | "running" | "cancelled";
+    readonly cleanupRequired: boolean;
     readonly runtimeProviderId: string;
     readonly runtimeInstanceId: string;
     readonly runtimeExecutionId: string;
@@ -25,7 +26,7 @@ export interface RuntimeReconciliationClaim {
 
 export interface RuntimeExecutionReconciliationWorkerOptions {
     readonly claimBatch: (input: { batchSize: number; leaseMs: number }) => Promise<readonly RuntimeReconciliationClaim[]>;
-    readonly releaseLease: (input: { executionId: string; leaseToken: string; retryAfterMs?: number; failureCountAction?: "increment" | "reset" }) => Promise<boolean>;
+    readonly releaseLease: (input: { executionId: string; leaseToken: string; retryAfterMs?: number; failureCountAction?: "increment" | "reset"; cleanupCompleted?: boolean }) => Promise<boolean>;
     readonly updateExecutionStatus: Parameters<typeof reconcileRuntimeExecution>[1]["updateExecutionStatus"];
     readonly runtimeResolver: WorkflowRuntimeResolver;
     readonly batchSize?: number;
@@ -77,6 +78,27 @@ function validateOptions(options: RuntimeExecutionReconciliationWorkerOptions): 
     return { batchSize, leaseMs, concurrency, pollIntervalMs, retryInitialDelayMs, retryMaxDelayMs };
 }
 
+async function confirmProviderCleanup(claim: RuntimeReconciliationClaim, resolver: WorkflowRuntimeResolver): Promise<{ok:true}|{ok:false;retryable:boolean}> {
+    const resolved = resolver.resolve(claim.runtimeProviderId);
+    if (!resolved.ok) return {ok:false,retryable:resolved.error.retryable};
+    const runtime = resolved.value;
+    if (runtime.providerId !== claim.runtimeProviderId || !runtime.capabilities.cancellation) return {ok:false,retryable:false};
+    if (runtime.capabilities.executionInspection) {
+        let inspected;
+        try { inspected = await runtime.inspect(claim.runtimeInstanceId, claim.runtimeExecutionId); }
+        catch { return {ok:false,retryable:true}; }
+        if (!inspected.ok) return {ok:false,retryable:inspected.error.retryable};
+        if (inspected.value.id !== claim.runtimeExecutionId || inspected.value.instanceId !== claim.runtimeInstanceId) return {ok:false,retryable:false};
+        if (["cancelled","succeeded","failed","timed_out"].includes(inspected.value.status)) return {ok:true};
+    }
+    let cancelled;
+    try { cancelled = await runtime.cancel(claim.runtimeInstanceId, claim.runtimeExecutionId, "Clarity is recovering a cancelled execution whose provider cleanup was not confirmed"); }
+    catch { return {ok:false,retryable:true}; }
+    if (!cancelled.ok) return {ok:false,retryable:cancelled.error.retryable};
+    if (cancelled.value.id !== claim.runtimeExecutionId || cancelled.value.instanceId !== claim.runtimeInstanceId) return {ok:false,retryable:false};
+    return {ok:["cancelled","succeeded","failed","timed_out"].includes(cancelled.value.status),retryable:false};
+}
+
 /** Executes one durable, bounded reconciliation batch; exposed for deterministic integration tests. */
 export async function runRuntimeExecutionReconciliationBatch(
     options: RuntimeExecutionReconciliationWorkerOptions,
@@ -104,7 +126,13 @@ export async function runRuntimeExecutionReconciliationBatch(
             let retryAfterMs = 0;
             let failureCountAction: "increment" | "reset" | undefined;
             let leaseAlreadyInvalidated = false;
+            let cleanupCompleted = false;
             try {
+                if (claim.cleanupRequired) {
+                    const cleanup = await confirmProviderCleanup(claim, options.runtimeResolver);
+                    if (cleanup.ok) { reconciled += 1; cleanupCompleted = true; failureCountAction = "reset"; }
+                    else { rejected += 1; retryableFailure ||= cleanup.retryable; retryAfterMs = cleanup.retryable ? calculateRuntimeReconciliationRetryDelay(claim.runtimeReconciliationFailureCount, retryInitialDelayMs, retryMaxDelayMs) : retryMaxDelayMs; failureCountAction = "increment"; }
+                } else {
                 const result = await reconcileRuntimeExecution(claim, {
                     runtimeResolver: options.runtimeResolver,
                     updateExecutionStatus: options.updateExecutionStatus,
@@ -137,6 +165,7 @@ export async function runRuntimeExecutionReconciliationBatch(
                     // them visible to aggregate health diagnostics instead of hiding them.
                     failureCountAction = "increment";
                 }
+                }
             } catch {
                 rejected += 1;
                 retryableFailure = true;
@@ -150,6 +179,7 @@ export async function runRuntimeExecutionReconciliationBatch(
                         leaseToken: claim.runtimeReconciliationLeaseToken,
                         ...(retryAfterMs > 0 ? { retryAfterMs } : {}),
                         ...(failureCountAction ? { failureCountAction } : {}),
+                        ...(cleanupCompleted ? { cleanupCompleted: true } : {}),
                     });
                     // A false result means the lease fence rejected this update (for
                     // example, because ownership expired or changed). Do not report the

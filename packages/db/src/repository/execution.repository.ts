@@ -252,6 +252,7 @@ export async function attachRuntimeExecutionIdentity(input: {
         runtimeInstanceId: input.instanceId,
         runtimeExecutionId: input.runtimeExecutionId,
         runtimeProviderStatus: input.providerStatus,
+        runtimeCleanupRequired: sql`${executions.status} = 'cancelled'`,
     }).where(and(
         eq(executions.id, input.executionId),
         eq(executions.userId, input.userId),
@@ -298,7 +299,8 @@ export interface ClaimedRuntimeExecution {
     id: string;
     workflowId: string;
     userId: string;
-    status: "pending" | "running";
+    status: "pending" | "running" | "cancelled";
+    cleanupRequired: boolean;
     runtimeProviderId: string;
     runtimeInstanceId: string;
     runtimeExecutionId: string;
@@ -333,9 +335,10 @@ export async function claimRuntimeExecutionsForReconciliation(input: {
             runtimeProviderId: executions.runtimeProviderId,
             runtimeInstanceId: executions.runtimeInstanceId,
             runtimeExecutionId: executions.runtimeExecutionId,
+            runtimeCleanupRequired: executions.runtimeCleanupRequired,
             runtimeReconciliationFailureCount: executions.runtimeReconciliationFailureCount,
         }).from(executions).where(and(
-            inArray(executions.status, ["pending", "running"]),
+            or(inArray(executions.status, ["pending", "running"]), and(eq(executions.status, "cancelled"), eq(executions.runtimeCleanupRequired, true))),
             isNotNull(executions.runtimeProviderId),
             isNotNull(executions.runtimeInstanceId),
             isNotNull(executions.runtimeExecutionId),
@@ -359,13 +362,14 @@ export async function claimRuntimeExecutionsForReconciliation(input: {
             runtimeProviderId: executions.runtimeProviderId,
             runtimeInstanceId: executions.runtimeInstanceId,
             runtimeExecutionId: executions.runtimeExecutionId,
+            runtimeCleanupRequired: executions.runtimeCleanupRequired,
             runtimeReconciliationFailureCount: executions.runtimeReconciliationFailureCount,
         });
 
         const result: ClaimedRuntimeExecution[] = [];
         for (const row of claimed) {
             if (!row.runtimeProviderId || !row.runtimeInstanceId || !row.runtimeExecutionId ||
-                (row.status !== "pending" && row.status !== "running")) {
+                (row.status !== "pending" && row.status !== "running" && row.status !== "cancelled")) {
                 continue;
             }
             result.push({
@@ -373,6 +377,7 @@ export async function claimRuntimeExecutionsForReconciliation(input: {
                 workflowId: row.workflowId,
                 userId: row.userId,
                 status: row.status,
+                cleanupRequired: row.runtimeCleanupRequired,
                 runtimeProviderId: row.runtimeProviderId,
                 runtimeInstanceId: row.runtimeInstanceId,
                 runtimeExecutionId: row.runtimeExecutionId,
@@ -390,6 +395,7 @@ export async function releaseRuntimeExecutionReconciliationLease(input: {
     leaseToken: string;
     retryAfterMs?: number;
     failureCountAction?: "increment" | "reset";
+    cleanupCompleted?: boolean;
 }): Promise<boolean> {
     const retryAfterMs = input.retryAfterMs ?? 0;
     if (!Number.isSafeInteger(retryAfterMs) || retryAfterMs < 0 || retryAfterMs > 30 * 60_000) {
@@ -408,7 +414,7 @@ export async function releaseRuntimeExecutionReconciliationLease(input: {
         : input.failureCountAction === "reset"
             ? { runtimeReconciliationFailureCount: 0 }
             : {};
-    const [released] = await db.update(executions).set({ ...schedule, ...failureCount }).where(and(
+    const [released] = await db.update(executions).set({ ...schedule, ...failureCount, ...(input.cleanupCompleted ? { runtimeCleanupRequired: false } : {}) }).where(and(
         eq(executions.id, input.executionId),
         eq(executions.runtimeReconciliationLeaseToken, input.leaseToken),
     )).returning({ id: executions.id });

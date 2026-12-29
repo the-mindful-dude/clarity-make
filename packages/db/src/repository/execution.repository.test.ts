@@ -387,4 +387,10 @@ describe("execution deletion lifecycle guards", () => {
             .resolves.toEqual({ deletedCount: 2 });
         expect(mocks.deleteWhere).toBeDefined();
     });
+    it("persists cleanup intent when cancellation wins after provider identity is attached", async () => {
+        mocks.updatedRows = [{id:"execution-1",status:"cancelled"}];
+        await updateExecutionStatus({executionId:"execution-1",userId:"user-1",status:"cancelled"},"workflow-1");
+        expect(mocks.updateSet).toHaveProperty("runtimeCleanupRequired");
+    });
+
 });

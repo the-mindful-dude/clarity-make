@@ -508,4 +508,38 @@ describe("pinned deployment runtime execution", () => {
         );
     });
 
+    it("recovers a cancelled startup race through the persisted cleanup worker intent", async () => {
+        const { provider, resolver } = runtime({
+            cancel: vi.fn(async () => success({
+                id: "runtime-execution-1", instanceId: "instance-1",
+                status: "running" as const, providerStatus: "cancellation_requested",
+            })),
+        });
+        const dependencies = deps(resolver);
+        dependencies.attachRuntimeExecutionIdentity.mockResolvedValueOnce({ status: "cancelled" });
+        const res = response();
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+        expect(provider.cancel).toHaveBeenCalledOnce();
+        expect(res.statusCode).toBe(502);
+        expect(res.body).toMatchObject({
+            error: "Runtime Cleanup Required", executionId: "execution-1",
+            runtimeExecutionId: "runtime-execution-1",
+        });
+    });
+
+    it("returns cancelled only after provider confirms the exact execution is terminally cancelled", async () => {
+        const { provider, resolver } = runtime();
+        const dependencies = deps(resolver);
+        dependencies.attachRuntimeExecutionIdentity.mockResolvedValueOnce({ status: "cancelled" });
+        const res = response();
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+        expect(provider.cancel).toHaveBeenCalledOnce();
+        expect(res.statusCode).toBe(409);
+        expect(res.body).toMatchObject({ error: "Execution Cancelled", status: "cancelled" });
+    });
+
 });

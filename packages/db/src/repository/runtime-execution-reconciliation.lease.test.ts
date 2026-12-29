@@ -85,6 +85,7 @@ describe("runtime execution reconciliation leases", () => {
                 runtimeProviderId: "xiron",
                 runtimeInstanceId: "instance-1",
                 runtimeExecutionId: "runtime-1",
+                runtimeCleanupRequired: false,
                 runtimeReconciliationFailureCount: 2,
             },
         ];
@@ -163,4 +164,11 @@ describe("runtime execution reconciliation leases", () => {
         );
         expect(tx.select).not.toHaveBeenCalled();
     });
+    it("claims cancelled executions only when durable cleanup is required", async () => {
+        mocks.rows = [{id:"execution-cancelled",workflowId:"workflow-1",userId:"user-1",status:"cancelled",runtimeProviderId:"xiron",runtimeInstanceId:"instance-1",runtimeExecutionId:"runtime-1",runtimeCleanupRequired:true,runtimeReconciliationFailureCount:1}];
+        mocks.updatedRows = mocks.rows;
+        const claimed = await claimRuntimeExecutionsForReconciliation({batchSize:5,leaseMs:60_000,now:new Date("2026-12-29T10:00:00.000Z")});
+        expect(claimed).toMatchObject([{id:"execution-cancelled",status:"cancelled",cleanupRequired:true,runtimeReconciliationLeaseToken:expect.any(String)}]);
+    });
+
 });

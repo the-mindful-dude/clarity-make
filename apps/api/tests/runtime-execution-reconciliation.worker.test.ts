@@ -49,6 +49,7 @@ function fixture(overrides: Partial<WorkflowRuntimePort> = {}) {
             workflowId: "workflow-1",
             userId: "user-1",
             status: "running",
+            cleanupRequired: false,
             runtimeProviderId: "xiron",
             runtimeInstanceId: "instance-1",
             runtimeExecutionId: "runtime-success",
@@ -244,4 +245,29 @@ describe("durable runtime execution reconciliation worker", () => {
         expect(result).toMatchObject({ ok: true, value: { claimed: 0, reconciled: 0, deferred: 0, rejected: 0 } });
         expect(f.runtime.inspect).not.toHaveBeenCalled();
     });
+    it("recovers terminal cancellations through the durable cleanup lease", async () => {
+        const f = fixture({
+            inspect: vi.fn(async (_instanceId: string, executionId: string) => success({id:executionId,instanceId:"instance-1",status:"running" as const,providerStatus:"running"})),
+            cancel: vi.fn(async (_instanceId: string, executionId: string) => success({id:executionId,instanceId:"instance-1",status:"cancelled" as const,providerStatus:"cancelled"})),
+        });
+        f.claims.splice(0, f.claims.length, {id:"execution-cancelled",workflowId:"workflow-1",userId:"user-1",status:"cancelled",cleanupRequired:true,runtimeProviderId:"xiron",runtimeInstanceId:"instance-1",runtimeExecutionId:"runtime-cancelled",runtimeReconciliationLeaseToken:"cleanup-lease",runtimeReconciliationFailureCount:2});
+        const result = await runRuntimeExecutionReconciliationBatch({claimBatch:f.claimBatch,releaseLease:f.releaseLease,updateExecutionStatus:f.updateExecutionStatus,runtimeResolver:f.runtimeResolver});
+        expect(f.runtime.cancel).toHaveBeenCalledWith("instance-1","runtime-cancelled","Clarity is recovering a cancelled execution whose provider cleanup was not confirmed");
+        expect(f.updateExecutionStatus).not.toHaveBeenCalled();
+        expect(f.releaseLease).toHaveBeenCalledWith({executionId:"execution-cancelled",leaseToken:"cleanup-lease",failureCountAction:"reset",cleanupCompleted:true});
+        expect(result).toMatchObject({ok:true,value:{claimed:1,reconciled:1,rejected:0}});
+    });
+
+    it("retains cleanup intent when cancellation is acknowledged but execution remains active", async () => {
+        const f = fixture({
+            inspect: vi.fn(async (_instanceId: string, executionId: string) => success({id:executionId,instanceId:"instance-1",status:"running" as const,providerStatus:"running"})),
+            cancel: vi.fn(async (_instanceId: string, executionId: string) => success({id:executionId,instanceId:"instance-1",status:"running" as const,providerStatus:"cancellation_requested"})),
+        });
+        f.claims.splice(0, f.claims.length, {id:"execution-cancelled",workflowId:"workflow-1",userId:"user-1",status:"cancelled",cleanupRequired:true,runtimeProviderId:"xiron",runtimeInstanceId:"instance-1",runtimeExecutionId:"runtime-cancelled",runtimeReconciliationLeaseToken:"cleanup-lease",runtimeReconciliationFailureCount:0});
+        const result = await runRuntimeExecutionReconciliationBatch({claimBatch:f.claimBatch,releaseLease:f.releaseLease,updateExecutionStatus:f.updateExecutionStatus,runtimeResolver:f.runtimeResolver});
+        expect(f.releaseLease).toHaveBeenCalledWith(expect.objectContaining({executionId:"execution-cancelled",leaseToken:"cleanup-lease",failureCountAction:"increment",retryAfterMs:5_000}));
+        expect(f.releaseLease).not.toHaveBeenCalledWith(expect.objectContaining({cleanupCompleted:true}));
+        expect(result).toMatchObject({ok:false,error:{code:"RUNTIME_RECONCILIATION_BATCH_INCOMPLETE"}});
+    });
+
 });

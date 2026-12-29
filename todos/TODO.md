@@ -1884,3 +1884,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Corrected the Xiron integration lifecycle documentation to describe actual cancellation-confirmation behavior rather than claiming that every persistence failure is terminalized.
 - Why: providers may acknowledge a cancellation request while work is still running. Treating acceptance as completion can conceal orphaned external executions.
 - Validation: CI required for this commit.
+
+
+### Durable provider cleanup recovery — 2026-12-29
+- Added a persisted `runtime_cleanup_required` intent. Cancellation transitions set it when provider identity exists; identity attachment to an already-cancelled execution sets it atomically.
+- Extended the existing SKIP LOCKED reconciliation claim to include cancelled rows carrying cleanup intent, reusing lease fencing and bounded retry counters.
+- Extended the worker to inspect provider state, cancel active external work, and require matching provider/instance/execution identity plus terminal provider state before clearing cleanup intent. Asynchronous cancellation acknowledgements remain queued for retry.
+- Added migration 0028, Drizzle snapshot/journal updates, and worker/repository regression tests.
+- Why: terminal local cancellation previously removed executions from reconciliation even when provider startup was still in flight. This closes that recovery gap without introducing another scheduler or duplicating provider retry semantics.
+- Validation: CI required; no passing result claimed until migration and worker checks complete.

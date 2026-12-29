@@ -4,6 +4,7 @@ import {
     uuid,
     text,
     integer,
+    boolean,
     jsonb,
     timestamp, pgEnum, uniqueIndex,
 } from "drizzle-orm/pg-core"
@@ -52,6 +53,7 @@ export const executions = pgTable("executions", {
     runtimeInstanceId: text("runtime_instance_id"),
     runtimeExecutionId: text("runtime_execution_id"),
     runtimeProviderStatus: text("runtime_provider_status"),
+    runtimeCleanupRequired: boolean("runtime_cleanup_required").notNull().default(false),
     runtimeReconciliationFailureCount: integer("runtime_reconciliation_failure_count").notNull().default(0),
     runtimeReconciliationLeaseToken: text("runtime_reconciliation_lease_token"),
     runtimeReconciliationLeaseUntil: timestamp("runtime_reconciliation_lease_until", { withTimezone: true }),

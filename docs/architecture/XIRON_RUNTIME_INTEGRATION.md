@@ -160,3 +160,10 @@ Clarity's Xiron adapter now maps its stable `idempotencyKey` to `logical_operati
 ## Provider cancellation confirmation semantics
 
 A successful cancellation API response is not by itself proof that external work stopped. Clarity accepts compensation only when the provider response identifies the exact requested instance and execution and reports the terminal `cancelled` status. An accepted-but-running response, a mismatched identity, a rejected Result, or a thrown transport error is treated as unresolved cleanup. In that case Clarity does not write a failed terminal state based on an unconfirmed stop; it returns the provider identities for recovery. The startup/cancellation race follows the same rule and returns `Runtime Cleanup Required` rather than reporting cleanup as complete.
+
+
+## Durable cleanup of cancelled provider executions
+
+Migration `0028_runtime_cleanup_recovery` adds `executions.runtime_cleanup_required`. A local transition to `cancelled` sets this flag when provider execution identity is already attached; identity attachment to an execution cancelled during provider startup sets it in the same database update. The cleanup obligation therefore survives API process termination.
+
+The existing reconciliation claimant now includes terminal cancelled rows carrying this flag, using the same `FOR UPDATE SKIP LOCKED` claim transaction, lease fencing, bounded concurrency, and retry counter as active execution reconciliation. For cleanup claims, the worker verifies the exact provider identity, inspects provider state when supported, and requests cancellation only while work remains active. Cleanup intent is cleared only after the provider reports the exact execution and instance in a terminal state. An accepted-but-running cancellation remains queued with backoff. This recovers cleanup for identities persisted by Clarity; it does not solve the separate case where the database is unavailable before provider identity can be stored.
