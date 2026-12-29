@@ -1843,3 +1843,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Why: retrying or failing an ambiguous start without provider-side deduplication can create duplicate external executions or leave Clarity reporting a false terminal outcome. Failing closed is safer until Xiron honors stable caller identity and proves replay behavior.
 - Validation: CI required; the previous run was still in progress when this change was prepared.
 - Follow-up: Xiron's adapter now explicitly advertises idempotentExecutionStart=false, and its contract test asserts the negative capability rather than relying on an omitted optional field.
+
+### Xiron identity-field semantic alignment — 2026-12-29
+- Corrected the adapter mapping so Clarity's stable idempotency key maps to Xiron's `logical_operation_id`, not the per-invocation `attempt_id`; trace correlation is no longer misrepresented as an idempotency identity.
+- Added adapter regression coverage for distinct idempotency and trace values, plus a case where trace correlation alone does not create a logical operation identity.
+- Updated the provider port documentation and Xiron integration reference using the upstream `89304c4` source review. The Xiron capability remains explicitly non-idempotent because its HTTP handler currently drops the identity fields before calling `Instance.Execute`.
+- Why: identity semantics must remain correct across provider boundaries, and a request field declaration alone is not proof of durable deduplication.
+- Validation: CI for the preceding head is still in progress; this change requires a new full CI run.

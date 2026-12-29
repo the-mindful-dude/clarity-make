@@ -66,7 +66,7 @@ describe("Xiron provider implements the provider-neutral runtime contract", () =
     const runtime = createXironHttpAdapter({ baseUrl: "https://runtime.example", token: "secret", fetch });
     const result = await runtime.start("inst_1", {
       input: { invoiceId: "inv_1" }, waitForCompletion: false,
-      idempotencyKey: "attempt_1", correlationId: "operation_1"
+      idempotencyKey: "logical-operation-1", correlationId: "trace-1"
     });
     expect(result).toMatchObject({
       ok: true, value: {
@@ -76,8 +76,15 @@ describe("Xiron provider implements the provider-neutral runtime contract", () =
     });
     expect(fetch.mock.calls[0]?.[0]).toEqual(new URL("https://runtime.example/v1/instances/inst_1/executions"));
     expect(JSON.parse(String((fetch.mock.calls[0]?.[1] as RequestInit).body))).toEqual({
-      params: { invoiceId: "inv_1" }, mode: "detach", attempt_id: "attempt_1", logical_operation_id: "operation_1"
+      params: { invoiceId: "inv_1" }, mode: "detach", logical_operation_id: "logical-operation-1"
     });
+  });
+
+  it("does not confuse a trace correlation ID with the stable logical operation identity", async () => {
+    const fetch = vi.fn(async () => response({ execution_id: "exec_2", instance_id: "inst_1", status: "accepted" }, 202));
+    const runtime = createXironHttpAdapter({ baseUrl: "https://runtime.example", token: "secret", fetch });
+    await runtime.start("inst_1", { waitForCompletion: false, correlationId: "trace-only" });
+    expect(JSON.parse(String((fetch.mock.calls[0]?.[1] as RequestInit).body))).toEqual({ params: {}, mode: "detach" });
   });
 
   it("inspects, retrieves, cancels and signals using the correct resource scopes", async () => {

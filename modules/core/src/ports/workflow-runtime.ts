@@ -56,8 +56,9 @@ export interface RuntimeExecutionResult {
 export interface RuntimeExecutionRequest {
   readonly input?: Readonly<Record<string, unknown>>;
   readonly waitForCompletion?: boolean;
-  /** Stable across retries of the same logical operation. */
+  /** Stable across retries/restarts of one logical operation; never an attempt ID. */
   readonly idempotencyKey?: string;
+  /** Observability/trace correlation. Providers must not treat this as an idempotency key. */
   readonly correlationId?: string;
   readonly metadata?: Readonly<Record<string, unknown>>;
 }

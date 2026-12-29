@@ -194,8 +194,9 @@ export function createXironHttpAdapter(options: XironHttpAdapterOptions): Workfl
       const mode = input.waitForCompletion ? "wait" : "detach";
       const body = {
         params: input.input ?? {}, mode,
-        ...(input.idempotencyKey ? { attempt_id: input.idempotencyKey } : {}),
-        ...(input.correlationId ? { logical_operation_id: input.correlationId } : {})
+        // Xiron defines logical_operation_id as stable across retries/restarts.
+        // Clarity idempotency keys have those semantics; trace correlation does not.
+        ...(input.idempotencyKey ? { logical_operation_id: input.idempotencyKey } : {})
       };
       const started = await request<XironExecution & { readonly result?: unknown }>(
         `v1/instances/${segment(instanceId, "instanceId")}/executions`, "POST", body, signal
