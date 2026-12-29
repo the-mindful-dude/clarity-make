@@ -99,7 +99,7 @@ const RECONCILIATION_THRESHOLD_ENV: Readonly<Record<string, keyof Pick<Operation
 /** Parse deployment overrides strictly; malformed values must not silently disable alert thresholds. */
 export function parseOperationalHealthReconciliationThresholds(
   environment: Readonly<Record<string, string | undefined>>
-): Partial<Pick<OperationalHealthThresholds, "reconciliationDueAgeWarningMs" | "reconciliationRetryingWarningCount" | "reconciliationMaxFailureWarningCount">> {
+): Partial<Pick<OperationalHealthThresholds, "reconciliationDueAgeWarningMs" | "reconciliationRetryingWarningCount" | "reconciliationMaxFailureWarningCount" | "reconciliationCleanupAgeWarningMs" | "reconciliationCleanupCountWarningCount" | "reconciliationCleanupMaxFailureWarningCount">> {
   type ThresholdOverrides = Partial<Pick<OperationalHealthThresholds,
     "reconciliationDueAgeWarningMs" | "reconciliationRetryingWarningCount" | "reconciliationMaxFailureWarningCount" | "reconciliationCleanupAgeWarningMs" | "reconciliationCleanupCountWarningCount" | "reconciliationCleanupMaxFailureWarningCount">>;
   const parsed: { -readonly [Key in keyof ThresholdOverrides]?: ThresholdOverrides[Key] } = {};

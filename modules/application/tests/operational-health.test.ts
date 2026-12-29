@@ -267,6 +267,7 @@ describe("consolidated operational health", () => {
     const query = vi.fn(async ({ text }: { text: string }) => {
       expect(text).toContain('FROM "executions"');
       expect(text).toContain('"runtime_reconciliation_failure_count"');
+      expect(text).toContain('COALESCE("finished_at", "started_at", "created_at")');
       expect(text).not.toContain('"runtime_execution_id",');
       return success([{ active_count: "14", due_count: "8", leased_count: "6", expired_lease_count: "2", retrying_count: "4", max_failure_count: "7", oldest_due_age_ms: "720000", cleanup_required_count: "3", cleanup_retrying_count: "2", cleanup_max_failure_count: "6", oldest_cleanup_age_ms: "900000" }]);
     });
@@ -279,8 +280,12 @@ describe("consolidated operational health", () => {
     expect(parseOperationalHealthReconciliationThresholds({
       OPERATIONAL_HEALTH_RECONCILIATION_DUE_AGE_WARNING_MS: "120000",
       OPERATIONAL_HEALTH_RECONCILIATION_RETRYING_WARNING_COUNT: "0",
-      OPERATIONAL_HEALTH_RECONCILIATION_MAX_FAILURE_WARNING_COUNT: "8"
-    })).toEqual({ reconciliationDueAgeWarningMs: 120000, reconciliationRetryingWarningCount: 0, reconciliationMaxFailureWarningCount: 8 });
+      OPERATIONAL_HEALTH_RECONCILIATION_MAX_FAILURE_WARNING_COUNT: "8",
+      OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_AGE_WARNING_MS: "240000",
+      OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_COUNT_WARNING_COUNT: "2",
+      OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_MAX_FAILURE_WARNING_COUNT: "9"
+    })).toEqual({ reconciliationDueAgeWarningMs: 120000, reconciliationRetryingWarningCount: 0, reconciliationMaxFailureWarningCount: 8,
+      reconciliationCleanupAgeWarningMs: 240000, reconciliationCleanupCountWarningCount: 2, reconciliationCleanupMaxFailureWarningCount: 9 });
     expect(parseOperationalHealthReconciliationThresholds({})).toEqual({});
     for (const value of ["-1", "1.5", "1e3", " 5", "9007199254740992"]) {
       expect(() => parseOperationalHealthReconciliationThresholds({ OPERATIONAL_HEALTH_RECONCILIATION_RETRYING_WARNING_COUNT: value })).toThrow();

@@ -160,6 +160,7 @@ describe("runtime execution identity persistence", () => {
         expect(mocks.updateSet).toMatchObject({ runtimeProviderId: "xiron", runtimeExecutionId: "runtime-execution-1" });
         // Identity attachment must not set status or clear a terminal state.
         expect(mocks.updateSet).not.toHaveProperty("status");
+        expect(mocks.updateSet).toHaveProperty("runtimeCleanupRequired");
     });
 
     it("attaches a previously unknown provider identity after a terminal transition", async () => {
@@ -250,6 +251,8 @@ describe("execution terminal status persistence", () => {
             expect(mocks.dispatch).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
                 payload: expect.objectContaining({finishedAt: (mocks.updatedRows[0] as any).finishedAt}),
             }));
+            if (status === "cancelled") expect(mocks.updateSet).toHaveProperty("runtimeCleanupRequired");
+            else expect(mocks.updateSet).not.toHaveProperty("runtimeCleanupRequired");
         },
     );
 

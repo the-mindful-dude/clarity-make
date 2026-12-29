@@ -33,7 +33,7 @@ export function createPostgresRuntimeExecutionReconciliationHealthReader(
         WHERE "status" IN ('pending', 'running') AND "runtime_provider_id" IS NOT NULL
           AND "runtime_instance_id" IS NOT NULL AND "runtime_execution_id" IS NOT NULL
       ), "cleanup" AS (
-        SELECT "runtime_reconciliation_failure_count", COALESCE("started_at", "created_at") AS "cleanup_started_at"
+        SELECT "runtime_reconciliation_failure_count", COALESCE("finished_at", "started_at", "created_at") AS "cleanup_started_at"
         FROM "executions" WHERE "status" = 'cancelled' AND "runtime_cleanup_required" = true
           AND "runtime_provider_id" IS NOT NULL AND "runtime_instance_id" IS NOT NULL AND "runtime_execution_id" IS NOT NULL
       )
