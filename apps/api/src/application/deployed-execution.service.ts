@@ -13,6 +13,7 @@ import type {ExecuteWorkflowCommand, WorkflowExecutionResult} from "./execute-wo
 import {deploymentGraphSchema} from "../schemas/deployment.js";
 import type {WorkflowRuntimeResolver, RuntimeArtifactReference} from "@repo/application/api";
 import {reconcileRuntimeExecution} from "./runtime-execution-reconciliation.service.js";
+import {startRuntimeExecutionWithRetry} from "./runtime-execution-start.service.js";
 
 export interface DeploymentRecord {
     id: string;
@@ -121,12 +122,12 @@ export class DeployedExecutionService {
 
         let started;
         try {
-            started = await runtime.start(provisioned.value.id, {
+            started = await startRuntimeExecutionWithRetry(() => runtime.start(provisioned.value.id, {
                 waitForCompletion: false,
                 idempotencyKey: executionId,
                 correlationId: executionId,
                 metadata: { deploymentId: deployment.id, workflowVersionId: deployment.workflowVersionId },
-            });
+            }));
         } catch (error) {
             return failExecution(error instanceof Error ? error.message : "The runtime provider failed while starting the execution.");
         }

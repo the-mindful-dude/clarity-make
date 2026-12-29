@@ -139,6 +139,50 @@ describe("pinned deployment runtime execution", () => {
         expect(res.statusCode).toBe(503);
         expect(res.body).toMatchObject({ success: false, executionId: "execution-1" });
     });
+    it("replays a transiently ambiguous start with the same idempotency key", async () => {
+        const start = vi.fn()
+            .mockResolvedValueOnce({
+                ok: false as const,
+                error: { code: "RUNTIME_REQUEST_TIMEOUT", message: "response timed out", retryable: true },
+            })
+            .mockResolvedValueOnce(success({
+                id: "runtime-execution-1", instanceId: "instance-1",
+                status: "running" as const, providerStatus: "running",
+            }));
+        const { provider, resolver } = runtime({ start });
+        const dependencies = deps(resolver);
+        const res = response();
+
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+
+        expect(start).toHaveBeenCalledTimes(2);
+        expect(start.mock.calls[0]?.[1]).toEqual(start.mock.calls[1]?.[1]);
+        expect(start.mock.calls[0]?.[1]).toMatchObject({ idempotencyKey: "execution-1" });
+        expect(dependencies.attachRuntimeExecutionIdentity).toHaveBeenCalledOnce();
+        expect(res.statusCode).toBe(202);
+        expect(provider.cancel).not.toHaveBeenCalled();
+    });
+
+    it("does not retry a non-retryable provider start rejection", async () => {
+        const start = vi.fn(async () => ({
+            ok: false as const,
+            error: { code: "RUNTIME_ARTIFACT_INVALID", message: "invalid input", retryable: false },
+        }));
+        const { resolver } = runtime({ start });
+        const dependencies = deps(resolver);
+        const res = response();
+
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+
+        expect(start).toHaveBeenCalledOnce();
+        expect(dependencies.attachRuntimeExecutionIdentity).not.toHaveBeenCalled();
+        expect(res.statusCode).toBe(502);
+    });
+
     it("persists a failed execution when provider provisioning throws", async () => {
         const { resolver } = runtime({
             provision: vi.fn(async () => { throw new Error("provider provisioning crashed"); }),

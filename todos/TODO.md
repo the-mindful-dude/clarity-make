@@ -1850,3 +1850,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Updated the provider port documentation and Xiron integration reference using the upstream `89304c4` source review. The Xiron capability remains explicitly non-idempotent because its HTTP handler currently drops the identity fields before calling `Instance.Execute`.
 - Why: identity semantics must remain correct across provider boundaries, and a request field declaration alone is not proof of durable deduplication.
 - Validation: CI for the preceding head is still in progress; this change requires a new full CI run.
+ 
+### Bounded retry for idempotent provider startup — 2026-12-29
+- Added a shared deployed-start helper that retries provider-classified transient Result failures up to three attempts with bounded exponential backoff.
+- Wired pinned runtime startup through the helper. Every retry reuses the same immutable request and Clarity execution ID as the idempotency key; non-retryable provider errors return immediately.
+- Added service regression tests for a timed-out first response followed by successful replay, stable idempotency identity across attempts, and no retry for non-retryable errors.
+- Why: once a provider explicitly guarantees durable deduplication, transient transport failures can be retried safely instead of failing a launch that may already have been accepted. The capability gate remains mandatory, and Clarity does not add a scheduler or persist a second retry queue.
+- Validation: CI required for this commit; retries are bounded to three synchronous start attempts.
