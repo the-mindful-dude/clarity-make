@@ -10,7 +10,7 @@ export interface RuntimeExecutionSnapshot {
     readonly runtimeInstanceId: string | null;
     readonly runtimeExecutionId: string | null;
     /** Present only for worker claims; fences persistence to the current lease owner. */
-    readonly runtimeReconciliationLeaseToken?: string;
+    readonly runtimeReconciliationLeaseToken?: string | null;
     readonly result?: unknown;
 }
 

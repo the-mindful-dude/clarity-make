@@ -1742,3 +1742,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added regression coverage proving a worker with a matching but expired token cannot persist a terminal outcome.
 - Why: token replacement protects against a newer claimant, but token equality alone does not prove a lease is still valid. Expiry must be enforced by the same atomic SQL update that persists the terminal state.
 - Validation: GitHub Actions required; no local database-backed test environment is available through the repository connection.
+
+
+### Align reconciliation snapshot with nullable database lease state — 2026-12-29
+- Updated the reconciliation snapshot contract to accept the nullable lease-token value returned by the execution database row.
+- Why: the API type check identified a mismatch between the persisted nullable column and the service snapshot type at the controller boundary. A missing lease is a valid state for non-worker/immediate reconciliation and must be represented without an unsafe cast.
+- Validation: the next GitHub Actions run must confirm the type correction and the expired-lease fencing changes.
