@@ -100,7 +100,12 @@ export class DeployedExecutionService {
             return failExecution("The pinned runtime provider cannot provision and start detached executions.", 503);
         }
 
-        const provisioned = await runtime.provision(reference);
+        let provisioned;
+        try {
+            provisioned = await runtime.provision(reference);
+        } catch (error) {
+            return failExecution(error instanceof Error ? error.message : "The runtime provider failed while provisioning an execution instance.");
+        }
         if (!provisioned.ok) return failExecution(provisioned.error.message);
         if (provisioned.value.provider !== reference.provider ||
             provisioned.value.artifact.artifactId !== reference.artifactId ||
@@ -108,13 +113,22 @@ export class DeployedExecutionService {
             return failExecution("The runtime provisioned an instance for a different artifact revision.", 502);
         }
 
-        const started = await runtime.start(provisioned.value.id, {
-            waitForCompletion: false,
-            idempotencyKey: executionId,
-            correlationId: executionId,
-            metadata: { deploymentId: deployment.id, workflowVersionId: deployment.workflowVersionId },
-        });
+        let started;
+        try {
+            started = await runtime.start(provisioned.value.id, {
+                waitForCompletion: false,
+                idempotencyKey: executionId,
+                correlationId: executionId,
+                metadata: { deploymentId: deployment.id, workflowVersionId: deployment.workflowVersionId },
+            });
+        } catch (error) {
+            return failExecution(error instanceof Error ? error.message : "The runtime provider failed while starting the execution.");
+        }
         if (!started.ok) return failExecution(started.error.message);
+        if (typeof started.value.id !== "string" || !started.value.id.trim() ||
+            typeof started.value.providerStatus !== "string" || !started.value.providerStatus.trim()) {
+            return failExecution("The runtime returned an incomplete execution identity.", 502);
+        }
         if (started.value.instanceId !== provisioned.value.id) {
             return failExecution("The runtime execution references a different instance.", 502);
         }

@@ -1794,3 +1794,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - The cancellation endpoint returns the reconciled terminal outcome immediately when persistence succeeds. If inspection/reconciliation is unavailable, it retains HTTP 202 and leaves durable recovery to the existing reconciliation worker.
 - Added tests for immediate provider-completion reconciliation and safe fallback to asynchronous acceptance.
 - Why: a provider completion racing with cancellation should not remain stale in Clarity until the next polling interval, while the existing database compare-and-set must continue deciding the terminal winner.
+
+
+### Deployed runtime startup failure containment — 2026-12-29
+- Wrapped provider instance provisioning and detached execution startup so thrown adapter/provider exceptions are converted into the existing persisted launch-failure response rather than escaping the service with an active pending execution.
+- Validate non-empty provider execution ID and raw provider status before attaching runtime identity.
+- Added regression coverage for thrown provisioning/start calls and malformed provider identity responses.
+- Why: the provider port is asynchronous and adapters may throw despite the Result contract; an unhandled exception could strand a Clarity execution in pending state and bypass the normal failure projection.

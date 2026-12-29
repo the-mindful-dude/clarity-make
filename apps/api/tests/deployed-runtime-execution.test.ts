@@ -116,6 +116,55 @@ describe("pinned deployment runtime execution", () => {
     });
 
 
+    it("persists a failed execution when provider provisioning throws", async () => {
+        const { resolver } = runtime({
+            provision: vi.fn(async () => { throw new Error("provider provisioning crashed"); }),
+        });
+        const dependencies = deps(resolver);
+        const res = response();
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+        expect(dependencies.updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({
+            executionId: "execution-1", status: "failed", result: { message: "provider provisioning crashed" },
+        }), "workflow-1");
+        expect(res.statusCode).toBe(502);
+        expect(dependencies.attachRuntimeExecutionIdentity).not.toHaveBeenCalled();
+    });
+
+    it("persists a failed execution when provider startup throws before returning an identity", async () => {
+        const { provider, resolver } = runtime({
+            start: vi.fn(async () => { throw new Error("provider startup crashed"); }),
+        });
+        const dependencies = deps(resolver);
+        const res = response();
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+        expect(dependencies.updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({
+            executionId: "execution-1", status: "failed", result: { message: "provider startup crashed" },
+        }), "workflow-1");
+        expect(provider.cancel).not.toHaveBeenCalled();
+        expect(dependencies.attachRuntimeExecutionIdentity).not.toHaveBeenCalled();
+        expect(res.statusCode).toBe(502);
+    });
+
+    it("rejects provider responses that omit execution identity fields", async () => {
+        const { resolver } = runtime({
+            start: vi.fn(async () => success({
+                id: " ", instanceId: "instance-1", status: "running" as const, providerStatus: "running",
+            })),
+        });
+        const dependencies = deps(resolver);
+        const res = response();
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+        expect(dependencies.updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({ status: "failed" }), "workflow-1");
+        expect(dependencies.attachRuntimeExecutionIdentity).not.toHaveBeenCalled();
+        expect(res.statusCode).toBe(502);
+    });
+
     it("persists an immediately completed provider execution without invoking the legacy executor", async () => {
         const { provider, resolver } = runtime({
             start: vi.fn(async () => success({
