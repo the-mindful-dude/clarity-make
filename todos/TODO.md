@@ -1857,3 +1857,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added service regression tests for a timed-out first response followed by successful replay, stable idempotency identity across attempts, and no retry for non-retryable errors.
 - Why: once a provider explicitly guarantees durable deduplication, transient transport failures can be retried safely instead of failing a launch that may already have been accepted. The capability gate remains mandatory, and Clarity does not add a scheduler or persist a second retry queue.
 - Validation: CI required for this commit; retries are bounded to three synchronous start attempts.
+
+ 
+### Provider compensation failure semantics — 2026-12-29
+- Centralized best-effort cancellation for a provider execution whose local identity or running-state persistence fails.
+- Cancellation is considered successful only when the provider returns an affirmative success result; rejected Result values and thrown errors are logged with provider, Clarity execution, instance, and runtime execution identities.
+- If identity persistence fails and provider cancellation cannot be confirmed, the API no longer writes a false terminal failure. It returns an explicit cleanup-required response with the identities needed for operator recovery.
+- If identity persistence succeeded but running-state persistence and provider cancellation both fail, the execution remains non-terminal and eligible for the existing reconciliation worker.
+- Added regression tests for rejected cancellation results in both persistence-failure paths.
+- Why: a failed cancellation does not prove that external work stopped. Terminalizing the local record would conceal potentially active provider work and, when identity is durable, remove it from reconciliation.
+- Validation: GitHub Actions required for this commit; local execution is unavailable in this repository session.

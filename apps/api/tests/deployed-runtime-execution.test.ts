@@ -419,4 +419,51 @@ describe("pinned deployment runtime execution", () => {
         expect(res.statusCode).toBe(503);
         expect(dependencies.executeWorkflow).not.toHaveBeenCalled();
     });
+    it("does not mark startup failed when identity persistence and provider compensation both fail", async () => {
+        const { provider, resolver } = runtime({
+            cancel: vi.fn(async () => ({
+                ok: false as const,
+                error: { code: "RUNTIME_CANCEL_REJECTED", message: "provider unavailable", retryable: true },
+            })),
+        });
+        const dependencies = deps(resolver);
+        dependencies.attachRuntimeExecutionIdentity.mockRejectedValueOnce(new Error("database unavailable"));
+        const res = response();
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+        expect(provider.cancel).toHaveBeenCalledOnce();
+        expect(dependencies.updateExecutionStatus).not.toHaveBeenCalledWith(
+            expect.objectContaining({ status: "failed" }), "workflow-1",
+        );
+        expect(res.statusCode).toBe(502);
+        expect(res.body).toMatchObject({
+            error: "Runtime Cleanup Required", executionId: "execution-1",
+            provider: "xiron", instanceId: "instance-1", runtimeExecutionId: "runtime-execution-1",
+        });
+    });
+
+    it("keeps a durably identified execution reconcilable when status persistence and compensation fail", async () => {
+        const { provider, resolver } = runtime({
+            cancel: vi.fn(async () => ({
+                ok: false as const,
+                error: { code: "RUNTIME_CANCEL_REJECTED", message: "provider unavailable", retryable: true },
+            })),
+        });
+        const dependencies = deps(resolver);
+        dependencies.updateExecutionStatus.mockRejectedValueOnce(new Error("database unavailable"));
+        const res = response();
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+        expect(dependencies.attachRuntimeExecutionIdentity).toHaveBeenCalledOnce();
+        expect(provider.cancel).toHaveBeenCalledOnce();
+        expect(dependencies.updateExecutionStatus).toHaveBeenCalledTimes(1);
+        expect(res.statusCode).toBe(502);
+        expect(res.body).toMatchObject({
+            error: "Runtime Outcome Pending Reconciliation",
+            executionId: "execution-1", runtimeExecutionId: "runtime-execution-1",
+        });
+    });
+
 });

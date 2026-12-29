@@ -175,15 +175,41 @@ export class DeployedExecutionService {
                 });
             }
         } catch (error) {
-            if (runtime.capabilities.cancellation) {
-                try {
-                    await runtime.cancel(provisioned.value.id, started.value.id, "Clarity could not persist runtime execution identity");
-                } catch (cancelError) {
-                    logger.error("DeployedExecution", "Runtime cancellation failed after identity persistence error", cancelError);
-                }
+            const compensated = await compensateStartedExecution("Clarity could not persist runtime execution identity");
+            if (!compensated) {
+                // Identity persistence failed, so reconciliation cannot address this
+                // provider execution. Preserve the non-terminal record and expose the
+                // exact provider identity for operator recovery.
+                return res.status(502).json({
+                    success: false, error: "Runtime Cleanup Required",
+                    message: error instanceof Error ? error.message : "Could not persist runtime execution identity; provider cancellation was not confirmed.",
+                    executionId, provider: runtime.providerId, instanceId: provisioned.value.id,
+                    runtimeExecutionId: started.value.id,
+                });
             }
             return failExecution(error instanceof Error ? error.message : "Could not persist runtime execution identity.");
         }
+
+        const compensateStartedExecution = async (reason: string): Promise<boolean> => {
+            if (!runtime.capabilities.cancellation) return false;
+            try {
+                const cancelled = await runtime.cancel(provisioned.value.id, started.value.id, reason);
+                if (!cancelled.ok) {
+                    logger.error("DeployedExecution", "Provider compensation was rejected; external execution may remain active", {
+                        providerId: runtime.providerId, executionId, instanceId: provisioned.value.id,
+                        runtimeExecutionId: started.value.id, error: cancelled.error,
+                    });
+                    return false;
+                }
+                return true;
+            } catch (cancelError) {
+                logger.error("DeployedExecution", "Provider compensation threw; external execution may remain active", {
+                    providerId: runtime.providerId, executionId, instanceId: provisioned.value.id,
+                    runtimeExecutionId: started.value.id, error: cancelError,
+                });
+                return false;
+            }
+        };
 
         const terminal = started.value.status === "succeeded" || started.value.status === "failed" ||
             started.value.status === "cancelled" || started.value.status === "timed_out";
@@ -230,12 +256,15 @@ export class DeployedExecutionService {
                 result: { provider: runtime.providerId, runtimeExecutionId: started.value.id },
             }, deployment.workflowId);
         } catch (error) {
-            if (runtime.capabilities.cancellation) {
-                try {
-                    await runtime.cancel(provisioned.value.id, started.value.id, "Clarity could not persist running status");
-                } catch (cancelError) {
-                    logger.error("DeployedExecution", "Runtime cancellation failed after status persistence error", cancelError);
-                }
+            const compensated = await compensateStartedExecution("Clarity could not persist running status");
+            if (!compensated) {
+                // The provider identity is durable; keep the local record eligible
+                // for the existing reconciliation worker rather than terminalizing it.
+                return res.status(502).json({
+                    success: false, error: "Runtime Outcome Pending Reconciliation",
+                    message: error instanceof Error ? error.message : "Could not persist runtime execution status; provider cancellation was not confirmed.",
+                    executionId, runtimeExecutionId: started.value.id,
+                });
             }
             return failExecution(error instanceof Error ? error.message : "Could not persist runtime execution status.");
         }
