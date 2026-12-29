@@ -35,6 +35,14 @@ export class ExecutionStateConflictError extends Error {
     }
 }
 
+export class ExecutionLeaseConflictError extends Error {
+    readonly code = "EXECUTION_LEASE_CONFLICT";
+    constructor(readonly executionId: string) {
+        super("Execution " + executionId + " is no longer owned by this reconciliation lease.");
+        this.name = "ExecutionLeaseConflictError";
+    }
+}
+
 export async function createExecution(input: CreateExecutionInput) {
     const execution = await db.transaction(async (tx) => {
         const [workflow] = await tx
@@ -138,6 +146,7 @@ export async function updateExecutionStatus(params: {
     finishedAt?: Date;
     result?: any;
     runtimeProviderStatus?: string;
+    runtimeReconciliationLeaseToken?: string;
 }, workflowId?: string) {
 
     // workflowId is optional for this repository operation; only broadcast
@@ -170,6 +179,7 @@ export async function updateExecutionStatus(params: {
         })
         .where(and(
             ...ownershipConditions,
+            ...(params.runtimeReconciliationLeaseToken ? [eq(executions.runtimeReconciliationLeaseToken, params.runtimeReconciliationLeaseToken)] : []),
             ...(isTerminal ? [inArray(executions.status, ["pending", "running"])] : []),
             ...(isStarting || isPending ? [eq(executions.status, "pending")] : []),
         ))
@@ -181,10 +191,13 @@ export async function updateExecutionStatus(params: {
         // a genuinely missing or unauthorized execution.
         const existing = await db.query.executions.findFirst({
             where: and(...ownershipConditions),
-            columns: { id: true, status: true },
+            columns: { id: true, status: true, runtimeReconciliationLeaseToken: true },
         });
         if (existing && (isTerminal || isStarting || isPending) && existing.status !== params.status) {
             throw new ExecutionStateConflictError(params.executionId, existing.status, params.status);
+        }
+        if (existing && params.runtimeReconciliationLeaseToken && existing.runtimeReconciliationLeaseToken !== params.runtimeReconciliationLeaseToken) {
+            throw new ExecutionLeaseConflictError(params.executionId);
         }
         throw new Error(`Execution ${params.executionId} not found`);
     }

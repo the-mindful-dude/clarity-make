@@ -1710,3 +1710,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added a worker regression test proving the batch completes without a false lease-release failure while other claims continue to be scheduled normally.
 - Why: a successful competing cancellation/completion must not create spurious worker backoff or stale lease operations.
 - Validation: CI triggered; pending.
+
+
+### Reconciliation lease fencing at terminal persistence — 2026-12-29
+- Added an optional expected reconciliation lease token to execution status persistence. Worker-originated terminal writes include the claim token in the SQL compare-and-set predicate; immediate deployed-runtime reconciliation remains compatible without a worker lease.
+- Added typed lease-conflict classification when the execution exists but its fencing token has been replaced. The worker treats lease loss as non-retryable for that stale claim and does not release or reschedule a newer owner's lease.
+- Removed the early return from worker finalization so a stale lease skip cannot suppress an unexpected callback exception.
+- Why: provider inspection and result retrieval can outlive a lease. Fencing lease release alone is insufficient; the terminal database write itself must reject stale workers.
+- Validation: GitHub Actions required for the resulting commit.

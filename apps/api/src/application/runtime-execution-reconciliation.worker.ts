@@ -115,10 +115,9 @@ export async function runRuntimeExecutionReconciliationBatch(
                         deferred += 1;
                         retryAfterMs = pollIntervalMs;
                     } else reconciled += 1;
-                } else if (result.error.code === "RUNTIME_EXECUTION_STATE_CHANGED") {
-                    // A competing terminal transition has already won the database
-                    // compare-and-set and cleared this execution's reconciliation lease.
-                    // It is not a provider failure and must not trigger a stale lease release.
+                } else if (result.error.code === "RUNTIME_EXECUTION_STATE_CHANGED" || result.error.code === "RUNTIME_EXECUTION_LEASE_LOST") {
+                    // A terminal transition cleared the lease, or a newer claimant replaced its token.
+                    // Never release or reschedule a lease this worker no longer owns.
                     rejected += 1;
                     leaseAlreadyInvalidated = true;
                 } else {
@@ -138,7 +137,7 @@ export async function runRuntimeExecutionReconciliationBatch(
                 retryAfterMs = calculateRuntimeReconciliationRetryDelay(claim.runtimeReconciliationFailureCount, retryInitialDelayMs, retryMaxDelayMs);
                 failureCountAction = "increment";
             } finally {
-                if (leaseAlreadyInvalidated) return;
+                if (!leaseAlreadyInvalidated) {
                 try {
                     const released = await options.releaseLease({
                         executionId: claim.id,
@@ -152,6 +151,7 @@ export async function runRuntimeExecutionReconciliationBatch(
                     if (!released) retryableFailure = true;
                 } catch {
                     retryableFailure = true;
+                }
                 }
             }
         }));

@@ -9,6 +9,8 @@ export interface RuntimeExecutionSnapshot {
     readonly runtimeProviderId: string | null;
     readonly runtimeInstanceId: string | null;
     readonly runtimeExecutionId: string | null;
+    /** Present only for worker claims; fences persistence to the current lease owner. */
+    readonly runtimeReconciliationLeaseToken?: string;
     readonly result?: unknown;
 }
 
@@ -46,6 +48,7 @@ export async function reconcileRuntimeExecution(
             result: unknown;
             finishedAt?: Date;
             runtimeProviderStatus: string;
+            runtimeReconciliationLeaseToken?: string;
         }, workflowId: string) => Promise<{ result?: unknown; finishedAt?: Date }>;
     },
 ): Promise<Result<ReconciledRuntimeExecution>> {
@@ -154,17 +157,17 @@ export async function reconcileRuntimeExecution(
             status,
             result,
             runtimeProviderStatus: inspected.value.providerStatus,
+            ...(execution.runtimeReconciliationLeaseToken ? { runtimeReconciliationLeaseToken: execution.runtimeReconciliationLeaseToken } : {}),
             ...(completedAt && Number.isFinite(Date.parse(completedAt)) ? { finishedAt: new Date(completedAt) } : {}),
         }, execution.workflowId);
     } catch (error) {
-        const stateConflict = typeof error === "object" && error !== null &&
-            "code" in error && error.code === "EXECUTION_STATE_CONFLICT";
+        const errorCode = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+        const stateConflict = errorCode === "EXECUTION_STATE_CONFLICT";
+        const leaseConflict = errorCode === "EXECUTION_LEASE_CONFLICT";
         return failure({
-            code: stateConflict ? "RUNTIME_EXECUTION_STATE_CHANGED" : "RUNTIME_EXECUTION_PERSISTENCE_FAILED",
+            code: stateConflict ? "RUNTIME_EXECUTION_STATE_CHANGED" : leaseConflict ? "RUNTIME_EXECUTION_LEASE_LOST" : "RUNTIME_EXECUTION_PERSISTENCE_FAILED",
             message: error instanceof Error ? error.message : "Could not persist the provider's terminal execution outcome.",
-            // A compare-and-set conflict is authoritative: another lifecycle
-            // transition already won. Retrying this stale snapshot cannot help.
-            retryable: !stateConflict,
+            retryable: !stateConflict && !leaseConflict,
         });
     }
 
