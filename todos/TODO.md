@@ -1590,7 +1590,17 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Updated the deployment execution-projection test to assert the existing active-state field selected by the owner-scoped production query.
 - Why: the previous CI run passed workspace build, type checking, lint and migrations, then failed on these two test fixture mismatches. These corrections align test setup/assertions with runtime behavior; they do not alter production query semantics.
 - Validation: the subsequent CI run is checking the aggregate reconciliation health implementation; this fixture correction requires its own CI confirmation.
-\n\n## Reconciliation health deployment configuration — 2026-12-28\n\n- Corrected the PostgreSQL persistence adapter call to provide the required empty bind-value array for its parameter-free aggregate query.\n- Added strict parsing for three optional deployment overrides: due-backlog age, retrying-execution count, and maximum consecutive failure count. Malformed, negative, unsafe-integer, and zero due-age values fail startup rather than silently reverting to defaults.\n- Wired the parsed thresholds into the authenticated operational-health reader and documented defaults/semantics in `.env.example`.\n- Added parser regression coverage for valid overrides, defaults, malformed numeric forms, unsafe integers, and invalid due-age values.\n- Why: makes operational alerts tunable per deployment while preserving deterministic defaults and preventing typoed configuration from silently weakening monitoring.\n- Validation: awaiting GitHub Actions on the resulting commit.\n
+
+
+## Reconciliation health deployment configuration — 2026-12-28
+
+- Corrected the PostgreSQL persistence adapter call to provide the required empty bind-value array for its parameter-free aggregate query.
+- Added strict parsing for three optional deployment overrides: due-backlog age, retrying-execution count, and maximum consecutive failure count. Malformed, negative, unsafe-integer, and zero due-age values fail startup rather than silently reverting to defaults.
+- Wired the parsed thresholds into the authenticated operational-health reader and documented defaults/semantics in `.env.example`.
+- Added parser regression coverage for valid overrides, defaults, malformed numeric forms, unsafe integers, and invalid due-age values.
+- Why: makes operational alerts tunable per deployment while preserving deterministic defaults and preventing typoed configuration from silently weakening monitoring.
+- Validation: awaiting GitHub Actions on the resulting commit.
+
 
 ## Prometheus operational-health metrics — 2026-12-28
 
@@ -1758,3 +1768,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Validation: GitHub Actions required.
 
 - API deletion now returns HTTP 409 with `EXECUTION_ACTIVE` when a single pending/running execution is targeted, directing callers to cancel it before removal.
+
+
+### Execution lifecycle conflict responses — 2026-12-29
+- Corrected the execution controller's malformed escaped newline in its database import, restoring valid TypeScript source.
+- Added a shared typed-conflict response mapper and applied it to execution status updates and deletion: active deletion, competing terminal transitions, and lost reconciliation leases now return HTTP 409 with stable machine-readable codes instead of generic HTTP 500 responses.
+- Repaired literal escaped newline sequences in the execution repository regression test declarations so the test source is parseable.
+- Why: lifecycle conflicts are expected concurrency outcomes, not server faults. Explicit conflict responses let internal callers and clients distinguish stale state/ownership from genuine persistence failures.
+- Validation: GitHub Actions required for type checking, lint, and the complete test suite.

@@ -7,7 +7,10 @@ import {createConfiguredWorkflowRuntimeResolver} from "../runtime/workflow-runti
 const workflowRuntimeResolver = createConfiguredWorkflowRuntimeResolver();
 
 import {
-    createExecution,\n    ExecutionActiveDeletionError,
+    createExecution,
+    ExecutionActiveDeletionError,
+    ExecutionLeaseConflictError,
+    ExecutionStateConflictError,
     getExecutionsByUser,
     getExecutionsByWorkflow,
     getExecutionById,
@@ -73,6 +76,21 @@ export function isJsonValue(value: unknown): boolean {
     } catch {
         return false;
     }
+}
+
+
+
+export function executionConflictResponse(err: unknown): { status: 409; body: { message: string; code: string } } | undefined {
+    if (err instanceof ExecutionActiveDeletionError) {
+        return { status: 409, body: { message: err.message, code: "EXECUTION_ACTIVE" } };
+    }
+    if (err instanceof ExecutionStateConflictError) {
+        return { status: 409, body: { message: err.message, code: "EXECUTION_STATE_CONFLICT" } };
+    }
+    if (err instanceof ExecutionLeaseConflictError) {
+        return { status: 409, body: { message: err.message, code: "EXECUTION_LEASE_LOST" } };
+    }
+    return undefined;
 }
 
 function handleError(res: Response, err: unknown, message: string) {
@@ -290,6 +308,8 @@ export async function deleteExecutionController(req: AuthRequest, res: Response)
 
         return res.status(200).json({ message: "Execution deleted" });
     } catch (err) {
+        const conflict = executionConflictResponse(err);
+        if (conflict) return res.status(conflict.status).json(conflict.body);
         return handleError(res, err, "Failed to delete execution");
     }
 }
