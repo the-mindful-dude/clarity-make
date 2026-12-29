@@ -59,6 +59,18 @@ function fixture(overrides: Partial<WorkflowRuntimePort> = {}) {
 }
 
 describe("provider runtime execution reconciliation", () => {
+    it("passes the worker lease token through to the terminal persistence boundary", async () => {
+        const f = fixture();
+        f.execution.runtimeReconciliationLeaseToken = "lease-claim-1";
+        await reconcileRuntimeExecution(f.execution, {
+            runtimeResolver: f.runtimeResolver,
+            updateExecutionStatus: f.updateExecutionStatus,
+        });
+        expect(f.updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({
+            runtimeReconciliationLeaseToken: "lease-claim-1",
+        }), "workflow-1");
+    });
+
     it("persists authoritative terminal result and timestamp from the provider", async () => {
         const f = fixture();
         const result = await reconcileRuntimeExecution(f.execution, {

@@ -132,6 +132,23 @@ describe("durable runtime execution reconciliation worker", () => {
         });
     });
 
+    it("does not release a lease after terminal persistence detects a replaced fencing token", async () => {
+        const f = fixture();
+        f.updateExecutionStatus.mockRejectedValueOnce(Object.assign(
+            new Error("lease replaced"),
+            { code: "EXECUTION_LEASE_CONFLICT" },
+        ));
+        const result = await runRuntimeExecutionReconciliationBatch({
+            claimBatch: f.claimBatch,
+            releaseLease: f.releaseLease,
+            updateExecutionStatus: f.updateExecutionStatus,
+            runtimeResolver: f.runtimeResolver,
+        });
+        expect(result).toMatchObject({ ok: true, value: { claimed: 2, reconciled: 0, deferred: 1, rejected: 1 } });
+        expect(f.releaseLease).toHaveBeenCalledTimes(1);
+        expect(f.releaseLease).toHaveBeenCalledWith(expect.objectContaining({ executionId: "execution-waiting", leaseToken: "lease-2" }));
+    });
+
     it("releases leases and requests supervisor backoff when a provider is temporarily unavailable", async () => {
         const f = fixture({
             inspect: vi.fn(async () => failure({

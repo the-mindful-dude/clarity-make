@@ -43,7 +43,7 @@ vi.mock("../realtime/workflowBroadcast.js", () => ({
     workflowRuntimeBroadcast: () => ({ dispatch: mocks.dispatch }),
 }));
 
-import { attachRuntimeExecutionIdentity, createExecution, ExecutionOwnershipError, ExecutionStateConflictError, getExecutionMetrics, updateExecutionStatus } from "./execution.repository.js";
+import { attachRuntimeExecutionIdentity, createExecution, ExecutionLeaseConflictError, ExecutionOwnershipError, ExecutionStateConflictError, getExecutionMetrics, updateExecutionStatus } from "./execution.repository.js";
 
 function createTransaction() {
     const tx = {
@@ -271,6 +271,18 @@ describe("execution terminal status persistence", () => {
             userId: "user-1",
             status: "success",
         }, "workflow-1")).rejects.toThrow("Execution missing-execution not found");
+        expect(mocks.dispatch).not.toHaveBeenCalled();
+    });
+
+    it("rejects terminal persistence when the reconciliation lease token has been replaced", async () => {
+        mocks.updatedRows = [];
+        mocks.existingExecutionStatus = { id: "execution-1", status: "running", runtimeReconciliationLeaseToken: "lease-new" };
+        await expect(updateExecutionStatus({
+            executionId: "execution-1",
+            userId: "user-1",
+            status: "success",
+            runtimeReconciliationLeaseToken: "lease-old",
+        }, "workflow-1")).rejects.toBeInstanceOf(ExecutionLeaseConflictError);
         expect(mocks.dispatch).not.toHaveBeenCalled();
     });
 
