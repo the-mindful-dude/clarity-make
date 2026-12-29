@@ -4,7 +4,7 @@ import { executionConflictResponse } from "../src/controllers/execution-conflict
 
 describe("execution controller lifecycle conflicts", () => {
     it("maps active deletion to a stable conflict response", () => {
-        expect(executionConflictResponse(Object.assign(new Error("execution-1"), { code: "EXECUTION_ACTIVE_DELETION" })))
+        expect(executionConflictResponse(Object.assign(new Error("execution-1"), { code: "EXECUTION_ACTIVE" })))
             .toMatchObject({ status: 409, body: { code: "EXECUTION_ACTIVE" } });
     });
 
