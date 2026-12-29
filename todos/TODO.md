@@ -1726,3 +1726,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Normalized the worker finalization block while preserving the rule that stale claimants skip release and active claimants release only their own token.
 - Why: restore a compilable API entrypoint and verify the service's lease-loss contract independently of repository and worker tests.
 - Validation: rerun CI on the updated head; previous run failed during workspace build at apps/api/src/index.ts line 23.
+
+
+### Avoid duplicate release after terminal reconciliation — 2026-12-29
+- Updated the worker to recognize that a successful terminal persistence already clears the reconciliation lease in the same database update.
+- The worker now skips a redundant release using the invalidated token; non-terminal claims still receive their scheduled release and retry bookkeeping.
+- Updated the worker regression expectation to require release only for the still-running execution.
+- Why: the previous flow could treat a successful terminal reconciliation as an incomplete batch because the subsequent release correctly returned false after the terminal write had cleared the token.
+- Validation: CI triggered on the updated branch head.

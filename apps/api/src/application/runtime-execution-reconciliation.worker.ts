@@ -114,7 +114,13 @@ export async function runRuntimeExecutionReconciliationBatch(
                     if (result.value.status === "pending" || result.value.status === "running") {
                         deferred += 1;
                         retryAfterMs = pollIntervalMs;
-                    } else reconciled += 1;
+                    } else {
+                        // Terminal persistence clears the lease atomically with the
+                        // status transition. Do not issue a second release using the
+                        // now-invalidated token.
+                        reconciled += 1;
+                        leaseAlreadyInvalidated = true;
+                    }
                 } else if (result.error.code === "RUNTIME_EXECUTION_STATE_CHANGED" || result.error.code === "RUNTIME_EXECUTION_LEASE_LOST") {
                     // A terminal transition cleared the lease, or a newer claimant replaced its token.
                     // Never release or reschedule a lease this worker no longer owns.

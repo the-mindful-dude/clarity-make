@@ -97,7 +97,9 @@ describe("durable runtime execution reconciliation worker", () => {
             status: "success",
             runtimeProviderStatus: "succeeded",
         }), "workflow-1");
-        expect(f.releaseLease).toHaveBeenCalledTimes(2);
+        // The successful terminal write clears its lease in the same DB update.
+        // Only the still-running execution requires a scheduled lease release.
+        expect(f.releaseLease).toHaveBeenCalledTimes(1);
         expect(f.releaseLease).toHaveBeenCalledWith({ executionId: "execution-waiting", leaseToken: "lease-2", retryAfterMs: 15_000, failureCountAction: "reset" });
         expect(result).toMatchObject({
             ok: true,
