@@ -1756,3 +1756,5 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added repository regression coverage for active deletion rejection, terminal deletion, and bulk terminal cleanup. Updated the API response to report the cleanup count.
 - Why: deleting an active row while its external provider execution continues can orphan work and discard the lease/reconciliation record needed to converge state.
 - Validation: GitHub Actions required.
+
+- API deletion now returns HTTP 409 with `EXECUTION_ACTIVE` when a single pending/running execution is targeted, directing callers to cancel it before removal.

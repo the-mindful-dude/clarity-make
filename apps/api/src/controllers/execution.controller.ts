@@ -7,7 +7,7 @@ import {createConfiguredWorkflowRuntimeResolver} from "../runtime/workflow-runti
 const workflowRuntimeResolver = createConfiguredWorkflowRuntimeResolver();
 
 import {
-    createExecution,
+    createExecution,\n    ExecutionActiveDeletionError,
     getExecutionsByUser,
     getExecutionsByWorkflow,
     getExecutionById,
