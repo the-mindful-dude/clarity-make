@@ -5,5 +5,6 @@ ALTER TABLE executions
 
 CREATE INDEX executions_runtime_cleanup_due_idx
     ON executions (runtime_reconciliation_lease_until, started_at)
-    WHERE runtime_execution_id IS NOT NULL
-      AND (status IN ('pending', 'running') OR runtime_cleanup_required = true);
+    WHERE status = 'cancelled'
+      AND runtime_cleanup_required = true
+      AND runtime_execution_id IS NOT NULL;

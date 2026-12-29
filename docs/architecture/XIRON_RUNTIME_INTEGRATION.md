@@ -167,3 +167,8 @@ A successful cancellation API response is not by itself proof that external work
 Migration `0028_runtime_cleanup_recovery` adds `executions.runtime_cleanup_required`. A local transition to `cancelled` sets this flag when provider execution identity is already attached; identity attachment to an execution cancelled during provider startup sets it in the same database update. The cleanup obligation therefore survives API process termination.
 
 The existing reconciliation claimant now includes terminal cancelled rows carrying this flag, using the same `FOR UPDATE SKIP LOCKED` claim transaction, lease fencing, bounded concurrency, and retry counter as active execution reconciliation. For cleanup claims, the worker verifies the exact provider identity, inspects provider state when supported, and requests cancellation only while work remains active. Cleanup intent is cleared only after the provider reports the exact execution and instance in a terminal state. An accepted-but-running cancellation remains queued with backoff. This recovers cleanup for identities persisted by Clarity; it does not solve the separate case where the database is unavailable before provider identity can be stored.
+
+
+## Cleanup recovery index scope
+
+Migration `0028_runtime_cleanup_recovery` uses a dedicated partial index for cancelled executions whose provider cleanup intent is still set. Active pending/running executions remain covered by the existing `executions_runtime_reconciliation_due_idx` from migration `0026`; the cleanup index therefore avoids duplicating active rows and keeps its key space limited to the terminal recovery queue. The predicate also requires a persisted runtime execution identity, matching the worker's claim eligibility.

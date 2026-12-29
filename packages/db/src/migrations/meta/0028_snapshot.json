@@ -586,7 +586,7 @@
           "concurrently": false,
           "method": "btree",
           "with": {},
-          "where": "runtime_execution_id IS NOT NULL AND (status IN ('pending', 'running') OR runtime_cleanup_required = true)"
+          "where": "(\"status\" = 'cancelled' AND \"runtime_cleanup_required\" = true AND \"runtime_execution_id\" IS NOT NULL)"
         }
       },
       "foreignKeys": {

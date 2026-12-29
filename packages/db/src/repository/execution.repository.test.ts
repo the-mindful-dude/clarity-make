@@ -171,9 +171,10 @@ describe("runtime execution identity persistence", () => {
             runtimeExecutionId: "runtime-execution-1", providerStatus: "running",
         });
         expect(result).toMatchObject({ status: "cancelled" });
-        expect(mocks.updateSet).toEqual({
+        expect(mocks.updateSet).toMatchObject({
             runtimeProviderId: "xiron", runtimeInstanceId: "instance-1",
             runtimeExecutionId: "runtime-execution-1", runtimeProviderStatus: "running",
+            runtimeCleanupRequired: true,
         });
         expect(mocks.updateWhere).toBeDefined();
     });
