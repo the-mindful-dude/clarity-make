@@ -140,6 +140,27 @@ export class DeployedExecutionService {
             return failExecution("The runtime execution references a different instance.", 502);
         }
 
+        const compensateStartedExecution = async (reason: string): Promise<boolean> => {
+            if (!runtime.capabilities.cancellation) return false;
+            try {
+                const cancelled = await runtime.cancel(provisioned.value.id, started.value.id, reason);
+                if (!cancelled.ok) {
+                    logger.error("DeployedExecution", "Provider compensation was rejected; external execution may remain active", {
+                        providerId: runtime.providerId, executionId, instanceId: provisioned.value.id,
+                        runtimeExecutionId: started.value.id, error: cancelled.error,
+                    });
+                    return false;
+                }
+                return true;
+            } catch (cancelError) {
+                logger.error("DeployedExecution", "Provider compensation threw; external execution may remain active", {
+                    providerId: runtime.providerId, executionId, instanceId: provisioned.value.id,
+                    runtimeExecutionId: started.value.id, error: cancelError,
+                });
+                return false;
+            }
+        };
+
         try {
             const attached = await this.deps.attachRuntimeExecutionIdentity({
                 executionId,
@@ -189,27 +210,6 @@ export class DeployedExecutionService {
             }
             return failExecution(error instanceof Error ? error.message : "Could not persist runtime execution identity.");
         }
-
-        const compensateStartedExecution = async (reason: string): Promise<boolean> => {
-            if (!runtime.capabilities.cancellation) return false;
-            try {
-                const cancelled = await runtime.cancel(provisioned.value.id, started.value.id, reason);
-                if (!cancelled.ok) {
-                    logger.error("DeployedExecution", "Provider compensation was rejected; external execution may remain active", {
-                        providerId: runtime.providerId, executionId, instanceId: provisioned.value.id,
-                        runtimeExecutionId: started.value.id, error: cancelled.error,
-                    });
-                    return false;
-                }
-                return true;
-            } catch (cancelError) {
-                logger.error("DeployedExecution", "Provider compensation threw; external execution may remain active", {
-                    providerId: runtime.providerId, executionId, instanceId: provisioned.value.id,
-                    runtimeExecutionId: started.value.id, error: cancelError,
-                });
-                return false;
-            }
-        };
 
         const terminal = started.value.status === "succeeded" || started.value.status === "failed" ||
             started.value.status === "cancelled" || started.value.status === "timed_out";

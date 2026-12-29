@@ -1867,3 +1867,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added regression tests for rejected cancellation results in both persistence-failure paths.
 - Why: a failed cancellation does not prove that external work stopped. Terminalizing the local record would conceal potentially active provider work and, when identity is durable, remove it from reconciliation.
 - Validation: GitHub Actions required for this commit; local execution is unavailable in this repository session.
+
+
+### Compensation helper initialization correction — 2026-12-29
+- Moved the provider-compensation helper before the identity-attachment handler that invokes it, eliminating a temporal-dead-zone reference.
+- Diagnosed the preceding GitHub Actions failure from the actual type-check log: TS2448/TS2454 in deployed-execution.service.ts. Workspace build and all preceding CI boundary checks passed; tests were skipped after type checking failed.
+- Retained the compensation regression tests for rejected provider cancellation results during both identity and running-state persistence failures.
+- Why: the previous implementation's error handler could not safely execute because its helper was initialized later in the same scope. The corrected declaration order restores the intended compensation and recovery behavior.
+- Validation: full CI rerun required.
