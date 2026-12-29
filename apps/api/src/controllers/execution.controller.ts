@@ -306,9 +306,9 @@ export async function deleteExecutionsByWorkflowController(
             return res.status(400).json({ message: "Missing workflowId" });
         }
 
-        await deleteExecutionsByWorkflow(userId, workflowId);
+        const deleted = await deleteExecutionsByWorkflow(userId, workflowId);
 
-        return res.status(200).json({ message: "Executions deleted" });
+        return res.status(200).json({ message: "Terminal executions deleted", ...deleted });
     } catch (err) {
         return handleError(res, err, "Failed to delete executions");
     }

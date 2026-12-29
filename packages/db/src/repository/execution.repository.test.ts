@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
     metricsResult: {total:8,success:2,failed:1,timeout:1,cancelled:1,pending:1,running:2},
     insertValues: undefined as unknown,
     existingRuntimeExecution: undefined as unknown,
-    existingExecutionStatus: undefined as unknown,
+    existingExecutionStatus: undefined as unknown,\n    deleteReturning: [] as Array<{id:string}>,\n    deleteWhere: undefined as unknown,
 }));
 
 vi.mock("../client.js", () => ({
@@ -27,7 +27,7 @@ vi.mock("../client.js", () => ({
             },
         },
         transaction: (callback: (tx: unknown) => unknown) => mocks.transaction(callback),
-        update: vi.fn(() => ({
+        delete: vi.fn(() => ({ where: vi.fn((condition: unknown) => { mocks.deleteWhere = condition; return { returning: vi.fn(async () => mocks.deleteReturning) }; }) })),\n        update: vi.fn(() => ({
             set: vi.fn((values: unknown) => {
                 mocks.updateSet = values;
                 return {where: vi.fn((condition: unknown) => {
@@ -43,7 +43,7 @@ vi.mock("../realtime/workflowBroadcast.js", () => ({
     workflowRuntimeBroadcast: () => ({ dispatch: mocks.dispatch }),
 }));
 
-import { attachRuntimeExecutionIdentity, createExecution, ExecutionLeaseConflictError, ExecutionOwnershipError, ExecutionStateConflictError, getExecutionMetrics, updateExecutionStatus } from "./execution.repository.js";
+import { attachRuntimeExecutionIdentity, createExecution, ExecutionActiveDeletionError, ExecutionLeaseConflictError, ExecutionOwnershipError, ExecutionStateConflictError, deleteExecution, deleteExecutionsByWorkflow, getExecutionMetrics, updateExecutionStatus } from "./execution.repository.js";
 
 function createTransaction() {
     const tx = {
@@ -325,5 +325,35 @@ describe("execution lifecycle metrics", () => {
         const metrics = await getExecutionMetrics("user-1");
         expect(metrics).toEqual({total:8,success:2,failed:1,timeout:1,cancelled:1,pending:1,running:2});
         expect(mocks.metricsProjection).toBeDefined();
+    });
+});
+
+
+describe("execution deletion lifecycle guards", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mocks.deleteReturning = [];
+        mocks.deleteWhere = undefined;
+        mocks.existingExecutionStatus = undefined;
+    });
+
+    it("refuses to delete an active execution so provider work cannot become orphaned", async () => {
+        mocks.existingExecutionStatus = { id: "execution-1", status: "running" };
+        await expect(deleteExecution("user-1", "execution-1"))
+            .rejects.toBeInstanceOf(ExecutionActiveDeletionError);
+        expect(mocks.deleteWhere).toBeDefined();
+    });
+
+    it("deletes terminal executions using a status-guarded database predicate", async () => {
+        mocks.deleteReturning = [{ id: "execution-1" }];
+        await expect(deleteExecution("user-1", "execution-1")).resolves.toEqual({ id: "execution-1" });
+        expect(mocks.deleteWhere).toBeDefined();
+    });
+
+    it("bulk-deletes terminal history while preserving pending and running executions", async () => {
+        mocks.deleteReturning = [{ id: "execution-1" }, { id: "execution-2" }];
+        await expect(deleteExecutionsByWorkflow("user-1", "workflow-1"))
+            .resolves.toEqual({ deletedCount: 2 });
+        expect(mocks.deleteWhere).toBeDefined();
     });
 });

@@ -1748,3 +1748,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Updated the reconciliation snapshot contract to accept the nullable lease-token value returned by the execution database row.
 - Why: the API type check identified a mismatch between the persisted nullable column and the service snapshot type at the controller boundary. A missing lease is a valid state for non-worker/immediate reconciliation and must be represented without an unsafe cast.
 - Validation: the next GitHub Actions run must confirm the type correction and the expired-lease fencing changes.
+
+
+### Protect active executions from deletion — 2026-12-29
+- Restricted single-execution deletion to terminal records and return a typed conflict when the target remains pending or running.
+- Restricted workflow bulk deletion to terminal history and return the actual deleted count; active provider executions remain available for cancellation and reconciliation.
+- Added repository regression coverage for active deletion rejection, terminal deletion, and bulk terminal cleanup. Updated the API response to report the cleanup count.
+- Why: deleting an active row while its external provider execution continues can orphan work and discard the lease/reconciliation record needed to converge state.
+- Validation: GitHub Actions required.

@@ -1,7 +1,7 @@
 import {randomUUID} from "node:crypto";
 import {executions, executionLogs, workflows, workflowVersions} from "../schemas/index.js";
 import {db} from "../client.js";
-import {and, asc, eq, gt, inArray, isNotNull, isNull, lte, or} from "drizzle-orm";
+import {and, asc, eq, gt, inArray, isNotNull, isNull, lte, notInArray, or} from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import {workflowRuntimeBroadcast} from "../realtime/workflowBroadcast.js";
 import {RuntimeActionType} from "@neuron/shared";
@@ -32,6 +32,14 @@ export class ExecutionStateConflictError extends Error {
     constructor(readonly executionId: string, readonly currentStatus: string, attemptedStatus: string) {
         super("Execution " + executionId + " is already in state " + currentStatus + "; cannot transition to " + attemptedStatus);
         this.name = "ExecutionStateConflictError";
+    }
+}
+
+export class ExecutionActiveDeletionError extends Error {
+    readonly code = "EXECUTION_ACTIVE";
+    constructor(readonly executionId: string) {
+        super("Active executions cannot be deleted. Cancel the runtime execution first.");
+        this.name = "ExecutionActiveDeletionError";
     }
 }
 
@@ -407,31 +415,43 @@ export async function releaseRuntimeExecutionReconciliationLease(input: {
 }
 
 export async function deleteExecution(userId: string, executionId: string) {
+    const ownershipConditions = [
+        eq(executions.id, executionId),
+        eq(executions.userId, userId),
+        executionWorkflowOwnerMatches(userId),
+    ];
     const [deleted] = await db
         .delete(executions)
-        .where(
-            and(
-                eq(executions.id, executionId),
-                eq(executions.userId, userId),
-                executionWorkflowOwnerMatches(userId),
-            )
-        )
+        .where(and(
+            ...ownershipConditions,
+            notInArray(executions.status, ["pending", "running"]),
+        ))
         .returning();
 
-    return deleted;
+    if (deleted) return deleted;
+
+    const existing = await db.query.executions.findFirst({
+        where: and(...ownershipConditions),
+        columns: { id: true, status: true },
+    });
+    if (existing && (existing.status === "pending" || existing.status === "running")) {
+        throw new ExecutionActiveDeletionError(executionId);
+    }
+    return undefined;
 }
 
-
 export async function deleteExecutionsByWorkflow(userId: string, workflowId: string) {
-    return db
+    const deleted = await db
         .delete(executions)
-        .where(
-            and(
-                eq(executions.userId, userId),
-                eq(executions.workflowId, workflowId),
-                executionWorkflowOwnerMatches(userId),
-            )
-        );
+        .where(and(
+            eq(executions.userId, userId),
+            eq(executions.workflowId, workflowId),
+            executionWorkflowOwnerMatches(userId),
+            notInArray(executions.status, ["pending", "running"]),
+        ))
+        .returning({ id: executions.id });
+
+    return { deletedCount: deleted.length };
 }
 
 
