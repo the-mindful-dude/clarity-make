@@ -138,8 +138,8 @@ export async function runRuntimeExecutionReconciliationBatch(
                 failureCountAction = "increment";
             } finally {
                 if (!leaseAlreadyInvalidated) {
-                try {
-                    const released = await options.releaseLease({
+                    try {
+                        const released = await options.releaseLease({
                         executionId: claim.id,
                         leaseToken: claim.runtimeReconciliationLeaseToken,
                         ...(retryAfterMs > 0 ? { retryAfterMs } : {}),
@@ -148,10 +148,10 @@ export async function runRuntimeExecutionReconciliationBatch(
                     // A false result means the lease fence rejected this update (for
                     // example, because ownership expired or changed). Do not report the
                     // batch as complete when durable scheduling was not confirmed.
-                    if (!released) retryableFailure = true;
-                } catch {
-                    retryableFailure = true;
-                }
+                        if (!released) retryableFailure = true;
+                    } catch {
+                        retryableFailure = true;
+                    }
                 }
             }
         }));

@@ -143,6 +143,23 @@ describe("provider runtime execution reconciliation", () => {
         });
     });
 
+    it("classifies a replaced reconciliation lease as non-retryable lease loss", async () => {
+        const f = fixture();
+        f.execution.runtimeReconciliationLeaseToken = "stale-lease";
+        f.updateExecutionStatus.mockRejectedValueOnce(Object.assign(
+            new Error("Execution execution-1 is no longer owned by this reconciliation lease."),
+            { code: "EXECUTION_LEASE_CONFLICT" },
+        ));
+        const result = await reconcileRuntimeExecution(f.execution, {
+            runtimeResolver: f.runtimeResolver,
+            updateExecutionStatus: f.updateExecutionStatus,
+        });
+        expect(result).toMatchObject({
+            ok: false,
+            error: { code: "RUNTIME_EXECUTION_LEASE_LOST", retryable: false },
+        });
+    });
+
     it("does not mutate Clarity state while the provider execution is still running", async () => {
         const f = fixture({
             inspect: vi.fn(async () => success({

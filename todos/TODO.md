@@ -1718,3 +1718,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Removed the early return from worker finalization so a stale lease skip cannot suppress an unexpected callback exception.
 - Why: provider inspection and result retrieval can outlive a lease. Fencing lease release alone is insufficient; the terminal database write itself must reject stale workers.
 - Validation: GitHub Actions required for the resulting commit.
+
+
+### Lease fencing CI correction and classification coverage — 2026-12-29
+- Corrected the malformed literal newline in the API entrypoint import introduced in the operational-health threshold wiring; this was the cause of the latest CI build failure, not a lease-fencing type error.
+- Added service-level regression coverage for mapping a replaced lease token to non-retryable lease loss.
+- Normalized the worker finalization block while preserving the rule that stale claimants skip release and active claimants release only their own token.
+- Why: restore a compilable API entrypoint and verify the service's lease-loss contract independently of repository and worker tests.
+- Validation: rerun CI on the updated head; previous run failed during workspace build at apps/api/src/index.ts line 23.
