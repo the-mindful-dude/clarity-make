@@ -1842,3 +1842,4 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Updated the Xiron integration reference with source-level evidence and the exact upstream acceptance condition. Xiron remains the replaceable provider; the external repository is referenced, not modified.
 - Why: retrying or failing an ambiguous start without provider-side deduplication can create duplicate external executions or leave Clarity reporting a false terminal outcome. Failing closed is safer until Xiron honors stable caller identity and proves replay behavior.
 - Validation: CI required; the previous run was still in progress when this change was prepared.
+- Follow-up: Xiron's adapter now explicitly advertises idempotentExecutionStart=false, and its contract test asserts the negative capability rather than relying on an omitted optional field.

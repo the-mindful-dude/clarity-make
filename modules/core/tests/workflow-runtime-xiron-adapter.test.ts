@@ -15,7 +15,8 @@ describe("Xiron provider implements the provider-neutral runtime contract", () =
     expect(runtime.providerId).toBe("xiron");
     expect(runtime.capabilities).toEqual({
       artifactRegistration: true, instanceProvisioning: true, detachedExecution: true,
-      executionInspection: true, resultRetrieval: true, cancellation: true, signals: true, eventStreaming: false
+      executionInspection: true, resultRetrieval: true, cancellation: true, signals: true,
+      eventStreaming: false, idempotentExecutionStart: false
     });
     expect(runtime).toHaveProperty("registerArtifact");
     expect(runtime).toHaveProperty("provision");
