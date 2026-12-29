@@ -1815,3 +1815,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Widened the reconciliation persistence result contract to accept the repository's nullable `finishedAt` field, matching the actual database record type.
 - Added a repository regression test for attaching a previously unknown provider identity to a cancelled execution.
 - Why: CI type-checking exposed a nullable timestamp mismatch, and code review of the startup/cancellation path found the active-only predicate still blocked the intended terminal-race recovery. This closes both defects.
+
+
+### CI build repair — 2026-12-29
+- Restored the execution repository source to its pre-change contents after the latest CI build exposed an accidentally duplicated module body. The runtime identity attachment implementation already supported attaching identity to terminal records when identity was empty; the prior follow-up incorrectly treated this as missing and introduced the duplicate content.
+- Retained the targeted repository regression test and nullable reconciliation timestamp contract correction.
+- Why: duplicate declarations prevented the database package from building, so this repair restores a valid module boundary before further lifecycle work.
