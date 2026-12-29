@@ -30,6 +30,9 @@ export interface OperationalHealthThresholds {
   readonly reconciliationDueAgeWarningMs: number;
   readonly reconciliationRetryingWarningCount: number;
   readonly reconciliationMaxFailureWarningCount: number;
+  readonly reconciliationCleanupAgeWarningMs: number;
+  readonly reconciliationCleanupCountWarningCount: number;
+  readonly reconciliationCleanupMaxFailureWarningCount: number;
 }
 
 export interface OperationalHealthSignal {
@@ -76,7 +79,10 @@ const DEFAULT_THRESHOLDS: OperationalHealthThresholds = {
   legacyCiphertextWarningCount: 0,
   reconciliationDueAgeWarningMs: 300_000,
   reconciliationRetryingWarningCount: 10,
-  reconciliationMaxFailureWarningCount: 5
+  reconciliationMaxFailureWarningCount: 5,
+  reconciliationCleanupAgeWarningMs: 300_000,
+  reconciliationCleanupCountWarningCount: 0,
+  reconciliationCleanupMaxFailureWarningCount: 5
 };
 
 
@@ -84,7 +90,10 @@ const RECONCILIATION_THRESHOLD_ENV: Readonly<Record<string, keyof Pick<Operation
   "reconciliationDueAgeWarningMs" | "reconciliationRetryingWarningCount" | "reconciliationMaxFailureWarningCount">>> = {
   OPERATIONAL_HEALTH_RECONCILIATION_DUE_AGE_WARNING_MS: "reconciliationDueAgeWarningMs",
   OPERATIONAL_HEALTH_RECONCILIATION_RETRYING_WARNING_COUNT: "reconciliationRetryingWarningCount",
-  OPERATIONAL_HEALTH_RECONCILIATION_MAX_FAILURE_WARNING_COUNT: "reconciliationMaxFailureWarningCount"
+  OPERATIONAL_HEALTH_RECONCILIATION_MAX_FAILURE_WARNING_COUNT: "reconciliationMaxFailureWarningCount",
+  OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_AGE_WARNING_MS: "reconciliationCleanupAgeWarningMs",
+  OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_COUNT_WARNING_COUNT: "reconciliationCleanupCountWarningCount",
+  OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_MAX_FAILURE_WARNING_COUNT: "reconciliationCleanupMaxFailureWarningCount"
 };
 
 /** Parse deployment overrides strictly; malformed values must not silently disable alert thresholds. */
@@ -121,7 +130,10 @@ function validThresholds(value: OperationalHealthThresholds): boolean {
     Number.isSafeInteger(value.legacyCiphertextWarningCount) && value.legacyCiphertextWarningCount >= 0 &&
     Number.isSafeInteger(value.reconciliationDueAgeWarningMs) && value.reconciliationDueAgeWarningMs > 0 &&
     Number.isSafeInteger(value.reconciliationRetryingWarningCount) && value.reconciliationRetryingWarningCount >= 0 &&
-    Number.isSafeInteger(value.reconciliationMaxFailureWarningCount) && value.reconciliationMaxFailureWarningCount >= 0;
+    Number.isSafeInteger(value.reconciliationMaxFailureWarningCount) && value.reconciliationMaxFailureWarningCount >= 0 &&
+    Number.isSafeInteger(value.reconciliationCleanupAgeWarningMs) && value.reconciliationCleanupAgeWarningMs > 0 &&
+    Number.isSafeInteger(value.reconciliationCleanupCountWarningCount) && value.reconciliationCleanupCountWarningCount >= 0 &&
+    Number.isSafeInteger(value.reconciliationCleanupMaxFailureWarningCount) && value.reconciliationCleanupMaxFailureWarningCount >= 0;
 }
 
 /**
@@ -197,6 +209,9 @@ export function createOperationalHealthReader(options: OperationalHealthReaderOp
           add("runtimeExecutionReconciliation", "RUNTIME_RECONCILIATION_DUE_BACKLOG_AGE", reconciliation.value.oldestDueAgeMs, thresholds.reconciliationDueAgeWarningMs);
           add("runtimeExecutionReconciliation", "RUNTIME_RECONCILIATION_RETRYING_BACKLOG", reconciliation.value.retryingCount, thresholds.reconciliationRetryingWarningCount);
           add("runtimeExecutionReconciliation", "RUNTIME_RECONCILIATION_FAILURE_DEPTH", reconciliation.value.maxFailureCount, thresholds.reconciliationMaxFailureWarningCount, "critical");
+          add("runtimeExecutionReconciliation", "RUNTIME_CLEANUP_REQUIRED_BACKLOG", reconciliation.value.cleanupRequiredCount, thresholds.reconciliationCleanupCountWarningCount);
+          add("runtimeExecutionReconciliation", "RUNTIME_CLEANUP_BACKLOG_AGE", reconciliation.value.oldestCleanupAgeMs, thresholds.reconciliationCleanupAgeWarningMs);
+          add("runtimeExecutionReconciliation", "RUNTIME_CLEANUP_FAILURE_DEPTH", reconciliation.value.cleanupMaxFailureCount, thresholds.reconciliationCleanupMaxFailureWarningCount, "critical");
         }
         const sampledAt = clock();
         if (!Number.isFinite(sampledAt.getTime())) return failure(HEALTH_UNAVAILABLE);

@@ -16,7 +16,7 @@ The API mounts the endpoints only when both values are present:
 
 Both routes share the same authentication and rate limit. Responses are marked `no-store`. Missing/invalid credentials return 401; an unavailable health reader returns 503. Do not expose these internal routes directly to public clients.
 
-The metrics endpoint publishes numeric aggregate gauges for event-outbox, invitation-delivery, projection-rebuild, key-rotation, legacy-secret inventory, and runtime-execution reconciliation. Active operational signals publish observed and threshold gauges with bounded labels (`component`, `code`, `severity`). It does not publish execution, workflow, tenant, provider-instance, event-payload, credential, or lease-token identifiers.
+The metrics endpoint publishes numeric aggregate gauges for event-outbox, invitation-delivery, projection-rebuild, key-rotation, legacy-secret inventory, and runtime-execution reconciliation. Runtime reconciliation includes a separate cancelled-execution cleanup backlog count, retry depth, maximum failure depth, and oldest cleanup age; these are distinct from active provider-state reconciliation metrics. Active operational signals publish observed and threshold gauges with bounded labels (`component`, `code`, `severity`). It does not publish execution, workflow, tenant, provider-instance, event-payload, credential, or lease-token identifiers.
 
 ## Prometheus scrape configuration
 

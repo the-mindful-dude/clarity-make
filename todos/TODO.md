@@ -1893,3 +1893,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added migration 0028, Drizzle snapshot/journal updates, and worker/repository regression tests.
 - Why: terminal local cancellation previously removed executions from reconciliation even when provider startup was still in flight. This closes that recovery gap without introducing another scheduler or duplicating provider retry semantics.
 - Validation: CI required; no passing result claimed until migration and worker checks complete.
+
+
+### Runtime cancelled-execution cleanup observability
+
+- Status: **Implemented; CI validation pending**. The aggregate runtime reconciliation health reader separately measures cancelled executions with persisted provider-cleanup intent: backlog count, retrying count, maximum failure depth, and oldest cleanup age. The consolidated health snapshot emits threshold-based warning/critical signals, and the authenticated Prometheus endpoint exposes aggregate gauges without execution identifiers or lease data. Regression coverage extends SQL aggregation, consolidated health signals, and metrics exposition.
+- Rationale: cancelled executions can remain pending provider cleanup after Clarity commits its terminal state. Excluding them from active reconciliation metrics made this recovery queue operationally invisible.
+- Xiron remains subject to its documented provider identity-propagation and idempotent-start acceptance gates; this health work does not claim those upstream capabilities are implemented.

@@ -75,7 +75,7 @@ describe("authenticated operational health route", () => {
       status: "degraded",
       sampledAt: "2026-12-28T12:00:00.000Z",
       eventOutbox: { pendingCount: 12, failedCount: 1 }, invitationDelivery: { pendingCount: 4 }, projectionRebuild: { runningCount: 2 },
-      runtimeExecutionReconciliation: { dueCount: 8, oldestDueAgeMs: 120000 },
+      runtimeExecutionReconciliation: { dueCount: 8, oldestDueAgeMs: 120000, cleanupRequiredCount: 3, cleanupRetryingCount: 2, cleanupMaxFailureCount: 6, oldestCleanupAgeMs: 900000 },
       signals: [{ component: "runtimeExecutionReconciliation", code: "RUNTIME_RECONCILIATION_FAILURE_DEPTH", severity: "critical", observed: 7, threshold: 5 }]
     } as OperationalHealthSnapshot;
     const read = vi.fn(async () => success(snapshot));
@@ -91,6 +91,8 @@ describe("authenticated operational health route", () => {
       expect(body).toContain("clarity_operational_health_status 0");
       expect(body).toContain("clarity_event_outbox_pending_count 12");
       expect(body).toContain("clarity_runtime_execution_reconciliation_due_count 8");
+      expect(body).toContain("clarity_runtime_execution_reconciliation_cleanup_required_count 3");
+      expect(body).toContain("clarity_runtime_execution_reconciliation_oldest_cleanup_age_ms 900000");
       expect(body).toContain('clarity_operational_health_signal_observed{component="runtimeExecutionReconciliation",code="RUNTIME_RECONCILIATION_FAILURE_DEPTH",severity="critical"} 7');
       expect(body).toContain('clarity_operational_health_signal_threshold{component="runtimeExecutionReconciliation",code="RUNTIME_RECONCILIATION_FAILURE_DEPTH",severity="critical"} 5');
       expect(body).not.toContain("executionId");

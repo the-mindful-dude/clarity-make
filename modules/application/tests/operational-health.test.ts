@@ -225,7 +225,7 @@ describe("consolidated operational health", () => {
         deployment_secret_count: "0", deployment_legacy_ciphertext_count: "0", deployment_versioned_envelope_count: "0",
         deployment_unclassified_secret_count: "0"
       }]);
-      if (text.includes('FROM "executions"')) return success([{ active_count: "0", due_count: "0", leased_count: "0", expired_lease_count: "0", retrying_count: "0", max_failure_count: "0", oldest_due_age_ms: "0" }]);
+      if (text.includes('FROM "executions"')) return success([{ active_count: "0", due_count: "0", leased_count: "0", expired_lease_count: "0", retrying_count: "0", max_failure_count: "0", oldest_due_age_ms: "0", cleanup_required_count: "0", cleanup_retrying_count: "0", cleanup_max_failure_count: "0", oldest_cleanup_age_ms: "0" }]);
       if (text.includes("pending_rotation_count")) return success([{
         pending_rotation_count: "0", leased_historical_count: "0", historical_key_count: "0",
         oldest_pending_rotation_age_ms: "0", unknown_envelope_count: "0"
@@ -248,7 +248,7 @@ describe("consolidated operational health", () => {
       ok: true,
       value: {
         status: "healthy",
-        runtimeExecutionReconciliation: { activeCount: 0, dueCount: 0, leasedCount: 0, expiredLeaseCount: 0, retryingCount: 0, maxFailureCount: 0, oldestDueAgeMs: 0 },
+        runtimeExecutionReconciliation: { activeCount: 0, dueCount: 0, leasedCount: 0, expiredLeaseCount: 0, retryingCount: 0, maxFailureCount: 0, oldestDueAgeMs: 0, cleanupRequiredCount: 0, cleanupRetryingCount: 0, cleanupMaxFailureCount: 0, oldestCleanupAgeMs: 0 },
         invitationDeliveryKeyRotation: {
           pendingRotationCount: 0,
           leasedHistoricalCount: 0,
@@ -268,10 +268,10 @@ describe("consolidated operational health", () => {
       expect(text).toContain('FROM "executions"');
       expect(text).toContain('"runtime_reconciliation_failure_count"');
       expect(text).not.toContain('"runtime_execution_id",');
-      return success([{ active_count: "14", due_count: "8", leased_count: "6", expired_lease_count: "2", retrying_count: "4", max_failure_count: "7", oldest_due_age_ms: "720000" }]);
+      return success([{ active_count: "14", due_count: "8", leased_count: "6", expired_lease_count: "2", retrying_count: "4", max_failure_count: "7", oldest_due_age_ms: "720000", cleanup_required_count: "3", cleanup_retrying_count: "2", cleanup_max_failure_count: "6", oldest_cleanup_age_ms: "900000" }]);
     });
     const reader = createPostgresRuntimeExecutionReconciliationHealthReader({ query } as unknown as PersistencePort);
-    await expect(reader.read()).resolves.toEqual(success({ activeCount: 14, dueCount: 8, leasedCount: 6, expiredLeaseCount: 2, retryingCount: 4, maxFailureCount: 7, oldestDueAgeMs: 720000 }));
+    await expect(reader.read()).resolves.toEqual(success({ activeCount: 14, dueCount: 8, leasedCount: 6, expiredLeaseCount: 2, retryingCount: 4, maxFailureCount: 7, oldestDueAgeMs: 720000, cleanupRequiredCount: 3, cleanupRetryingCount: 2, cleanupMaxFailureCount: 6, oldestCleanupAgeMs: 900000 }));
     expect(query).toHaveBeenCalledOnce();
   });
 
@@ -289,13 +289,16 @@ describe("consolidated operational health", () => {
   });
 
   it("adds reconciliation backlog and retry-depth signals to consolidated operational health", async () => {
-    const reconciliation = { activeCount: 14, dueCount: 8, leasedCount: 6, expiredLeaseCount: 2, retryingCount: 4, maxFailureCount: 7, oldestDueAgeMs: 720000 };
+    const reconciliation = { activeCount: 14, dueCount: 8, leasedCount: 6, expiredLeaseCount: 2, retryingCount: 4, maxFailureCount: 7, oldestDueAgeMs: 720000, cleanupRequiredCount: 3, cleanupRetryingCount: 2, cleanupMaxFailureCount: 6, oldestCleanupAgeMs: 900000 };
     const result = await createOperationalHealthReader({ ...setup(), runtimeExecutionReconciliation: { read: vi.fn(async () => success(reconciliation)) } }).read();
     expect(result).toMatchObject({ ok: true, value: { status: "degraded", runtimeExecutionReconciliation: reconciliation,
       signals: expect.arrayContaining([
         expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_RECONCILIATION_EXPIRED_LEASES", observed: 2 }),
         expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_RECONCILIATION_DUE_BACKLOG_AGE", observed: 720000 }),
-        expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_RECONCILIATION_FAILURE_DEPTH", observed: 7, severity: "critical" })
+        expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_RECONCILIATION_FAILURE_DEPTH", observed: 7, severity: "critical" }),
+        expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_CLEANUP_REQUIRED_BACKLOG", observed: 3 }),
+        expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_CLEANUP_BACKLOG_AGE", observed: 900000 }),
+        expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_CLEANUP_FAILURE_DEPTH", observed: 6, severity: "critical" })
       ]) } });
   });
 
