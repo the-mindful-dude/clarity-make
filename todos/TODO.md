@@ -1778,3 +1778,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Validation: GitHub Actions required for type checking, lint, and the complete test suite.
 
 - Applied the same typed HTTP 409 mapping to internal-runtime status updates so terminal-state races and stale reconciliation leases are not misreported as HTTP 500 failures.
+
+
+### CI regression repair — 2026-12-29
+- Corrected literal escaped newlines that made the operational-health test unparsable.
+- Updated reconciliation tests to assert the intended atomic terminal-lease invalidation behavior and to isolate provider timestamp validation from a mock persistence timestamp.
+- Updated the deployment projection contract test for the runtime artifact metadata now returned by the repository.
+- Extracted HTTP lifecycle-conflict mapping into a dependency-light module so its unit tests do not initialize the API controller and database configuration.
+- Why: the latest CI run exposed stale test expectations and a test-module parse error after the recent lifecycle work. These corrections align the suite with the current runtime contract and keep unit tests isolated.

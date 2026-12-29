@@ -170,7 +170,7 @@ describe("durable runtime execution reconciliation worker", () => {
             ok: false,
             error: { code: "RUNTIME_RECONCILIATION_BATCH_INCOMPLETE", retryable: true },
         });
-        expect(f.releaseLease).toHaveBeenCalledTimes(2);
+        expect(f.releaseLease).toHaveBeenCalledTimes(1);
         expect(f.releaseLease).toHaveBeenCalledWith({ executionId: "execution-success", leaseToken: "lease-1", retryAfterMs: 5_000, failureCountAction: "increment" });
         expect(f.updateExecutionStatus).not.toHaveBeenCalled();
     });

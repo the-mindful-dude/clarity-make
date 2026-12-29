@@ -248,6 +248,7 @@ describe("provider runtime execution reconciliation", () => {
                 completedAt: "also-invalid",
             })),
         });
+        f.updateExecutionStatus.mockResolvedValue({ result: { value: 42 } });
         const result = await reconcileRuntimeExecution(f.execution, {
             runtimeResolver: f.runtimeResolver,
             updateExecutionStatus: f.updateExecutionStatus,

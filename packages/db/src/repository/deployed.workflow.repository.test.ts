@@ -355,6 +355,11 @@ describe("getDeploymentById execution projection", () => {
             workflowId: expect.anything(),
             workflowVersionId: expect.anything(),
             runtimeArtifactId: expect.anything(),
+            runtimeProviderId: expect.anything(),
+            runtimeArtifactExternalId: expect.anything(),
+            runtimeArtifactRevision: expect.anything(),
+            runtimeArtifactDigest: expect.anything(),
+            runtimeArtifactMetadata: expect.anything(),
             isActive: expect.anything(),
         });
         expect(mocks.executionSelection).not.toHaveProperty("name");

@@ -3,6 +3,7 @@ import {logger} from "@neuron/shared";
 import {reconcileRuntimeExecution} from "../application/runtime-execution-reconciliation.service.js";
 import {cancelRuntimeExecution} from "../application/runtime-execution-cancellation.service.js";
 import {createConfiguredWorkflowRuntimeResolver} from "../runtime/workflow-runtime.js";
+import { executionConflictResponse } from "./execution-conflict-response.js";
 
 const workflowRuntimeResolver = createConfiguredWorkflowRuntimeResolver();
 
@@ -79,19 +80,6 @@ export function isJsonValue(value: unknown): boolean {
 }
 
 
-
-export function executionConflictResponse(err: unknown): { status: 409; body: { message: string; code: string } } | undefined {
-    if (err instanceof ExecutionActiveDeletionError) {
-        return { status: 409, body: { message: err.message, code: "EXECUTION_ACTIVE" } };
-    }
-    if (err instanceof ExecutionStateConflictError) {
-        return { status: 409, body: { message: err.message, code: "EXECUTION_STATE_CONFLICT" } };
-    }
-    if (err instanceof ExecutionLeaseConflictError) {
-        return { status: 409, body: { message: err.message, code: "EXECUTION_LEASE_LOST" } };
-    }
-    return undefined;
-}
 
 function handleError(res: Response, err: unknown, message: string) {
     logger.error("ExecutionController", message, err);
