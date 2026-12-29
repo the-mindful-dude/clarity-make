@@ -1808,3 +1808,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - The deployed execution service now inspects the persisted status returned by identity attachment. If cancellation already won, it immediately attempts provider cancellation after the identity becomes durable and returns a cancelled response without writing running status.
 - Added repository and API regression tests, including provider cancellation failure handling.
 - Why: provider startup may succeed concurrently with cancellation before Clarity has the provider execution ID. Persisting the identity after the terminal transition closes the discoverability gap and enables immediate compensation without resurrecting the execution.
+
+
+### Runtime identity persistence follow-up — 2026-12-29
+- Corrected the identity attachment predicate to permit attaching a provider execution identity after a terminal state has already won. Ownership, workflow identity, and empty-or-identical identity constraints remain in place; the update does not modify lifecycle status.
+- Widened the reconciliation persistence result contract to accept the repository's nullable `finishedAt` field, matching the actual database record type.
+- Added a repository regression test for attaching a previously unknown provider identity to a cancelled execution.
+- Why: CI type-checking exposed a nullable timestamp mismatch, and code review of the startup/cancellation path found the active-only predicate still blocked the intended terminal-race recovery. This closes both defects.

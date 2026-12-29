@@ -162,6 +162,21 @@ describe("runtime execution identity persistence", () => {
         expect(mocks.updateSet).not.toHaveProperty("status");
     });
 
+    it("attaches a previously unknown provider identity after a terminal transition", async () => {
+        mocks.updatedRows = [{ id: "execution-1", status: "cancelled" }];
+        const result = await attachRuntimeExecutionIdentity({
+            executionId: "execution-1", userId: "user-1", workflowId: "workflow-1",
+            providerId: "xiron", instanceId: "instance-1",
+            runtimeExecutionId: "runtime-execution-1", providerStatus: "running",
+        });
+        expect(result).toMatchObject({ status: "cancelled" });
+        expect(mocks.updateSet).toEqual({
+            runtimeProviderId: "xiron", runtimeInstanceId: "instance-1",
+            runtimeExecutionId: "runtime-execution-1", runtimeProviderStatus: "running",
+        });
+        expect(mocks.updateWhere).toBeDefined();
+    });
+
     it("returns an existing identical identity idempotently when the execution is already terminal", async () => {
         mocks.updatedRows = [];
         mocks.existingRuntimeExecution = {

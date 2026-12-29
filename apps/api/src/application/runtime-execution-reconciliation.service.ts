@@ -49,7 +49,7 @@ export async function reconcileRuntimeExecution(
             finishedAt?: Date;
             runtimeProviderStatus: string;
             runtimeReconciliationLeaseToken?: string;
-        }, workflowId: string) => Promise<{ result?: unknown; finishedAt?: Date }>;
+        }, workflowId: string) => Promise<{ result?: unknown; finishedAt?: Date | null }>;
     },
 ): Promise<Result<ReconciledRuntimeExecution>> {
     if (!execution.runtimeProviderId || !execution.runtimeInstanceId || !execution.runtimeExecutionId) {
