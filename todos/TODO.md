@@ -1776,3 +1776,5 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Repaired literal escaped newline sequences in the execution repository regression test declarations so the test source is parseable.
 - Why: lifecycle conflicts are expected concurrency outcomes, not server faults. Explicit conflict responses let internal callers and clients distinguish stale state/ownership from genuine persistence failures.
 - Validation: GitHub Actions required for type checking, lint, and the complete test suite.
+
+- Applied the same typed HTTP 409 mapping to internal-runtime status updates so terminal-state races and stale reconciliation leases are not misreported as HTTP 500 failures.

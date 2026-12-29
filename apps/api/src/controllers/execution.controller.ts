@@ -287,6 +287,8 @@ export async function updateExecutionStatusController(
 
         return res.status(200).json(updated);
     } catch (err) {
+        const conflict = executionConflictResponse(err);
+        if (conflict) return res.status(conflict.status).json(conflict.body);
         return handleError(res, err, "Failed to update execution");
     }
 }
