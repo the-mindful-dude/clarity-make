@@ -1,7 +1,7 @@
 import {randomUUID} from "node:crypto";
 import {executions, executionLogs, workflows, workflowVersions} from "../schemas/index.js";
 import {db} from "../client.js";
-import {and, asc, eq, inArray, isNotNull, isNull, lte, or} from "drizzle-orm";
+import {and, asc, eq, gt, inArray, isNotNull, isNull, lte, or} from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import {workflowRuntimeBroadcast} from "../realtime/workflowBroadcast.js";
 import {RuntimeActionType} from "@neuron/shared";
@@ -162,6 +162,7 @@ export async function updateExecutionStatus(params: {
     ];
     if (workflowId) ownershipConditions.push(eq(executions.workflowId, workflowId));
 
+    const leaseCheckTime = new Date();
     const isTerminal = ["success", "failed", "timeout", "cancelled"].includes(params.status);
     const isStarting = params.status === "running";
     const isPending = params.status === "pending";
@@ -179,7 +180,10 @@ export async function updateExecutionStatus(params: {
         })
         .where(and(
             ...ownershipConditions,
-            ...(params.runtimeReconciliationLeaseToken ? [eq(executions.runtimeReconciliationLeaseToken, params.runtimeReconciliationLeaseToken)] : []),
+            ...(params.runtimeReconciliationLeaseToken ? [
+                eq(executions.runtimeReconciliationLeaseToken, params.runtimeReconciliationLeaseToken),
+                gt(executions.runtimeReconciliationLeaseUntil, leaseCheckTime),
+            ] : []),
             ...(isTerminal ? [inArray(executions.status, ["pending", "running"])] : []),
             ...(isStarting || isPending ? [eq(executions.status, "pending")] : []),
         ))
@@ -191,10 +195,12 @@ export async function updateExecutionStatus(params: {
         // a genuinely missing or unauthorized execution.
         const existing = await db.query.executions.findFirst({
             where: and(...ownershipConditions),
-            columns: { id: true, status: true, runtimeReconciliationLeaseToken: true },
+            columns: { id: true, status: true, runtimeReconciliationLeaseToken: true, runtimeReconciliationLeaseUntil: true },
         });
         if (existing && params.runtimeReconciliationLeaseToken &&
-            existing.runtimeReconciliationLeaseToken !== params.runtimeReconciliationLeaseToken &&
+            (existing.runtimeReconciliationLeaseToken !== params.runtimeReconciliationLeaseToken ||
+             !existing.runtimeReconciliationLeaseUntil ||
+             existing.runtimeReconciliationLeaseUntil <= leaseCheckTime) &&
             (existing.status === "pending" || existing.status === "running")) {
             throw new ExecutionLeaseConflictError(params.executionId);
         }

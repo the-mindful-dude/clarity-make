@@ -1734,3 +1734,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Updated the worker regression expectation to require release only for the still-running execution.
 - Why: the previous flow could treat a successful terminal reconciliation as an incomplete batch because the subsequent release correctly returned false after the terminal write had cleared the token.
 - Validation: CI triggered on the updated branch head.
+
+
+### Reject expired reconciliation leases at terminal persistence — 2026-12-29
+- Extended worker-originated terminal compare-and-set writes to require both the expected fencing token and a lease expiry later than the write's captured timestamp.
+- Expanded the ownership-scoped conflict read to classify an expired or missing lease as `EXECUTION_LEASE_CONFLICT`, even when no replacement claimant has yet changed the token.
+- Added regression coverage proving a worker with a matching but expired token cannot persist a terminal outcome.
+- Why: token replacement protects against a newer claimant, but token equality alone does not prove a lease is still valid. Expiry must be enforced by the same atomic SQL update that persists the terminal state.
+- Validation: GitHub Actions required; no local database-backed test environment is available through the repository connection.

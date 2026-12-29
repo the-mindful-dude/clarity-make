@@ -286,6 +286,26 @@ describe("execution terminal status persistence", () => {
         expect(mocks.dispatch).not.toHaveBeenCalled();
     });
 
+    it("rejects terminal persistence when the matching lease has expired", async () => {
+        mocks.updatedRows = [];
+        mocks.existingExecutionStatus = {
+            id: "execution-1",
+            status: "running",
+            runtimeReconciliationLeaseToken: "lease-current",
+            runtimeReconciliationLeaseUntil: new Date(Date.now() - 1_000),
+        };
+
+        await expect(updateExecutionStatus({
+            executionId: "execution-1",
+            userId: "user-1",
+            status: "success",
+            runtimeReconciliationLeaseToken: "lease-current",
+        }, "workflow-1")).rejects.toBeInstanceOf(ExecutionLeaseConflictError);
+
+        expect(mocks.updateWhere).toBeDefined();
+        expect(mocks.dispatch).not.toHaveBeenCalled();
+    });
+
     it("does not broadcast when a competing terminal transition has already won", async () => {
         mocks.updatedRows = [];
         mocks.existingExecutionStatus = { id: "execution-1", status: "success" };
