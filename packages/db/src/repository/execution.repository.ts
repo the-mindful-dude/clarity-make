@@ -193,10 +193,16 @@ export async function updateExecutionStatus(params: {
             where: and(...ownershipConditions),
             columns: { id: true, status: true, runtimeReconciliationLeaseToken: true },
         });
+        if (existing && params.runtimeReconciliationLeaseToken &&
+            existing.runtimeReconciliationLeaseToken !== params.runtimeReconciliationLeaseToken &&
+            (existing.status === "pending" || existing.status === "running")) {
+            throw new ExecutionLeaseConflictError(params.executionId);
+        }
         if (existing && (isTerminal || isStarting || isPending) && existing.status !== params.status) {
             throw new ExecutionStateConflictError(params.executionId, existing.status, params.status);
         }
-        if (existing && params.runtimeReconciliationLeaseToken && existing.runtimeReconciliationLeaseToken !== params.runtimeReconciliationLeaseToken) {
+        if (existing && params.runtimeReconciliationLeaseToken &&
+            existing.runtimeReconciliationLeaseToken !== params.runtimeReconciliationLeaseToken) {
             throw new ExecutionLeaseConflictError(params.executionId);
         }
         throw new Error(`Execution ${params.executionId} not found`);
