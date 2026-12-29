@@ -38,6 +38,8 @@ const tx = {
     })),
 };
 
+vi.mock("@neuron/shared", () => ({ RuntimeActionType: { ADD_EXECUTION: "ADD_EXECUTION", UPDATE_EXECUTION: "UPDATE_EXECUTION" } }));
+
 vi.mock("../client.js", () => ({
     db: {
         transaction: vi.fn(async (callback: (transaction: unknown) => unknown) => callback(tx)),

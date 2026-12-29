@@ -1821,3 +1821,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Restored the execution repository source to its pre-change contents after the latest CI build exposed an accidentally duplicated module body. The runtime identity attachment implementation already supported attaching identity to terminal records when identity was empty; the prior follow-up incorrectly treated this as missing and introduced the duplicate content.
 - Retained the targeted repository regression test and nullable reconciliation timestamp contract correction.
 - Why: duplicate declarations prevented the database package from building, so this repair restores a valid module boundary before further lifecycle work.
+
+
+### Reconciliation CI assertion and test isolation repair — 2026-12-29
+- Corrected worker tests to reflect the actual lease lifecycle: each provider-failure claim is independently rescheduled, while a terminal database transition atomically clears its lease and therefore must not be released again.
+- Isolated the lease repository unit test from the legacy shared package's environment initialization by mocking the only imported runtime action constants.
+- Why: the latest CI run passed workspace build, type checking, lint, and migrations, but the test stage exposed two stale release-count expectations and one test-module environment initialization failure. These changes correct the assertions to match the worker's persistence contract and keep the repository unit test independent of unrelated runtime configuration.
+- Validation: rerun full GitHub Actions workflow on the resulting commit.

@@ -170,8 +170,9 @@ describe("durable runtime execution reconciliation worker", () => {
             ok: false,
             error: { code: "RUNTIME_RECONCILIATION_BATCH_INCOMPLETE", retryable: true },
         });
-        expect(f.releaseLease).toHaveBeenCalledTimes(1);
+        expect(f.releaseLease).toHaveBeenCalledTimes(2);
         expect(f.releaseLease).toHaveBeenCalledWith({ executionId: "execution-success", leaseToken: "lease-1", retryAfterMs: 5_000, failureCountAction: "increment" });
+        expect(f.releaseLease).toHaveBeenCalledWith({ executionId: "execution-waiting", leaseToken: "lease-2", retryAfterMs: 5_000, failureCountAction: "increment" });
         expect(f.updateExecutionStatus).not.toHaveBeenCalled();
     });
 
@@ -215,7 +216,9 @@ describe("durable runtime execution reconciliation worker", () => {
             runtimeResolver: f.runtimeResolver,
         });
 
-        expect(f.releaseLease).toHaveBeenCalledTimes(2);
+        // The terminal success clears its lease atomically; only the still-running claim needs release.
+        expect(f.releaseLease).toHaveBeenCalledTimes(1);
+        expect(f.releaseLease).toHaveBeenCalledWith(expect.objectContaining({ executionId: "execution-waiting", leaseToken: "lease-2" }));
         expect(result).toMatchObject({
             ok: false,
             error: { code: "RUNTIME_RECONCILIATION_BATCH_INCOMPLETE", retryable: true },
