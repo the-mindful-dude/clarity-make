@@ -9,6 +9,8 @@ interface CancellableExecution {
     runtimeProviderId: string | null;
     runtimeInstanceId: string | null;
     runtimeExecutionId: string | null;
+    result?: unknown;
+    runtimeReconciliationLeaseToken?: string | null;
 }
 type CancelInput = { executionId: string; userId: string; reason?: string };
 type CancelOutcome =
@@ -20,6 +22,9 @@ export async function cancelRuntimeExecution(
     dependencies: {
         getExecutionById: (userId: string, executionId: string) => Promise<CancellableExecution | null | undefined>;
         runtimeResolver: WorkflowRuntimeResolver;
+        reconcileTerminalExecution?: (execution: CancellableExecution) => Promise<{
+            status: ExecutionStatus; result: unknown; providerStatus: string;
+        } | undefined>;
         updateExecutionStatus: (params: {
             executionId: string; userId: string; status: "cancelled";
             result: unknown; runtimeProviderStatus: string;
@@ -61,6 +66,23 @@ export async function cancelRuntimeExecution(
         return { ok: false, status: 502, code: "RUNTIME_EXECUTION_IDENTITY_MISMATCH", message: "The runtime returned a different execution identity." };
     }
     if (cancelled.value.status !== "cancelled") {
+        // A provider can complete while the cancellation request is in flight.
+        // Reconcile provider-terminal outcomes immediately instead of waiting for
+        // the next background poll; the database CAS remains the final authority.
+        if (["succeeded", "failed", "timed_out"].includes(cancelled.value.status) && dependencies.reconcileTerminalExecution) {
+            try {
+                const reconciled = await dependencies.reconcileTerminalExecution(execution);
+                if (reconciled && ["success", "failed", "timeout", "cancelled"].includes(reconciled.status)) {
+                    return {
+                        ok: true, status: 200,
+                        body: { executionId: execution.id, runtimeExecutionId, status: reconciled.status,
+                            runtimeStatus: reconciled.providerStatus, result: reconciled.result },
+                    };
+                }
+            } catch {
+                // The worker remains responsible for eventual reconciliation.
+            }
+        }
         return {
             ok: true, status: 202,
             body: { executionId: execution.id, runtimeExecutionId, status: execution.status, runtimeStatus: cancelled.value.status, accepted: true },

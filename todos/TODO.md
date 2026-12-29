@@ -1786,3 +1786,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Updated the deployment projection contract test for the runtime artifact metadata now returned by the repository.
 - Extracted HTTP lifecycle-conflict mapping into a dependency-light module so its unit tests do not initialize the API controller and database configuration.
 - Why: the latest CI run exposed stale test expectations and a test-module parse error after the recent lifecycle work. These corrections align the suite with the current runtime contract and keep unit tests isolated.
+
+
+### Cancellation/completion race reconciliation — 2026-12-29
+- Extended provider-backed cancellation to detect provider-terminal outcomes (succeeded, failed, timed out) returned while cancellation is in flight.
+- Added an injected reconciliation callback; the API controller routes these outcomes through the existing provider inspection/result retrieval and terminal persistence service.
+- The cancellation endpoint returns the reconciled terminal outcome immediately when persistence succeeds. If inspection/reconciliation is unavailable, it retains HTTP 202 and leaves durable recovery to the existing reconciliation worker.
+- Added tests for immediate provider-completion reconciliation and safe fallback to asynchronous acceptance.
+- Why: a provider completion racing with cancellation should not remain stale in Clarity until the next polling interval, while the existing database compare-and-set must continue deciding the terminal winner.

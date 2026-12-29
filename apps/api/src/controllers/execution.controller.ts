@@ -219,6 +219,13 @@ export async function cancelExecutionController(req: AuthRequest, res: Response)
         }, {
             getExecutionById,
             runtimeResolver: workflowRuntimeResolver,
+            reconcileTerminalExecution: async (execution) => {
+                const reconciled = await reconcileRuntimeExecution({ ...execution, result: execution.result ?? null }, {
+                    runtimeResolver: workflowRuntimeResolver,
+                    updateExecutionStatus: async (input, workflowId) => updateExecutionStatus(input, workflowId),
+                });
+                return reconciled.ok ? reconciled.value : undefined;
+            },
             updateExecutionStatus: async (input, workflowId) => updateExecutionStatus(input, workflowId),
         });
         if (!outcome.ok) {

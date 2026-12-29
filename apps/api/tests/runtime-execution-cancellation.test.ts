@@ -62,6 +62,31 @@ describe("provider-backed execution cancellation", () => {
             .toMatchObject({ ok: false, code: "RUNTIME_CANCELLATION_UNAVAILABLE" });
     });
 
+    it("reconciles a provider completion that wins while cancellation is in flight", async () => {
+        const f = fixture();
+        (f.runtime.cancel as any).mockResolvedValueOnce(success({
+            id: "runtime-1", instanceId: "instance-1", status: "succeeded", providerStatus: "succeeded",
+        }));
+        const reconcileTerminalExecution = vi.fn(async () => ({ status: "success" as const, result: { paid: true }, providerStatus: "succeeded" }));
+        const result = await cancelRuntimeExecution({ executionId: "execution-1", userId: "owner-1" }, {
+            ...f, reconcileTerminalExecution,
+        });
+        expect(reconcileTerminalExecution).toHaveBeenCalledWith(f.execution);
+        expect(result).toMatchObject({ ok: true, status: 200, body: { status: "success", runtimeStatus: "succeeded", result: { paid: true } } });
+        expect(f.updateExecutionStatus).not.toHaveBeenCalled();
+    });
+
+    it("keeps asynchronous cancellation accepted when terminal reconciliation is unavailable", async () => {
+        const f = fixture();
+        (f.runtime.cancel as any).mockResolvedValueOnce(success({
+            id: "runtime-1", instanceId: "instance-1", status: "succeeded", providerStatus: "succeeded",
+        }));
+        const result = await cancelRuntimeExecution({ executionId: "execution-1", userId: "owner-1" }, {
+            ...f, reconcileTerminalExecution: vi.fn(async () => undefined),
+        });
+        expect(result).toMatchObject({ ok: true, status: 202, body: { accepted: true, runtimeStatus: "succeeded" } });
+    });
+
     it("returns accepted for asynchronous provider cancellation without prematurely terminating Clarity state", async () => {
         const f = fixture();
         (f.runtime.cancel as any).mockResolvedValueOnce(success({
