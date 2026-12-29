@@ -181,6 +181,12 @@ export async function updateExecutionStatus(params: {
             finishedAt: isTerminal ? (params.finishedAt ?? new Date()) : params.finishedAt,
             result: params.result,
             runtimeProviderStatus: params.runtimeProviderStatus,
+            ...(params.status === "cancelled" ? {
+                // Persist cleanup intent in the same CAS write as cancellation.
+                // If identity is attached after this transition, attachRuntimeExecutionIdentity
+                // independently sets the flag based on the already-cancelled status.
+                runtimeCleanupRequired: sql`${executions.runtimeExecutionId} IS NOT NULL`,
+            } : {}),
             ...(isTerminal ? {
                 runtimeReconciliationLeaseToken: null,
                 runtimeReconciliationLeaseUntil: null,
