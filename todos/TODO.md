@@ -1875,3 +1875,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Retained the compensation regression tests for rejected provider cancellation results during both identity and running-state persistence failures.
 - Why: the previous implementation's error handler could not safely execute because its helper was initialized later in the same scope. The corrected declaration order restores the intended compensation and recovery behavior.
 - Validation: full CI rerun required.
+
+
+### Provider cancellation confirmation and startup/cancellation race — 2026-12-29
+- Tightened compensation success criteria: provider cancellation must return the exact instance and execution identities and a terminal cancelled status. Accepted-but-running and mismatched responses are not treated as successful cleanup.
+- Applied the same confirmation rule when a local cancellation wins while provider startup is in flight. Failed, ambiguous, mismatched, or thrown provider cancellation now returns an explicit cleanup-required response with the provider identity instead of implying that cleanup completed.
+- Added regression tests for asynchronous cancellation acceptance and mismatched execution identity.
+- Corrected the Xiron integration lifecycle documentation to describe actual cancellation-confirmation behavior rather than claiming that every persistence failure is terminalized.
+- Why: providers may acknowledge a cancellation request while work is still running. Treating acceptance as completion can conceal orphaned external executions.
+- Validation: CI required for this commit.

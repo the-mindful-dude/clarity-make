@@ -466,4 +466,46 @@ describe("pinned deployment runtime execution", () => {
         });
     });
 
+    it("does not treat accepted-but-running cancellation as confirmed compensation", async () => {
+        const { provider, resolver } = runtime({
+            cancel: vi.fn(async () => success({
+                id: "runtime-execution-1", instanceId: "instance-1",
+                status: "running" as const, providerStatus: "cancellation_requested",
+            })),
+        });
+        const dependencies = deps(resolver);
+        dependencies.attachRuntimeExecutionIdentity.mockRejectedValueOnce(new Error("database unavailable"));
+        const res = response();
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+        expect(provider.cancel).toHaveBeenCalledOnce();
+        expect(dependencies.updateExecutionStatus).not.toHaveBeenCalledWith(
+            expect.objectContaining({ status: "failed" }), "workflow-1",
+        );
+        expect(res.statusCode).toBe(502);
+        expect(res.body).toMatchObject({ error: "Runtime Cleanup Required", runtimeExecutionId: "runtime-execution-1" });
+    });
+
+    it("rejects cancellation confirmation for a different provider execution identity", async () => {
+        const { provider, resolver } = runtime({
+            cancel: vi.fn(async () => success({
+                id: "other-execution", instanceId: "instance-1",
+                status: "cancelled" as const, providerStatus: "cancelled",
+            })),
+        });
+        const dependencies = deps(resolver);
+        dependencies.attachRuntimeExecutionIdentity.mockRejectedValueOnce(new Error("database unavailable"));
+        const res = response();
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+        expect(provider.cancel).toHaveBeenCalledOnce();
+        expect(res.statusCode).toBe(502);
+        expect(res.body).toMatchObject({ error: "Runtime Cleanup Required", runtimeExecutionId: "runtime-execution-1" });
+        expect(dependencies.updateExecutionStatus).not.toHaveBeenCalledWith(
+            expect.objectContaining({ status: "failed" }), "workflow-1",
+        );
+    });
+
 });

@@ -151,6 +151,18 @@ export class DeployedExecutionService {
                     });
                     return false;
                 }
+                if (cancelled.value.id !== started.value.id ||
+                    cancelled.value.instanceId !== provisioned.value.id ||
+                    cancelled.value.status !== "cancelled") {
+                    logger.error("DeployedExecution", "Provider compensation did not confirm cancellation of the requested execution", {
+                        providerId: runtime.providerId, executionId, instanceId: provisioned.value.id,
+                        runtimeExecutionId: started.value.id,
+                        returnedExecutionId: cancelled.value.id,
+                        returnedInstanceId: cancelled.value.instanceId,
+                        returnedStatus: cancelled.value.status,
+                    });
+                    return false;
+                }
                 return true;
             } catch (cancelError) {
                 logger.error("DeployedExecution", "Provider compensation threw; external execution may remain active", {
@@ -181,18 +193,36 @@ export class DeployedExecutionService {
                         started.value.id,
                         "Clarity execution was cancelled while provider startup was in flight",
                     );
-                    if (!cancelled.ok) {
-                        logger.error("DeployedExecution", "Provider cancellation failed after startup/cancellation race", cancelled.error);
+                    if (!cancelled.ok || cancelled.value.id !== started.value.id ||
+                        cancelled.value.instanceId !== provisioned.value.id || cancelled.value.status !== "cancelled") {
+                        logger.error("DeployedExecution", "Provider cancellation was not confirmed after startup/cancellation race", {
+                            providerId: runtime.providerId, executionId, instanceId: provisioned.value.id,
+                            runtimeExecutionId: started.value.id,
+                            error: cancelled.ok ? undefined : cancelled.error,
+                            returnedStatus: cancelled.ok ? cancelled.value.status : undefined,
+                        });
+                        return res.status(502).json({
+                            success: false, error: "Runtime Cleanup Required",
+                            message: "The Clarity execution was cancelled, but the provider has not confirmed cancellation of its external execution.",
+                            executionId, provider: runtime.providerId, instanceId: provisioned.value.id,
+                            runtimeExecutionId: started.value.id,
+                        });
                     }
                 } catch (cancelError) {
-                    logger.error("DeployedExecution", "Provider cancellation threw after startup/cancellation race", cancelError);
+                    logger.error("DeployedExecution", "Provider cancellation threw after startup/cancellation race", {
+                        providerId: runtime.providerId, executionId, instanceId: provisioned.value.id,
+                        runtimeExecutionId: started.value.id, error: cancelError,
+                    });
+                    return res.status(502).json({
+                        success: false, error: "Runtime Cleanup Required",
+                        message: "The Clarity execution was cancelled, but the provider cancellation request failed.",
+                        executionId, provider: runtime.providerId, instanceId: provisioned.value.id,
+                        runtimeExecutionId: started.value.id,
+                    });
                 }
                 return res.status(409).json({
-                    success: false,
-                    error: "Execution Cancelled",
-                    executionId,
-                    runtimeExecutionId: started.value.id,
-                    status: "cancelled",
+                    success: false, error: "Execution Cancelled",
+                    executionId, runtimeExecutionId: started.value.id, status: "cancelled",
                 });
             }
         } catch (error) {
