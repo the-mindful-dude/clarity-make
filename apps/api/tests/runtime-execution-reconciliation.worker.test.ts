@@ -61,6 +61,7 @@ function fixture(overrides: Partial<WorkflowRuntimePort> = {}) {
             workflowId: "workflow-1",
             userId: "user-1",
             status: "running",
+            cleanupRequired: false,
             runtimeProviderId: "xiron",
             runtimeInstanceId: "instance-1",
             runtimeExecutionId: "runtime-waiting",

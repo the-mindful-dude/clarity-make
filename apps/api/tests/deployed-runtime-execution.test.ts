@@ -251,7 +251,7 @@ describe("pinned deployment runtime execution", () => {
         expect(res.body).toMatchObject({ status: "cancelled", executionId: "execution-1" });
     });
 
-    it("does not fail the cancelled response when provider compensation throws", async () => {
+    it("returns cleanup required when provider cancellation throws during the startup race", async () => {
         const { provider, resolver } = runtime({
             cancel: vi.fn(async () => { throw new Error("provider unavailable"); }),
         });
@@ -262,8 +262,8 @@ describe("pinned deployment runtime execution", () => {
             { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
         );
         expect(provider.cancel).toHaveBeenCalledOnce();
-        expect(res.statusCode).toBe(409);
-        expect(res.body).toMatchObject({ status: "cancelled" });
+        expect(res.statusCode).toBe(502);
+        expect(res.body).toMatchObject({ error: "Runtime Cleanup Required", runtimeExecutionId: "runtime-execution-1" });
     });
 
     it("persists an immediately completed provider execution without invoking the legacy executor", async () => {
