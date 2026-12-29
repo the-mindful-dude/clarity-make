@@ -1801,3 +1801,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Validate non-empty provider execution ID and raw provider status before attaching runtime identity.
 - Added regression coverage for thrown provisioning/start calls and malformed provider identity responses.
 - Why: the provider port is asynchronous and adapters may throw despite the Result contract; an unhandled exception could strand a Clarity execution in pending state and bypass the normal failure projection.
+
+
+### Runtime startup/cancellation identity race — 2026-12-29
+- Relaxed runtime identity attachment so an owned execution can receive its provider identity even if a concurrent cancellation or other terminal transition wins before the provider start response is persisted. The update does not modify execution status or terminal timestamps; identity conflicts and ownership checks remain enforced.
+- The deployed execution service now inspects the persisted status returned by identity attachment. If cancellation already won, it immediately attempts provider cancellation after the identity becomes durable and returns a cancelled response without writing running status.
+- Added repository and API regression tests, including provider cancellation failure handling.
+- Why: provider startup may succeed concurrently with cancellation before Clarity has the provider execution ID. Persisting the identity after the terminal transition closes the discoverability gap and enables immediate compensation without resurrecting the execution.

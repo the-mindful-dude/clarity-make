@@ -149,6 +149,19 @@ describe("runtime execution identity persistence", () => {
         expect(mocks.updateWhere).toBeDefined();
     });
 
+    it("allows identity attachment after cancellation without changing the terminal state", async () => {
+        mocks.updatedRows = [{ id: "execution-1", status: "cancelled" }];
+        const result = await attachRuntimeExecutionIdentity({
+            executionId: "execution-1", userId: "user-1", workflowId: "workflow-1",
+            providerId: "xiron", instanceId: "instance-1",
+            runtimeExecutionId: "runtime-execution-1", providerStatus: "running",
+        });
+        expect(result).toMatchObject({ status: "cancelled" });
+        expect(mocks.updateSet).toMatchObject({ runtimeProviderId: "xiron", runtimeExecutionId: "runtime-execution-1" });
+        // Identity attachment must not set status or clear a terminal state.
+        expect(mocks.updateSet).not.toHaveProperty("status");
+    });
+
     it("returns an existing identical identity idempotently when the execution is already terminal", async () => {
         mocks.updatedRows = [];
         mocks.existingRuntimeExecution = {

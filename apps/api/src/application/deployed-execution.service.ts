@@ -134,7 +134,7 @@ export class DeployedExecutionService {
         }
 
         try {
-            await this.deps.attachRuntimeExecutionIdentity({
+            const attached = await this.deps.attachRuntimeExecutionIdentity({
                 executionId,
                 userId: deployment.userId,
                 workflowId: deployment.workflowId,
@@ -142,7 +142,31 @@ export class DeployedExecutionService {
                 instanceId: provisioned.value.id,
                 runtimeExecutionId: started.value.id,
                 providerStatus: started.value.providerStatus,
-            });
+            }) as { status?: string } | null;
+            // Cancellation may win locally after provider.start() but before
+            // identity attachment. Once the identity is durable, compensate by
+            // cancelling the now-addressable provider execution.
+            if (attached?.status === "cancelled" && runtime.capabilities.cancellation) {
+                try {
+                    const cancelled = await runtime.cancel(
+                        provisioned.value.id,
+                        started.value.id,
+                        "Clarity execution was cancelled while provider startup was in flight",
+                    );
+                    if (!cancelled.ok) {
+                        logger.error("DeployedExecution", "Provider cancellation failed after startup/cancellation race", cancelled.error);
+                    }
+                } catch (cancelError) {
+                    logger.error("DeployedExecution", "Provider cancellation threw after startup/cancellation race", cancelError);
+                }
+                return res.status(409).json({
+                    success: false,
+                    error: "Execution Cancelled",
+                    executionId,
+                    runtimeExecutionId: started.value.id,
+                    status: "cancelled",
+                });
+            }
         } catch (error) {
             if (runtime.capabilities.cancellation) {
                 try {

@@ -257,7 +257,8 @@ export async function attachRuntimeExecutionIdentity(input: {
         eq(executions.userId, input.userId),
         eq(executions.workflowId, input.workflowId),
         executionWorkflowOwnerMatches(input.userId),
-        inArray(executions.status, ["pending", "running"]),
+        // Provider startup can race with a local cancellation/terminal write.
+        // Attach identity to the same owned execution without reopening its state.
         or(
             and(
                 isNull(executions.runtimeProviderId),

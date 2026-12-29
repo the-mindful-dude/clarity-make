@@ -165,6 +165,40 @@ describe("pinned deployment runtime execution", () => {
         expect(res.statusCode).toBe(502);
     });
 
+    it("compensates provider startup when local cancellation wins before identity attachment", async () => {
+        const { provider, resolver } = runtime();
+        const dependencies = deps(resolver);
+        dependencies.attachRuntimeExecutionIdentity.mockResolvedValue({ status: "cancelled" });
+        const res = response();
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+        expect(provider.cancel).toHaveBeenCalledWith(
+            "instance-1", "runtime-execution-1",
+            "Clarity execution was cancelled while provider startup was in flight",
+        );
+        expect(dependencies.updateExecutionStatus).not.toHaveBeenCalledWith(
+            expect.objectContaining({ status: "running" }), "workflow-1",
+        );
+        expect(res.statusCode).toBe(409);
+        expect(res.body).toMatchObject({ status: "cancelled", executionId: "execution-1" });
+    });
+
+    it("does not fail the cancelled response when provider compensation throws", async () => {
+        const { provider, resolver } = runtime({
+            cancel: vi.fn(async () => { throw new Error("provider unavailable"); }),
+        });
+        const dependencies = deps(resolver);
+        dependencies.attachRuntimeExecutionIdentity.mockResolvedValue({ status: "cancelled" });
+        const res = response();
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+        expect(provider.cancel).toHaveBeenCalledOnce();
+        expect(res.statusCode).toBe(409);
+        expect(res.body).toMatchObject({ status: "cancelled" });
+    });
+
     it("persists an immediately completed provider execution without invoking the legacy executor", async () => {
         const { provider, resolver } = runtime({
             start: vi.fn(async () => success({
