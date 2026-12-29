@@ -100,6 +100,12 @@ export class DeployedExecutionService {
             return failExecution("The pinned runtime provider cannot provision and start detached executions.", 503);
         }
 
+        // A lost start response is ambiguous: the provider may already be running the work.
+        // Do not launch unless the provider contract guarantees replay-safe start requests.
+        if (runtime.capabilities.idempotentExecutionStart !== true) {
+            return failExecution("The pinned runtime provider does not guarantee idempotent execution startup; launch is disabled until that guarantee is verified.", 503);
+        }
+
         let provisioned;
         try {
             provisioned = await runtime.provision(reference);

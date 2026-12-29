@@ -1834,3 +1834,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Mocked the database broadcast adapter's authentication dependency in the lease repository unit test. The repository test already mocked the database client and shared action constants, but importing the repository also evaluates its broadcast module, which imports the auth client and requires deployment environment configuration.
 - Why: the latest CI run reported one failed suite before test execution (`Missing environment variable`); the other 162 suites and 1,253 tests passed. This isolates the repository unit test from external auth configuration rather than weakening runtime configuration validation.
 - Validation: full CI rerun required.
+
+### Provider startup idempotency gate — 2026-12-29
+- Added an explicit optional idempotentExecutionStart runtime capability and made pinned deployed execution require an affirmative provider guarantee before provisioning or starting work.
+- Added regression coverage proving providers without the guarantee are rejected before any external side effect.
+- Verified the pinned Xiron source: its HTTP request DTO accepts attempt_id and logical_operation_id, but the handler does not pass them to Instance.Execute; that method generates fresh execution identities. The Xiron adapter therefore does not advertise idempotent startup.
+- Updated the Xiron integration reference with source-level evidence and the exact upstream acceptance condition. Xiron remains the replaceable provider; the external repository is referenced, not modified.
+- Why: retrying or failing an ambiguous start without provider-side deduplication can create duplicate external executions or leave Clarity reporting a false terminal outcome. Failing closed is safer until Xiron honors stable caller identity and proves replay behavior.
+- Validation: CI required; the previous run was still in progress when this change was prepared.

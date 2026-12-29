@@ -24,6 +24,7 @@ function runtime(overrides: Partial<WorkflowRuntimePort> = {}) {
             cancellation: true,
             signals: true,
             eventStreaming: false,
+            idempotentExecutionStart: true,
         },
         registerArtifact: vi.fn(),
         provision: vi.fn(async (artifact) => success({
@@ -116,6 +117,28 @@ describe("pinned deployment runtime execution", () => {
     });
 
 
+    it("fails closed before provisioning when the provider cannot guarantee idempotent startup", async () => {
+        const { provider, resolver } = runtime({
+            capabilities: {
+                artifactRegistration: true, instanceProvisioning: true, detachedExecution: true,
+                executionInspection: true, resultRetrieval: true, cancellation: true, signals: true,
+                eventStreaming: false, idempotentExecutionStart: false,
+            },
+        });
+        const dependencies = deps(resolver);
+        const res = response();
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+        expect(provider.provision).not.toHaveBeenCalled();
+        expect(provider.start).not.toHaveBeenCalled();
+        expect(dependencies.attachRuntimeExecutionIdentity).not.toHaveBeenCalled();
+        expect(dependencies.updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({
+            executionId: "execution-1", status: "failed",
+        }), "workflow-1");
+        expect(res.statusCode).toBe(503);
+        expect(res.body).toMatchObject({ success: false, executionId: "execution-1" });
+    });
     it("persists a failed execution when provider provisioning throws", async () => {
         const { resolver } = runtime({
             provision: vi.fn(async () => { throw new Error("provider provisioning crashed"); }),

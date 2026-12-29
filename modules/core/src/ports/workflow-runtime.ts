@@ -77,6 +77,8 @@ export interface RuntimeProviderCapabilities {
   readonly cancellation: boolean;
   readonly signals: boolean;
   readonly eventStreaming: boolean;
+  /** True only when the provider durably deduplicates repeated start requests by idempotencyKey. */
+  readonly idempotentExecutionStart?: boolean;
 }
 
 /**
