@@ -26,6 +26,7 @@ export const organizationGitHubInstallations = pgTable("organization_github_inst
   accountLogin: varchar("account_login", { length: 39 }).notNull(),
   accountType: text("account_type").notNull(),
   status: text("status").notNull().default("active"),
+  providerUpdatedAt: timestamp("provider_updated_at", { withTimezone: true }).notNull().defaultNow(),
   installedAt: timestamp("installed_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
 }, (table) => ({
@@ -98,4 +99,22 @@ export const projectGitHubRepositories = pgTable("project_github_repositories", 
   repoUrlCheck: check("project_github_repositories_url_check", sql`${table.repositoryUrl} ~ '^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?$'`),
   syncStateCheck: check("project_github_repositories_sync_state_check", sql`(${table.syncStatus} = 'syncing' AND ${table.syncingProjectRevision} IS NOT NULL) OR (${table.syncStatus} <> 'syncing' AND ${table.syncingProjectRevision} IS NULL)`),
   conflictStateCheck: check("project_github_repositories_conflict_state_check", sql`(${table.syncStatus} = 'conflict' AND ${table.conflict} IS NOT NULL) OR (${table.syncStatus} <> 'conflict' AND ${table.conflict} IS NULL)`)
+}));
+
+/** Idempotency ledger for authenticated GitHub App installation lifecycle webhooks. */
+export const githubInstallationWebhookDeliveries = pgTable("github_installation_webhook_deliveries", {
+  deliveryId: varchar("delivery_id", { length: 36 }).primaryKey(),
+  installationId: varchar("installation_id", { length: 32 }).notNull(),
+  action: text("action").notNull(),
+  providerUpdatedAt: timestamp("provider_updated_at", { withTimezone: true }).notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow()
+}, (table) => ({
+  installationFk: foreignKey({
+    name: "github_installation_webhook_deliveries_installation_fk",
+    columns: [table.installationId],
+    foreignColumns: [organizationGitHubInstallations.installationId]
+  }).onDelete("cascade"),
+  actionCheck: check("github_installation_webhook_deliveries_action_check", sql`${table.action} IN ('suspend', 'unsuspend', 'deleted')`),
+  deliveryIdCheck: check("github_installation_webhook_deliveries_delivery_id_check", sql`${table.deliveryId} ~ '^[0-9a-f-]{36}$'`),
+  installationIdCheck: check("github_installation_webhook_deliveries_installation_id_check", sql`${table.installationId} ~ '^[0-9]+$'`)
 }));
