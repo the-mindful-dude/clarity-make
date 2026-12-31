@@ -33,7 +33,7 @@ function row(overrides: Record<string, unknown> = {}) {
 
 function persistenceWithResponses(responses: readonly Record<string, unknown>[][]) {
   const queue = [...responses];
-  const query = vi.fn(async () => success(queue.shift() ?? []));
+  const query = vi.fn(async (_statement: { readonly text: string; readonly values: readonly unknown[] }) => success(queue.shift() ?? []));
   return { persistence: { query } as unknown as PersistencePort, query };
 }
 
