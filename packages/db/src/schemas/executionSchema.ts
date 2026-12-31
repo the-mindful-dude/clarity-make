@@ -6,7 +6,7 @@ import {
     integer,
     boolean,
     jsonb,
-    timestamp, pgEnum, uniqueIndex,
+    timestamp, pgEnum, uniqueIndex, foreignKey,
 } from "drizzle-orm/pg-core"
 import { workflows } from "./workflowSchema.js"
 import { workflowVersions } from "./workflowVersionSchema.js"
@@ -37,8 +37,7 @@ export const executions = pgTable("executions", {
         .notNull()
         .references(() => users.id, { onDelete: 'cascade' }),
 
-    workflowVersionId: uuid("workflow_version_id")
-        .references(() => workflowVersions.id),
+    workflowVersionId: uuid("workflow_version_id"),
 
     status: executionStatusEnum("status").notNull().default("pending"),
 
@@ -60,6 +59,11 @@ export const executions = pgTable("executions", {
 }, (table) => ({
     runtimeIdentityUnique: uniqueIndex("executions_runtime_identity_uidx")
         .on(table.runtimeProviderId, table.runtimeInstanceId, table.runtimeExecutionId),
+    workflowVersionOwner: foreignKey({
+        name: "executions_workflow_version_owner_fk",
+        columns: [table.workflowId, table.workflowVersionId],
+        foreignColumns: [workflowVersions.workflowId, workflowVersions.id],
+    }).onDelete("restrict"),
     runtimeReconciliationFailureCountNonnegative: check(
         "executions_runtime_reconciliation_failure_count_nonnegative_check",
         sql`${table.runtimeReconciliationFailureCount} >= 0`,
