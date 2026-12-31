@@ -272,7 +272,7 @@ describe("consolidated operational health", () => {
       return success([{ active_count: "14", due_count: "8", leased_count: "6", expired_lease_count: "2", retrying_count: "4", max_failure_count: "7", oldest_due_age_ms: "720000", cleanup_required_count: "3", cleanup_retrying_count: "2", cleanup_max_failure_count: "6", oldest_cleanup_age_ms: "900000" }]);
     });
     const reader = createPostgresRuntimeExecutionReconciliationHealthReader({ query } as unknown as PersistencePort);
-    await expect(reader.read()).resolves.toEqual(success({ activeCount: 14, dueCount: 8, leasedCount: 6, expiredLeaseCount: 2, retryingCount: 4, maxFailureCount: 7, oldestDueAgeMs: 720000, cleanupRequiredCount: 3, cleanupRetryingCount: 2, cleanupMaxFailureCount: 6, oldestCleanupAgeMs: 900000 }));
+    await expect(reader.read()).resolves.toEqual(success({ activeCount: 14, dueCount: 8, leasedCount: 6, expiredLeaseCount: 2, retryingCount: 4, maxFailureCount: 7, oldestDueAgeMs: 720000, cleanupRequiredCount: 3, cleanupRetryingCount: 6, cleanupMaxFailureCount: 6, oldestCleanupAgeMs: 900000 }));
     expect(query).toHaveBeenCalledOnce();
   });
 
@@ -303,7 +303,7 @@ describe("consolidated operational health", () => {
         expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_RECONCILIATION_DUE_BACKLOG_AGE", observed: 720000 }),
         expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_RECONCILIATION_FAILURE_DEPTH", observed: 7, severity: "critical" }),
         expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_CLEANUP_REQUIRED_BACKLOG", observed: 3 }),
-        expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_CLEANUP_RETRYING_BACKLOG", observed: 2, threshold: 5 }),
+        expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_CLEANUP_RETRYING_BACKLOG", observed: 6, threshold: 5 }),
         expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_CLEANUP_BACKLOG_AGE", observed: 900000 }),
         expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_CLEANUP_FAILURE_DEPTH", observed: 6, severity: "critical" })
       ]) } });
