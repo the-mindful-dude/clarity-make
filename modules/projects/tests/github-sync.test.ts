@@ -34,7 +34,8 @@ describe("project GitHub synchronization state", () => {
     const result = beginProjectGitHubSync(binding, {
       expectedSyncRevision: 7,
       projectRevision: 5,
-      expectedHeadSha: BASE
+      expectedHeadSha: BASE,
+      startedAt: "2026-12-31T12:01:00.000Z"
     });
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -49,12 +50,14 @@ describe("project GitHub synchronization state", () => {
     expect(beginProjectGitHubSync(binding, {
       expectedSyncRevision: 6,
       projectRevision: 5,
-      expectedHeadSha: BASE
+      expectedHeadSha: BASE,
+      startedAt: "2026-12-31T12:01:00.000Z"
     }).ok).toBe(false);
     expect(beginProjectGitHubSync(binding, {
       expectedSyncRevision: 7,
       projectRevision: 5,
-      expectedHeadSha: NEXT
+      expectedHeadSha: NEXT,
+      startedAt: "2026-12-31T12:01:00.000Z"
     }).ok).toBe(false);
   });
 
