@@ -1992,3 +1992,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Corrected the Xiron duplicate-binding fixture to declare its source result port explicitly, so the test reaches the intended duplicate-target validation instead of failing earlier source-port validation.
 - Why: repeated registration requests should be idempotent at the application boundary and avoid unnecessary provider API calls, while preserving canonical provenance and deterministic compiler validation.
 - Validation: full GitHub Actions workflow required on this direct `dev` commit.
+
+### Runtime deployment integrity — persisted provider mapping verification
+
+- Hardened execution-time deployment reads so a provider mapping is exposed only when it belongs to the deployment's exact immutable workflow version and its canonical digest matches that version.
+- Added repository regression assertions for the version and mapping joins. Existing deployed-runtime tests verify provisioning uses the persisted provider reference without re-registration.
+- Why: a stale or inconsistent mapping must fail closed rather than provision an artifact registered from another workflow version.
+- Validation: full GitHub Actions workflow required on this direct `dev` commit.

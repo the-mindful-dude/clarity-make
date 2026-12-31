@@ -57,7 +57,13 @@ export async function getDeploymentById(id: string): Promise<DeploymentExecution
             runtimeArtifactMetadata: workflowRuntimeArtifacts.metadata,
         })
         .from(deployedWorkflows)
-        .leftJoin(workflowRuntimeArtifacts, eq(deployedWorkflows.runtimeArtifactId, workflowRuntimeArtifacts.id))
+        // Expose a mapping only when it belongs to the exact pinned version and digest.
+        .leftJoin(workflowVersions, eq(deployedWorkflows.workflowVersionId, workflowVersions.id))
+        .leftJoin(workflowRuntimeArtifacts, and(
+            eq(deployedWorkflows.runtimeArtifactId, workflowRuntimeArtifacts.id),
+            eq(workflowRuntimeArtifacts.workflowVersionId, deployedWorkflows.workflowVersionId),
+            eq(workflowRuntimeArtifacts.canonicalDigest, workflowVersions.artifactDigest),
+        ))
         .where(
             and(
                 eq(deployedWorkflows.id, id),
