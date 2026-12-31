@@ -22,6 +22,8 @@ describeWithDatabase("PostgreSQL deployment artifact/version provenance", () => 
     const runtimeArtifactB = randomUUID();
     const otherWorkflowRuntimeArtifact = randomUUID();
     const deploymentId = randomUUID();
+    const executionId = randomUUID();
+    const legacyExecutionId = randomUUID();
 
     const digestA = `sha256:${"a".repeat(64)}`;
     const digestB = `sha256:${"b".repeat(64)}`;
@@ -67,6 +69,7 @@ describeWithDatabase("PostgreSQL deployment artifact/version provenance", () => 
     afterAll(async () => {
         try {
             if (persistence) {
+                await query('DELETE FROM "executions" WHERE "id" = ANY($1::uuid[])', [[executionId, legacyExecutionId]]);
                 await query('DELETE FROM "deployed_workflows" WHERE "id" = $1', [deploymentId]);
                 await query('DELETE FROM "workflows" WHERE "id" = ANY($1::uuid[])', [[workflowId, otherWorkflowId]]);
                 await query('DELETE FROM "workspaces" WHERE "id" = $1', [workspaceId]);
@@ -125,5 +128,25 @@ describeWithDatabase("PostgreSQL deployment artifact/version provenance", () => 
             'SELECT "nodes" FROM "workflow_versions" WHERE "id" = $1',
             [workflowVersionA],
         )).resolves.toEqual([{ nodes: [] }]);
+    });
+
+    it("rejects an execution pinned to another workflow's version", async () => {
+        const insert = 'INSERT INTO "executions" ("id", "workflow_id", "workflow_version_id", "user_id") VALUES ($1, $2, $3, $4) RETURNING "id"';
+
+        await expect(query(
+            insert,
+            [executionId, workflowId, otherWorkflowVersion, userId],
+        )).rejects.toThrow(/executions_workflow_version_owner_fk/i);
+
+        await expect(query(
+            insert,
+            [executionId, workflowId, workflowVersionA, userId],
+        )).resolves.toEqual([{ id: executionId }]);
+
+        // Legacy executions without a pinned version remain valid.
+        await expect(query(
+            insert,
+            [legacyExecutionId, workflowId, null, userId],
+        )).resolves.toEqual([{ id: legacyExecutionId }]);
     });
 });
