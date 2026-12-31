@@ -24,6 +24,8 @@ export interface ProjectGitHubBinding {
   readonly assemblyPath: string;
   readonly lastSyncedCommitSha: string | null;
   readonly lastSyncedProjectRevision: number | null;
+  readonly syncingProjectRevision: number | null;
+  readonly syncBaseCommitSha: string | null;
   readonly syncStatus: ProjectGitHubSyncStatus;
   readonly syncRevision: number;
   readonly conflict: ProjectGitHubConflict | null;
@@ -89,10 +91,13 @@ export function beginProjectGitHubSync(
     (input.expectedHeadSha !== null && !SHA.test(input.expectedHeadSha))
   ) return failure(INVALID);
   if (binding.syncRevision !== input.expectedSyncRevision ||
-      binding.syncStatus === "syncing" || binding.syncStatus === "disconnected") return failure(CONFLICT);
+      !["idle", "synced", "failed"].includes(binding.syncStatus) ||
+      binding.lastSyncedCommitSha !== input.expectedHeadSha) return failure(CONFLICT);
   return success({
     ...binding,
     syncStatus: "syncing",
+    syncingProjectRevision: input.projectRevision,
+    syncBaseCommitSha: input.expectedHeadSha,
     conflict: null,
     lastErrorCode: null,
     syncRevision: binding.syncRevision + 1,
@@ -111,11 +116,14 @@ export function completeProjectGitHubSync(
     !Number.isFinite(Date.parse(input.committedAt))
   ) return failure(INVALID);
   if (binding.syncRevision !== input.expectedSyncRevision ||
-      binding.syncStatus !== "syncing") return failure(CONFLICT);
+      binding.syncStatus !== "syncing" ||
+      binding.syncingProjectRevision !== input.projectRevision) return failure(CONFLICT);
   return success({
     ...binding,
     lastSyncedCommitSha: input.commitSha.toLowerCase(),
     lastSyncedProjectRevision: input.projectRevision,
+    syncingProjectRevision: null,
+    syncBaseCommitSha: null,
     syncStatus: "synced",
     conflict: null,
     lastErrorCode: null,
@@ -140,6 +148,8 @@ export function recordProjectGitHubConflict(
   return success({
     ...binding,
     syncStatus: "conflict",
+    syncingProjectRevision: null,
+    syncBaseCommitSha: null,
     conflict: { ...conflict, remoteCommitSha: conflict.remoteCommitSha.toLowerCase() },
     lastErrorCode: null,
     syncRevision: binding.syncRevision + 1,
