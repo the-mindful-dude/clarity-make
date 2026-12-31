@@ -12,6 +12,7 @@ const event = {
 
 function persistenceWithTransaction(run: (query: ReturnType<typeof vi.fn>) => Promise<unknown>) {
   const query = vi.fn();
+  void run(query);
   const transaction = vi.fn(async (work: (session: { query: typeof query }) => Promise<unknown>) =>
     success(await work({ query })));
   const persistence = { query, transaction } as unknown as PersistencePort;
@@ -60,7 +61,7 @@ describe("GitHub installation lifecycle persistence", () => {
     const { persistence, query } = persistenceWithTransaction(async q => {
       q.mockResolvedValueOnce([{ delivery_id: event.deliveryId }])
         .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([{ organization_id: "org-1", provider_updated_at: "2026-12-31T13:00:00.000000Z" }]);
+        .mockResolvedValueOnce([{ organization_id: "org-1", status: "suspended", provider_updated_at: "2026-12-31T13:00:00.000000Z" }]);
     });
     const result = await createPostgresProjectGitHubInstallationLifecycleAdapter(persistence).applyVerifiedEvent(event);
     expect(result).toMatchObject({ ok: true, value: { outcome: "stale", organizationId: "org-1" } });
