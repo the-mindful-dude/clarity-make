@@ -2040,3 +2040,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Create the organization and its required Owner membership in one SQL statement in the deployment provenance integration fixture.
 - Why: the database enforces an organization-owner invariant at transaction commit, so creating the organization in a standalone autocommit statement fails before workflow/version constraints can be exercised. A single statement makes the fixture satisfy the real tenant invariant without weakening production constraints.
 - Validation: preceding CI completed build, type-check, lint and migrations successfully; the PostgreSQL-backed test failed during fixture setup. Full CI rerun required after this correction.
+
+
+### Enforce immutable provider artifact registrations in PostgreSQL — 2026-12-31
+- Added migration `0031` with a database trigger that rejects updates to `workflow_runtime_artifacts`; deletion remains governed by deployment foreign keys and workflow-version lifecycle cascades.
+- Extended the PostgreSQL provenance integration test to attempt a provider artifact identity replacement and verify the original artifact ID remains unchanged.
+- Why: application persistence already treats provider mappings as immutable, but direct SQL or future write paths could otherwise rewrite the remote artifact identity after a deployment pins it. The database now enforces the same invariant at the persistence boundary.
+- Validation: CI migration-history, migration application, and PostgreSQL integration checks required on the resulting direct `dev` commits.
