@@ -91,5 +91,15 @@ describeWithDatabase("PostgreSQL deployment artifact/version provenance", () => 
             `${deploymentInsert} RETURNING "id"`,
             [deploymentId, workflowId, workflowVersionA, userId, runtimeArtifactA],
         )).resolves.toEqual([{ id: deploymentId }]);
+
+        await expect(query(
+            'UPDATE "workflow_runtime_artifacts" SET "artifact_id" = $2 WHERE "id" = $1',
+            [runtimeArtifactA, "replaced-artifact"],
+        )).rejects.toThrow();
+
+        await expect(query(
+            'SELECT "artifact_id" FROM "workflow_runtime_artifacts" WHERE "id" = $1',
+            [runtimeArtifactA],
+        )).resolves.toEqual([{ artifact_id: "artifact-a" }]);
     });
 });
