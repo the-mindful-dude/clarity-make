@@ -180,7 +180,8 @@ describe("runtime execution reconciliation leases", () => {
     it("increments or resets the persisted retry count under the same fencing condition", async () => {
         mocks.updateReturning = [{ id: "execution-1" }];
         await releaseRuntimeExecutionReconciliationLease({ executionId: "execution-1", leaseToken: "lease-token", retryAfterMs: 5_000, failureCountAction: "increment" });
-        expect(mocks.updateSet).toMatchObject({ runtimeReconciliationLeaseUntil: expect.any(Date) });
+        expect(mocks.updateSet).toHaveProperty("runtimeReconciliationLeaseUntil");
+        expect((mocks.updateSet as Record<string, unknown>).runtimeReconciliationLeaseUntil).not.toBeInstanceOf(Date);
         expect(mocks.updateSet).toHaveProperty("runtimeReconciliationFailureCount");
         await releaseRuntimeExecutionReconciliationLease({ executionId: "execution-1", leaseToken: "lease-token", failureCountAction: "reset" });
         expect(mocks.updateSet).toMatchObject({ runtimeReconciliationFailureCount: 0, runtimeReconciliationLeaseToken: null });

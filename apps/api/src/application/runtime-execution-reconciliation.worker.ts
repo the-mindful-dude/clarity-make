@@ -96,7 +96,11 @@ async function confirmProviderCleanup(claim: RuntimeReconciliationClaim, resolve
     catch { return {ok:false,retryable:true}; }
     if (!cancelled.ok) return {ok:false,retryable:cancelled.error.retryable};
     if (cancelled.value.id !== claim.runtimeExecutionId || cancelled.value.instanceId !== claim.runtimeInstanceId) return {ok:false,retryable:false};
-    return {ok:["cancelled","succeeded","failed","timed_out"].includes(cancelled.value.status),retryable:false};
+    const terminal = ["cancelled","succeeded","failed","timed_out"].includes(cancelled.value.status);
+    // A successful HTTP acknowledgement can still mean cancellation is only queued.
+    // Keep this durable cleanup claim on the normal backoff path until inspection
+    // confirms a terminal provider state.
+    return terminal ? {ok:true} : {ok:false,retryable:true};
 }
 
 /** Executes one durable, bounded reconciliation batch; exposed for deterministic integration tests. */

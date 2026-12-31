@@ -178,3 +178,8 @@ The cleanup partial index intentionally does not reference the `execution_status
 
 
 Terminal reconciliation writes and their conflict classification also use PostgreSQL `clock_timestamp()`; the API host clock is not used to decide whether a matching lease expired. Lease release is fenced by both the claim token and an unexpired `runtime_reconciliation_lease_until` deadline. Token equality alone is insufficient because an expired worker can finish provider I/O before another worker replaces its token; checking the deadline prevents that stale worker from releasing or completing cleanup after its lease window. Claim eligibility, lease expiry assignment, retry scheduling, and release fencing use PostgreSQL `clock_timestamp()` by default rather than API-host wall clocks. This keeps ownership decisions consistent when API replicas have clock skew; deterministic repository tests may still inject an explicit claim timestamp.
+
+
+## Cancellation acknowledgement remains a retryable cleanup state
+
+A provider cancellation response that still reports `pending` or `running` does not complete cleanup. The worker retains `runtime_cleanup_required` and schedules another inspection/cancellation attempt using the existing bounded exponential backoff. It does not treat the provider acknowledgement as terminal, and it does not create a separate retry queue. The maximum-delay path remains reserved for non-retryable identity, capability, or provider-contract failures.

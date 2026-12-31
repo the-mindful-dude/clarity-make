@@ -1911,3 +1911,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Reconciliation clock authority: lease claim eligibility, lease expiry assignment, retry scheduling, and release fencing now use PostgreSQL `clock_timestamp()` by default. Explicit claim timestamps remain available only for deterministic tests, avoiding cross-replica wall-clock skew in production lease ownership.
 
 - Lease conflict classification: when a terminal compare-and-set fails for an active execution, the repository now checks matching lease expiry against PostgreSQL `clock_timestamp()` rather than the API replica's local wall clock.
+
+
+### Provider cleanup retry classification and lease regression corrections — 2026-12-31
+- Treat a provider cancellation acknowledgement that still reports an active execution as a retryable cleanup state; preserve the durable cleanup intent and apply bounded exponential backoff instead of parking it at the maximum permanent-failure delay.
+- Align repository regression assertions with the SQL-derived cleanup flag and PostgreSQL-clock lease-expiry classification. Retry deadline assertions now reject host-generated `Date` values.
+- Why: cancellation acknowledgement is not proof of termination. Active provider work must remain eligible for prompt recovery, and lease tests must assert the database-clock contract actually used in production.
+- Validation: GitHub Actions type-check, lint, migration validation and full test suite are required on the resulting commit.

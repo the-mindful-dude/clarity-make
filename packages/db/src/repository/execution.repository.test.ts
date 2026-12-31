@@ -147,6 +147,7 @@ describe("runtime execution identity persistence", () => {
             runtimeInstanceId: "instance-1",
             runtimeExecutionId: "runtime-execution-1",
             runtimeProviderStatus: "running",
+            runtimeCleanupRequired: expect.anything(),
         });
         expect(mocks.updateWhere).toBeDefined();
     });
@@ -176,8 +177,8 @@ describe("runtime execution identity persistence", () => {
         expect(mocks.updateSet).toMatchObject({
             runtimeProviderId: "xiron", runtimeInstanceId: "instance-1",
             runtimeExecutionId: "runtime-execution-1", runtimeProviderStatus: "running",
-            runtimeCleanupRequired: true,
-        });
+            });
+        expect(mocks.updateSet).toHaveProperty("runtimeCleanupRequired");
         expect(mocks.updateWhere).toBeDefined();
     });
 
@@ -350,6 +351,7 @@ describe("execution terminal status persistence", () => {
             runtimeReconciliationLeaseToken: "lease-current",
             runtimeReconciliationLeaseUntil: new Date(Date.now() - 1_000),
         };
+        mocks.expiredLeaseResult = true;
 
         await expect(updateExecutionStatus({
             executionId: "execution-1",
