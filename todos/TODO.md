@@ -2019,3 +2019,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Kept the paired-null check and individual references, while expressing the composite ownership invariant in the Drizzle schema and migration snapshot.
 - Why: read-time provenance checks fail closed, but only a database constraint prevents other write paths from persisting cross-version provider artifact references.
 - Validation: migration-history, schema build/typecheck, PostgreSQL migration application, and full test suite are required on this direct `dev` commit.
+
+
+### PostgreSQL regression coverage for deployment artifact/version ownership — 2026-12-31
+- Added a database-backed integration test that creates two immutable workflow versions and their provider mappings, proves a deployment cannot pair version A with version B's provider mapping, and then proves the matching pair is accepted.
+- The test runs against the CI PostgreSQL database and skips only when `DATABASE_URL` is absent, following the repository's existing integration-test convention.
+- Why: migration application verifies DDL compatibility, while this test verifies the actual referential invariant and its valid-write path against PostgreSQL.
+- Validation: full CI required on this direct `dev` commit.

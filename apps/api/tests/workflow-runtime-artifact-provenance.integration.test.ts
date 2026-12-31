@@ -1,0 +1,92 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDatabaseClient } from "@neuron/db/server";
+import { createPostgresPersistenceAdapter } from "@repo/core/server";
+
+const databaseUrl = process.env.DATABASE_URL;
+const describeWithDatabase = databaseUrl ? describe : describe.skip;
+
+describeWithDatabase("PostgreSQL deployment artifact/version provenance", () => {
+    const client = databaseUrl ? createDatabaseClient(databaseUrl) : undefined;
+    const persistence = client ? createPostgresPersistenceAdapter(client) : undefined;
+
+    const userId = randomUUID();
+    const organizationId = randomUUID();
+    const workspaceId = randomUUID();
+    const workflowId = randomUUID();
+    const workflowVersionA = randomUUID();
+    const workflowVersionB = randomUUID();
+    const runtimeArtifactA = randomUUID();
+    const runtimeArtifactB = randomUUID();
+    const deploymentId = randomUUID();
+
+    const digestA = `sha256:${"a".repeat(64)}`;
+    const digestB = `sha256:${"b".repeat(64)}`;
+
+    async function query<T extends Record<string, unknown> = Record<string, unknown>>(
+        text: string,
+        values: readonly unknown[] = [],
+    ): Promise<readonly T[]> {
+        const result = await persistence!.query<T>({ text, values });
+        if (!result.ok) throw new Error(result.error.message);
+        return result.value;
+    }
+
+    beforeAll(async () => {
+        await query('INSERT INTO "auth"."users" ("id") VALUES ($1)', [userId]);
+        await query(
+            'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
+            [organizationId, `provenance-${organizationId}`, userId],
+        );
+        await query(
+            'INSERT INTO "workspaces" ("id", "organization_id", "name", "user_id") VALUES ($1, $2, $3, $4)',
+            [workspaceId, organizationId, `provenance-${workspaceId}`, userId],
+        );
+        await query(
+            'INSERT INTO "workflows" ("id", "user_id", "workspace_id", "name") VALUES ($1, $2, $3, $4)',
+            [workflowId, userId, workspaceId, `provenance-${workflowId}`],
+        );
+        await query(
+            'INSERT INTO "workflow_versions" ("id", "workflow_id", "version_number", "nodes", "edges") VALUES ($1, $2, 1, \'[]\'::jsonb, \'[]\'::jsonb), ($3, $2, 2, \'[]\'::jsonb, \'[]\'::jsonb)',
+            [workflowVersionA, workflowId, workflowVersionB],
+        );
+        await query(
+            'INSERT INTO "workflow_runtime_artifacts" ("id", "workflow_version_id", "provider_id", "canonical_digest", "artifact_format", "artifact_id", "artifact_revision") VALUES ($1, $2, \'xiron\', $3, \'xiron-assembly\', \'artifact-a\', \'1\'), ($4, $5, \'xiron\', $6, \'xiron-assembly\', \'artifact-b\', \'2\')',
+            [runtimeArtifactA, workflowVersionA, digestA, runtimeArtifactB, workflowVersionB, digestB],
+        );
+    });
+
+    afterAll(async () => {
+        try {
+            if (persistence) {
+                await query('DELETE FROM "deployed_workflows" WHERE "id" = $1', [deploymentId]);
+                await query('DELETE FROM "workflows" WHERE "id" = $1', [workflowId]);
+                await query('DELETE FROM "workspaces" WHERE "id" = $1', [workspaceId]);
+                await query('DELETE FROM "organizations" WHERE "id" = $1', [organizationId]);
+                await query('DELETE FROM "auth"."users" WHERE "id" = $1', [userId]);
+            }
+        } finally {
+            if (client) await client.end({ timeout: 5 });
+        }
+    });
+
+    it("rejects a provider mapping from another immutable version and accepts the matching mapping", async () => {
+        const deploymentValues = [
+            deploymentId,
+            workflowId,
+            workflowVersionA,
+            userId,
+            runtimeArtifactB,
+        ];
+
+        await expect(query(
+            'INSERT INTO "deployed_workflows" ("id", "workflow_id", "workflow_version_id", "runtime_artifact_id", "user_id", "nodes", "edges", "name") VALUES ($1, $2, $3, $5, $4, \'[]\'::jsonb, \'[]\'::jsonb, \'provenance-test\')',
+            deploymentValues,
+        )).rejects.toThrow(/deployed_workflows_runtime_artifact_version_fk/i);
+
+        await expect(query(
+            'INSERT INTO "deployed_workflows" ("id", "workflow_id", "workflow_version_id", "runtime_artifact_id", "user_id", "nodes", "edges", "name") VALUES ($1, $2, $3, $5, $4, \'[]\'::jsonb, \'[]\'::jsonb, \'provenance-test\') RETURNING "id"',
+            [deploymentId, workflowId, workflowVersionA, userId, runtimeArtifactA],
+        )).resolves.toEqual([{ id: deploymentId }]);
+    });
+});
