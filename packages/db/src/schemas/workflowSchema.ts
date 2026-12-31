@@ -52,6 +52,7 @@ export const workflows = pgTable("workflows", {
         .notNull(),
 }, (table) => ({
     ownerIdentity: uniqueIndex("workflows_id_user_id_uidx").on(table.id, table.userId),
+    projectWorkspaceIdentity: uniqueIndex("workflows_id_workspace_id_uidx").on(table.id, table.workspaceId),
 }))
 
 export const workflowRelations = relations(workflows, ({ many }) => ({
