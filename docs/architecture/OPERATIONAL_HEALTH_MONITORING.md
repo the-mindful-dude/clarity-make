@@ -98,6 +98,10 @@ Optional deployment overrides are parsed strictly at API startup:
 | `OPERATIONAL_HEALTH_RECONCILIATION_DUE_AGE_WARNING_MS` | `300000` | Positive safe integer |
 | `OPERATIONAL_HEALTH_RECONCILIATION_RETRYING_WARNING_COUNT` | `10` | Non-negative safe integer |
 | `OPERATIONAL_HEALTH_RECONCILIATION_MAX_FAILURE_WARNING_COUNT` | `5` | Non-negative safe integer |
+| `OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_AGE_WARNING_MS` | `300000` | Positive safe integer |
+| `OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_COUNT_WARNING_COUNT` | `0` | Non-negative safe integer |
+| `OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_RETRYING_WARNING_COUNT` | `5` | Non-negative safe integer |
+| `OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_MAX_FAILURE_WARNING_COUNT` | `5` | Non-negative safe integer |
 
 Malformed values fail startup rather than silently reverting to defaults. A zero count threshold is valid and signals any observed retry/failure count.
 

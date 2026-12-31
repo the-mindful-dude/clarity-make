@@ -1935,3 +1935,8 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Why: deleting a locally cancelled execution before provider termination is confirmed removes the provider identity and durable recovery intent, potentially orphaning external work.
 - The guard is part of the SQL DELETE predicate, not a read-then-delete check. The existing reconciliation worker remains responsible for confirming provider termination.
 - Validation: GitHub Actions required for this direct `dev` commit.
+
+### Cleanup retry-depth alert threshold — 2026-12-31
+- Added a dedicated configurable warning threshold for cancelled executions repeatedly awaiting provider cleanup, separate from the total cleanup backlog and maximum per-execution failure depth.
+- Added strict environment parsing, consolidated health signaling, regression coverage, and the deployment variable reference in operational monitoring documentation.
+- Rationale: a cleanup queue can have many shallow retries or a single deeply failing item; separate signals distinguish aggregate retry pressure from the worst individual recovery path.

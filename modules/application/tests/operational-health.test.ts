@@ -283,9 +283,10 @@ describe("consolidated operational health", () => {
       OPERATIONAL_HEALTH_RECONCILIATION_MAX_FAILURE_WARNING_COUNT: "8",
       OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_AGE_WARNING_MS: "240000",
       OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_COUNT_WARNING_COUNT: "2",
+      OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_RETRYING_WARNING_COUNT: "3",
       OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_MAX_FAILURE_WARNING_COUNT: "9"
     })).toEqual({ reconciliationDueAgeWarningMs: 120000, reconciliationRetryingWarningCount: 0, reconciliationMaxFailureWarningCount: 8,
-      reconciliationCleanupAgeWarningMs: 240000, reconciliationCleanupCountWarningCount: 2, reconciliationCleanupMaxFailureWarningCount: 9 });
+      reconciliationCleanupAgeWarningMs: 240000, reconciliationCleanupCountWarningCount: 2, reconciliationCleanupRetryingWarningCount: 3, reconciliationCleanupMaxFailureWarningCount: 9 });
     expect(parseOperationalHealthReconciliationThresholds({})).toEqual({});
     for (const value of ["-1", "1.5", "1e3", " 5", "9007199254740992"]) {
       expect(() => parseOperationalHealthReconciliationThresholds({ OPERATIONAL_HEALTH_RECONCILIATION_RETRYING_WARNING_COUNT: value })).toThrow();
@@ -302,6 +303,7 @@ describe("consolidated operational health", () => {
         expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_RECONCILIATION_DUE_BACKLOG_AGE", observed: 720000 }),
         expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_RECONCILIATION_FAILURE_DEPTH", observed: 7, severity: "critical" }),
         expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_CLEANUP_REQUIRED_BACKLOG", observed: 3 }),
+        expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_CLEANUP_RETRYING_BACKLOG", observed: 2, threshold: 5 }),
         expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_CLEANUP_BACKLOG_AGE", observed: 900000 }),
         expect.objectContaining({ component: "runtimeExecutionReconciliation", code: "RUNTIME_CLEANUP_FAILURE_DEPTH", observed: 6, severity: "critical" })
       ]) } });

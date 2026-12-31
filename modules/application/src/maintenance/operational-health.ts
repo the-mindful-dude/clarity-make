@@ -87,7 +87,7 @@ const DEFAULT_THRESHOLDS: OperationalHealthThresholds = {
 
 
 const RECONCILIATION_THRESHOLD_ENV: Readonly<Record<string, keyof Pick<OperationalHealthThresholds,
-  "reconciliationDueAgeWarningMs" | "reconciliationRetryingWarningCount" | "reconciliationMaxFailureWarningCount" | "reconciliationCleanupAgeWarningMs" | "reconciliationCleanupCountWarningCount" | "reconciliationCleanupMaxFailureWarningCount">>> = {
+  "reconciliationDueAgeWarningMs" | "reconciliationRetryingWarningCount" | "reconciliationMaxFailureWarningCount" | "reconciliationCleanupAgeWarningMs" | "reconciliationCleanupCountWarningCount" | "reconciliationCleanupRetryingWarningCount" | "reconciliationCleanupMaxFailureWarningCount">>> = {
   OPERATIONAL_HEALTH_RECONCILIATION_DUE_AGE_WARNING_MS: "reconciliationDueAgeWarningMs",
   OPERATIONAL_HEALTH_RECONCILIATION_RETRYING_WARNING_COUNT: "reconciliationRetryingWarningCount",
   OPERATIONAL_HEALTH_RECONCILIATION_MAX_FAILURE_WARNING_COUNT: "reconciliationMaxFailureWarningCount",
@@ -99,9 +99,9 @@ const RECONCILIATION_THRESHOLD_ENV: Readonly<Record<string, keyof Pick<Operation
 /** Parse deployment overrides strictly; malformed values must not silently disable alert thresholds. */
 export function parseOperationalHealthReconciliationThresholds(
   environment: Readonly<Record<string, string | undefined>>
-): Partial<Pick<OperationalHealthThresholds, "reconciliationDueAgeWarningMs" | "reconciliationRetryingWarningCount" | "reconciliationMaxFailureWarningCount" | "reconciliationCleanupAgeWarningMs" | "reconciliationCleanupCountWarningCount" | "reconciliationCleanupMaxFailureWarningCount">> {
+): Partial<Pick<OperationalHealthThresholds, "reconciliationDueAgeWarningMs" | "reconciliationRetryingWarningCount" | "reconciliationMaxFailureWarningCount" | "reconciliationCleanupAgeWarningMs" | "reconciliationCleanupCountWarningCount" | "reconciliationCleanupRetryingWarningCount" | "reconciliationCleanupMaxFailureWarningCount">> {
   type ThresholdOverrides = Partial<Pick<OperationalHealthThresholds,
-    "reconciliationDueAgeWarningMs" | "reconciliationRetryingWarningCount" | "reconciliationMaxFailureWarningCount" | "reconciliationCleanupAgeWarningMs" | "reconciliationCleanupCountWarningCount" | "reconciliationCleanupMaxFailureWarningCount">>;
+    "reconciliationDueAgeWarningMs" | "reconciliationRetryingWarningCount" | "reconciliationMaxFailureWarningCount" | "reconciliationCleanupAgeWarningMs" | "reconciliationCleanupCountWarningCount" | "reconciliationCleanupRetryingWarningCount" | "reconciliationCleanupMaxFailureWarningCount">>;
   const parsed: { -readonly [Key in keyof ThresholdOverrides]?: ThresholdOverrides[Key] } = {};
   for (const [name, field] of Object.entries(RECONCILIATION_THRESHOLD_ENV)) {
     const raw = environment[name];
