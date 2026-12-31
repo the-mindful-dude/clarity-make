@@ -130,7 +130,7 @@ export function createPostgresProjectGitHubSyncAdapter(persistence: PersistenceP
     async getBinding(actorId, projectId) {
       if (!validActor(actorId) || !UUID.test(projectId)) return failure(INVALID);
       const result = await persistence.query<BindingRow>({
-        text: `SELECT binding.${'"project_id"'}, binding."organization_id", binding."installation_id",
+        text: `SELECT binding."project_id", binding."organization_id", binding."installation_id",
           binding."repository_id", binding."repository_full_name", binding."repository_url",
           binding."default_branch", binding."branch", binding."assembly_path",
           binding."last_synced_commit_sha", binding."last_synced_project_revision",
