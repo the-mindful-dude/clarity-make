@@ -2011,3 +2011,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Extended repository regression coverage to assert that both the workflow-version and provider-mapping joins carry explicit predicates.
 - Why: the mapping's version ID and digest alone are insufficient protection against malformed cross-workflow references or a version row using an unsupported artifact format. Execution reads now fail closed for either condition.
 - Validation: CI will run on this direct `dev` commit.
+
+
+### Enforce deployment/provider artifact version pairing in PostgreSQL — 2026-12-31
+- Added a composite foreign key from deployed workflow `(runtime_artifact_id, workflow_version_id)` to the provider mapping's `(id, workflow_version_id)`, backed by a unique index on the referenced pair.
+- Added a migration preflight that aborts with a clear error if existing deployment rows contain a mismatched provider mapping/version pair; no deployment data is silently rewritten.
+- Kept the paired-null check and individual references, while expressing the composite ownership invariant in the Drizzle schema and migration snapshot.
+- Why: read-time provenance checks fail closed, but only a database constraint prevents other write paths from persisting cross-version provider artifact references.
+- Validation: migration-history, schema build/typecheck, PostgreSQL migration application, and full test suite are required on this direct `dev` commit.

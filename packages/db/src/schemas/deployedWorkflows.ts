@@ -1,4 +1,4 @@
-import {pgTable, uuid, text, timestamp, jsonb, boolean, check} from "drizzle-orm/pg-core";
+import {pgTable, uuid, text, timestamp, jsonb, boolean, check, foreignKey} from "drizzle-orm/pg-core";
 import {sql} from "drizzle-orm";
 import {users} from "./authSchema.js";
 import {workflows} from "./workflowSchema.js";
@@ -33,6 +33,11 @@ export const deployedWorkflows = pgTable("deployed_workflows", {
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({
+    runtimeArtifactVersion: foreignKey({
+        name: "deployed_workflows_runtime_artifact_version_fk",
+        columns: [table.runtimeArtifactId, table.workflowVersionId],
+        foreignColumns: [workflowRuntimeArtifacts.id, workflowRuntimeArtifacts.workflowVersionId],
+    }).onDelete("restrict"),
     runtimeArtifactPair: check(
         "deployed_workflows_runtime_artifact_pair_check",
         sql`(${table.workflowVersionId} IS NULL) = (${table.runtimeArtifactId} IS NULL)`,
