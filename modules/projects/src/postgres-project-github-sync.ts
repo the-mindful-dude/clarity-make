@@ -185,6 +185,13 @@ export function createPostgresProjectGitHubSyncAdapter(persistence: PersistenceP
       if (!result.ok) return failure(UNAVAILABLE);
       if (result.value[0]) return decode(result.value[0]);
 
+      const adminCheck = await persistence.query<{ allowed: boolean }>({
+        text: `SELECT ${authorizedProjectExistsSql("admin")} AS "allowed"`,
+        values: [input.projectId, actorId]
+      });
+      if (!adminCheck.ok) return failure(UNAVAILABLE);
+      if (adminCheck.value[0]?.allowed !== true) return failure(FORBIDDEN);
+
       const existing = await this.getBinding(actorId, input.projectId);
       if (!existing.ok) return existing;
       if (!existing.value) return failure(FORBIDDEN);
