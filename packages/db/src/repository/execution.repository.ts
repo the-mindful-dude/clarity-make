@@ -427,7 +427,7 @@ export async function releaseRuntimeExecutionReconciliationLease(input: {
         eq(executions.runtimeReconciliationLeaseToken, input.leaseToken),
         // A matching token is insufficient after expiry: the original worker
         // must not commit a delayed result before another claimant replaces it.
-        gt(executions.runtimeReconciliationLeaseUntil, leaseCheckTime),
+        gt(executions.runtimeReconciliationLeaseUntil, sql`clock_timestamp()`),
     )).returning({ id: executions.id });
     return Boolean(released);
 }

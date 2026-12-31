@@ -125,7 +125,7 @@ describe("runtime execution reconciliation leases", () => {
         mocks.updatedRows = mocks.rows;
         await claimRuntimeExecutionsForReconciliation({ batchSize: 1, leaseMs: 60_000 });
         expect(mocks.updateSet).toHaveProperty("runtimeReconciliationLeaseUntil");
-        expect(mocks.updateSet.runtimeReconciliationLeaseUntil).not.toBeInstanceOf(Date);
+        expect((mocks.updateSet as Record<string, unknown>).runtimeReconciliationLeaseUntil).not.toBeInstanceOf(Date);
         expect(mocks.selectWhere).toBeDefined();
     });
 
