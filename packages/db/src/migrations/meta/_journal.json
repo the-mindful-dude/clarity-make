@@ -225,6 +225,13 @@
       "when": 1798473604000,
       "tag": "0031_workflow_runtime_artifacts_immutable",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798473605000,
+      "tag": "0032_workflow_version_artifacts_immutable",
+      "breakpoints": true
     }
   ]
 }
