@@ -213,8 +213,8 @@ describe("Xiron Assembly compiler", () => {
         { id: "target", type: "operation", config: { operation: "target.merge" } }
       ],
       edges: [
-        { id: "first-target", source: "first", target: "target", targetHandle: "order" },
-        { id: "second-target", source: "second", target: "target", targetHandle: "order" }
+        { id: "first-target", source: "first", target: "target", sourceHandle: "result", targetHandle: "order" },
+        { id: "second-target", source: "second", target: "target", sourceHandle: "result", targetHandle: "order" }
       ]
     });
     expect(source.ok).toBe(true);

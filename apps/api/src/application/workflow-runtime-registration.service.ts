@@ -11,6 +11,7 @@ import type {
   WorkflowArtifactCompilerResolver,
   WorkflowRuntimeResolver,
 } from "@repo/application/api";
+import { getWorkflowRuntimeArtifact } from "@neuron/db";
 import { compileAndPersistWorkflowVersion } from "./workflow-version-artifact.service.js";
 import { persistRegisteredWorkflowRuntimeArtifact } from "./workflow-runtime-artifact.service.js";
 
@@ -24,7 +25,7 @@ export interface RegisterWorkflowVersionRuntimeArtifactInput {
 
 export interface RegisteredWorkflowVersionRuntimeArtifact {
   readonly canonicalArtifact: ImmutableAssembly;
-  readonly compiledArtifact: CompiledWorkflowArtifact;
+  readonly compiledArtifact?: CompiledWorkflowArtifact;
   readonly reference: RuntimeArtifactReference;
   readonly mapping: Awaited<ReturnType<typeof persistRegisteredWorkflowRuntimeArtifact>> extends Result<infer T> ? T : never;
 }
@@ -75,6 +76,37 @@ export async function compileRegisterWorkflowVersionRuntimeArtifact(
 
   const canonical = await compileAndPersistWorkflowVersion(input);
   if (!canonical.ok) return canonical;
+
+  // Provider registrations are immutable for a canonical version/provider pair.
+  // Reuse the owner-scoped mapping instead of recompiling and issuing another
+  // remote registration request on every repeated deployment preparation.
+  const existing = await getWorkflowRuntimeArtifact({
+    workflowId: input.workflowId,
+    userId: input.userId,
+    versionNumber: input.versionNumber,
+    providerId,
+  });
+  if (existing) {
+    if (existing.canonicalDigest !== canonical.value.digest) return failure({
+      code: "WORKFLOW_RUNTIME_ARTIFACT_SOURCE_MISMATCH",
+      message: "Stored provider artifact mapping does not match the canonical workflow version digest.",
+      retryable: false,
+    });
+    const reference: RuntimeArtifactReference = {
+      provider: existing.providerId,
+      artifactId: existing.artifactId,
+      revision: existing.artifactRevision,
+      ...(existing.artifactDigest ? { digest: existing.artifactDigest } : {}),
+      ...(existing.metadata && typeof existing.metadata === "object"
+        ? { metadata: existing.metadata as Readonly<Record<string, unknown>> }
+        : {}),
+    };
+    return success({
+      canonicalArtifact: canonical.value,
+      reference,
+      mapping: existing,
+    });
+  }
 
   const compilation = await createWorkflowArtifactCompilationApplication(dependencies.compilerResolver).compile({
     providerId,

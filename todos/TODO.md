@@ -1983,3 +1983,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added regression coverage proving unavailable/mismatched provider configuration and unsupported registration capability do not persist a canonical artifact, and whitespace-normalized provider selection works end-to-end.
 - Why: configuration errors should fail before durable canonical-artifact writes; otherwise a failed provider registration can leave misleading partial lifecycle state. Provider selection must also be consistent across independently registered compiler/runtime ports.
 - Validation: full GitHub Actions workflow required on this direct `dev` commit.
+
+
+### Reuse immutable provider artifact registrations — 2026-12-31
+- Added an owner-scoped lookup for the provider mapping associated with a persisted workflow version. Registration now checks the mapping against the canonical artifact digest and returns its existing provider reference without recompiling or issuing another remote registration request.
+- Treat a stored mapping with a different canonical digest as an integrity failure; never silently adopt a provider artifact from another source revision.
+- Added regression coverage for mapping reuse, digest mismatch rejection, and the absence of compiler/provider side effects on the reuse path.
+- Corrected the Xiron duplicate-binding fixture to declare its source result port explicitly, so the test reaches the intended duplicate-target validation instead of failing earlier source-port validation.
+- Why: repeated registration requests should be idempotent at the application boundary and avoid unnecessary provider API calls, while preserving canonical provenance and deterministic compiler validation.
+- Validation: full GitHub Actions workflow required on this direct `dev` commit.
