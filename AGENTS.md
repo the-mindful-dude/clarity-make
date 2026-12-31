@@ -91,10 +91,10 @@ Use the architecture document as the source of truth for dependency direction. I
 ## Branch and delivery policy
 
 - Use the single long-lived `dev` branch for all agent implementation work, commits, and pushes. Treat `main` as the integration/release branch; do not push routine implementation work directly to `main`.
-- Do not create any additional branches. Continue all future work on the existing `dev` branch, regardless of task size.
-- Do not recreate deleted branches or create temporary task/phase branches.
-- Commit and push completed work to `dev`; do not leave completed work only in a local or sandbox workspace.
-- Do not merge changes or create pull requests unless the repository owner explicitly requests that action.
+- Never create, recreate, or use additional branches for implementation. Continue all work directly on the existing `dev` branch, regardless of task size.
+- Commit and push completed implementation work directly to `dev`; do not leave completed work only in a local or sandbox workspace.
+- Do not create a pull request unless the repository owner explicitly requests one. When explicitly requested, create the pull request from `dev` into `main` (base: `main`, compare/head: `dev`); never create a task branch as an intermediate source.
+- Do not merge changes unless the repository owner explicitly requests that action.
 
 ## Engineering standards
 

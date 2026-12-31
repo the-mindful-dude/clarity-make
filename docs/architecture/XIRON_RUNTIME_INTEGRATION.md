@@ -188,3 +188,7 @@ A provider cancellation response that still reports `pending` or `running` does 
 ## Lease renewal for long-running reconciliation
 
 The reconciliation worker renews each claim at one-third of the configured lease duration while provider inspection, result retrieval, or cleanup is in progress. Renewal preserves the original fencing token and retry metadata and uses PostgreSQL `clock_timestamp()`; it succeeds only for the matching, unexpired lease on an active execution or a cancelled execution with outstanding cleanup intent. A rejected or failed heartbeat stops the worker from releasing or rescheduling a non-terminal claim. Terminal compare-and-set writes remain independently fenced by the token and database expiry predicate. Renewal does not add a scheduler or alter provider-owned retry semantics.
+
+## Retention while provider cleanup is outstanding
+
+Single-execution deletion is rejected with HTTP 409 while the durable `runtime_cleanup_required` flag is set. Workflow-wide terminal-history deletion excludes those rows and reports their count as `cleanupPendingCount`. This preserves provider identity and cleanup intent until the existing reconciliation worker confirms a terminal provider state and clears the flag. The deletion predicate checks the flag in the database write itself, so a caller cannot bypass the guard with a stale read.

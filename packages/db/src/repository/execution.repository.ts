@@ -43,6 +43,14 @@ export class ExecutionActiveDeletionError extends Error {
     }
 }
 
+export class ExecutionCleanupPendingDeletionError extends Error {
+    readonly code = "EXECUTION_CLEANUP_PENDING";
+    constructor(readonly executionId: string) {
+        super("Execution cannot be deleted while external provider cleanup is outstanding.");
+        this.name = "ExecutionCleanupPendingDeletionError";
+    }
+}
+
 export class ExecutionLeaseConflictError extends Error {
     readonly code = "EXECUTION_LEASE_CONFLICT";
     constructor(readonly executionId: string) {
@@ -470,6 +478,7 @@ export async function deleteExecution(userId: string, executionId: string) {
         .where(and(
             ...ownershipConditions,
             notInArray(executions.status, ["pending", "running"]),
+            eq(executions.runtimeCleanupRequired, false),
         ))
         .returning();
 
@@ -477,8 +486,11 @@ export async function deleteExecution(userId: string, executionId: string) {
 
     const existing = await db.query.executions.findFirst({
         where: and(...ownershipConditions),
-        columns: { id: true, status: true },
+        columns: { id: true, status: true, runtimeCleanupRequired: true },
     });
+    if (existing?.runtimeCleanupRequired) {
+        throw new ExecutionCleanupPendingDeletionError(executionId);
+    }
     if (existing && (existing.status === "pending" || existing.status === "running")) {
         throw new ExecutionActiveDeletionError(executionId);
     }
@@ -486,17 +498,30 @@ export async function deleteExecution(userId: string, executionId: string) {
 }
 
 export async function deleteExecutionsByWorkflow(userId: string, workflowId: string) {
+    const ownershipConditions = [
+        eq(executions.userId, userId),
+        eq(executions.workflowId, workflowId),
+        executionWorkflowOwnerMatches(userId),
+    ];
     const deleted = await db
         .delete(executions)
         .where(and(
-            eq(executions.userId, userId),
-            eq(executions.workflowId, workflowId),
-            executionWorkflowOwnerMatches(userId),
+            ...ownershipConditions,
             notInArray(executions.status, ["pending", "running"]),
+            eq(executions.runtimeCleanupRequired, false),
         ))
         .returning({ id: executions.id });
+    const [cleanupPending] = await db.select({
+        cleanupPendingCount: sql<number>`count(*)`,
+    }).from(executions).where(and(
+        ...ownershipConditions,
+        eq(executions.runtimeCleanupRequired, true),
+    ));
 
-    return { deletedCount: deleted.length };
+    return {
+        deletedCount: deleted.length,
+        cleanupPendingCount: Number(cleanupPending?.cleanupPendingCount ?? 0),
+    };
 }
 
 

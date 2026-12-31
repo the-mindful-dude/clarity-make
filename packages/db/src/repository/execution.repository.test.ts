@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
     expiredLeaseResult: false,
     deleteReturning: [] as Array<{id:string}>,
     deleteWhere: undefined as unknown,
+    cleanupPendingCount: 0,
 }));
 
 vi.mock("../client.js", () => ({
@@ -23,7 +24,12 @@ vi.mock("../client.js", () => ({
         select: vi.fn((projection: unknown) => {
             mocks.metricsProjection = projection;
             const isLeaseExpiryProjection = Boolean(projection && typeof projection === "object" && "expired" in projection);
-            return {from: vi.fn(() => ({where: vi.fn(async () => isLeaseExpiryProjection ? [{ expired: mocks.expiredLeaseResult }] : [mocks.metricsResult])}))};
+            const isCleanupCountProjection = Boolean(projection && typeof projection === "object" && "cleanupPendingCount" in projection);
+            return {from: vi.fn(() => ({where: vi.fn(async () => isLeaseExpiryProjection
+                ? [{ expired: mocks.expiredLeaseResult }]
+                : isCleanupCountProjection
+                    ? [{ cleanupPendingCount: mocks.cleanupPendingCount }]
+                    : [mocks.metricsResult])}))};
         }),
         query: {
             executions: {
@@ -48,7 +54,7 @@ vi.mock("../realtime/workflowBroadcast.js", () => ({
     workflowRuntimeBroadcast: () => ({ dispatch: mocks.dispatch }),
 }));
 
-import { attachRuntimeExecutionIdentity, createExecution, ExecutionActiveDeletionError, ExecutionLeaseConflictError, ExecutionOwnershipError, ExecutionStateConflictError, deleteExecution, deleteExecutionsByWorkflow, getExecutionMetrics, updateExecutionStatus } from "./execution.repository.js";
+import { attachRuntimeExecutionIdentity, createExecution, ExecutionActiveDeletionError, ExecutionCleanupPendingDeletionError, ExecutionLeaseConflictError, ExecutionOwnershipError, ExecutionStateConflictError, deleteExecution, deleteExecutionsByWorkflow, getExecutionMetrics, updateExecutionStatus } from "./execution.repository.js";
 
 function createTransaction() {
     const tx = {
@@ -393,6 +399,7 @@ describe("execution deletion lifecycle guards", () => {
         mocks.deleteReturning = [];
         mocks.deleteWhere = undefined;
         mocks.existingExecutionStatus = undefined;
+        mocks.cleanupPendingCount = 0;
     });
 
     it("refuses to delete an active execution so provider work cannot become orphaned", async () => {
@@ -402,16 +409,23 @@ describe("execution deletion lifecycle guards", () => {
         expect(mocks.deleteWhere).toBeDefined();
     });
 
+    it("refuses to delete a cancelled execution while provider cleanup is outstanding", async () => {
+        mocks.existingExecutionStatus = { id: "execution-1", status: "cancelled", runtimeCleanupRequired: true };
+        await expect(deleteExecution("user-1", "execution-1"))
+            .rejects.toBeInstanceOf(ExecutionCleanupPendingDeletionError);
+        expect(mocks.deleteWhere).toBeDefined();
+    });
     it("deletes terminal executions using a status-guarded database predicate", async () => {
         mocks.deleteReturning = [{ id: "execution-1" }];
         await expect(deleteExecution("user-1", "execution-1")).resolves.toEqual({ id: "execution-1" });
         expect(mocks.deleteWhere).toBeDefined();
     });
 
-    it("bulk-deletes terminal history while preserving pending and running executions", async () => {
+    it("bulk-deletes terminal history but reports and preserves provider-cleanup rows", async () => {
         mocks.deleteReturning = [{ id: "execution-1" }, { id: "execution-2" }];
+        mocks.cleanupPendingCount = 1;
         await expect(deleteExecutionsByWorkflow("user-1", "workflow-1"))
-            .resolves.toEqual({ deletedCount: 2 });
+            .resolves.toEqual({ deletedCount: 2, cleanupPendingCount: 1 });
         expect(mocks.deleteWhere).toBeDefined();
     });
     it("persists cleanup intent when cancellation wins after provider identity is attached", async () => {

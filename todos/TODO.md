@@ -1927,3 +1927,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Why: provider inspection and result retrieval can outlast the initial lease. Renewal reduces duplicate provider work while preserving stale-worker fencing and the external runtime's ownership of retries.
 - Xiron remains a replaceable provider; its upstream identity-propagation and idempotent-start gates are unchanged.
 - Validation: GitHub Actions required for the PR head.
+
+### Preserve provider cleanup records during execution deletion — 2026-12-31
+- Guard single-execution deletion with `runtime_cleanup_required = false`; return a stable HTTP 409 conflict when provider cleanup remains outstanding.
+- Exclude cleanup-required rows from workflow-wide terminal-history deletion and return `cleanupPendingCount` so clients can distinguish retained recovery records from deleted history.
+- Add repository regression tests for single and bulk deletion behavior.
+- Why: deleting a locally cancelled execution before provider termination is confirmed removes the provider identity and durable recovery intent, potentially orphaning external work.
+- The guard is part of the SQL DELETE predicate, not a read-then-delete check. The existing reconciliation worker remains responsible for confirming provider termination.
+- Validation: GitHub Actions required for this direct `dev` commit.
