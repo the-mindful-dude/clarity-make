@@ -73,6 +73,7 @@ export const projectGitHubRepositories = pgTable("project_github_repositories", 
   projectWorkspaceUnique: uniqueIndex("project_github_repositories_project_workspace_uidx").on(table.projectId, table.workspaceId),
   repositoryUnique: uniqueIndex("project_github_repositories_repository_id_uidx").on(table.repositoryId),
   fullNameUnique: uniqueIndex("project_github_repositories_installation_full_name_uidx").on(table.installationId, table.repositoryFullName),
+  workspaceStatusIdx: index("project_github_repositories_workspace_status_idx").on(table.workspaceId, table.syncStatus, table.updatedAt),
   workspaceOrganizationFk: foreignKey({
     name: "project_github_repositories_workspace_organization_fk",
     columns: [table.workspaceId, table.organizationId],
