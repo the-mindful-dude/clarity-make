@@ -2057,3 +2057,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 - The same trigger also freezes the version's source identity (`workflow_id`, `version_number`) and graph (`nodes`, `edges`) after canonical compilation. This prevents the stored digest from becoming detached from the source graph it represents.
 - Added a PostgreSQL assertion that attempts to mutate the source nodes after compilation and verifies the original graph remains unchanged.
+
+
+### Enforce execution/workflow-version ownership in PostgreSQL — 2026-12-31
+- Replaced the scalar execution-to-version foreign key with a composite foreign key over `(workflow_id, workflow_version_id)`, referencing the exact owning pair in `workflow_versions`.
+- Added migration `0033` with a preflight that aborts if existing execution rows pin a version belonging to another workflow; legacy rows with a null version remain supported.
+- Added PostgreSQL integration coverage for rejected cross-workflow pins, accepted matching pins, and accepted legacy unpinned executions.
+- Why: application-level ownership checks in execution creation do not protect direct SQL, maintenance scripts, or future repository paths. The database now independently guarantees that an execution's immutable version belongs to its workflow.
+- Validation: run migration-history checks, PostgreSQL migration application, type-check, lint, and the full CI test suite on this direct `dev` change.
