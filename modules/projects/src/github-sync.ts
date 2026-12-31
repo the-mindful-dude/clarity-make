@@ -37,6 +37,7 @@ export interface BeginProjectGitHubSyncInput {
   readonly expectedSyncRevision: number;
   readonly projectRevision: number;
   readonly expectedHeadSha: string | null;
+  readonly startedAt: string;
 }
 
 export interface CompleteProjectGitHubSyncInput {
@@ -88,7 +89,8 @@ export function beginProjectGitHubSync(
   if (
     !Number.isSafeInteger(input.expectedSyncRevision) || input.expectedSyncRevision < 1 ||
     !Number.isSafeInteger(input.projectRevision) || input.projectRevision < 1 ||
-    (input.expectedHeadSha !== null && !SHA.test(input.expectedHeadSha))
+    (input.expectedHeadSha !== null && !SHA.test(input.expectedHeadSha)) ||
+    !Number.isFinite(Date.parse(input.startedAt))
   ) return failure(INVALID);
   if (binding.syncRevision !== input.expectedSyncRevision ||
       !["idle", "synced", "failed"].includes(binding.syncStatus) ||
@@ -101,7 +103,7 @@ export function beginProjectGitHubSync(
     conflict: null,
     lastErrorCode: null,
     syncRevision: binding.syncRevision + 1,
-    updatedAt: new Date().toISOString()
+    updatedAt: input.startedAt
   });
 }
 
@@ -110,7 +112,7 @@ export function completeProjectGitHubSync(
   input: CompleteProjectGitHubSyncInput
 ): Result<ProjectGitHubBinding> {
   if (
-    !Number.isSafeInteger(input.expectedSyncRevision) || input.expectedSyncRevision < 2 ||
+    !Number.isSafeInteger(input.expectedSyncRevision) || input.expectedSyncRevision < 1 ||
     !Number.isSafeInteger(input.projectRevision) || input.projectRevision < 1 ||
     !SHA.test(input.commitSha) ||
     !Number.isFinite(Date.parse(input.committedAt))
@@ -142,7 +144,8 @@ export function recordProjectGitHubConflict(
     !Number.isSafeInteger(conflict.localProjectRevision) || conflict.localProjectRevision < 1 ||
     (conflict.baseCommitSha !== null && !SHA.test(conflict.baseCommitSha)) ||
     !SHA.test(conflict.remoteCommitSha) ||
-    !Number.isFinite(Date.parse(conflict.detectedAt))
+    !Number.isFinite(Date.parse(conflict.detectedAt)) ||
+    !["remote_advanced", "diverged", "branch_missing", "path_collision"].includes(conflict.reason)
   ) return failure(INVALID);
   if (binding.syncRevision !== expectedSyncRevision || binding.syncStatus !== "syncing") return failure(CONFLICT);
   return success({
