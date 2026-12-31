@@ -196,7 +196,7 @@ export async function updateExecutionStatus(params: {
             ...ownershipConditions,
             ...(params.runtimeReconciliationLeaseToken ? [
                 eq(executions.runtimeReconciliationLeaseToken, params.runtimeReconciliationLeaseToken),
-                gt(executions.runtimeReconciliationLeaseUntil, leaseCheckTime),
+                gt(executions.runtimeReconciliationLeaseUntil, sql`clock_timestamp()`),
             ] : []),
             ...(isTerminal ? [inArray(executions.status, ["pending", "running"])] : []),
             ...(isStarting || isPending ? [eq(executions.status, "pending")] : []),
@@ -325,10 +325,10 @@ export async function claimRuntimeExecutionsForReconciliation(input: {
 } = {}): Promise<ClaimedRuntimeExecution[]> {
     const batchSize = input.batchSize ?? 25;
     const leaseMs = input.leaseMs ?? 5 * 60_000;
-    const now = input.now ?? new Date();
+    const now = input.now;
     if (!Number.isSafeInteger(batchSize) || batchSize < 1 || batchSize > 250 ||
         !Number.isSafeInteger(leaseMs) || leaseMs < 1_000 || leaseMs > 30 * 60_000 ||
-        !Number.isFinite(now.getTime())) {
+        (now !== undefined && !Number.isFinite(now.getTime()))) {
         throw new RangeError("Runtime reconciliation claim configuration is invalid.");
     }
 
@@ -350,13 +350,15 @@ export async function claimRuntimeExecutionsForReconciliation(input: {
             isNotNull(executions.runtimeExecutionId),
             or(
                 isNull(executions.runtimeReconciliationLeaseUntil),
-                lte(executions.runtimeReconciliationLeaseUntil, now),
+                lte(executions.runtimeReconciliationLeaseUntil, now ?? sql`clock_timestamp()`),
             ),
         )).orderBy(asc(executions.startedAt)).limit(batchSize).for("update", { skipLocked: true });
 
         if (candidates.length === 0) return [];
         const leaseToken = randomUUID();
-        const leaseUntil = new Date(now.getTime() + leaseMs);
+        const leaseUntil = now
+            ? new Date(now.getTime() + leaseMs)
+            : sql`clock_timestamp() + (${leaseMs} * interval '1 millisecond')`;
         const claimed = await tx.update(executions).set({
             runtimeReconciliationLeaseToken: leaseToken,
             runtimeReconciliationLeaseUntil: leaseUntil,
@@ -407,11 +409,10 @@ export async function releaseRuntimeExecutionReconciliationLease(input: {
     if (!Number.isSafeInteger(retryAfterMs) || retryAfterMs < 0 || retryAfterMs > 30 * 60_000) {
         throw new RangeError("Runtime reconciliation retry delay is invalid.");
     }
-    const leaseCheckTime = new Date();
     const schedule = retryAfterMs > 0 ? {
         // Keep the current fencing token until the scheduled time. A new claimant
         // replaces it atomically after expiry; stale claimants cannot release it.
-        runtimeReconciliationLeaseUntil: new Date(leaseCheckTime.getTime() + retryAfterMs),
+        runtimeReconciliationLeaseUntil: sql`clock_timestamp() + (${retryAfterMs} * interval '1 millisecond')`,
     } : {
         runtimeReconciliationLeaseToken: null,
         runtimeReconciliationLeaseUntil: null,

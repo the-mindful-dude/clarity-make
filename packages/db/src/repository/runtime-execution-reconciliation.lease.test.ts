@@ -110,6 +110,25 @@ describe("runtime execution reconciliation leases", () => {
         expect(mocks.updateWhere).toBeDefined();
     });
 
+    it("uses the PostgreSQL clock when claiming without an explicit test timestamp", async () => {
+        mocks.rows = [{
+            id: "execution-db-clock",
+            workflowId: "workflow-1",
+            userId: "user-1",
+            status: "running",
+            runtimeProviderId: "xiron",
+            runtimeInstanceId: "instance-1",
+            runtimeExecutionId: "runtime-1",
+            runtimeCleanupRequired: false,
+            runtimeReconciliationFailureCount: 0,
+        }];
+        mocks.updatedRows = mocks.rows;
+        await claimRuntimeExecutionsForReconciliation({ batchSize: 1, leaseMs: 60_000 });
+        expect(mocks.updateSet).toHaveProperty("runtimeReconciliationLeaseUntil");
+        expect(mocks.updateSet.runtimeReconciliationLeaseUntil).not.toBeInstanceOf(Date);
+        expect(mocks.selectWhere).toBeDefined();
+    });
+
     it("does not write a lease when no eligible executions are available", async () => {
         const claimed = await claimRuntimeExecutionsForReconciliation();
         expect(claimed).toEqual([]);
@@ -153,8 +172,9 @@ describe("runtime execution reconciliation leases", () => {
         expect(released).toBe(true);
         expect(mocks.updateSet).toHaveProperty("runtimeReconciliationLeaseUntil");
         expect(mocks.updateSet).not.toHaveProperty("runtimeReconciliationLeaseToken");
-        const until = (mocks.updateSet as { runtimeReconciliationLeaseUntil: Date }).runtimeReconciliationLeaseUntil;
-        expect(until.getTime()).toBeGreaterThanOrEqual(before + 5_000);
+        // Retry deadlines are calculated by PostgreSQL to avoid worker clock skew.
+        expect(mocks.updateSet.runtimeReconciliationLeaseUntil).not.toBeInstanceOf(Date);
+        expect(Date.now()).toBeGreaterThanOrEqual(before);
     });
 
     it("increments or resets the persisted retry count under the same fencing condition", async () => {

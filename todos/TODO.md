@@ -1906,3 +1906,6 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Migration validation follow-up: PostgreSQL rejected migration `0028` because its partial-index predicate referenced the newly added `cancelled` enum value before that enum value was committed. The cleanup index now filters on the persisted cleanup-intent flag and non-null runtime execution identity only; the flag is cancellation-specific, so the index remains scoped without depending on enum transaction visibility.
 
 - Lease fencing hardening: reconciliation lease release now requires both the exact token and an unexpired lease deadline. This prevents a slow worker from rescheduling or clearing cleanup intent after its ownership window expires.
+
+
+- Reconciliation clock authority: lease claim eligibility, lease expiry assignment, retry scheduling, and release fencing now use PostgreSQL `clock_timestamp()` by default. Explicit claim timestamps remain available only for deterministic tests, avoiding cross-replica wall-clock skew in production lease ownership.
