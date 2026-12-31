@@ -1909,3 +1909,5 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 
 - Reconciliation clock authority: lease claim eligibility, lease expiry assignment, retry scheduling, and release fencing now use PostgreSQL `clock_timestamp()` by default. Explicit claim timestamps remain available only for deterministic tests, avoiding cross-replica wall-clock skew in production lease ownership.
+
+- Lease conflict classification: when a terminal compare-and-set fails for an active execution, the repository now checks matching lease expiry against PostgreSQL `clock_timestamp()` rather than the API replica's local wall clock.

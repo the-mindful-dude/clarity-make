@@ -170,7 +170,7 @@ export async function updateExecutionStatus(params: {
     ];
     if (workflowId) ownershipConditions.push(eq(executions.workflowId, workflowId));
 
-    const leaseCheckTime = new Date();
+
     const isTerminal = ["success", "failed", "timeout", "cancelled"].includes(params.status);
     const isStarting = params.status === "running";
     const isPending = params.status === "pending";
@@ -212,11 +212,15 @@ export async function updateExecutionStatus(params: {
             columns: { id: true, status: true, runtimeReconciliationLeaseToken: true, runtimeReconciliationLeaseUntil: true },
         });
         if (existing && params.runtimeReconciliationLeaseToken &&
-            (existing.runtimeReconciliationLeaseToken !== params.runtimeReconciliationLeaseToken ||
-             !existing.runtimeReconciliationLeaseUntil ||
-             existing.runtimeReconciliationLeaseUntil <= leaseCheckTime) &&
             (existing.status === "pending" || existing.status === "running")) {
-            throw new ExecutionLeaseConflictError(params.executionId);
+            if (existing.runtimeReconciliationLeaseToken !== params.runtimeReconciliationLeaseToken ||
+                !existing.runtimeReconciliationLeaseUntil) {
+                throw new ExecutionLeaseConflictError(params.executionId);
+            }
+            const [expiredLease] = await db.select({ expired: sql<boolean>`runtime_reconciliation_lease_until <= clock_timestamp()` })
+                .from(executions)
+                .where(and(...ownershipConditions, eq(executions.runtimeReconciliationLeaseToken, params.runtimeReconciliationLeaseToken)));
+            if (expiredLease?.expired) throw new ExecutionLeaseConflictError(params.executionId);
         }
         if (existing && (isTerminal || isStarting || isPending) && existing.status !== params.status) {
             throw new ExecutionStateConflictError(params.executionId, existing.status, params.status);

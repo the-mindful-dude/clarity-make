@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
     insertValues: undefined as unknown,
     existingRuntimeExecution: undefined as unknown,
     existingExecutionStatus: undefined as unknown,
+    expiredLeaseResult: false,
     deleteReturning: [] as Array<{id:string}>,
     deleteWhere: undefined as unknown,
 }));
@@ -21,7 +22,8 @@ vi.mock("../client.js", () => ({
     db: {
         select: vi.fn((projection: unknown) => {
             mocks.metricsProjection = projection;
-            return {from: vi.fn(() => ({where: vi.fn(async () => [mocks.metricsResult])}))};
+            const isLeaseExpiryProjection = Boolean(projection && typeof projection === "object" && "expired" in projection);
+            return {from: vi.fn(() => ({where: vi.fn(async () => isLeaseExpiryProjection ? [{ expired: mocks.expiredLeaseResult }] : [mocks.metricsResult])}))};
         }),
         query: {
             executions: {
@@ -225,6 +227,7 @@ describe("execution terminal status persistence", () => {
         vi.clearAllMocks();
         mocks.existingRuntimeExecution = undefined;
         mocks.existingExecutionStatus = undefined;
+        mocks.expiredLeaseResult = false;
         mocks.updatedRows = [{id:"execution-1",status:"success",finishedAt:new Date("2026-12-27T00:00:00.000Z"),result:"terminal-result"}];
         mocks.updateSet = undefined;
         mocks.updateWhere = undefined;
@@ -256,6 +259,24 @@ describe("execution terminal status persistence", () => {
             else expect(mocks.updateSet).not.toHaveProperty("runtimeCleanupRequired");
         },
     );
+
+    it("classifies an expired matching lease using the PostgreSQL clock", async () => {
+        mocks.updatedRows = [];
+        mocks.existingExecutionStatus = {
+            id: "execution-1",
+            status: "running",
+            runtimeReconciliationLeaseToken: "lease-1",
+            runtimeReconciliationLeaseUntil: new Date("2099-01-01T00:00:00.000Z"),
+        };
+        mocks.expiredLeaseResult = true;
+        await expect(updateExecutionStatus({
+            executionId: "execution-1",
+            userId: "user-1",
+            status: "success",
+            runtimeReconciliationLeaseToken: "lease-1",
+        }, "workflow-1")).rejects.toBeInstanceOf(ExecutionLeaseConflictError);
+        expect(mocks.metricsProjection).toHaveProperty("expired");
+    });
 
     it("does not allow a pending update to reset an active or terminal execution", async () => {
         mocks.updatedRows = [];
