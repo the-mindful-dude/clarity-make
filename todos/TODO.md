@@ -1947,3 +1947,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added Prometheus exposition assertions for cleanup retry count and maximum cleanup failure depth, ensuring the aggregate retry metrics remain externally observable.
 - Why: the initial regression fixture expected a warning for a value below its configured threshold. The production comparison was correct; the test data did not represent a threshold breach.
 - Validation: the preceding CI run completed build, type-check, lint and migrations successfully; 1,282 tests passed and one operational-health assertion failed. A full rerun is required after this correction.
+
+
+### Cleanup retry threshold CI fixture correction — 2026-12-31
+- Corrected both PostgreSQL health-reader and consolidated-health fixtures to report six cleanup retries, matching their assertions and exceeding the default warning threshold of five.
+- Why: the previous fixture only changed the expected value; its SQL mock and consolidated snapshot still reported two retries, so the real threshold signal correctly remained absent.
+- Validation: rerun full GitHub Actions workflow after this commit.

@@ -269,7 +269,7 @@ describe("consolidated operational health", () => {
       expect(text).toContain('"runtime_reconciliation_failure_count"');
       expect(text).toContain('COALESCE("finished_at", "started_at", "created_at")');
       expect(text).not.toContain('"runtime_execution_id",');
-      return success([{ active_count: "14", due_count: "8", leased_count: "6", expired_lease_count: "2", retrying_count: "4", max_failure_count: "7", oldest_due_age_ms: "720000", cleanup_required_count: "3", cleanup_retrying_count: "2", cleanup_max_failure_count: "6", oldest_cleanup_age_ms: "900000" }]);
+      return success([{ active_count: "14", due_count: "8", leased_count: "6", expired_lease_count: "2", retrying_count: "4", max_failure_count: "7", oldest_due_age_ms: "720000", cleanup_required_count: "3", cleanup_retrying_count: "6", cleanup_max_failure_count: "6", oldest_cleanup_age_ms: "900000" }]);
     });
     const reader = createPostgresRuntimeExecutionReconciliationHealthReader({ query } as unknown as PersistencePort);
     await expect(reader.read()).resolves.toEqual(success({ activeCount: 14, dueCount: 8, leasedCount: 6, expiredLeaseCount: 2, retryingCount: 4, maxFailureCount: 7, oldestDueAgeMs: 720000, cleanupRequiredCount: 3, cleanupRetryingCount: 6, cleanupMaxFailureCount: 6, oldestCleanupAgeMs: 900000 }));
@@ -295,7 +295,7 @@ describe("consolidated operational health", () => {
   });
 
   it("adds reconciliation backlog and retry-depth signals to consolidated operational health", async () => {
-    const reconciliation = { activeCount: 14, dueCount: 8, leasedCount: 6, expiredLeaseCount: 2, retryingCount: 4, maxFailureCount: 7, oldestDueAgeMs: 720000, cleanupRequiredCount: 3, cleanupRetryingCount: 2, cleanupMaxFailureCount: 6, oldestCleanupAgeMs: 900000 };
+    const reconciliation = { activeCount: 14, dueCount: 8, leasedCount: 6, expiredLeaseCount: 2, retryingCount: 4, maxFailureCount: 7, oldestDueAgeMs: 720000, cleanupRequiredCount: 3, cleanupRetryingCount: 6, cleanupMaxFailureCount: 6, oldestCleanupAgeMs: 900000 };
     const result = await createOperationalHealthReader({ ...setup(), runtimeExecutionReconciliation: { read: vi.fn(async () => success(reconciliation)) } }).read();
     expect(result).toMatchObject({ ok: true, value: { status: "degraded", runtimeExecutionReconciliation: reconciliation,
       signals: expect.arrayContaining([
