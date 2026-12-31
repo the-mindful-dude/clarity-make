@@ -3954,7 +3954,7 @@
         },
         "project_github_repositories_url_check": {
           "name": "project_github_repositories_url_check",
-          "value": "\"repository_url\" ~ '^https://github\\\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?$'"
+          "value": "\"repository_url\" ~ '^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?$'"
         },
         "project_github_repositories_sync_state_check": {
           "name": "project_github_repositories_sync_state_check",
