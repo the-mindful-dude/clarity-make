@@ -58,6 +58,10 @@ describeWithDatabase("PostgreSQL deployment artifact/version provenance", () => 
             'INSERT INTO "workflow_runtime_artifacts" ("id", "workflow_version_id", "provider_id", "canonical_digest", "artifact_format", "artifact_id", "artifact_revision") VALUES ($1, $2, \'xiron\', $3, \'xiron-assembly\', \'artifact-a\', \'1\'), ($4, $5, \'xiron\', $6, \'xiron-assembly\', \'artifact-b\', \'2\'), ($7, $8, \'xiron\', $9, \'xiron-assembly\', \'artifact-c\', \'3\')',
             [runtimeArtifactA, workflowVersionA, digestA, runtimeArtifactB, workflowVersionB, digestB, otherWorkflowRuntimeArtifact, otherWorkflowVersion, otherWorkflowDigest],
         );
+        await query(
+            'UPDATE "workflow_versions" SET "artifact_format" = $2, "artifact_digest" = $3, "artifact_content" = $4::jsonb WHERE "id" = $1',
+            [workflowVersionA, "clarity-assembly-v1", digestA, JSON.stringify({ schemaVersion: 1, workflowId, revision: 1, nodes: [], edges: [] })],
+        );
     });
 
     afterAll(async () => {
@@ -101,5 +105,15 @@ describeWithDatabase("PostgreSQL deployment artifact/version provenance", () => 
             'SELECT "artifact_id" FROM "workflow_runtime_artifacts" WHERE "id" = $1',
             [runtimeArtifactA],
         )).resolves.toEqual([{ artifact_id: "artifact-a" }]);
+
+        await expect(query(
+            'UPDATE "workflow_versions" SET "artifact_digest" = $2 WHERE "id" = $1',
+            [workflowVersionA, digestB],
+        )).rejects.toThrow();
+
+        await expect(query(
+            'SELECT "artifact_digest" FROM "workflow_versions" WHERE "id" = $1',
+            [workflowVersionA],
+        )).resolves.toEqual([{ artifact_digest: digestA }]);
     });
 });
