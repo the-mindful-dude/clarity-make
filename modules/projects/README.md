@@ -57,3 +57,12 @@ Project list reads treat an empty Workspace membership scope as a valid empty re
 ## Organization membership revocation safety
 
 Project list and detail queries now require both a live Workspace membership and a live Organization membership, joined through the Workspace's persisted Organization ID. Project creation, metadata updates, and lifecycle transitions enforce the same dual-membership requirement inside their write transaction and hold both membership rows with `FOR SHARE` until commit. This prevents a stale Workspace membership row from preserving project access after Organization membership removal, and serializes project writes against concurrent removal or role changes in either membership table. No schema migration or UI/theme change is required.
+
+
+## GitHub repository synchronization boundary
+
+The browser-safe Project contract now defines a single repository binding per Project and a revision-fenced synchronization lifecycle. The binding captures Organization GitHub App installation identity, immutable GitHub repository identity, default/selected branch, Assembly path, last successful commit and Project revision, sync revision/status, and structured conflict metadata. Installation credentials and access tokens are excluded from all domain contracts.
+
+The core `GitHubRepositoryPort` isolates installation lookup, repository discovery/creation, branch-head inspection, compare, and optimistic commit operations from the GitHub SDK/API. The Projects module owns authorization and the Project-to-repository relationship; application composition supplies the core provider and a persistence implementation. Sync start is accepted only when both the persisted sync revision and expected remote head match. Completion is accepted only for the exact Project revision captured at start. Conflicts preserve the last successful checkpoint and cannot be silently cleared by starting another sync.
+
+The current slice establishes the provider-neutral port, domain contract, and tested state transitions. Durable PostgreSQL binding, organization installation authorization, concrete GitHub adapter, and application/API wiring remain open under FND-044; this is not yet an end-to-end GitHub integration.
