@@ -65,7 +65,8 @@ describe("project GitHub synchronization state", () => {
     const started = beginProjectGitHubSync(binding, {
       expectedSyncRevision: 7,
       projectRevision: 5,
-      expectedHeadSha: BASE
+      expectedHeadSha: BASE,
+      startedAt: "2026-12-31T12:01:00.000Z"
     });
     if (!started.ok) throw new Error("expected sync to start");
     expect(completeProjectGitHubSync(started.value, {
@@ -94,7 +95,8 @@ describe("project GitHub synchronization state", () => {
     const started = beginProjectGitHubSync(binding, {
       expectedSyncRevision: 7,
       projectRevision: 5,
-      expectedHeadSha: BASE
+      expectedHeadSha: BASE,
+      startedAt: "2026-12-31T12:01:00.000Z"
     });
     if (!started.ok) throw new Error("expected sync to start");
     const result = recordProjectGitHubConflict(started.value, 8, {
@@ -128,7 +130,8 @@ describe("project GitHub synchronization state", () => {
     expect(beginProjectGitHubSync(conflict, {
       expectedSyncRevision: 9,
       projectRevision: 5,
-      expectedHeadSha: BASE
+      expectedHeadSha: BASE,
+      startedAt: "2026-12-31T12:01:00.000Z"
     }).ok).toBe(false);
   });
 });
