@@ -39,7 +39,7 @@ describeWithDatabase("PostgreSQL deployment artifact/version provenance", () => 
     beforeAll(async () => {
         await query('INSERT INTO "auth"."users" ("id") VALUES ($1)', [userId]);
         await query(
-            'INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3)',
+            'WITH created AS (INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3) RETURNING "id") INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") SELECT "id", $3, \'owner\' FROM created',
             [organizationId, `provenance-${organizationId}`, userId],
         );
         await query(
