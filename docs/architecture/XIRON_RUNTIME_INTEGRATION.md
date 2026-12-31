@@ -172,3 +172,6 @@ The existing reconciliation claimant now includes terminal cancelled rows carryi
 ## Cleanup recovery index scope
 
 Migration `0028_runtime_cleanup_recovery` uses a dedicated partial index for cancelled executions whose provider cleanup intent is still set. Active pending/running executions remain covered by the existing `executions_runtime_reconciliation_due_idx` from migration `0026`; the cleanup index therefore avoids duplicating active rows and keeps its key space limited to the terminal recovery queue. The predicate also requires a persisted runtime execution identity, matching the worker's claim eligibility.
+
+
+The cleanup partial index intentionally does not reference the `execution_status` enum. The `runtime_cleanup_required` flag is only set for cancellation cleanup, so the flag plus non-null provider execution identity is sufficient to target recovery rows. Avoiding an enum literal also keeps migration `0028` safe when PostgreSQL has not yet committed the newly introduced `cancelled` enum value from an earlier migration in the same migration batch.

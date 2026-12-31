@@ -1902,3 +1902,5 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Xiron remains subject to its documented provider identity-propagation and idempotent-start acceptance gates; this health work does not claim those upstream capabilities are implemented.
 
 - Runtime reconciliation indexing: migration `0028` has been narrowed to cancelled rows with `runtime_cleanup_required = true` and a complete runtime execution identity; active pending/running work remains covered by migration `0026`'s existing due index. Regression assertion updated for cancellation-after-identity cleanup intent.
+
+- Migration validation follow-up: PostgreSQL rejected migration `0028` because its partial-index predicate referenced the newly added `cancelled` enum value before that enum value was committed. The cleanup index now filters on the persisted cleanup-intent flag and non-null runtime execution identity only; the flag is cancellation-specific, so the index remains scoped without depending on enum transaction visibility.
