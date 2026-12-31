@@ -202,6 +202,30 @@ describe("Xiron Assembly compiler", () => {
     });
   });
 
+
+  it("rejects ambiguous bindings that assign the same capability input more than once", async () => {
+    const source = compileAssembly({
+      workflowId: "ambiguous",
+      revision: 1,
+      nodes: [
+        { id: "first", type: "operation", config: {} },
+        { id: "second", type: "operation", config: {} },
+        { id: "target", type: "operation", config: {} }
+      ],
+      edges: [
+        { id: "first-target", source: "first", target: "target", targetHandle: "order" },
+        { id: "second-target", source: "second", target: "target", targetHandle: "order" }
+      ]
+    });
+    expect(source.ok).toBe(true);
+    if (!source.ok) return;
+    const compiler = createXironAssemblyCompiler({ nodeCompilers: [nodeCompiler], edgeCompiler });
+    await expect(compiler.compile(source.value)).resolves.toMatchObject({
+      ok: false,
+      error: { code: "XIRON_BINDING_TARGET_CONFLICT" }
+    });
+  });
+
   it("rejects duplicate node compiler registrations", () => {
     expect(() => createXironAssemblyCompiler({ nodeCompilers: [nodeCompiler, nodeCompiler], edgeCompiler })).toThrow(/registered more than once/);
   });

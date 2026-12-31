@@ -69,7 +69,7 @@ Operational health scraping and alert rules are documented in [Operational Healt
 
 ### FND-013 — Add automated dependency-boundary checks
 
-- Status: **In progress (static and compilation-graph enforcement implemented; computed runtime imports reachable from module client entry points now fail closed with source diagnostics)**. CI checks module manifests, README/public exports, sibling-domain imports, provider-package isolation outside core, private module paths, package-to-module imports, web/API facade entry points, cross-package relative source imports, module file/package cycles, and statically reachable server-only dependencies from module client entry points. The Next.js client webpack compilation inspects its resolved module graph and fails the build when server-only packages, Node built-ins (including subpath exports and webpack external forms), server adapters, or server workspace source enter browser chunks; issuer-chain diagnostics identify the importing path. Dedicated positive/negative fixtures run in CI, and the production Next.js build executes the guard against its actual client compilation. The Next.js build also performs its own TypeScript validation; `ignoreBuildErrors` is not enabled. Computed import expressions webpack cannot resolve remain outside the guarantee.
+- Status: **In progress (static and compilation-graph enforcement implemented; computed runtime imports reachable from module client entry points fail closed with source diagnostics)**. CI checks module manifests, README/public exports, sibling-domain imports, provider-package isolation outside core, private module paths, package-to-module imports, web/API facade entry points, cross-package relative source imports, module file/package cycles, and statically reachable server-only dependencies from module client entry points. The Next.js client webpack compilation inspects its resolved module graph and fails the build when server-only packages, Node built-ins (including subpath exports and webpack external forms), server adapters, or server workspace source enter browser chunks; issuer-chain diagnostics identify the importing path. Dedicated positive/negative fixtures run in CI, and the production Next.js build executes the guard against its actual client compilation. The Next.js build also performs its own TypeScript validation; `ignoreBuildErrors` is not enabled. Computed runtime imports reachable from a module client entry are rejected by the static checker; framework-generated chunks remain covered by the webpack graph guard.
 
 - Add a deterministic boundary checker to the repository's validation pipeline.
 - Inspect the resolved Next.js client webpack module graph during production builds; reject server-only packages, Node builtins, server adapters, and server workspace source, and include issuer-chain diagnostics.
@@ -1968,3 +1968,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Extended the checker's executable parser self-test to cover computed imports.
 - Why: the existing graph checker could prove only statically named dependencies; a computed runtime import reachable from a browser-safe entry could bypass its server-only dependency guarantee.
 - Validation: the checker self-test runs as part of the CI dependency-graph step; full CI is required on this commit.
+
+
+### Xiron Assembly binding determinism — 2026-12-31
+- Reject provider compilation when more than one edge assigns the same target capability input, including assignments arriving on separate edges.
+- Added a regression test covering two upstream capabilities competing to populate one target input.
+- Why: duplicate producers make input resolution dependent on provider execution/manifest ordering. Failing closed keeps the generated Xiron manifest deterministic and prevents ambiguous dataflow.
+- Validation: full GitHub Actions build, type-check, lint, migration and test workflow required on this commit.

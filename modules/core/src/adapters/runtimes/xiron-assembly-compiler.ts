@@ -252,6 +252,9 @@ export function createXironAssemblyCompiler(options: XironAssemblyCompilerOption
       }
 
       const bindings: XironBindingManifest[] = [];
+      // A capability input must have one unambiguous producer. Multiple edges
+      // targeting the same input would otherwise leave runtime resolution order-dependent.
+      const assignedInputs = new Set<string>();
       for (const edge of [...source.value.edges].sort((a, b) => a.id.localeCompare(b.id))) {
         const from = nodesById.get(edge.source)!;
         const to = nodesById.get(edge.target)!;
@@ -274,6 +277,11 @@ export function createXironAssemblyCompiler(options: XironAssemblyCompilerOption
               !targetPorts.has(mapping.target) || !validateValueReference(mapping.source, from)) {
             return invalid("XIRON_BINDING_REFERENCE_INVALID", `Edge "${edge.id}" contains a mapping to an undeclared input or an invalid source reference.`);
           }
+          const assignmentKey = `${edge.target}:${mapping.target}`;
+          if (assignedInputs.has(assignmentKey)) {
+            return invalid("XIRON_BINDING_TARGET_CONFLICT", `Capability input "${mapping.target}" on "${edge.target}" is assigned by more than one edge.`);
+          }
+          assignedInputs.add(assignmentKey);
           if (isRecord(mapping.source) && mapping.source.kind === "capabilityResult" &&
               Array.isArray(mapping.source.path) && !sourcePorts.has(String(mapping.source.path[0]))) {
             return invalid("XIRON_BINDING_SOURCE_PORT_INVALID", `Edge "${edge.id}" references an undeclared result port on "${edge.source}".`);
