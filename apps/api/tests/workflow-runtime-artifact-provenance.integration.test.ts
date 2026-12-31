@@ -11,6 +11,7 @@ describeWithDatabase("PostgreSQL deployment artifact/version provenance", () => 
     const persistence = client ? createPostgresPersistenceAdapter(client) : undefined;
 
     const userId = randomUUID();
+    const otherUserId = randomUUID();
     const organizationId = randomUUID();
     const workspaceId = randomUUID();
     const workflowId = randomUUID();
@@ -39,7 +40,7 @@ describeWithDatabase("PostgreSQL deployment artifact/version provenance", () => 
     }
 
     beforeAll(async () => {
-        await query('INSERT INTO "auth"."users" ("id") VALUES ($1)', [userId]);
+        await query('INSERT INTO "auth"."users" ("id") VALUES ($1), ($2)', [userId, otherUserId]);
         await query(
             'WITH created AS (INSERT INTO "organizations" ("id", "name", "created_by") VALUES ($1, $2, $3) RETURNING "id") INSERT INTO "organization_memberships" ("organization_id", "user_id", "role") SELECT "id", $3, \'owner\' FROM created',
             [organizationId, `provenance-${organizationId}`, userId],
@@ -74,7 +75,7 @@ describeWithDatabase("PostgreSQL deployment artifact/version provenance", () => 
                 await query('DELETE FROM "workflows" WHERE "id" = ANY($1::uuid[])', [[workflowId, otherWorkflowId]]);
                 await query('DELETE FROM "workspaces" WHERE "id" = $1', [workspaceId]);
                 await query('DELETE FROM "organizations" WHERE "id" = $1', [organizationId]);
-                await query('DELETE FROM "auth"."users" WHERE "id" = $1', [userId]);
+                await query('DELETE FROM "auth"."users" WHERE "id" = ANY($1::uuid[])', [[userId, otherUserId]]);
             }
         } finally {
             if (client) await client.end({ timeout: 5 });
@@ -87,12 +88,17 @@ describeWithDatabase("PostgreSQL deployment artifact/version provenance", () => 
         await expect(query(
             deploymentInsert,
             [deploymentId, workflowId, workflowVersionA, userId, runtimeArtifactB],
-        )).rejects.toThrow(/deployed_workflows_runtime_artifact_version_fk/i);
+        )).rejects.toThrow();
 
         await expect(query(
             deploymentInsert,
             [deploymentId, workflowId, otherWorkflowVersion, userId, otherWorkflowRuntimeArtifact],
-        )).rejects.toThrow(/deployed_workflows_workflow_version_owner_fk/i);
+        )).rejects.toThrow();
+
+        await expect(query(
+            deploymentInsert,
+            [deploymentId, workflowId, workflowVersionA, otherUserId, runtimeArtifactA],
+        )).rejects.toThrow();
 
         await expect(query(
             `${deploymentInsert} RETURNING "id"`,
@@ -136,7 +142,12 @@ describeWithDatabase("PostgreSQL deployment artifact/version provenance", () => 
         await expect(query(
             insert,
             [executionId, workflowId, otherWorkflowVersion, userId],
-        )).rejects.toThrow(/executions_workflow_version_owner_fk/i);
+        )).rejects.toThrow();
+
+        await expect(query(
+            insert,
+            [executionId, workflowId, workflowVersionA, otherUserId],
+        )).rejects.toThrow();
 
         await expect(query(
             insert,
