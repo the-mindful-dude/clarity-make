@@ -78,8 +78,6 @@ const INVALID = {
 } as const;
 
 const SHA = /^[0-9a-f]{40}$/i;
-const REVISION = Number.MAX_SAFE_INTEGER;
-
 /** Pure state transition used by adapters and tests to prevent stale sync completion. */
 export function beginProjectGitHubSync(
   binding: ProjectGitHubBinding,
