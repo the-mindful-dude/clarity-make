@@ -5,6 +5,7 @@ import {
     jsonb,
     timestamp,
     text,
+    uniqueIndex,
 } from "drizzle-orm/pg-core"
 import { workflows } from "./workflowSchema.js"
 
@@ -35,4 +36,7 @@ export const workflowVersions = pgTable("workflow_versions", {
     createdAt: timestamp("created_at", { withTimezone: true })
         .defaultNow()
         .notNull(),
-})
+}, (table) => ({
+    workflowIdUnique: uniqueIndex("workflow_versions_workflow_id_id_uidx")
+        .on(table.workflowId, table.id),
+}))

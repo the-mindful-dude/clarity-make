@@ -33,6 +33,11 @@ export const deployedWorkflows = pgTable("deployed_workflows", {
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({
+    workflowVersionOwner: foreignKey({
+        name: "deployed_workflows_workflow_version_owner_fk",
+        columns: [table.workflowId, table.workflowVersionId],
+        foreignColumns: [workflowVersions.workflowId, workflowVersions.id],
+    }).onDelete("restrict"),
     runtimeArtifactVersion: foreignKey({
         name: "deployed_workflows_runtime_artifact_version_fk",
         columns: [table.runtimeArtifactId, table.workflowVersionId],

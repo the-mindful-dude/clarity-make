@@ -47,11 +47,11 @@ describeWithDatabase("PostgreSQL deployment artifact/version provenance", () => 
             [workflowId, userId, workspaceId, `provenance-${workflowId}`],
         );
         await query(
-            'INSERT INTO "workflow_versions" ("id", "workflow_id", "version_number", "nodes", "edges") VALUES ($1, $2, 1, \'[]\'::jsonb, \'[]\'::jsonb), ($3, $2, 2, \'[]\'::jsonb, \'[]\'::jsonb)',
+            'INSERT INTO "workflow_versions" ("id", "workflow_id", "version_number", "nodes", "edges") VALUES ($1, $2, 1, \'[]\'::jsonb, \'[]\'::jsonb), ($3, $2, 2, \'[]\'::jsonb, \'[]\'::jsonb), ($4, $5, 1, \'[]\'::jsonb, \'[]\'::jsonb)',
             [workflowVersionA, workflowId, workflowVersionB],
         );
         await query(
-            'INSERT INTO "workflow_runtime_artifacts" ("id", "workflow_version_id", "provider_id", "canonical_digest", "artifact_format", "artifact_id", "artifact_revision") VALUES ($1, $2, \'xiron\', $3, \'xiron-assembly\', \'artifact-a\', \'1\'), ($4, $5, \'xiron\', $6, \'xiron-assembly\', \'artifact-b\', \'2\')',
+            'INSERT INTO "workflow_runtime_artifacts" ("id", "workflow_version_id", "provider_id", "canonical_digest", "artifact_format", "artifact_id", "artifact_revision") VALUES ($1, $2, \'xiron\', $3, \'xiron-assembly\', \'artifact-a\', \'1\'), ($4, $5, \'xiron\', $6, \'xiron-assembly\', \'artifact-b\', \'2\'), ($7, $8, \'xiron\', $9, \'xiron-assembly\', \'artifact-c\', \'3\')',
             [runtimeArtifactA, workflowVersionA, digestA, runtimeArtifactB, workflowVersionB, digestB],
         );
     });
