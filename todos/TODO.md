@@ -2034,3 +2034,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Extended PostgreSQL integration coverage to distinguish cross-workflow version pins from cross-version provider mappings and to verify the valid pair remains insertable. The fixture creates two workflows, two versions of the deployment workflow, and three provider mappings to exercise both constraints independently.
 - Why: the provider-mapping constraint ensures mapping/version agreement but does not ensure the pinned version belongs to the deployment's workflow. This closes that separate persistence-level integrity gap.
 - Validation: migration-history, schema build/typecheck, PostgreSQL migration application, and full test suite are required on this direct `dev` commit.
+
+
+### PostgreSQL provenance fixture owner-membership correction — 2026-12-31
+- Create the organization and its required Owner membership in one SQL statement in the deployment provenance integration fixture.
+- Why: the database enforces an organization-owner invariant at transaction commit, so creating the organization in a standalone autocommit statement fails before workflow/version constraints can be exercised. A single statement makes the fixture satisfy the real tenant invariant without weakening production constraints.
+- Validation: preceding CI completed build, type-check, lint and migrations successfully; the PostgreSQL-backed test failed during fixture setup. Full CI rerun required after this correction.
