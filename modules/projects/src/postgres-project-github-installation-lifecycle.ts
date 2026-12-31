@@ -80,7 +80,7 @@ export function createPostgresProjectGitHubInstallationLifecycleAdapter(
           values: [event.installationId, event.action, event.providerUpdatedAt]
         });
         if (!updated[0]) {
-          const current = await session.query<{ organization_id: string; provider_updated_at: string }>({
+          const current = await session.query<{ organization_id: string; status: string; provider_updated_at: string }>({
             text: `SELECT "organization_id", "status",
                 to_char("provider_updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "provider_updated_at"
               FROM "organization_github_installations" WHERE "installation_id" = $1`,
