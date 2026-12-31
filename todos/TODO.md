@@ -2085,3 +2085,14 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added unit coverage for successful start/completion, stale sync revisions, unexpected remote heads, stale Project revision completion, divergence recording, and conflict non-bypass.
 - Why: the core provider boundary prevents GitHub SDK coupling, while the domain state machine prevents concurrent or stale synchronization attempts from overwriting a newer Project or remote repository state.
 - Remaining: durable PostgreSQL organization-installation and one-to-one repository binding, migration/snapshot, authorization-aware application operations, concrete GitHub adapter, and API composition. FND-044 remains in progress; this slice is not an end-to-end integration.
+
+
+### FND-044 implementation progress — durable repository binding and PostgreSQL adapter
+
+- Added migration `0035_project_github_repository_bindings.sql` and Drizzle schemas for Organization GitHub App installation projections and Project repository bindings.
+- Added a globally unique installation identity, one binding per Project, one Project per GitHub repository, and installation-scoped repository-name uniqueness.
+- Added composite foreign keys tying each binding to its exact workflow-backed Project, Workspace, Organization, and the installation registered to that Organization. Added database checks for sync lifecycle, revisions, commit SHAs, branch names, repository identity, and conflict-state consistency.
+- Added `createPostgresProjectGitHubSyncAdapter` with membership/role authorization, idempotent connect behavior, optimistic sync revision and remote-head compare-and-swap, revision-pinned completion, conflict/failure recording, and guarded disconnect.
+- Registered the sync port in the Projects module and wired its PostgreSQL adapter into the default application composition. Added authenticated application operations to inspect and disconnect a Project's binding.
+- Added PostgreSQL integration coverage for unique repository ownership, cross-Organization rejection, and durable sync checkpoints, plus adapter tests for authorization and compare-and-swap behavior.
+- Why: the repository relationship and synchronization lifecycle now have durable persistence and application-level access controls, rather than remaining contract-only. The provider API adapter and installation lifecycle/webhook handling are still required before remote GitHub operations can be considered end-to-end.
