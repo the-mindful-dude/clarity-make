@@ -2075,3 +2075,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Corrected prior integration assertions to account for the persistence adapter's intentional sanitization of database constraint errors; tests now assert rejection without depending on internal PostgreSQL constraint names.
 - Why: independent workflow and user foreign keys only prove both records exist. They do not prove the user owns the referenced workflow. Composite constraints enforce that relationship in PostgreSQL.
 - Validation: migration-history, migration-application, type-check, lint, and PostgreSQL test results are required before considering this invariant verified.
+
+
+### FND-044 implementation progress — 2026-12-31
+
+- Added the provider-neutral `GitHubRepositoryPort` in core for installation inspection, repository discovery/creation, branch-head inspection, commit comparison, and expected-head-fenced file commits. Installation access tokens remain private to the adapter and are not represented in domain contracts.
+- Added the Project GitHub binding/synchronization contract with organization installation identity, dedicated repository identity, default and selected branches, Assembly path, last successful commit and Project revision, sync status/revision, and structured conflict information.
+- Added revision-fenced state transitions: a sync starts only from the expected persisted sync revision and known remote head; completion must match the Project revision captured at start; unresolved conflicts cannot be cleared by a new sync attempt; conflict recording preserves the last successful checkpoint.
+- Added unit coverage for successful start/completion, stale sync revisions, unexpected remote heads, stale Project revision completion, divergence recording, and conflict non-bypass.
+- Why: the core provider boundary prevents GitHub SDK coupling, while the domain state machine prevents concurrent or stale synchronization attempts from overwriting a newer Project or remote repository state.
+- Remaining: durable PostgreSQL organization-installation and one-to-one repository binding, migration/snapshot, authorization-aware application operations, concrete GitHub adapter, and API composition. FND-044 remains in progress; this slice is not an end-to-end integration.
