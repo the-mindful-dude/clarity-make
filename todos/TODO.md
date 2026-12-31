@@ -1999,3 +1999,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added repository regression assertions for the version and mapping joins. Existing deployed-runtime tests verify provisioning uses the persisted provider reference without re-registration.
 - Why: a stale or inconsistent mapping must fail closed rather than provision an artifact registered from another workflow version.
 - Validation: full GitHub Actions workflow required on this direct `dev` commit.
+
+### Verify provider artifact digest at deployment provisioning — 2026-12-31
+- Extended the deployed execution identity check to compare the provider-returned artifact digest with the digest pinned in the deployment mapping whenever the pin contains one.
+- Added a regression test proving a provider that provisions the correct artifact ID/revision but returns a different digest is rejected before execution startup or identity attachment.
+- Why: artifact ID and revision checks alone do not prove content identity when a provider exposes a digest. A deployment must not execute a provider artifact whose immutable content fingerprint differs from its stored pin.
+- Validation: full GitHub Actions workflow required on this direct `dev` commit.
