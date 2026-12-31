@@ -115,5 +115,15 @@ describeWithDatabase("PostgreSQL deployment artifact/version provenance", () => 
             'SELECT "artifact_digest" FROM "workflow_versions" WHERE "id" = $1',
             [workflowVersionA],
         )).resolves.toEqual([{ artifact_digest: digestA }]);
+
+        await expect(query(
+            'UPDATE "workflow_versions" SET "nodes" = $2::jsonb WHERE "id" = $1',
+            [workflowVersionA, JSON.stringify([{ id: "tampered", type: "trigger", config: {} }])],
+        )).rejects.toThrow();
+
+        await expect(query(
+            'SELECT "nodes" FROM "workflow_versions" WHERE "id" = $1',
+            [workflowVersionA],
+        )).resolves.toEqual([{ nodes: [] }]);
     });
 });
