@@ -2115,3 +2115,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Fails closed when the webhook secret is missing or weak, rejects unsupported/malformed payloads, and returns retryable 503 responses for persistence failures without exposing internal error details.
 - Added HTTP-level tests for valid signatures, invalid signatures, unsupported events, malformed payloads, missing secrets, weak secrets, and normalized persistence errors.
 - Why: a lifecycle projection must only accept authentic GitHub deliveries. Raw-body verification at the HTTP boundary closes the trust gap left by the persistence adapter's verified-event contract.
+
+
+### FND-044 — Organization-scoped GitHub App installation registration
+
+- Added an installation-registration port and PostgreSQL adapter for server-verified GitHub App installation metadata.
+- Registration requires an authenticated Organization owner/admin and supports safe refresh of the same installation association.
+- The upsert refuses installation-ID reassignment across Organizations and rejects provider timestamps older than the persisted projection.
+- Exposed the registration operation through the application facade and Projects module; added adapter tests for authorization, reassignment, stale metadata, invalid account types, and persistence failure.
+- Why: lifecycle events can only update a trusted installation projection after an initial, explicitly authorized Organization association exists.
+- Integration boundary: caller must obtain installation metadata from a server-side GitHub API request using the GitHub App credential flow. Browser-supplied metadata is not trusted.
