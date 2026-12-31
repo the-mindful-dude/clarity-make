@@ -81,13 +81,13 @@ export function createPostgresProjectGitHubInstallationLifecycleAdapter(
         });
         if (!updated[0]) {
           const current = await session.query<{ organization_id: string; provider_updated_at: string }>({
-            text: `SELECT "organization_id",
+            text: `SELECT "organization_id", "status",
                 to_char("provider_updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "provider_updated_at"
               FROM "organization_github_installations" WHERE "installation_id" = $1`,
             values: [event.installationId]
           });
           if (!current[0]) return { kind: "not-found" as const };
-          return { kind: "stale" as const, organizationId: current[0].organization_id };
+          return { kind: "stale" as const, organizationId: current[0].organization_id, status: current[0].status };
         }
 
         if (event.action === "suspend" || event.action === "deleted") {
@@ -122,10 +122,12 @@ export function createPostgresProjectGitHubInstallationLifecycleAdapter(
             status: transaction.value.status as GitHubInstallationLifecycleResult["status"]
           });
         case "stale":
-          return success({ outcome: "stale", organizationId: transaction.value.organizationId, status: "active" as const });
+          return success({ outcome: "stale", organizationId: transaction.value.organizationId, status: transaction.value.status as GitHubInstallationLifecycleResult["status"] });
         case "not-found": return failure(NOT_FOUND);
         case "delivery-conflict": return failure(CONFLICT);
       }
     }
   };
 }
+
+export const projectGitHubInstallationLifecyclePort = createPortToken<ProjectGitHubInstallationLifecyclePort>("projects.github-installation-lifecycle");
