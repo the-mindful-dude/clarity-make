@@ -253,6 +253,13 @@
       "when": 1798737662000,
       "tag": "0035_project_github_repository_bindings",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798737663000,
+      "tag": "0036_github_installation_webhook_lifecycle",
+      "breakpoints": true
     }
   ]
 }
