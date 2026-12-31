@@ -245,7 +245,7 @@ describe("durable runtime execution reconciliation worker", () => {
                 runtimeReconciliationLeaseToken: "lease-slow",
             });
             let finishInspection!: (value: Awaited<ReturnType<typeof f.runtime.inspect>>) => void;
-            f.runtime.inspect = vi.fn(() => new Promise(resolve => { finishInspection = resolve; }));
+            f.runtime.inspect = vi.fn(() => new Promise<Awaited<ReturnType<typeof f.runtime.inspect>>>(resolve => { finishInspection = resolve; }));
             const renewLease = vi.fn(async () => true);
             const batch = runRuntimeExecutionReconciliationBatch({
                 claimBatch: f.claimBatch,
