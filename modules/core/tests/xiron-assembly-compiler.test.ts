@@ -208,9 +208,9 @@ describe("Xiron Assembly compiler", () => {
       workflowId: "ambiguous",
       revision: 1,
       nodes: [
-        { id: "first", type: "operation", config: {} },
-        { id: "second", type: "operation", config: {} },
-        { id: "target", type: "operation", config: {} }
+        { id: "first", type: "operation", config: { operation: "source.first" } },
+        { id: "second", type: "operation", config: { operation: "source.second" } },
+        { id: "target", type: "operation", config: { operation: "target.merge" } }
       ],
       edges: [
         { id: "first-target", source: "first", target: "target", targetHandle: "order" },

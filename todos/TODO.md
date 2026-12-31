@@ -1974,4 +1974,4 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Reject provider compilation when more than one edge assigns the same target capability input, including assignments arriving on separate edges.
 - Added a regression test covering two upstream capabilities competing to populate one target input.
 - Why: duplicate producers make input resolution dependent on provider execution/manifest ordering. Failing closed keeps the generated Xiron manifest deterministic and prevents ambiguous dataflow.
-- Validation: full GitHub Actions build, type-check, lint, migration and test workflow required on this commit.
+- Validation: CI build, type-check, lint, and migration checks passed; the first full test run exposed an invalid test fixture (missing required operation config), now corrected before rerunning.
