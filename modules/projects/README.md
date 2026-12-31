@@ -5,7 +5,7 @@ Owns project-facing contracts, Workspace-scoped project reads, and transactional
 ## Public entry points
 
 - `@repo/projects/client`: browser-safe project summary and access-port contracts.
-- `@repo/projects/server`: client contracts, module registration, `createPostgresProjectAccessAdapter`, and `createPostgresProjectCommandAdapter`.
+- `@repo/projects/server`: client contracts, module registration, `createPostgresProjectAccessAdapter`, `createPostgresProjectCommandAdapter`, and `createPostgresProjectGitHubSyncAdapter`.
 - `@repo/projects`: browser-safe common contracts.
 
 ## Contract and dependencies
@@ -65,4 +65,4 @@ The browser-safe Project contract now defines a single repository binding per Pr
 
 The core `GitHubRepositoryPort` isolates installation lookup, repository discovery/creation, branch-head inspection, compare, and optimistic commit operations from the GitHub SDK/API. The Projects module owns authorization and the Project-to-repository relationship; application composition supplies the core provider and a persistence implementation. Sync start is accepted only when both the persisted sync revision and expected remote head match. Completion is accepted only for the exact Project revision captured at start. Conflicts preserve the last successful checkpoint and cannot be silently cleared by starting another sync.
 
-The current slice establishes the provider-neutral port, domain contract, and tested state transitions. Durable PostgreSQL binding, organization installation authorization, concrete GitHub adapter, and application/API wiring remain open under FND-044; this is not yet an end-to-end GitHub integration.
+The current slice includes the provider-neutral port, Project synchronization contract, PostgreSQL installation and repository-binding schemas, migration, authorization-aware persistence adapter, and application-facade operations for inspecting and disconnecting a binding. Repository connect is currently an internal persistence operation that requires a pre-existing active Organization installation projection and verified repository metadata. The concrete GitHub API adapter, installation webhook/signature lifecycle, provider-verified connect orchestration, and remote synchronization worker remain open under FND-044; this is not yet an end-to-end GitHub integration.
