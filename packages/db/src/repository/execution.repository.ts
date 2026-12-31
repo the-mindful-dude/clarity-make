@@ -407,10 +407,11 @@ export async function releaseRuntimeExecutionReconciliationLease(input: {
     if (!Number.isSafeInteger(retryAfterMs) || retryAfterMs < 0 || retryAfterMs > 30 * 60_000) {
         throw new RangeError("Runtime reconciliation retry delay is invalid.");
     }
+    const leaseCheckTime = new Date();
     const schedule = retryAfterMs > 0 ? {
         // Keep the current fencing token until the scheduled time. A new claimant
         // replaces it atomically after expiry; stale claimants cannot release it.
-        runtimeReconciliationLeaseUntil: new Date(Date.now() + retryAfterMs),
+        runtimeReconciliationLeaseUntil: new Date(leaseCheckTime.getTime() + retryAfterMs),
     } : {
         runtimeReconciliationLeaseToken: null,
         runtimeReconciliationLeaseUntil: null,
@@ -423,6 +424,9 @@ export async function releaseRuntimeExecutionReconciliationLease(input: {
     const [released] = await db.update(executions).set({ ...schedule, ...failureCount, ...(input.cleanupCompleted ? { runtimeCleanupRequired: false } : {}) }).where(and(
         eq(executions.id, input.executionId),
         eq(executions.runtimeReconciliationLeaseToken, input.leaseToken),
+        // A matching token is insufficient after expiry: the original worker
+        // must not commit a delayed result before another claimant replaces it.
+        gt(executions.runtimeReconciliationLeaseUntil, leaseCheckTime),
     )).returning({ id: executions.id });
     return Boolean(released);
 }

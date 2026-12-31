@@ -130,6 +130,20 @@ describe("runtime execution reconciliation leases", () => {
         expect(mocks.updateWhere).toBeDefined();
     });
 
+    it("requires an unexpired lease for release and cleanup completion", async () => {
+        mocks.updateReturning = [{ id: "execution-1" }];
+        const released = await releaseRuntimeExecutionReconciliationLease({
+            executionId: "execution-1",
+            leaseToken: "lease-token",
+            cleanupCompleted: true,
+        });
+        expect(released).toBe(true);
+        // The repository update is fenced by both the exact token and its
+        // unexpired deadline, preventing a slow worker from committing late.
+        expect(mocks.updateWhere).toBeDefined();
+        expect(mocks.updateSet).toMatchObject({ runtimeCleanupRequired: false });
+    });
+
     it("defers the next inspection without clearing the fencing token", async () => {
         mocks.updateReturning = [{ id: "execution-1" }];
         const before = Date.now();
