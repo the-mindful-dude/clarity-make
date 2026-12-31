@@ -1,5 +1,5 @@
+import { createPortToken, failure, success } from "@repo/core/client";
 import type { Result } from "@repo/core/client";
-import { failure, success } from "@repo/core/client";
 
 export type ProjectGitHubSyncStatus = "idle" | "syncing" | "synced" | "conflict" | "failed" | "disconnected";
 
@@ -162,3 +162,5 @@ export function recordProjectGitHubConflict(
     updatedAt: conflict.detectedAt
   });
 }
+
+export const projectGitHubSyncPort = createPortToken<ProjectGitHubSyncPort>("projects.github-sync");
