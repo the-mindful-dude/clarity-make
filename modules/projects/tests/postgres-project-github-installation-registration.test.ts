@@ -11,7 +11,7 @@ const input = {
 };
 function setup(responses: unknown[], queryFailureAt?: number) {
   let index = 0;
-  const query = vi.fn(async () => {
+  const query = vi.fn(async (_statement: { readonly text: string; readonly values: readonly unknown[] }) => {
     const current = index++;
     return current === queryFailureAt ? failure({ code: "DB_ERROR", message: "db", retryable: true }) : success(responses[current] ?? []);
   });
