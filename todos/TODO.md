@@ -2065,3 +2065,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added PostgreSQL integration coverage for rejected cross-workflow pins, accepted matching pins, and accepted legacy unpinned executions.
 - Why: application-level ownership checks in execution creation do not protect direct SQL, maintenance scripts, or future repository paths. The database now independently guarantees that an execution's immutable version belongs to its workflow.
 - Validation: run migration-history checks, PostgreSQL migration application, type-check, lint, and the full CI test suite on this direct `dev` change.
+
+
+### Enforce workflow owner identity on executions and deployments — 2026-12-31
+- Added a unique `(id, user_id)` workflow key and composite foreign keys from executions and deployed workflows to that owner identity.
+- Added migration `0034` with fail-closed preflight checks for existing execution/deployment rows whose user differs from the workflow owner.
+- Updated Drizzle schemas, migration journal, and snapshot metadata.
+- Expanded PostgreSQL integration coverage to reject cross-owner execution and deployment writes while retaining valid owner writes.
+- Corrected prior integration assertions to account for the persistence adapter's intentional sanitization of database constraint errors; tests now assert rejection without depending on internal PostgreSQL constraint names.
+- Why: independent workflow and user foreign keys only prove both records exist. They do not prove the user owns the referenced workflow. Composite constraints enforce that relationship in PostgreSQL.
+- Validation: migration-history, migration-application, type-check, lint, and PostgreSQL test results are required before considering this invariant verified.
