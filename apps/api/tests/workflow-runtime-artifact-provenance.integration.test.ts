@@ -161,4 +161,46 @@ describeWithDatabase("PostgreSQL deployment artifact/version provenance", () => 
             [legacyExecutionId, workflowId, null, userId],
         )).resolves.toEqual([{ id: legacyExecutionId }]);
     });
+    it("enforces one-to-one repository ownership and Organization installation scope", async () => {
+        await query(
+            'INSERT INTO "organization_github_installations" ("organization_id", "installation_id", "account_login", "account_type") VALUES ($1, $2, $3, \'Organization\')',
+            [organizationId, "900001", "provenance-org"],
+        );
+
+        const insert = 'INSERT INTO "project_github_repositories" ("project_id", "workspace_id", "organization_id", "installation_id", "repository_id", "repository_full_name", "repository_url", "default_branch", "branch") VALUES ($1, $2, $3, $4, $5, $6, $7, \'main\', \'main\') RETURNING "project_id"';
+        await expect(query(insert, [
+            workflowId, workspaceId, organizationId, "900001", "900101",
+            "provenance-org/project-one", "https://github.com/provenance-org/project-one",
+        ])).resolves.toEqual([{ project_id: workflowId }]);
+
+        await expect(query(insert, [
+            workflowId, workspaceId, organizationId, "900001", "900102",
+            "provenance-org/project-two", "https://github.com/provenance-org/project-two",
+        ])).rejects.toThrow();
+
+        await expect(query(insert, [
+            otherWorkflowId, workspaceId, organizationId, "900001", "900101",
+            "provenance-org/project-one", "https://github.com/provenance-org/project-one",
+        ])).rejects.toThrow();
+
+        await expect(query(insert, [
+            otherWorkflowId, workspaceId, randomUUID(), "900001", "900103",
+            "provenance-org/project-three", "https://github.com/provenance-org/project-three",
+        ])).rejects.toThrow();
+
+        await expect(query(
+            'UPDATE "project_github_repositories" SET "sync_status" = \'syncing\', "syncing_project_revision" = 2, "sync_revision" = 2 WHERE "project_id" = $1 RETURNING "sync_status"',
+            [workflowId],
+        )).resolves.toEqual([{ sync_status: "syncing" }]);
+        await expect(query(
+            'UPDATE "project_github_repositories" SET "sync_status" = \'synced\', "syncing_project_revision" = NULL, "last_synced_project_revision" = 2, "last_synced_commit_sha" = $2, "sync_revision" = 3 WHERE "project_id" = $1 RETURNING "sync_status"',
+            [workflowId, "a".repeat(40)],
+        )).resolves.toEqual([{ sync_status: "synced" }]);
+
+        await expect(query(
+            'INSERT INTO "organization_github_installations" ("organization_id", "installation_id", "account_login", "account_type") VALUES ($1, $2, $3, \'Organization\')',
+            [randomUUID(), "900001", "other-org"],
+        )).rejects.toThrow();
+    });
+
 });
