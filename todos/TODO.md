@@ -2047,3 +2047,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Extended the PostgreSQL provenance integration test to attempt a provider artifact identity replacement and verify the original artifact ID remains unchanged.
 - Why: application persistence already treats provider mappings as immutable, but direct SQL or future write paths could otherwise rewrite the remote artifact identity after a deployment pins it. The database now enforces the same invariant at the persistence boundary.
 - Validation: CI migration-history, migration application, and PostgreSQL integration checks required on the resulting direct `dev` commits.
+
+
+### Enforce canonical workflow-version artifact immutability in PostgreSQL — 2026-12-31
+- Added migration `0032` with a trigger that permits the initial canonical artifact attachment but rejects later changes to its format, digest, or JSON content.
+- Extended the PostgreSQL provenance integration test to attach a valid canonical artifact, attempt to replace its digest, and verify the original digest remains persisted.
+- Why: the repository already enforces write-once canonical artifacts in application code, but SQL-level updates could otherwise invalidate the provenance used by provider mappings and deployments. The database now independently protects the canonical source of that provenance.
+- Validation: migration-history, migration-application, type-check, lint, and PostgreSQL integration CI required after the current commit series.
