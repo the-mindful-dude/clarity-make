@@ -2031,6 +2031,6 @@ The invitation delivery repository now supports token-fenced release of claimed 
 ### Enforce deployment/workflow-version ownership in PostgreSQL — 2026-12-31
 - Added a composite foreign key from deployment `(workflow_id, workflow_version_id)` to the exact owning workflow-version pair, backed by a unique index on `workflow_versions(workflow_id, id)`.
 - Added a migration preflight that aborts rather than silently accepting or rewriting any existing deployment pinned to another workflow's version.
-- Extended PostgreSQL integration coverage to distinguish cross-workflow version pins from cross-version provider mappings and to verify the valid pair remains insertable.
+- Extended PostgreSQL integration coverage to distinguish cross-workflow version pins from cross-version provider mappings and to verify the valid pair remains insertable. The fixture creates two workflows, two versions of the deployment workflow, and three provider mappings to exercise both constraints independently.
 - Why: the provider-mapping constraint ensures mapping/version agreement but does not ensure the pinned version belongs to the deployment's workflow. This closes that separate persistence-level integrity gap.
 - Validation: migration-history, schema build/typecheck, PostgreSQL migration application, and full test suite are required on this direct `dev` commit.
