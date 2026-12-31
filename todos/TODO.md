@@ -2005,3 +2005,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added a regression test proving a provider that provisions the correct artifact ID/revision but returns a different digest is rejected before execution startup or identity attachment.
 - Why: artifact ID and revision checks alone do not prove content identity when a provider exposes a digest. A deployment must not execute a provider artifact whose immutable content fingerprint differs from its stored pin.
 - Validation: full GitHub Actions workflow required on this direct `dev` commit.
+
+### Fence deployment execution reads to same-workflow Assembly versions — 2026-12-31
+- Tightened the deployment execution projection's workflow-version join: the pinned version must belong to the deployment's workflow and use the supported `clarity-assembly-v1` canonical format before a provider mapping can be exposed.
+- Extended repository regression coverage to assert that both the workflow-version and provider-mapping joins carry explicit predicates.
+- Why: the mapping's version ID and digest alone are insufficient protection against malformed cross-workflow references or a version row using an unsupported artifact format. Execution reads now fail closed for either condition.
+- Validation: CI will run on this direct `dev` commit.

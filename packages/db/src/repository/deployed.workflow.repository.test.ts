@@ -372,6 +372,7 @@ describe("getDeploymentById execution projection", () => {
         expect(mocks.executionSelection).not.toHaveProperty("createdAt");
         expect(mocks.executionSelection).not.toHaveProperty("updatedAt");
         expect(mocks.executionJoins).toHaveLength(2);
+        expect(mocks.executionJoins[0]?.condition).toBeDefined();
         expect(mocks.executionJoins[1]?.condition).toBeDefined();
     });
 
