@@ -95,7 +95,7 @@ export const projectGitHubRepositories = pgTable("project_github_repositories", 
   shaCheck: check("project_github_repositories_sha_check", sql`(${table.lastSyncedCommitSha} IS NULL OR ${table.lastSyncedCommitSha} ~ '^[0-9a-f]{40}$') AND (${table.syncBaseCommitSha} IS NULL OR ${table.syncBaseCommitSha} ~ '^[0-9a-f]{40}$')`),
   branchCheck: check("project_github_repositories_branch_check", sql`length(btrim(${table.defaultBranch})) > 0 AND length(btrim(${table.branch})) > 0`),
   repoNameCheck: check("project_github_repositories_full_name_check", sql`${table.repositoryFullName} ~ '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'`),
-  repoUrlCheck: check("project_github_repositories_url_check", sql`${table.repositoryUrl} ~ '^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?$'`),
+  repoUrlCheck: check("project_github_repositories_url_check", sql`${table.repositoryUrl} ~ '^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?$'`),
   syncStateCheck: check("project_github_repositories_sync_state_check", sql`(${table.syncStatus} = 'syncing' AND ${table.syncingProjectRevision} IS NOT NULL) OR (${table.syncStatus} <> 'syncing' AND ${table.syncingProjectRevision} IS NULL)`),
   conflictStateCheck: check("project_github_repositories_conflict_state_check", sql`(${table.syncStatus} = 'conflict' AND ${table.conflict} IS NOT NULL) OR (${table.syncStatus} <> 'conflict' AND ${table.conflict} IS NULL)`)
 }));
