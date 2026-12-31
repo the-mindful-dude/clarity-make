@@ -79,7 +79,7 @@ CREATE TABLE "project_github_repositories" (
     CONSTRAINT "project_github_repositories_full_name_check"
       CHECK ("repository_full_name" ~ '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'),
     CONSTRAINT "project_github_repositories_url_check"
-      CHECK ("repository_url" ~ '^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?$'),
+      CHECK ("repository_url" ~ '^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?$'),
     CONSTRAINT "project_github_repositories_sync_state_check"
       CHECK (("sync_status" = 'syncing' AND "syncing_project_revision" IS NOT NULL)
         OR ("sync_status" <> 'syncing' AND "syncing_project_revision" IS NULL)),
