@@ -218,6 +218,13 @@
       "when": 1798473603000,
       "tag": "0030_deployment_workflow_version_owner_fk",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798473604000,
+      "tag": "0031_workflow_runtime_artifacts_immutable",
+      "breakpoints": true
     }
   ]
 }
