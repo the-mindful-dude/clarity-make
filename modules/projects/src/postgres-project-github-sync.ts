@@ -33,6 +33,19 @@ const INSTALLATION_ID = /^[0-9]{1,32}$/;
 const REPOSITORY_ID = /^[0-9]{1,32}$/;
 const BRANCH = /^[^\s~^:?*\[\\]+$/;
 
+function validBranch(value: string): boolean {
+  return value.length > 0 && value.length <= 255 && BRANCH.test(value) &&
+    !value.includes("..") && !value.includes("@{") &&
+    !value.endsWith("/") && !value.endsWith(".") &&
+    !value.split("/").some(part => !part || part.startsWith(".") || part.endsWith(".lock"));
+}
+
+function validAssemblyPath(value: string): boolean {
+  return value.length > 0 && value.length <= 1024 && !value.startsWith("/") &&
+    !value.includes("\\") && !value.includes("\0") &&
+    !value.split("/").some(part => !part || part === "." || part === "..");
+}
+
 const INVALID = { code: "PROJECT_GITHUB_INPUT_INVALID", message: "The GitHub repository binding input is invalid.", retryable: false } as const;
 const FORBIDDEN = { code: "PROJECT_GITHUB_FORBIDDEN", message: "The authenticated actor cannot manage this Project's GitHub connection.", retryable: false } as const;
 const CONFLICT = { code: "PROJECT_GITHUB_STATE_CONFLICT", message: "The GitHub repository binding changed. Reload it before retrying.", retryable: true } as const;
@@ -154,8 +167,7 @@ export function createPostgresProjectGitHubSyncAdapter(persistence: PersistenceP
         typeof input?.repositoryUrl !== "string" || input.repositoryUrl !== `https://github.com/${input.repositoryFullName}` ||
         typeof input?.defaultBranch !== "string" || !input.defaultBranch.trim() || input.defaultBranch.length > 255 ||
         typeof input?.branch !== "string" || !input.branch.trim() || input.branch.length > 255 || !BRANCH.test(input.branch) ||
-        typeof input?.assemblyPath !== "string" || !input.assemblyPath.trim() || input.assemblyPath.length > 1024 ||
-        input.assemblyPath.startsWith("/") || input.assemblyPath.split("/").includes("..")
+        typeof input?.assemblyPath !== "string" || !validAssemblyPath(input.assemblyPath)
       ) return failure(INVALID);
 
       const result = await persistence.query<BindingRow>({
@@ -169,6 +181,7 @@ export function createPostgresProjectGitHubSyncAdapter(persistence: PersistenceP
         INNER JOIN "organization_github_installations" AS installation
           ON installation."organization_id" = workspace."organization_id"
           AND installation."installation_id" = $3 AND installation."status" = 'active'
+          AND installation."account_type" = 'Organization'
         INNER JOIN "workspace_memberships" AS wm
           ON wm."workspace_id" = workspace."id" AND wm."organization_id" = workspace."organization_id"
           AND wm."user_id" = $2::uuid AND wm."role" = 'admin'
@@ -198,7 +211,8 @@ export function createPostgresProjectGitHubSyncAdapter(persistence: PersistenceP
       const binding = existing.value;
       if (
         binding.installationId === input.installationId && binding.repositoryId === input.repositoryId &&
-        binding.repositoryFullName === input.repositoryFullName && binding.branch === input.branch &&
+        binding.repositoryFullName === input.repositoryFullName && binding.repositoryUrl === input.repositoryUrl &&
+        binding.defaultBranch === input.defaultBranch && binding.branch === input.branch &&
         binding.assemblyPath === input.assemblyPath
       ) return success(binding);
       return failure(CONFLICT);
