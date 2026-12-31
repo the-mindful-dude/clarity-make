@@ -183,3 +183,8 @@ Terminal reconciliation writes and their conflict classification also use Postgr
 ## Cancellation acknowledgement remains a retryable cleanup state
 
 A provider cancellation response that still reports `pending` or `running` does not complete cleanup. The worker retains `runtime_cleanup_required` and schedules another inspection/cancellation attempt using the existing bounded exponential backoff. It does not treat the provider acknowledgement as terminal, and it does not create a separate retry queue. The maximum-delay path remains reserved for non-retryable identity, capability, or provider-contract failures.
+
+
+## Lease renewal for long-running reconciliation
+
+The reconciliation worker renews each claim at one-third of the configured lease duration while provider inspection, result retrieval, or cleanup is in progress. Renewal preserves the original fencing token and retry metadata and uses PostgreSQL `clock_timestamp()`; it succeeds only for the matching, unexpired lease on an active execution or a cancelled execution with outstanding cleanup intent. A rejected or failed heartbeat stops the worker from releasing or rescheduling a non-terminal claim. Terminal compare-and-set writes remain independently fenced by the token and database expiry predicate. Renewal does not add a scheduler or alter provider-owned retry semantics.

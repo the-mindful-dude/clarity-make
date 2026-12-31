@@ -26,6 +26,7 @@ import {credentialSecretReader} from "./adapters/credentialSecretReader.js";
 import {
     claimRuntimeExecutionsForReconciliation,
     releaseRuntimeExecutionReconciliationLease,
+    renewRuntimeExecutionReconciliationLease,
     updateExecutionStatus,
 } from "@neuron/db";
 import {createConfiguredWorkflowRuntimeResolver} from "./runtime/workflow-runtime.js";
@@ -40,6 +41,7 @@ const runtimeReconciliationWorker = runtimeResolver.list().length > 0
     ? createRuntimeExecutionReconciliationWorker({
         claimBatch: ({batchSize, leaseMs}) => claimRuntimeExecutionsForReconciliation({batchSize, leaseMs}),
         releaseLease: releaseRuntimeExecutionReconciliationLease,
+        renewLease: renewRuntimeExecutionReconciliationLease,
         updateExecutionStatus: async (input, workflowId) => {
             const updated = await updateExecutionStatus(input, workflowId);
             return {

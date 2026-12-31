@@ -234,6 +234,86 @@ describe("durable runtime execution reconciliation worker", () => {
         expect(() => calculateRuntimeReconciliationRetryDelay(-1, 5_000, 300_000)).toThrow(RangeError);
     });
 
+    it("renews a long-running provider claim and stops heartbeats when processing completes", async () => {
+        vi.useFakeTimers();
+        try {
+            const f = fixture();
+            f.claims.splice(0, f.claims.length, {
+                ...f.claims[1]!,
+                id: "execution-slow",
+                runtimeExecutionId: "runtime-slow",
+                runtimeReconciliationLeaseToken: "lease-slow",
+            });
+            let finishInspection!: (value: Awaited<ReturnType<typeof f.runtime.inspect>>) => void;
+            f.runtime.inspect = vi.fn(() => new Promise(resolve => { finishInspection = resolve; }));
+            const renewLease = vi.fn(async () => true);
+            const batch = runRuntimeExecutionReconciliationBatch({
+                claimBatch: f.claimBatch,
+                releaseLease: f.releaseLease,
+                renewLease,
+                updateExecutionStatus: f.updateExecutionStatus,
+                runtimeResolver: f.runtimeResolver,
+                leaseMs: 3_000,
+            });
+            await vi.advanceTimersByTimeAsync(1_000);
+            expect(renewLease).toHaveBeenCalledWith({
+                executionId: "execution-slow",
+                leaseToken: "lease-slow",
+                leaseMs: 3_000,
+            });
+            finishInspection(success({
+                id: "runtime-slow",
+                instanceId: "instance-1",
+                status: "waiting" as const,
+                providerStatus: "waiting",
+            }));
+            await batch;
+            await vi.advanceTimersByTimeAsync(5_000);
+            expect(renewLease).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("does not release or reschedule a non-terminal claim after lease renewal reports lost ownership", async () => {
+        vi.useFakeTimers();
+        try {
+            const f = fixture();
+            f.claims.splice(0, f.claims.length, {
+                ...f.claims[1]!,
+                id: "execution-lost",
+                runtimeExecutionId: "runtime-lost",
+                runtimeReconciliationLeaseToken: "lease-lost",
+            });
+            let finishInspection!: (value: Awaited<ReturnType<typeof f.runtime.inspect>>) => void;
+            f.runtime.inspect = vi.fn(() => new Promise(resolve => { finishInspection = resolve; }));
+            const renewLease = vi.fn(async () => false);
+            const batch = runRuntimeExecutionReconciliationBatch({
+                claimBatch: f.claimBatch,
+                releaseLease: f.releaseLease,
+                renewLease,
+                updateExecutionStatus: f.updateExecutionStatus,
+                runtimeResolver: f.runtimeResolver,
+                leaseMs: 3_000,
+            });
+            await vi.advanceTimersByTimeAsync(1_000);
+            finishInspection(success({
+                id: "runtime-lost",
+                instanceId: "instance-1",
+                status: "waiting" as const,
+                providerStatus: "waiting",
+            }));
+            const result = await batch;
+            expect(result).toMatchObject({
+                ok: false,
+                error: { code: "RUNTIME_RECONCILIATION_BATCH_INCOMPLETE", retryable: true },
+            });
+            expect(f.releaseLease).not.toHaveBeenCalled();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it("does not start provider inspection when no executions are due", async () => {
         const f = fixture();
         f.claimBatch.mockResolvedValue([]);

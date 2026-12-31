@@ -61,6 +61,7 @@ vi.mock("../client.js", () => ({
 import {
     claimRuntimeExecutionsForReconciliation,
     releaseRuntimeExecutionReconciliationLease,
+    renewRuntimeExecutionReconciliationLease,
 } from "./execution.repository.js";
 
 describe("runtime execution reconciliation leases", () => {
@@ -185,6 +186,39 @@ describe("runtime execution reconciliation leases", () => {
         expect(mocks.updateSet).toHaveProperty("runtimeReconciliationFailureCount");
         await releaseRuntimeExecutionReconciliationLease({ executionId: "execution-1", leaseToken: "lease-token", failureCountAction: "reset" });
         expect(mocks.updateSet).toMatchObject({ runtimeReconciliationFailureCount: 0, runtimeReconciliationLeaseToken: null });
+    });
+
+    it("renews only the exact, still-unexpired lease using the PostgreSQL clock", async () => {
+        mocks.updateReturning = [{ id: "execution-1" }];
+        const renewed = await renewRuntimeExecutionReconciliationLease({
+            executionId: "execution-1",
+            leaseToken: "lease-token",
+            leaseMs: 60_000,
+        });
+        expect(renewed).toBe(true);
+        expect(mocks.updateSet).toHaveProperty("runtimeReconciliationLeaseUntil");
+        expect((mocks.updateSet as Record<string, unknown>).runtimeReconciliationLeaseUntil).not.toBeInstanceOf(Date);
+        expect(mocks.updateWhere).toBeDefined();
+    });
+
+    it("reports lost ownership when a lease token no longer matches or has expired", async () => {
+        mocks.updateReturning = [];
+        const renewed = await renewRuntimeExecutionReconciliationLease({
+            executionId: "execution-1",
+            leaseToken: "stale-token",
+            leaseMs: 60_000,
+        });
+        expect(renewed).toBe(false);
+        expect(mocks.updateWhere).toBeDefined();
+    });
+
+    it("rejects unsafe renewal durations before touching the database", async () => {
+        await expect(renewRuntimeExecutionReconciliationLease({
+            executionId: "execution-1",
+            leaseToken: "lease-token",
+            leaseMs: 999,
+        })).rejects.toThrow("Runtime reconciliation lease duration is invalid.");
+        expect(mocks.updateReturning).toEqual([]);
     });
 
     it("rejects invalid retry delays before updating the database", async () => {
