@@ -71,3 +71,6 @@ The current slice includes the provider-neutral port, Project synchronization co
 ### GitHub App installation lifecycle
 
 The Projects server exports `createPostgresProjectGitHubInstallationLifecycleAdapter`. It applies verified `suspend`, `unsuspend`, and `deleted` events in one PostgreSQL transaction, deduplicates delivery IDs, rejects delivery-ID collisions, and ignores stale provider timestamps. Suspension fences active synchronization and marks bindings failed; uninstall marks bindings disconnected while retaining repository identity. The caller must verify `X-Hub-Signature-256` against the original raw request body. Initial installation-to-Organization association and the concrete GitHub App credential/provider adapter remain separate integration work.
+
+
+The API exposes `POST /api/v1/github/webhooks` for GitHub App installation lifecycle events. Configure `GITHUB_APP_WEBHOOK_SECRET` with the exact secret configured in the GitHub App settings (minimum 32 non-padded characters). The route verifies the HMAC over raw request bytes before parsing or dispatching the event; it is mounted ahead of the global JSON body parser.
