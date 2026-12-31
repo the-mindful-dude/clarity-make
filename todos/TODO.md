@@ -2054,3 +2054,6 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Extended the PostgreSQL provenance integration test to attach a valid canonical artifact, attempt to replace its digest, and verify the original digest remains persisted.
 - Why: the repository already enforces write-once canonical artifacts in application code, but SQL-level updates could otherwise invalidate the provenance used by provider mappings and deployments. The database now independently protects the canonical source of that provenance.
 - Validation: migration-history, migration-application, type-check, lint, and PostgreSQL integration CI required after the current commit series.
+
+- The same trigger also freezes the version's source identity (`workflow_id`, `version_number`) and graph (`nodes`, `edges`) after canonical compilation. This prevents the stored digest from becoming detached from the source graph it represents.
+- Added a PostgreSQL assertion that attempts to mutate the source nodes after compilation and verifies the original graph remains unchanged.
