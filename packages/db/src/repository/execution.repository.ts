@@ -401,6 +401,29 @@ export async function claimRuntimeExecutionsForReconciliation(input: {
     });
 }
 
+/** Extends an active reconciliation lease without changing its fencing token or retry state. */
+export async function renewRuntimeExecutionReconciliationLease(input: {
+    executionId: string;
+    leaseToken: string;
+    leaseMs: number;
+}): Promise<boolean> {
+    if (!Number.isSafeInteger(input.leaseMs) || input.leaseMs < 1_000 || input.leaseMs > 30 * 60_000) {
+        throw new RangeError("Runtime reconciliation lease duration is invalid.");
+    }
+    const [renewed] = await db.update(executions).set({
+        runtimeReconciliationLeaseUntil: sql`clock_timestamp() + (${input.leaseMs} * interval '1 millisecond')`,
+    }).where(and(
+        eq(executions.id, input.executionId),
+        eq(executions.runtimeReconciliationLeaseToken, input.leaseToken),
+        gt(executions.runtimeReconciliationLeaseUntil, sql`clock_timestamp()`),
+        or(
+            inArray(executions.status, ["pending", "running"]),
+            and(eq(executions.status, "cancelled"), eq(executions.runtimeCleanupRequired, true)),
+        ),
+    )).returning({ id: executions.id });
+    return Boolean(renewed);
+}
+
 /** Releases only the lease held by this claimant; stale workers cannot release a newer claim. */
 export async function releaseRuntimeExecutionReconciliationLease(input: {
     executionId: string;

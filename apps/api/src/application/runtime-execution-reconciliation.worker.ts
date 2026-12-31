@@ -27,6 +27,7 @@ export interface RuntimeReconciliationClaim {
 export interface RuntimeExecutionReconciliationWorkerOptions {
     readonly claimBatch: (input: { batchSize: number; leaseMs: number }) => Promise<readonly RuntimeReconciliationClaim[]>;
     readonly releaseLease: (input: { executionId: string; leaseToken: string; retryAfterMs?: number; failureCountAction?: "increment" | "reset"; cleanupCompleted?: boolean }) => Promise<boolean>;
+    readonly renewLease?: (input: { executionId: string; leaseToken: string; leaseMs: number }) => Promise<boolean>;
     readonly updateExecutionStatus: Parameters<typeof reconcileRuntimeExecution>[1]["updateExecutionStatus"];
     readonly runtimeResolver: WorkflowRuntimeResolver;
     readonly batchSize?: number;
@@ -103,6 +104,40 @@ async function confirmProviderCleanup(claim: RuntimeReconciliationClaim, resolve
     return terminal ? {ok:true} : {ok:false,retryable:true};
 }
 
+function startLeaseHeartbeat(
+    claim: RuntimeReconciliationClaim,
+    options: RuntimeExecutionReconciliationWorkerOptions,
+    leaseMs: number,
+): { stop: () => Promise<boolean> } | undefined {
+    if (!options.renewLease) return undefined;
+    const intervalMs = Math.max(250, Math.floor(leaseMs / 3));
+    let ownershipLost = false;
+    let renewalInFlight: Promise<void> | undefined;
+    const timer = setInterval(() => {
+        if (renewalInFlight || ownershipLost) return;
+        renewalInFlight = options.renewLease!({
+            executionId: claim.id,
+            leaseToken: claim.runtimeReconciliationLeaseToken,
+            leaseMs,
+        }).then(renewed => {
+            if (!renewed) ownershipLost = true;
+        }).catch(() => {
+            // A failed heartbeat is indistinguishable from lost ownership. The
+            // worker must not attempt a late release or report durable scheduling.
+            ownershipLost = true;
+        }).finally(() => {
+            renewalInFlight = undefined;
+        });
+    }, intervalMs);
+    return {
+        stop: async () => {
+            clearInterval(timer);
+            if (renewalInFlight) await renewalInFlight;
+            return ownershipLost;
+        },
+    };
+}
+
 /** Executes one durable, bounded reconciliation batch; exposed for deterministic integration tests. */
 export async function runRuntimeExecutionReconciliationBatch(
     options: RuntimeExecutionReconciliationWorkerOptions,
@@ -131,6 +166,7 @@ export async function runRuntimeExecutionReconciliationBatch(
             let failureCountAction: "increment" | "reset" | undefined;
             let leaseAlreadyInvalidated = false;
             let cleanupCompleted = false;
+            const heartbeat = startLeaseHeartbeat(claim, options, leaseMs);
             try {
                 if (claim.cleanupRequired) {
                     const cleanup = await confirmProviderCleanup(claim, options.runtimeResolver);
@@ -176,6 +212,13 @@ export async function runRuntimeExecutionReconciliationBatch(
                 retryAfterMs = calculateRuntimeReconciliationRetryDelay(claim.runtimeReconciliationFailureCount, retryInitialDelayMs, retryMaxDelayMs);
                 failureCountAction = "increment";
             } finally {
+                const leaseLost = heartbeat ? await heartbeat.stop() : false;
+                if (leaseLost && !leaseAlreadyInvalidated) {
+                    // A non-terminal result cannot be durably rescheduled by a
+                    // worker whose ownership heartbeat failed.
+                    leaseAlreadyInvalidated = true;
+                    retryableFailure = true;
+                }
                 if (!leaseAlreadyInvalidated) {
                     try {
                         const released = await options.releaseLease({

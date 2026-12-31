@@ -1918,3 +1918,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Align repository regression assertions with the SQL-derived cleanup flag and PostgreSQL-clock lease-expiry classification. Retry deadline assertions now reject host-generated `Date` values.
 - Why: cancellation acknowledgement is not proof of termination. Active provider work must remain eligible for prompt recovery, and lease tests must assert the database-clock contract actually used in production.
 - Validation: GitHub Actions type-check, lint, migration validation and full test suite are required on the resulting commit.
+
+
+### Runtime reconciliation lease renewal
+- Added token-fenced lease renewal using PostgreSQL `clock_timestamp()`, restricted to matching unexpired claims that remain eligible for active reconciliation or cancelled-provider cleanup.
+- Wired per-claim worker heartbeats at one-third of the lease duration. Failed renewal prevents non-terminal workers from releasing or rescheduling claims they may no longer own; terminal writes retain their existing database compare-and-set fence.
+- Added repository and worker regression coverage for database-clock renewal, invalid durations, long-running provider operations, heartbeat shutdown, and ownership loss.
+- Why: provider inspection and result retrieval can outlast the initial lease. Renewal reduces duplicate provider work while preserving stale-worker fencing and the external runtime's ownership of retries.
+- Xiron remains a replaceable provider; its upstream identity-propagation and idempotent-start gates are unchanged.
+- Validation: GitHub Actions required for the PR head.
