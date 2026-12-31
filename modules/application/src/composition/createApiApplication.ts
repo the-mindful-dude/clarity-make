@@ -6,7 +6,7 @@ import type { SecretEncryptionPort } from "@repo/core/client";
 import { createAuthenticationModule } from "@repo/authentication/server";
 import type { AuthenticationInput, AuthenticationPort } from "@repo/authentication/client";
 import { authenticationPort } from "@repo/authentication/client";
-import { createPostgresProjectAccessAdapter, createPostgresProjectCommandAdapter, createProjectsModule } from "@repo/projects/server";
+import { createPostgresProjectAccessAdapter, createPostgresProjectCommandAdapter, createPostgresProjectGitHubSyncAdapter, createProjectsModule } from "@repo/projects/server";
 import {
   createOrganizationModule,
   createPostgresOrganizationAccessAdapter,
@@ -32,8 +32,8 @@ import {
   createPostgresWorkspaceInvitationRepository,
   createPostgresWorkspaceMembershipRepository
 } from "@repo/workspace/server";
-import type { ProjectAccessPort, ProjectCommandPort, ProjectDetail, ProjectLifecycleStatus, ProjectMutationResult, ProjectSummary } from "@repo/projects/client";
-import { projectAccessPort, projectCommandPort } from "@repo/projects/client";
+import type { ProjectAccessPort, ProjectCommandPort, ProjectDetail, ProjectLifecycleStatus, ProjectMutationResult, ProjectSummary, ProjectGitHubBinding, ProjectGitHubSyncPort } from "@repo/projects/client";
+import { projectAccessPort, projectCommandPort, projectGitHubSyncPort } from "@repo/projects/client";
 import type {
   WorkspaceAccessPort,
   WorkspaceInvitationReceipt,
@@ -241,6 +241,8 @@ export interface AcceptWorkspaceInvitationOperation {
 }
 
 export interface GetProjectOperation { readonly authentication: AuthenticationInput; readonly projectId: string; }
+export interface GetProjectGitHubBindingOperation { readonly authentication: AuthenticationInput; readonly projectId: string; }
+export interface DisconnectProjectGitHubRepositoryOperation { readonly authentication: AuthenticationInput; readonly projectId: string; }
 
 export interface CreateProjectOperation {
   readonly authentication: AuthenticationInput;
@@ -266,6 +268,7 @@ export interface CreateApiApplicationOptions {
   readonly authentication: AuthenticationPort;
   readonly projectAccess?: ProjectAccessPort;
   readonly projectCommands?: ProjectCommandPort;
+  readonly projectGitHubSync?: ProjectGitHubSyncPort;
   readonly workspaceAccess: WorkspaceAccessPort;
   readonly persistence: PersistencePort;
   /** When configured, invitation tokens are encrypted into durable delivery intents and omitted from API receipts. */
@@ -282,6 +285,8 @@ export interface ApiApplication {
   updateOrganizationMetadata(input: UpdateOrganizationMetadataOperation): Promise<Result<{ readonly id: string; readonly name: string; readonly updatedAt: string }>>;
   authenticateAndListProjects(input: AuthenticationInput): Promise<Result<readonly ProjectSummary[]>>;
   getProject(input: GetProjectOperation): Promise<Result<ProjectDetail>>;
+  getProjectGitHubBinding(input: GetProjectGitHubBindingOperation): Promise<Result<ProjectGitHubBinding | null>>;
+  disconnectProjectGitHubRepository(input: DisconnectProjectGitHubRepositoryOperation): Promise<Result<void>>;
   createProject(input: CreateProjectOperation): Promise<Result<ProjectMutationResult>>;
   updateProject(input: UpdateProjectOperation): Promise<Result<ProjectMutationResult>>;
   transitionProject(input: TransitionProjectOperation): Promise<Result<ProjectMutationResult>>;
@@ -326,6 +331,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   const projectsOptions = {
     projectAccess: options.projectAccess ?? createPostgresProjectAccessAdapter(options.persistence),
     projectCommands: options.projectCommands ?? createPostgresProjectCommandAdapter(options.persistence),
+    projectGitHubSync: options.projectGitHubSync ?? createPostgresProjectGitHubSyncAdapter(options.persistence),
     ...(options.onActorContextEstablished
       ? { onActorContextEstablished: options.onActorContextEstablished }
       : {})
@@ -374,6 +380,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   const authentication = runtime.ports.resolve(authenticationPort);
   const projects = runtime.ports.resolve(projectAccessPort);
   const projectCommands = runtime.ports.resolve(projectCommandPort);
+  const projectGitHubSync = runtime.ports.resolve(projectGitHubSyncPort);
   const workspaceAccess = runtime.ports.resolve(workspaceAccessPort);
   const organizationAccess = runtime.ports.resolve(organizationAccessToken);
   const organizationAuthorization = runtime.ports.resolve(organizationAuthorizationPort);
@@ -958,6 +965,25 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       const authenticated = await authentication.authenticate(input.authentication);
       if (!authenticated.ok) return authenticated;
       return projects.getAccessibleProject(authenticated.value, input.projectId);
+    },
+
+    async getProjectGitHubBinding(input) {
+      const authenticated = await authentication.authenticate(input.authentication);
+      if (!authenticated.ok) return authenticated;
+      return projectGitHubSync.getBinding(authenticated.value.actorId, input.projectId);
+    },
+
+    async disconnectProjectGitHubRepository(input) {
+      const authenticated = await authentication.authenticate(input.authentication);
+      if (!authenticated.ok) return authenticated;
+      const binding = await projectGitHubSync.getBinding(authenticated.value.actorId, input.projectId);
+      if (!binding.ok) return binding;
+      if (!binding.value) return failure({
+        code: "PROJECT_GITHUB_NOT_CONNECTED",
+        message: "The Project does not have a connected GitHub repository.",
+        retryable: false
+      });
+      return projectGitHubSync.disconnect(authenticated.value.actorId, input.projectId, binding.value.syncRevision);
     },
 
     async createProject(input) {
