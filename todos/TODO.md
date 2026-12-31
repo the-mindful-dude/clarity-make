@@ -1960,3 +1960,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Recorded `main` as the second parent of a merge commit on `dev`, preserving the existing `dev` tree and all six main-only commits without rewriting either branch.
 - Why: the divergence was limited to these two test files; the `dev` copies were strict functional supersets, so keeping them avoids dropping coverage while recording ancestry and removing the PR's behind-branch condition.
 - Validation: CI is required on the merge commit; PR merge remains a separate action and is not performed here.
+
+
+### Close computed-import gaps in module client-boundary analysis — 2026-12-31
+- Extended the TypeScript AST dependency extractor to retain computed `import(...)` and `require(...)` calls instead of silently dropping them.
+- Client-entry dependency traversal now fails closed on unresolved runtime module names and reports the importing file and line. Literal imports continue through normal package/source resolution.
+- Extended the checker's executable parser self-test to cover computed imports.
+- Why: the existing graph checker could prove only statically named dependencies; a computed runtime import reachable from a browser-safe entry could bypass its server-only dependency guarantee.
+- Validation: the checker self-test runs as part of the CI dependency-graph step; full CI is required on this commit.
