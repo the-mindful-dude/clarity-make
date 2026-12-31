@@ -2106,3 +2106,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added a PostgreSQL lifecycle adapter and regression tests for atomic changes, duplicates, delivery-ID collisions, stale events, and invalid input.
 - Webhook signature verification remains an HTTP/provider-boundary responsibility; this adapter accepts only events already verified against the raw request body.
 - Why: lifecycle events must stop unsafe repository writes, tolerate webhook retries, and preserve linkage for recovery after uninstall.
+
+
+### FND-044 — Signed GitHub App installation webhook ingress
+
+- Added an API route mounted before the global JSON parser so GitHub's exact raw request bytes remain available for HMAC verification.
+- Verifies `X-Hub-Signature-256` using SHA-256 HMAC and constant-time digest comparison; validates event type, delivery UUID, action, installation ID, and provider timestamp before application dispatch.
+- Fails closed when the webhook secret is missing or weak, rejects unsupported/malformed payloads, and returns retryable 503 responses for persistence failures without exposing internal error details.
+- Added HTTP-level tests for valid signatures, invalid signatures, unsupported events, malformed payloads, missing secrets, weak secrets, and normalized persistence errors.
+- Why: a lifecycle projection must only accept authentic GitHub deliveries. Raw-body verification at the HTTP boundary closes the trust gap left by the persistence adapter's verified-event contract.
