@@ -5,7 +5,11 @@ AS $$
 BEGIN
     IF OLD.artifact_digest IS NOT NULL
        AND (
-           NEW.artifact_format IS DISTINCT FROM OLD.artifact_format
+           NEW.workflow_id IS DISTINCT FROM OLD.workflow_id
+           OR NEW.version_number IS DISTINCT FROM OLD.version_number
+           OR NEW.nodes IS DISTINCT FROM OLD.nodes
+           OR NEW.edges IS DISTINCT FROM OLD.edges
+           OR NEW.artifact_format IS DISTINCT FROM OLD.artifact_format
            OR NEW.artifact_digest IS DISTINCT FROM OLD.artifact_digest
            OR NEW.artifact_content IS DISTINCT FROM OLD.artifact_content
        )
