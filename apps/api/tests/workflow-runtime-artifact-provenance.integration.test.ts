@@ -70,6 +70,7 @@ describeWithDatabase("PostgreSQL deployment artifact/version provenance", () => 
     afterAll(async () => {
         try {
             if (persistence) {
+                await query('DELETE FROM "project_github_repositories" WHERE "project_id" = ANY($1::uuid[])', [[workflowId, otherWorkflowId]]);
                 await query('DELETE FROM "executions" WHERE "id" = ANY($1::uuid[])', [[executionId, legacyExecutionId]]);
                 await query('DELETE FROM "deployed_workflows" WHERE "id" = $1', [deploymentId]);
                 await query('DELETE FROM "workflows" WHERE "id" = ANY($1::uuid[])', [[workflowId, otherWorkflowId]]);
