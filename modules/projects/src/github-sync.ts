@@ -53,6 +53,9 @@ export interface ProjectGitHubSyncPort {
     readonly projectId: string;
     readonly installationId: string;
     readonly repositoryId: string;
+    readonly repositoryFullName: string;
+    readonly repositoryUrl: string;
+    readonly defaultBranch: string;
     readonly branch: string;
     readonly assemblyPath: string;
   }): Promise<Result<ProjectGitHubBinding>>;
