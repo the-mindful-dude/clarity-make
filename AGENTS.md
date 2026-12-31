@@ -15,11 +15,11 @@ Use the architecture document as the source of truth for dependency direction. I
 ## Product and runtime boundary
 
 - Clarity is a visual studio and control plane around Neuron.
-- Neuron is the sole Assembly compiler and workflow execution runtime.
+- Neuron is the software-composition framework, sole Assembly compiler, and project execution runtime. Its canonical upstream repository is https://github.com/xiron-runtime/xiron; use that repository for current public contracts and implementation status.
 - Do not implement, extend, or optimize the legacy Clarity Runtime or node executor as a parallel product runtime.
 - Do not implement nested Assembly/subassembly composition, flattening, expansion, or emulation until Neuron provides native nested-Assembly support.
 - Keep Neuron access behind a typed core port and adapter. Use only documented/public Neuron contracts.
-- The initial hosting model is a Clarity-operated shared managed Neuron service behind an authenticated gateway; do not provision one VM/VPS per project. A single runtime process is multi-project only after tenant-isolation, concurrent-execution and restart-persistence tests pass. Otherwise isolate runtime instances behind the shared control plane. Use documented PostgreSQL-backed storage for durable state; never rely on ephemeral local disk.
+- The initial hosting model is a Clarity-operated shared managed Neuron service behind an authenticated gateway; do not provision one VM/VPS per project. A single runtime process is multi-project only after tenant-isolation, concurrent-execution and restart-persistence tests pass. Otherwise isolate runtime instances behind the shared control plane. Select only a storage provider documented by the pinned Neuron revision. PostgreSQL parity is not assumed until integration, backup/restore and restart behavior are verified; never rely on ephemeral local disk for durable state.
 - Eve is the selected agent orchestration framework and must remain behind the core `AgentService` port and a server-only adapter. Eve SDK types must not leak into domain modules, application contracts, or the web app. The agent coordinates project work; Neuron executes user Assemblies.
 
 ## Repository boundaries
@@ -90,11 +90,11 @@ Use the architecture document as the source of truth for dependency direction. I
 
 ## Branch and delivery policy
 
-- Use the existing primary branch for routine, bounded engineering work when the repository workflow and permissions allow it.
-- Do not create a branch for every task, checklist item, or phase. Create a separate branch only for a genuinely large, independently reviewable scope that benefits from isolation.
-- Branch names must be concise, professional, and describe the engineering scope. Do not include task IDs, phase labels, or temporary execution language in branch names.
-- Never create branches merely to satisfy a task/phase naming convention. Do not recreate deleted branches unless explicitly requested.
-- Commit and push completed work to the intended remote branch; do not leave completed work only in a local or sandbox workspace.
+- Use the single long-lived `dev` branch for all agent implementation work, commits, and pushes. Treat `main` as the integration/release branch; do not push routine implementation work directly to `main`.
+- Never create, recreate, or use additional branches for implementation. Continue all work directly on the existing `dev` branch, regardless of task size.
+- Commit and push completed implementation work directly to `dev`; do not leave completed work only in a local or sandbox workspace.
+- Do not create a pull request unless the repository owner explicitly requests one. When explicitly requested, create the pull request from `dev` into `main` (base: `main`, compare/head: `dev`); never create a task branch as an intermediate source.
+- Do not merge changes unless the repository owner explicitly requests that action.
 
 ## Engineering standards
 

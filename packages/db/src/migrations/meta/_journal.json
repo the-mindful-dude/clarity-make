@@ -71,6 +71,139 @@
       "when": 1797244918944,
       "tag": "0009_organization_workspace_memberships",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797600000000,
+      "tag": "0010_invitation_delivery_intents",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797782400000,
+      "tag": "0011_event_consumer_snapshots",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797782401000,
+      "tag": "0012_event_consumer_rebuild_leases",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797782402000,
+      "tag": "0013_organization_directory_cursor_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797782403000,
+      "tag": "0014_organization_user_profile_projection",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797782404000,
+      "tag": "0015_organization_profile_avatar_fallback",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797811200000,
+      "tag": "0016_invitation_delivery_tenant_fairness",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797811201000,
+      "tag": "0017_invitation_delivery_fairness_order",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797811202000,
+      "tag": "0018_invitation_inviter_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798200000000,
+      "tag": "0019_organization_owner_membership_invariant",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798300000000,
+      "tag": "0020_pending_invitation_expiry_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798300001000,
+      "tag": "0021_execution_terminal_outcomes",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798300002000,
+      "tag": "0022_workflow_version_assembly_artifacts",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798300003000,
+      "tag": "0023_workflow_runtime_artifacts",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798300004000,
+      "tag": "0024_deployment_workflow_version_pinning",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798300005000,
+      "tag": "0025_execution_runtime_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798300006000,
+      "tag": "0026_runtime_execution_reconciliation_leases",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798473600000,
+      "tag": "0027_runtime_reconciliation_failure_count",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798473601000,
+      "tag": "0028_runtime_cleanup_recovery",
+      "breakpoints": true
     }
   ]
 }

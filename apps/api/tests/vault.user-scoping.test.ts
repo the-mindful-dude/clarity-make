@@ -4,10 +4,12 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import {
     deleteSecret,
     getDecryptedSecret,
+    listSecrets,
 } from "../src/controllers/vault.controllers";
 import {
     deleteVaultSecretById as repositoryDeleteVaultSecretById,
     findSecretById as repositoryFindSecretById,
+    getAllVaultSecrets as repositoryGetAllVaultSecrets,
 } from "../../../packages/db/src/repository/vault.repository";
 
 const OWNER_ID = "owner-1";
@@ -15,16 +17,18 @@ const ATTACKER_ID = "attacker-1";
 const SECRET_ID = "secret-1";
 const SECRET_NAME = "API_KEY";
 const SECRET_CONTENT = "nrn_live_owner_value";
+const CREATED_AT = new Date("2026-01-01T00:00:00.000Z");
+const UPDATED_AT = new Date("2026-01-02T00:00:00.000Z");
 
-type RecordedCall = { kind: string; where?: unknown };
+type RecordedCall = { kind: string; where?: unknown; selection?: Record<string, unknown> };
 
 // Captures the predicates the real repository passes to drizzle, so the tests
 // prove owner scoping reaches the SQL layer rather than only the controller.
 const clientHarness = vi.hoisted(() => {
     const calls: Array<{ kind: string; where?: unknown }> = [];
 
-    function builder(kind: string, result: unknown) {
-        const call: { kind: string; where?: unknown } = { kind };
+    function builder(kind: string, result: unknown, selection?: Record<string, unknown>) {
+        const call: { kind: string; where?: unknown; selection?: Record<string, unknown> } = { kind, selection };
         calls.push(call);
         const chain: any = {
             from() {
@@ -59,7 +63,7 @@ const clientHarness = vi.hoisted(() => {
     return {
         calls,
         db: {
-            select: () => builder("select", []),
+            select: (selection?: Record<string, unknown>) => builder("select", [], selection),
             insert: () => builder("insert", []),
             delete: () => builder("delete", []),
         },
@@ -73,6 +77,7 @@ const dbMocks = vi.hoisted(() => ({
     insertVaultSecret: vi.fn(),
     deleteVaultSecretById: vi.fn(),
     findSecretById: vi.fn(),
+    findSecretMetadataById: vi.fn(),
 }));
 
 // The fake repository models both states of the contract: with no userId
@@ -139,6 +144,10 @@ beforeEach(() => {
             (secret) => secret.id === id && (userId === undefined || secret.userId === userId),
         ) ?? null,
     );
+    dbMocks.findSecretMetadataById.mockImplementation(async (id: string, userId: string) => {
+        const secret = store.secrets.find((entry) => entry.id === id && entry.userId === userId);
+        return secret ? { id: secret.id, name: secret.name } : null;
+    });
     dbMocks.deleteVaultSecretById.mockImplementation(async (id: string, userId?: string) => {
         const removed = store.secrets.filter(
             (secret) => secret.id === id && (userId === undefined || secret.userId === userId),
@@ -147,6 +156,47 @@ beforeEach(() => {
             store.secrets.splice(store.secrets.indexOf(secret), 1);
         }
         return removed;
+    });
+});
+
+describe("vault metadata minimization", () => {
+    it("selects only metadata columns when listing vault secrets", async () => {
+        await repositoryGetAllVaultSecrets(OWNER_ID);
+
+        const selection = clientHarness.calls.find((call) => call.kind === "select")?.selection;
+        expect(selection).toBeDefined();
+        expect(selection).toHaveProperty("id");
+        expect(selection).toHaveProperty("name");
+        expect(selection).not.toHaveProperty("content");
+        expect(selection).not.toHaveProperty("iv");
+        expect(selection).not.toHaveProperty("tag");
+        expect(selection).not.toHaveProperty("userId");
+    });
+
+    it("returns metadata only from the vault list endpoint", async () => {
+        dbMocks.getAllVaultSecrets.mockResolvedValue([{
+            id: SECRET_ID,
+            name: SECRET_NAME,
+            content: SECRET_CONTENT,
+            iv: "ciphertext-iv",
+            tag: "ciphertext-tag",
+            userId: OWNER_ID,
+            createdAt: CREATED_AT,
+            updatedAt: UPDATED_AT,
+        }]);
+        const response = makeResponse();
+
+        await listSecrets({ user: { id: OWNER_ID } } as any, response as any);
+
+        expect(response.statusCode).toBe(200);
+        expect(response.body).toEqual([{
+            id: SECRET_ID,
+            name: SECRET_NAME,
+            createdAt: CREATED_AT,
+            updatedAt: UPDATED_AT,
+        }]);
+        expect(JSON.stringify(response.body)).not.toContain(SECRET_CONTENT);
+        expect(response.body).not.toHaveProperty("content");
     });
 });
 
@@ -176,7 +226,7 @@ describe("vault controller cross-user authorization", () => {
 
         await getDecryptedSecret(makeRequest(ATTACKER_ID, SECRET_ID), response);
 
-        expect(dbMocks.findSecretById).toHaveBeenCalledWith(SECRET_ID, ATTACKER_ID);
+        expect(dbMocks.findSecretMetadataById).toHaveBeenCalledWith(SECRET_ID, ATTACKER_ID);
         expect(response.statusCode).toBe(404);
         expect(response.body).toEqual({ error: 'No Secret found' });
         expect(JSON.stringify(response.body)).not.toContain(SECRET_CONTENT);

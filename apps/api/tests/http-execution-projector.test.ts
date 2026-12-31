@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
     getDeploymentById: vi.fn(),
     createExecution: vi.fn(),
     updateExecutionStatus: vi.fn(),
+    attachRuntimeExecutionIdentity: vi.fn(),
     getWorkflowGraph: vi.fn(),
     executeWorkflow: vi.fn(),
 }));
@@ -27,6 +28,7 @@ vi.mock("@neuron/db", () => ({
     saveDeployWorkflowData: vi.fn(),
     saveGlobalVariables: vi.fn(),
     updateExecutionStatus: mocks.updateExecutionStatus,
+    attachRuntimeExecutionIdentity: mocks.attachRuntimeExecutionIdentity,
 }));
 vi.mock("@neuron/auth", () => ({ supabase: { auth: { getUser: vi.fn() } } }));
 vi.mock("@neuron/shared/server", () => ({
@@ -73,11 +75,11 @@ const DEPLOYMENT = {
     userId: "owner-1",
     private: false,
     secretKey: null,
-    nodes: [],
+    nodes: [{ id: "node-1", type: "trigger", config: {} }],
     edges: [],
 };
 
-const GRAPH = { nodes: [], edges: [] };
+const GRAPH = { nodes: [{ id: "node-1", type: "trigger", config: {} }], edges: [] };
 
 const TERMINAL_RESULT = {
     nodesContext: { node: { ok: true } },

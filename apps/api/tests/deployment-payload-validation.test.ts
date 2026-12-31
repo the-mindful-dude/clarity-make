@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deployWorkflowController } from "../src/controllers/deploy.workflow.controller";
 import { deployPayloadSchema } from "../src/schemas/deployment";
 
@@ -10,7 +10,8 @@ const mocks = vi.hoisted(() => ({
     getDeploymentById: vi.fn(),
     getDeploymentByWorkflowId: vi.fn(),
     updateExecutionStatus: vi.fn(),
-    encryptSecret: vi.fn(),
+    encryptDeploymentSecret: vi.fn(),
+    encryptSecret: vi.fn((value: string) => `legacy:${value}`),
     decryptSecret: vi.fn(),
     getUser: vi.fn(),
     executeWorkflow: vi.fn(),
@@ -27,9 +28,9 @@ vi.mock("@neuron/db", () => ({
 }));
 vi.mock("@neuron/auth", () => ({ supabase: { auth: { getUser: mocks.getUser } } }));
 vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: mocks.executeWorkflow }));
-vi.mock("@neuron/shared/server", () => ({
-    encryptSecret: mocks.encryptSecret,
-    decryptSecret: mocks.decryptSecret,
+vi.mock("@neuron/shared/server", () => ({ encryptSecret: mocks.encryptSecret }));
+vi.mock("../src/adapters/credentialSecretReader.js", () => ({
+    credentialSecretReader: { encryptDeploymentSecret: mocks.encryptDeploymentSecret }
 }));
 
 function makeResponse() {
@@ -67,10 +68,24 @@ function validPayload(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv("SECRET_ENCRYPTION_WRITE_VERSIONED_CREDENTIALS", "true");
     mocks.getUser.mockResolvedValue({ data: { user: { id: "owner-1" } }, error: null });
-    mocks.encryptSecret.mockImplementation((value: string) => `encrypted:${value}`);
-    mocks.saveDeployWorkflowData.mockImplementation(async () => ({ id: "deployment-1" }));
+    mocks.encryptDeploymentSecret.mockImplementation(async (value: string) => `v1:${value}`);
+    mocks.saveDeployWorkflowData.mockImplementation(async () => ({
+        id: "deployment-1",
+        workflowId: "workflow-1",
+        name: "Deployed",
+        private: false,
+        isActive: true,
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+        secretKey: "must-not-be-returned",
+        nodes: [{ id: "n1" }],
+        edges: [],
+    }));
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe("deployment payload schema", () => {
     it("accepts a well-formed payload and preserves extra graph fields", () => {
@@ -155,6 +170,24 @@ describe("deployment payload schema", () => {
         expect(deployPayloadSchema.safeParse(validPayload({ private: false })).success).toBe(true);
     });
 
+
+    it("requires version number and runtime provider as an inseparable deployment pin", () => {
+        expect(deployPayloadSchema.safeParse(validPayload({
+            workflowVersionNumber: 7,
+        })).success).toBe(false);
+        expect(deployPayloadSchema.safeParse(validPayload({
+            runtimeProviderId: "xiron",
+        })).success).toBe(false);
+        expect(deployPayloadSchema.safeParse(validPayload({
+            workflowVersionNumber: 7,
+            runtimeProviderId: "xiron",
+        })).success).toBe(true);
+        expect(deployPayloadSchema.safeParse(validPayload({
+            workflowVersionNumber: 0,
+            runtimeProviderId: "xiron",
+        })).success).toBe(false);
+    });
+
     it("bounds oversized payloads", () => {
         expect(
             deployPayloadSchema.safeParse(validPayload({ name: "x".repeat(300) })).success,
@@ -184,7 +217,17 @@ describe("deployment controller payload validation", () => {
         await deployWorkflowController(makeRequest(validPayload()), response);
 
         expect(response.statusCode).toBe(200);
-        expect(response.body).toEqual({ id: "deployment-1" });
+        expect(response.body).toEqual({
+            id: "deployment-1",
+            workflowId: "workflow-1",
+            name: "Deployed",
+            private: false,
+            isActive: true,
+            createdAt: new Date("2026-01-01T00:00:00.000Z"),
+            updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+        });
+        expect(response.body).not.toHaveProperty("secretKey");
+        expect(response.body).not.toHaveProperty("nodes");
         expect(mocks.saveDeployWorkflowData).toHaveBeenCalledTimes(1);
         const [workflowId, data] = mocks.saveDeployWorkflowData.mock.calls[0];
         expect(workflowId).toBe("workflow-1");
@@ -197,6 +240,48 @@ describe("deployment controller payload validation", () => {
         });
     });
 
+
+    it("passes explicit immutable version and runtime provider pins to persistence", async () => {
+        const response = makeResponse();
+        await deployWorkflowController(makeRequest(validPayload({
+            workflowVersionNumber: 7,
+            runtimeProviderId: "xiron",
+        })), response);
+
+        expect(response.statusCode).toBe(200);
+        const [, data] = mocks.saveDeployWorkflowData.mock.calls[0];
+        expect(data).toMatchObject({
+            workflowVersionNumber: 7,
+            runtimeProviderId: "xiron",
+        });
+    });
+
+    it("rejects incomplete runtime pin requests before persistence", async () => {
+        const response = makeResponse();
+        await deployWorkflowController(makeRequest(validPayload({
+            workflowVersionNumber: 7,
+        })), response);
+        expect(response.statusCode).toBe(400);
+        expect(mocks.saveDeployWorkflowData).not.toHaveBeenCalled();
+    });
+
+
+    it("returns conflict when the selected immutable runtime version is not registered", async () => {
+        const response = makeResponse();
+        const pinError = new Error("The requested workflow version has no registered artifact for this runtime provider");
+        pinError.name = "DeploymentRuntimePinError";
+        mocks.saveDeployWorkflowData.mockRejectedValueOnce(pinError);
+        await deployWorkflowController(makeRequest(validPayload({
+            workflowVersionNumber: 7,
+            runtimeProviderId: "xiron",
+        })), response);
+        expect(response.statusCode).toBe(409);
+        expect(response.body).toMatchObject({
+            error: "Deployment version is not ready",
+            message: expect.stringContaining("no registered artifact"),
+        });
+    });
+
     it("rejects an omitted private flag when no secret key is supplied", async () => {
         const response = makeResponse();
         const payload = validPayload();
@@ -206,7 +291,7 @@ describe("deployment controller payload validation", () => {
 
         expect(response.statusCode).toBe(400);
         expect(mocks.saveDeployWorkflowData).not.toHaveBeenCalled();
-        expect(mocks.encryptSecret).not.toHaveBeenCalled();
+        expect(mocks.encryptDeploymentSecret).not.toHaveBeenCalled();
     });
 
     it("defaults an omitted private flag to private and encrypts its supplied key", async () => {
@@ -216,10 +301,29 @@ describe("deployment controller payload validation", () => {
         await deployWorkflowController(makeRequest(payload), response);
 
         expect(response.statusCode).toBe(200);
-        expect(mocks.encryptSecret).toHaveBeenCalledWith("plaintext-secret");
+        expect(mocks.encryptDeploymentSecret).toHaveBeenCalledWith("plaintext-secret", "owner-1", expect.any(String));
         const [, data] = mocks.saveDeployWorkflowData.mock.calls[0];
         expect(data.private).toBe(true);
-        expect(data.secretKey).toBe("encrypted:plaintext-secret");
+        expect(data.id).toEqual(expect.any(String));
+        expect(data.secretKey).toBe("v1:plaintext-secret");
+        expect(mocks.encryptDeploymentSecret.mock.calls[0]![2]).toBe(data.id);
+    });
+
+    it("retains legacy writes until every API replica has dual-format readers", async () => {
+        vi.stubEnv("SECRET_ENCRYPTION_WRITE_VERSIONED_CREDENTIALS", "false");
+        const response = makeResponse();
+
+        await deployWorkflowController(
+            makeRequest(validPayload({ private: true, secretKey: "rolling-upgrade-secret" })),
+            response,
+        );
+
+        expect(response.statusCode).toBe(200);
+        expect(mocks.encryptSecret).toHaveBeenCalledWith("rolling-upgrade-secret");
+        expect(mocks.encryptDeploymentSecret).not.toHaveBeenCalled();
+        const [, data] = mocks.saveDeployWorkflowData.mock.calls[0];
+        expect(data.secretKey).toBe("legacy:rolling-upgrade-secret");
+        expect(data.id).toEqual(expect.any(String));
     });
 
     it("returns not found when the workflow is not owned by the authenticated user", async () => {
@@ -243,9 +347,11 @@ describe("deployment controller payload validation", () => {
         );
 
         expect(response.statusCode).toBe(200);
-        expect(mocks.encryptSecret).toHaveBeenCalledWith("plaintext-secret");
+        expect(mocks.encryptDeploymentSecret).toHaveBeenCalledWith("plaintext-secret", "owner-1", expect.any(String));
         const [, data] = mocks.saveDeployWorkflowData.mock.calls[0];
-        expect(data.secretKey).toBe("encrypted:plaintext-secret");
+        expect(data.secretKey).toBe("v1:plaintext-secret");
         expect(data.private).toBe(true);
+        expect(data.id).toEqual(expect.any(String));
+        expect(mocks.encryptDeploymentSecret.mock.calls[0]![2]).toBe(data.id);
     });
 });

@@ -13,9 +13,15 @@ function setup(options: {
   readonly outboxFails?: boolean;
 } = {}) {
   const query = vi.fn(async <T extends Record<string, unknown>>() => success([] as readonly T[]));
-  const transactionQuery = vi.fn(async <T extends Record<string, unknown>>(statement: SqlStatement) =>
-    (options.transactionQuery?.(statement) ?? []) as readonly T[]
-  );
+  const transactionQuery = vi.fn(async <T extends Record<string, unknown>>(statement: SqlStatement) => {
+    const configured = options.transactionQuery?.(statement);
+    if (configured && configured.length > 0) return configured as readonly T[];
+    if (statement.text.includes('FROM "organizations"')) return [{ id: "organization-1" }] as unknown as readonly T[];
+    if (statement.text.includes('FROM "workspaces"')) return [{ id: "workspace-1", organization_id: "organization-1" }] as unknown as readonly T[];
+    if (statement.text.includes('FROM "organization_memberships"')) return [{ role: "member" }] as unknown as readonly T[];
+    if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "admin" }] as unknown as readonly T[];
+    return (configured ?? []) as readonly T[];
+  });
   const session: PersistenceSession = { query: transactionQuery };
   const transaction = vi.fn(async <T>(work: (session: PersistenceSession) => Promise<T>) => {
     try {
@@ -49,6 +55,7 @@ function setup(options: {
 }
 
 const input = {
+  correlationId: "workspace-repository-request",
   workspaceId: "workspace-1",
   organizationId: "organization-1",
   normalizedEmail: "person@example.com",
@@ -60,6 +67,25 @@ const input = {
 };
 
 describe("PostgreSQL Workspace invitation repository", () => {
+  it("rejects invitation issuance when persisted membership no longer grants authority", async () => {
+    const { repository, transactionQuery, enqueue } = setup({
+      transactionQuery: statement => statement.text.includes('FROM "organization_memberships"')
+        ? [{ role: "member" }]
+        : statement.text.includes('FROM "workspace_memberships"')
+          ? [{ role: "editor" }]
+          : []
+    });
+    await expect(repository.createOrReplacePending(input)).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_INVITATION_FORBIDDEN", retryable: false }
+    });
+    expect(transactionQuery).toHaveBeenCalledTimes(4);
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('FROM "organization_memberships"');
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('FROM "workspace_memberships"');
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(transactionQuery.mock.calls.some(([statement]) => statement.text.includes("pg_advisory_xact_lock"))).toBe(false);
+  });
+
   it("serializes replacement, stores only a digest and appends issuance/replacement events atomically", async () => {
     const { repository, transaction, transactionQuery, enqueue, outboxForSession, session } = setup({
       transactionQuery: (statement) => {
@@ -76,12 +102,20 @@ describe("PostgreSQL Workspace invitation repository", () => {
       success({ id: "workspace-invitation-2" })
     );
     expect(transaction).toHaveBeenCalledTimes(1);
-    expect(transactionQuery).toHaveBeenCalledTimes(3);
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("pg_advisory_xact_lock");
-    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('RETURNING "id", "role"');
-    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('INSERT INTO "workspace_invitations"');
-    expect(transactionQuery.mock.calls[2]?.[0]?.values).toEqual([
-      "workspace-1", "organization-1", "person@example.com", "editor",
+    expect(transactionQuery).toHaveBeenCalledTimes(7);
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "organizations"');
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("FOR KEY SHARE");
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "workspaces"');
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain("FOR KEY SHARE");
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('FROM "organization_memberships"');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain("FOR SHARE");
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('FROM "workspace_memberships"');
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain("FOR SHARE");
+    expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain("pg_advisory_xact_lock");
+    expect(transactionQuery.mock.calls[5]?.[0]?.text).toContain('RETURNING "id", "role"');
+    expect(transactionQuery.mock.calls[6]?.[0]?.text).toContain('INSERT INTO "workspace_invitations"');
+    expect(transactionQuery.mock.calls[6]?.[0]?.values).toEqual([
+      input.id, "workspace-1", "organization-1", "person@example.com", "editor",
       "a".repeat(64), "workspace-admin-1", input.expiresAt, input.createdAt
     ]);
     expect(outboxForSession).toHaveBeenCalledTimes(2);
@@ -89,6 +123,7 @@ describe("PostgreSQL Workspace invitation repository", () => {
     expect(enqueue).toHaveBeenCalledTimes(2);
     expect(enqueue.mock.calls[0]?.[0]).toMatchObject({
       type: "workspace.invitation-state-changed.v1",
+      correlationId: "workspace-repository-request",
       payload: {
         workspaceId: "workspace-1",
         organizationId: "organization-1",
@@ -129,6 +164,7 @@ describe("PostgreSQL Workspace invitation repository", () => {
       }
     });
     await expect(repository.acceptPending({
+      correlationId: "workspace-repository-request",
       tokenHash: "b".repeat(64),
       normalizedEmail: "person@example.com",
       userId: "invitee-1"
@@ -138,13 +174,17 @@ describe("PostgreSQL Workspace invitation repository", () => {
       organizationId: "organization-1",
       role: "editor"
     }));
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("FOR UPDATE");
-    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('INSERT INTO "organization_memberships"');
-    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('INSERT INTO "workspace_memberships"');
-    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('SET "status" = \'accepted\'');
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "workspace_invitations"');
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "organizations"');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('FROM "workspaces"');
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain("FOR UPDATE");
+    expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain('INSERT INTO "organization_memberships"');
+    expect(transactionQuery.mock.calls[5]?.[0]?.text).toContain('INSERT INTO "workspace_memberships"');
+    expect(transactionQuery.mock.calls[6]?.[0]?.text).toContain('SET "status" = \'accepted\'');
     expect(enqueue).toHaveBeenCalledTimes(2);
     expect(enqueue.mock.calls[0]?.[0]).toMatchObject({
       type: "workspace.membership-created.v1",
+      correlationId: "workspace-repository-request",
       payload: {
         workspaceId: "workspace-1",
         organizationId: "organization-1",
@@ -172,11 +212,16 @@ describe("PostgreSQL Workspace invitation repository", () => {
       }]
     });
     await expect(repository.acceptPending({
+      correlationId: "workspace-repository-request",
       tokenHash: "b".repeat(64),
       normalizedEmail: "person@example.com",
       userId: "invitee-1"
     })).resolves.toEqual(success({ kind: "invalid" }));
-    expect(transactionQuery).toHaveBeenCalledTimes(1);
+    expect(transactionQuery).toHaveBeenCalledTimes(4);
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "workspace_invitations"');
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "organizations"');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('FROM "workspaces"');
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain("FOR UPDATE");
     expect(enqueue).not.toHaveBeenCalled();
   });
 
@@ -195,14 +240,15 @@ describe("PostgreSQL Workspace invitation repository", () => {
         : []
     });
     await expect(repository.acceptPending({
+      correlationId: "workspace-repository-request",
       tokenHash: "b".repeat(64),
       normalizedEmail: "person@example.com",
       userId: "invitee-1"
     })).resolves.toEqual(success({ kind: "expired" }));
-    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('SET "status" = \'expired\'');
+    expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain('SET "status" = \'expired\'');
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "workspace.invitation-state-changed.v1",
-      payload: expect.objectContaining({ status: "expired", actorId: "invitee-1", reason: "expired" })
+      payload: expect.objectContaining({ status: "expired", actorId: null, subjectUserId: null, reason: "expired" })
     }));
   });
 
@@ -222,11 +268,12 @@ describe("PostgreSQL Workspace invitation repository", () => {
       }
     });
     await expect(repository.acceptPending({
+      correlationId: "workspace-repository-request",
       tokenHash: "b".repeat(64),
       normalizedEmail: "person@example.com",
       userId: "invitee-1"
     })).resolves.toEqual(success({ kind: "already-member" }));
-    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('SET "status" = \'revoked\'');
+    expect(transactionQuery.mock.calls[6]?.[0]?.text).toContain('SET "status" = \'revoked\'');
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "workspace.invitation-state-changed.v1",
       payload: expect.objectContaining({ status: "revoked", actorId: "invitee-1", reason: "already-member" })
@@ -240,35 +287,82 @@ describe("PostgreSQL Workspace invitation repository", () => {
         : []
     });
     await expect(repository.revokePending({
+      correlationId: "workspace-repository-request",
       workspaceId: "workspace-1",
       invitationId: "workspace-invitation-1",
       revokedBy: "workspace-admin-1",
       allowedRoles: ["editor", "viewer"]
     })).resolves.toEqual(success(true));
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"workspace_id" = $2');
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"status" = \'pending\'');
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('FROM "organization_memberships"');
+    expect(transactionQuery.mock.calls[4]?.[0]?.text).toContain('FROM "workspace_memberships"');
+    expect(transactionQuery.mock.calls[5]?.[0]?.text).toContain('"workspace_id" = $2');
+    expect(transactionQuery.mock.calls[5]?.[0]?.text).toContain('"organization_id" = $4');
+    expect(transactionQuery.mock.calls[5]?.[0]?.text).toContain('"status" = \'pending\'');
+    expect(transactionQuery.mock.calls[5]?.[0]?.values).toEqual([
+      "workspace-invitation-1", "workspace-1", ["editor", "viewer"], "organization-1"
+    ]);
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       type: "workspace.invitation-state-changed.v1",
       payload: expect.objectContaining({ actorId: "workspace-admin-1", reason: "revoked", status: "revoked" })
     }));
   });
 
+  it("rejects Workspace invitation revocation when persisted authority is stale", async () => {
+    const { repository, transactionQuery, enqueue } = setup({
+      transactionQuery: statement => {
+        if (statement.text.includes('FROM "organization_memberships"')) return [{ role: "member" }];
+        if (statement.text.includes('FROM "workspace_memberships"')) return [{ role: "editor" }];
+        return [];
+      }
+    });
+    await expect(repository.revokePending({
+      correlationId: "workspace-repository-request",
+      workspaceId: "workspace-1",
+      invitationId: "workspace-invitation-1",
+      revokedBy: "former-admin",
+      allowedRoles: ["editor", "viewer"]
+    })).resolves.toMatchObject({
+      ok: false,
+      error: { code: "WORKSPACE_INVITATION_FORBIDDEN", retryable: false }
+    });
+    expect(transactionQuery).toHaveBeenCalledTimes(5);
+    expect(transactionQuery.mock.calls.some(([statement]) => statement.text.includes('UPDATE "workspace_invitations"'))).toBe(false);
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
   it("expires due invitations in a bounded, skip-locked batch and audits each transition in the same transaction", async () => {
     const { repository, transaction, transactionQuery, enqueue } = setup({
-      transactionQuery: (statement) => statement.text.includes('UPDATE "workspace_invitations" AS "invitation"')
-        ? [
-            { id: "expired-1", workspace_id: "workspace-1", organization_id: "organization-1", role: "editor" },
-            { id: "expired-2", workspace_id: "workspace-2", organization_id: "organization-2", role: "viewer" }
-          ]
-        : []
+      transactionQuery: (statement) => {
+        if (statement.text.includes('UPDATE "workspace_invitations" AS "invitation"')) return [
+          { id: "expired-1", workspace_id: "workspace-1", organization_id: "organization-1", role: "editor" },
+          { id: "expired-2", workspace_id: "workspace-2", organization_id: "organization-2", role: "viewer" }
+        ];
+        if (statement.text.includes('FROM "workspace_invitations"')) return [
+          { organization_id: "organization-2", workspace_id: "workspace-2" },
+          { organization_id: "organization-1", workspace_id: "workspace-1" }
+        ];
+        if (statement.text.includes('FROM "organizations"')) return [{ id: "organization-1" }, { id: "organization-2" }];
+        if (statement.text.includes('FROM "workspaces"')) return [
+          { id: "workspace-1", organization_id: "organization-1" },
+          { id: "workspace-2", organization_id: "organization-2" }
+        ];
+        return [];
+      }
     });
     await expect(repository.expirePending({ limit: 75 })).resolves.toEqual(success(2));
     expect(transaction).toHaveBeenCalledTimes(1);
-    expect(transactionQuery).toHaveBeenCalledTimes(1);
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain("FOR UPDATE SKIP LOCKED");
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('"expires_at" <= clock_timestamp()');
-    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('ORDER BY "expires_at" ASC, "id" ASC');
-    expect(transactionQuery.mock.calls[0]?.[0]?.values).toEqual([75]);
+    expect(transactionQuery).toHaveBeenCalledTimes(4);
+    expect(transactionQuery.mock.calls[0]?.[0]?.text).toContain('FROM "workspace_invitations"');
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('FROM "organizations"');
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain('ORDER BY "id" ASC');
+    expect(transactionQuery.mock.calls[1]?.[0]?.text).toContain("FOR KEY SHARE");
+    expect(transactionQuery.mock.calls[1]?.[0]?.values).toEqual([["organization-1", "organization-2"]]);
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain('FROM "workspaces"');
+    expect(transactionQuery.mock.calls[2]?.[0]?.text).toContain("FOR KEY SHARE");
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain("FOR UPDATE SKIP LOCKED");
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('"expires_at" <= clock_timestamp()');
+    expect(transactionQuery.mock.calls[3]?.[0]?.text).toContain('ORDER BY "expires_at" ASC, "id" ASC');
+    expect(transactionQuery.mock.calls[3]?.[0]?.values).toEqual([75, ["organization-1", "organization-2"], ["workspace-1", "workspace-2"]]);
     expect(enqueue).toHaveBeenCalledTimes(2);
     expect(enqueue).toHaveBeenNthCalledWith(1, expect.objectContaining({
       type: "workspace.invitation-state-changed.v1",
@@ -303,7 +397,11 @@ describe("PostgreSQL Workspace invitation repository", () => {
   it("rolls back an expiry batch when an audit event cannot be appended", async () => {
     const { repository, enqueue } = setup({
       outboxFails: true,
-      transactionQuery: () => [{ id: "expired-1", workspace_id: "workspace-1", organization_id: "organization-1", role: "editor" }]
+      transactionQuery: (statement) => {
+        if (statement.text.includes('UPDATE "workspace_invitations" AS "invitation"')) return [{ id: "expired-1", workspace_id: "workspace-1", organization_id: "organization-1", role: "editor" }];
+        if (statement.text.includes('FROM "workspace_invitations"')) return [{ organization_id: "organization-1", workspace_id: "workspace-1" }];
+        return [];
+      }
     });
     await expect(repository.expirePending({ limit: 10 })).resolves.toMatchObject({
       ok: false,

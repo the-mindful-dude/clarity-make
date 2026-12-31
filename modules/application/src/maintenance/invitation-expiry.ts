@@ -5,6 +5,8 @@ import type { PersistencePort, PersistenceSession, EventOutboxPort } from "@repo
 import { createPostgresOrganizationInvitationRepository } from "@repo/organization/server";
 import { createPostgresWorkspaceInvitationRepository } from "@repo/workspace/server";
 import { createPostgresEventOutboxTransactionAdapter } from "@repo/core/server";
+import { createWorkerSupervisor } from "./worker-supervisor.js";
+import type { WorkerSupervisor, WorkerSupervisorOptions } from "./worker-supervisor.js";
 
 const DEFAULT_EXPIRY_BATCH_SIZE = 100;
 const MAX_EXPIRY_BATCH_SIZE = 500;
@@ -84,4 +86,10 @@ export function createPostgresInvitationExpiryMaintenance(
     organization: createPostgresOrganizationInvitationRepository(persistence, outboxForSession),
     workspace: createPostgresWorkspaceInvitationRepository(persistence, outboxForSession)
   });
+}
+
+
+/** Repeats bounded Organization and Workspace expiry passes with backoff and graceful shutdown. */
+export function createInvitationExpiryWorkerSupervisor(worker: InvitationExpiryMaintenance, batch: { readonly limit?: number } | undefined, options: WorkerSupervisorOptions): WorkerSupervisor {
+  return createWorkerSupervisor(() => worker.run(batch), options);
 }

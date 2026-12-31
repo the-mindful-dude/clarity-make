@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import {
     createExecution,
+    attachRuntimeExecutionIdentity,
     deleteDeploymentByWorkflowId, getALLDeploymentByWorkflowId,
     getDeploymentById,
     getDeploymentByWorkflowId,
@@ -12,7 +14,29 @@ import {logger} from "@neuron/shared";
 import {deployPayloadSchema} from "../schemas/deployment";
 import {executeWorkflow} from "@/composition/executeWorkflow";
 import {DeployedExecutionService} from "../application/index.js";
+import {createConfiguredWorkflowRuntimeResolver} from "../runtime/workflow-runtime.js";
+import {credentialSecretReader} from "../adapters/credentialSecretReader.js";
 
+const workflowRuntimeResolver = createConfiguredWorkflowRuntimeResolver();
+
+
+const deploymentMetadata = (deployment: {
+    id: string;
+    workflowId: string;
+    name: string;
+    private: boolean;
+    isActive: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+}) => ({
+    id: deployment.id,
+    workflowId: deployment.workflowId,
+    name: deployment.name,
+    private: deployment.private,
+    isActive: deployment.isActive,
+    createdAt: deployment.createdAt,
+    updatedAt: deployment.updatedAt,
+});
 
 export const deployWorkflowController = async (req: any, res: any) => {
    try {
@@ -57,12 +81,16 @@ export const deployWorkflowController = async (req: any, res: any) => {
             });
         }
 
-        const { name, nodes, edges, secretKey, private: isPrivate } = parsed.data;
+        const { name, nodes, edges, secretKey, private: isPrivate, workflowVersionNumber, runtimeProviderId } = parsed.data;
+        const deploymentId = randomUUID();
         const encryptedKey = isPrivate && secretKey
-            ? encryptSecret(secretKey)
+            ? process.env.SECRET_ENCRYPTION_WRITE_VERSIONED_CREDENTIALS === "true"
+                ? await credentialSecretReader.encryptDeploymentSecret(secretKey, userId, deploymentId)
+                : encryptSecret(secretKey)
             : null;
 
-        const data: NewDeployedWorkflow = {
+        const data = {
+            id: deploymentId,
             userId,
             workflowId,
             name: name ?? "Deploy",
@@ -70,8 +98,10 @@ export const deployWorkflowController = async (req: any, res: any) => {
             edges,
             secretKey: encryptedKey,
             private: isPrivate ?? true,
-            isActive: true
-        };
+            isActive: true,
+            ...(workflowVersionNumber !== undefined ? { workflowVersionNumber } : {}),
+            ...(runtimeProviderId !== undefined ? { runtimeProviderId } : {})
+        } satisfies NewDeployedWorkflow & { workflowVersionNumber?: number; runtimeProviderId?: string };
 
         logger.info("DeployWorkflowController", "[Neuron] Deployment validated", {
             workflowId,
@@ -80,13 +110,22 @@ export const deployWorkflowController = async (req: any, res: any) => {
         });
 
        const deployment = await saveDeployWorkflowData(workflowId, data);
+       if (!deployment) {
+           return res.status(500).json({ error: "Deployment could not be persisted" });
+       }
 
-       return res.status(200).json(deployment);
+       return res.status(200).json(deploymentMetadata(deployment));
    }catch (e: any) {
 
        if (e instanceof Error && e.name === "DeploymentOwnershipError") {
            return res.status(404).json({
                error: "Workflow not found or unauthorized",
+           });
+       }
+       if (e instanceof Error && e.name === "DeploymentRuntimePinError") {
+           return res.status(409).json({
+               error: "Deployment version is not ready",
+               message: e.message,
            });
        }
 
@@ -160,7 +199,7 @@ export const getAllDeploymentController = async (req: any, res: any) => {
             count: deployment?.length ?? 0,
         });
 
-        return res.status(200).json(deployment ?? []);
+        return res.status(200).json((deployment ?? []).map(deploymentMetadata));
 
     }catch (e: any) {
 
@@ -190,7 +229,7 @@ export const deleteDeploymentController = async (req: any, res: any) => {
         return res.status(200).json({
             success: true,
             message: "Orchestration terminated successfully.",
-            data: deleted
+            data: deploymentMetadata(deleted)
         });
     } catch (error) {
         logger.error("DeployWorkflowController", "[Neuron Delete Error]", error);
@@ -212,7 +251,11 @@ export const executeDeployedWorkflowController = async (req: any, res: any) => {
             executeWorkflow,
             getDeploymentById,
             createExecution,
-            updateExecutionStatus
+            updateExecutionStatus,
+            attachRuntimeExecutionIdentity,
+            runtimeResolver: workflowRuntimeResolver,
+            decryptDeploymentSecret: (value, userId, id) =>
+                credentialSecretReader.decryptDeploymentSecret(value, userId, id)
         });
 
         return await service.execute(req, res, deploymentId);

@@ -58,3 +58,25 @@ email, role/status vocabulary, pending invitation uniqueness per scope, token
 hash format, expiry ordering, and accepted-state consistency. Invitation
 creation, token delivery, verified-email acceptance, and role-change use cases
 are application responsibilities and are not performed by the migration.
+
+ 
+## Organization identity projection
+
+Migration `0014_organization_user_profile_projection` creates a server-only profile read model synchronized from Supabase Auth. The trigger tracks provider email confirmation and the user metadata fields used for display name and avatar. Email addresses are normalized and are exposed by the application directory only to Organization Owners/Admins when confirmed. The profile table enables row-level security with no client policies; direct browser access is not part of this contract. Identity deletion cascades to the projection.
+
+
+## Organization profile avatar projection
+
+Migration `0015_organization_profile_avatar_fallback` validates the provider's `avatar_url` and `picture` candidates independently. An unsafe or blank preferred URL no longer masks a valid HTTPS/HTTP fallback. The migration replaces the auth-user projection trigger and repairs existing projected avatar values without changing provider metadata or email-verification semantics.
+
+
+## Invitation delivery tenant scheduling
+
+Migration `0016_invitation_delivery_tenant_fairness` adds the durable tenant
+service-position table used by the core invitation-delivery claim adapter.
+Rows are created lazily for tenants with due work; scheduler updates are part
+of the same transaction as intent leasing. A database sequence assigns a
+strictly increasing service order, avoiding timestamp ties under rapid worker
+claims; timestamps remain diagnostic metadata. Sequence gaps after rollback
+are harmless. The table stores only tenant UUIDs and scheduling metadata, not
+invitation or recipient data.

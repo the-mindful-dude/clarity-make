@@ -7,7 +7,7 @@ concurrency:
 
 on:
   push:
-    branches: ["main", "feat/**", "refactor/**"]
+    branches: ["main", "dev", "feat/**", "refactor/**"]
   pull_request:
     branches: ["main", "refactor/**"]
   workflow_dispatch:
@@ -18,8 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        # Use Docker's verified ECR Public mirror to avoid Docker Hub anonymous-pull throttling.
-        image: public.ecr.aws/docker/library/postgres:16
+        # Use Google's Docker Hub pull-through cache to avoid the ECR Public registry data-limit failures seen on hosted runners.
+        image: mirror.gcr.io/library/postgres:16
         env:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci
@@ -58,6 +58,9 @@ jobs:
 
       - name: Check dependency graph
         run: node scripts/check-module-graphs.mjs
+
+      - name: Check generated client boundary guard
+        run: pnpm check-client-boundaries
 
       - name: Check database migration history
         run: pnpm check-db-migrations

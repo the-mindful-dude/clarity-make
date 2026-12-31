@@ -43,3 +43,27 @@ A bounded `expirePending({ limit })` maintenance operation uses PostgreSQL `cloc
 ## Testing
 
 Pure policy tests cover all role/action boundaries, Organization-admin-without-Workspace-membership denial, and invitation role assignment. Persistence adapter tests verify that Workspace access queries join both Organization and Workspace membership, reject malformed persisted Workspace identifiers, and propagate database failures rather than converting them into missing access. Application-composition tests verify that Workspace Editors cannot issue invitations and that denied invitation operations do not reach persistence.
+
+
+## Workspace administrator continuity
+
+Workspace membership mutations lock the parent Organization before the Workspace row. Changes that demote or remove a Workspace Admin then upgrade the Workspace lock to FOR UPDATE before checking the target membership and remaining administrators. The repository refuses a Workspace-scoped role change or removal when it would leave the Workspace with no explicit Workspace Admin. This consistent parent-first lock order serializes concurrent administrator demotions/removals and avoids a child-first lock cycle with Organization deletion. Promote a replacement administrator before removing or demoting the current final administrator. Organization-level membership revocation also checks every affected Workspace before cascading: removal is rejected when it would leave any Workspace without an explicit Admin. Promote a replacement administrator before revoking the Organization membership.
+
+
+### Invitation inviter attribution
+
+Workspace invitation `invited_by` references the provider user identity rather than a current Organization membership. A member can leave the Organization and have their Workspace memberships cascade away while historical invitation attribution remains intact. The restrictive user foreign key prevents deleting an identity while retained invitation history still names it; deleting the Workspace or Organization removes its invitations through the tenant foreign keys.
+
+
+### Persisted authorization for invitation issuance
+
+Workspace invitation issuance and revocation recheck the actor's current Organization and Workspace memberships inside the tenant-locked transaction. Organization Owners/Admins may issue or revoke all Workspace roles; Workspace Admins may issue or revoke non-Admin invitations only; stale access contexts and removed members fail closed. The authorization reads share the membership rows before invitation and delivery-intent writes, so concurrent Organization membership removal is serialized by the parent lock.
+
+
+### Persisted authorization for Workspace membership mutations
+
+Workspace membership role changes and removals acquire the Organization lock first and an exclusive Workspace parent lock before re-reading the actor's current Organization and Workspace memberships inside the transaction. The exclusive Workspace lock serializes membership mutations before administrator-invariant checks, avoiding a shared-to-exclusive lock upgrade cycle. PostgreSQL integration coverage races two administrator demotions and verifies that exactly one succeeds, the other observes the final-admin invariant, and only the committed mutation is audited. Organization Owners/Admins retain the full Workspace role ceiling; Workspace Admins can manage Editor/Viewer memberships only. The persisted role ceiling is intersected with the application authorization snapshot, so a stale snapshot cannot grant privileges and a changed actor role cannot retain former authority. Denied mutations return a forbidden outcome before target membership writes or audit events.
+
+### System-attributed expiry discovered during acceptance
+
+When an invitee attempts to accept an already-expired Workspace invitation, the repository records the expiry transition with null actor and subject identities. The invitee is the observer of the expired state, not the actor responsible for the system lifecycle transition. This matches the bounded expiry worker's audit semantics; successful acceptance and already-member revocation continue to identify the authenticated user.

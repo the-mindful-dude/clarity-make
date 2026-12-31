@@ -4,7 +4,7 @@
 
 Clarity Make is a visual studio and control plane for composing, operating, and managing software systems built from reusable Neuron Capabilities and Assemblies.
 
-Clarity is where people and teams describe what they want to build, compose reusable building blocks, collaborate, ask an AI agent to make changes, manage source control, and operate deployments. Neuron is the execution and composition foundation. Clarity does not maintain a competing workflow runtime.
+Clarity is where people and teams describe what they want to build, compose reusable building blocks, collaborate, ask an AI agent to make changes, manage source control, and operate deployments. Neuron is the software-composition framework and project execution foundation. Clarity does not maintain a competing composition or execution runtime.
 
 ## Product model
 
@@ -47,11 +47,11 @@ A user can connect GitHub and provision one dedicated repository for each Clarit
 
 ### Deployment and operations
 
-Clarity manages deployment targets and versions while Neuron executes the built Assembly. The first target is a Clarity-operated managed Neuron service shared by Clarity projects through an authenticated gateway; Clarity does not provision a VM/VPS for every project. A single runtime process may serve multiple projects only after the pinned Neuron contract proves tenant isolation, concurrent execution safety, and persistence across service restarts. If that proof fails, keep the shared control plane and gateway but isolate runtime instances rather than sharing unsafe state. Use documented PostgreSQL-backed Neuron storage and managed PostgreSQL for durable Clarity data; ephemeral service filesystems are for disposable cache/temp data only. A low-cost reference deployment can use Render for managed compute and Neon for PostgreSQL. Render's free web-service tier is suitable only for prototypes that can tolerate idle spin-down, cold starts, ephemeral filesystems, and resource limits; use an always-on paid compute tier when predictable alpha availability is required, and benchmark before sizing. Keep hosting providers replaceable. Execution history, events, logs, and results are presented through a consistent operations experience.
+Clarity manages deployment targets and versions while Neuron executes the built Assembly. The first target is a Clarity-operated managed Neuron service shared by Clarity projects through an authenticated gateway; Clarity does not provision a VM/VPS for every project. A single runtime process may serve multiple projects only after the pinned Neuron contract proves tenant isolation, concurrent execution safety, and persistence across service restarts. If that proof fails, keep the shared control plane and gateway but isolate runtime instances rather than sharing unsafe state. Select a storage provider documented by the pinned Neuron revision. Although the upstream architecture documents PostgreSQL storage, PostgreSQL parity is explicitly unverified without a test DSN; do not make it the production default until integration, backup/restore and restart behavior are verified. Use managed PostgreSQL for durable Clarity data; ephemeral service filesystems are for disposable cache/temp data only. A low-cost reference deployment can use Render for managed compute and Neon for PostgreSQL. Render's free web-service tier is suitable only for prototypes that can tolerate idle spin-down, cold starts, ephemeral filesystems, and resource limits; use an always-on paid compute tier when predictable alpha availability is required, and benchmark before sizing. Keep hosting providers replaceable. Execution history, events, logs, and results are presented through a consistent operations experience.
 
 ## Product principles
 
-1. **Neuron owns execution.** Clarity must not grow a second workflow runtime, scheduler, or Capability execution protocol.
+1. **Neuron owns composition and execution.** Clarity must not grow a second Assembly compiler, project runtime, scheduler, or Capability execution protocol.
 2. **Contracts before implementation.** Assemblies, Capabilities, module ports, API DTOs, agent events, and deployment artifacts are explicit and versioned.
 3. **Portable by default.** Project source and built Assemblies must not depend on a running Clarity web application.
 4. **Modular ownership.** Domain modules own their logic, state, query behavior, and contracts. Cross-domain interaction is mediated by core ports and application composition.

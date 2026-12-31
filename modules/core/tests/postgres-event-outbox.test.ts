@@ -37,7 +37,8 @@ const claimedRow = {
   correlation_id: event.correlationId,
   payload: event.payload,
   lease_token: "00000000-0000-4000-8000-000000000001",
-  attempts: 1
+  attempts: 1,
+  exhausted_count: "0"
 };
 
 describe("PostgreSQL event outbox adapter", () => {
@@ -98,7 +99,7 @@ describe("PostgreSQL event outbox adapter", () => {
   it("claims due and expired records atomically with SKIP LOCKED and fresh lease tokens", async () => {
     const { outbox, query, setRows } = setup();
     setRows([claimedRow]);
-    await expect(outbox.claim({ limit: 5, leaseDurationMs: 30_000 }))
+    await expect(outbox.claim({ limit: 5, leaseDurationMs: 30_000, maxAttempts: 8 }))
       .resolves.toEqual(success([{
         event,
         leaseToken: claimedRow.lease_token,
@@ -112,14 +113,22 @@ describe("PostgreSQL event outbox adapter", () => {
     expect(statement?.text).toContain("clock_timestamp() + ($2::double precision * interval '1 millisecond')");
     expect(statement?.text).toContain('"available_at" <= clock_timestamp()');
     expect(statement?.text).toContain('"lease_expires_at" <= clock_timestamp()');
-    expect(statement?.values).toEqual([5, 30_000]);
+    expect(statement?.values).toEqual([5, 30_000, 8]);
+  });
+
+  it("reports atomically exhausted records in claim summaries, including empty claims", async () => {
+    const { outbox, query, setRows } = setup();
+    setRows([{ exhausted_count: "2" }]);
+    await expect(outbox.claimWithSummary!({ limit: 1, leaseDurationMs: 30_000, maxAttempts: 8 }))
+      .resolves.toEqual(success({ events: [], exhaustedCount: 2 }));
+    expect(query.mock.calls[0]?.[0]?.text).toContain('RIGHT JOIN (SELECT 1) AS "summary" ON TRUE');
   });
 
   it("decodes legacy JSON-string object payloads when claiming outbox records", async () => {
     const { outbox, setRows } = setup();
     setRows([{ ...claimedRow, payload: JSON.stringify(event.payload) }]);
 
-    await expect(outbox.claim({ limit: 1, leaseDurationMs: 30_000 })).resolves.toEqual(success([{
+    await expect(outbox.claim({ limit: 1, leaseDurationMs: 30_000, maxAttempts: 8 })).resolves.toEqual(success([{
       event,
       leaseToken: claimedRow.lease_token,
       attempts: 1
@@ -132,7 +141,8 @@ describe("PostgreSQL event outbox adapter", () => {
 
     await expect(outbox.claim({
       limit: 1,
-      leaseDurationMs: 30_000
+      leaseDurationMs: 30_000,
+      maxAttempts: 8
     })).resolves.toMatchObject({
       ok: false,
       error: { code: "OUTBOX_ROW_INVALID" }
@@ -144,12 +154,32 @@ describe("PostgreSQL event outbox adapter", () => {
 
     await expect(outbox.claim({
       limit: 0,
-      leaseDurationMs: 30_000
+      leaseDurationMs: 30_000,
+      maxAttempts: 8
     })).resolves.toMatchObject({
       ok: false,
       error: { code: "INVALID_OUTBOX_CLAIM" }
     });
     expect(query).not.toHaveBeenCalled();
+  });
+
+  it("renews only the current unexpired lease using the database clock", async () => {
+    const { outbox, query, setRows } = setup();
+    setRows([{ id: event.id }]);
+    await expect(outbox.renewLease!(event.id, claimedRow.lease_token, 45_000)).resolves.toEqual(success(undefined));
+    const sql = query.mock.calls[0]?.[0]?.text ?? "";
+    expect(sql).toContain("clock_timestamp() + ($3::double precision * interval");
+    expect(sql).toContain('"lease_token" = $2');
+    expect(sql).toContain('"lease_expires_at" > clock_timestamp()');
+    expect(query.mock.calls[0]?.[0]?.values).toEqual([event.id, claimedRow.lease_token, 45_000]);
+    query.mockClear();
+    await expect(outbox.renewLease!(event.id, claimedRow.lease_token, 0)).resolves.toMatchObject({ ok: false, error: { code: "INVALID_OUTBOX_LEASE_RENEWAL" } });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("returns lease-lost when renewal affects no current claim", async () => {
+    const { outbox, setRows } = setup(); setRows([]);
+    await expect(outbox.renewLease!(event.id, claimedRow.lease_token, 30_000)).resolves.toMatchObject({ ok: false, error: { code: "OUTBOX_LEASE_LOST" } });
   });
 
   it("fences publication acknowledgements by status, token, and lease expiry", async () => {

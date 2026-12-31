@@ -6,7 +6,7 @@ describe("InternalExecutionService bounded execution", () => {
     it("submits work to the pool and persists successful completion", async () => {
         let complete!: () => void;
         const terminal = new Promise<void>(resolve => { complete = resolve; });
-        const updateExecutionStatus = vi.fn(async () => { complete(); });
+        const updateExecutionStatus = vi.fn(async (params: any) => { if (params.status === "success") complete(); });
         const service = new InternalExecutionService({
             createExecution: async () => ({ id: "execution-1" }),
             executeWorkflow: async command => {
@@ -24,11 +24,43 @@ describe("InternalExecutionService bounded execution", () => {
         })).resolves.toEqual({ ok: true, executionId: "execution-1" });
 
         await terminal;
+        expect(updateExecutionStatus).toHaveBeenNthCalledWith(1, expect.objectContaining({status: "running"}), "workflow-1");
         expect(updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({
             executionId: "execution-1",
             status: "success",
             userId: "user-1"
         }), "workflow-1");
+    });
+
+    it("keeps queued executions pending until a worker slot is available", async () => {
+        let release!: () => void;
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        const pool = new ExecutionPool({maxConcurrentExecutions: 1, maxQueuedExecutions: 1});
+        pool.submit("occupying-execution", async () => { await gate; });
+        const updateExecutionStatus = vi.fn(async () => undefined);
+        const service = new InternalExecutionService({
+            createExecution: async () => ({id: "queued-execution"}),
+            executeWorkflow: async () => ({response: null, nodesContext: {}, globalVariables: {}}),
+            updateExecutionStatus,
+        }, pool);
+
+        await expect(service.start({
+            workflowId: "queued-workflow",
+            userId: "queued-user",
+            graph: {nodes: [], edges: []},
+            request: {},
+        })).resolves.toEqual({ok: true, executionId: "queued-execution"});
+
+        expect(updateExecutionStatus).not.toHaveBeenCalled();
+        release();
+        await vi.waitFor(() => expect(updateExecutionStatus).toHaveBeenCalledWith(
+            expect.objectContaining({executionId: "queued-execution", status: "running"}),
+            "queued-workflow",
+        ));
+        await vi.waitFor(() => expect(updateExecutionStatus).toHaveBeenCalledWith(
+            expect.objectContaining({executionId: "queued-execution", status: "success"}),
+            "queued-workflow",
+        ));
     });
 
     it("returns a retryable pool-full result and persists failure", async () => {
@@ -62,7 +94,7 @@ describe("InternalExecutionService bounded execution", () => {
         let observedSignal!: AbortSignal;
         let failed!: () => void;
         const failure = new Promise<void>(resolve => { failed = resolve; });
-        const updateExecutionStatus = vi.fn(async () => { failed(); });
+        const updateExecutionStatus = vi.fn(async (params: any) => { if (params.status === "cancelled") failed(); });
         const service = new InternalExecutionService({
             createExecution: async () => ({ id: "execution-3" }),
             executeWorkflow: async command => new Promise<any>((_, reject) => {
@@ -86,7 +118,33 @@ describe("InternalExecutionService bounded execution", () => {
         expect(observedSignal.aborted).toBe(true);
         expect(updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({
             executionId: "execution-3",
-            status: "failed"
+            status: "cancelled"
         }), "workflow-3");
+    });
+});
+
+
+describe("InternalExecutionService deadline outcomes", () => {
+    it("persists a deadline as timeout rather than generic failure", async () => {
+        vi.stubEnv("WORKFLOW_EXECUTION_TIMEOUT_MS", "5");
+        let observedSignal!: AbortSignal;
+        const updateExecutionStatus = vi.fn(async () => undefined);
+        const service = new InternalExecutionService({
+            createExecution: async () => ({id:"execution-timeout"}),
+            executeWorkflow: async command => new Promise<any>((_, reject) => {
+                observedSignal = command.signal!;
+                if (observedSignal.aborted) return reject(observedSignal.reason);
+                observedSignal.addEventListener("abort", () => reject(observedSignal.reason), {once:true});
+            }),
+            updateExecutionStatus,
+        }, new ExecutionPool({maxConcurrentExecutions:1}));
+
+        await service.start({workflowId:"workflow-timeout",userId:"user-1",graph:{nodes:[],edges:[]},request:{}});
+        await vi.waitFor(() => expect(updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({status: "timeout"}), "workflow-timeout"));
+        expect(observedSignal.aborted).toBe(true);
+        expect(updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({
+            executionId:"execution-timeout",status:"timeout",userId:"user-1",
+        }),"workflow-timeout");
+        vi.unstubAllEnvs();
     });
 });

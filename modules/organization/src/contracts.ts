@@ -1,5 +1,5 @@
 import { createPortToken } from "@repo/core/client";
-import type { Result } from "@repo/core/client";
+import type { Result, SecretCiphertextEnvelope } from "@repo/core/client";
 
 export const ORGANIZATION_ROLES = ["owner", "admin", "member"] as const;
 export type OrganizationRole = (typeof ORGANIZATION_ROLES)[number];
@@ -59,6 +59,9 @@ export const organizationAccessPort =
   createPortToken<OrganizationAccessPort>("organization.access");
 
 export interface OrganizationInvitationCreateInput {
+  readonly correlationId: string;
+  readonly id: string;
+  readonly deliveryEnvelope?: SecretCiphertextEnvelope;
   readonly organizationId: string;
   readonly normalizedEmail: string;
   readonly role: OrganizationInvitationRole;
@@ -79,11 +82,13 @@ export interface OrganizationInvitationRepositoryPort {
   /** Expires a bounded batch using the database clock and appends audit events atomically. */
   expirePending(input: { readonly limit: number }): Promise<Result<number>>;
   acceptPending(input: {
+    readonly correlationId: string;
     readonly tokenHash: string;
     readonly normalizedEmail: string;
     readonly userId: string;
   }): Promise<Result<OrganizationInvitationAcceptance>>;
   revokePending(input: {
+    readonly correlationId: string;
     readonly organizationId: string;
     readonly invitationId: string;
     readonly revokedBy: string;
@@ -96,17 +101,20 @@ export interface OrganizationInvitationReceipt {
   readonly normalizedEmail: string;
   readonly role: OrganizationInvitationRole;
   readonly expiresAt: string;
-  /** Return this bearer token once through a trusted delivery channel; never persist or log it. */
-  readonly token: string;
+  /** Present only when no encrypted delivery channel is configured. */
+  readonly token?: string;
+  readonly deliveryQueued: boolean;
 }
 
 export interface OrganizationInvitationPort {
   create(input: {
     readonly context: OrganizationAuthorizationContext;
+    readonly correlationId: string;
     readonly email: string;
     readonly role: OrganizationInvitationRole;
   }): Promise<Result<OrganizationInvitationReceipt>>;
   accept(input: {
+    readonly correlationId: string;
     readonly token: string;
     readonly userId: string;
     readonly verifiedEmail: string;
@@ -114,6 +122,7 @@ export interface OrganizationInvitationPort {
   }): Promise<Result<{ readonly organizationId: string; readonly role: OrganizationInvitationRole }>>;
   revoke(input: {
     readonly context: OrganizationAuthorizationContext;
+    readonly correlationId: string;
     readonly invitationId: string;
   }): Promise<Result<void>>;
 }
@@ -128,6 +137,7 @@ export interface OrganizationMembershipRepositoryPort {
     readonly organizationId: string;
     readonly userId: string;
     readonly actorId: string;
+    readonly correlationId: string;
     readonly expectedRole: OrganizationRole;
     readonly nextRole: OrganizationRole;
   }): Promise<Result<boolean>>;
@@ -135,6 +145,7 @@ export interface OrganizationMembershipRepositoryPort {
     readonly organizationId: string;
     readonly userId: string;
     readonly actorId: string;
+    readonly correlationId: string;
     readonly expectedRole: OrganizationRole;
   }): Promise<Result<boolean>>;
   transferOwnership(input: {
@@ -142,23 +153,27 @@ export interface OrganizationMembershipRepositoryPort {
     readonly currentOwnerId: string;
     readonly nextOwnerId: string;
     readonly actorId: string;
+    readonly correlationId: string;
   }): Promise<Result<boolean>>;
 }
 
 export interface OrganizationMembershipPort {
   changeRole(input: {
     readonly context: OrganizationAuthorizationContext;
+    readonly correlationId: string;
     readonly userId: string;
     readonly currentRole: OrganizationRole;
     readonly nextRole: OrganizationRole;
   }): Promise<Result<void>>;
   remove(input: {
     readonly context: OrganizationAuthorizationContext;
+    readonly correlationId: string;
     readonly userId: string;
     readonly targetRole: OrganizationRole;
   }): Promise<Result<void>>;
   transferOwnership(input: {
     readonly context: OrganizationAuthorizationContext;
+    readonly correlationId: string;
     readonly nextOwnerId: string;
   }): Promise<Result<void>>;
 }

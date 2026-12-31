@@ -4,6 +4,7 @@ import {
     integer,
     jsonb,
     timestamp,
+    text,
 } from "drizzle-orm/pg-core"
 import { workflows } from "./workflowSchema.js"
 
@@ -25,6 +26,11 @@ export const workflowVersions = pgTable("workflow_versions", {
 
     edges: jsonb("edges")
         .notNull(),
+
+    // Set once after compilation; null means this version has not been compiled.
+    artifactFormat: text("artifact_format"),
+    artifactDigest: text("artifact_digest"),
+    artifactContent: jsonb("artifact_content"),
 
     createdAt: timestamp("created_at", { withTimezone: true })
         .defaultNow()

@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
     getDeploymentById: vi.fn(),
     createExecution: vi.fn(),
     updateExecutionStatus: vi.fn(),
+    attachRuntimeExecutionIdentity: vi.fn(),
     saveDeployWorkflowData: vi.fn(),
     getDeploymentByWorkflowId: vi.fn(),
     getALLDeploymentByWorkflowId: vi.fn(),
@@ -23,9 +24,15 @@ vi.mock("@neuron/db", () => ({
     getDeploymentByWorkflowId: mocks.getDeploymentByWorkflowId,
     saveDeployWorkflowData: mocks.saveDeployWorkflowData,
     updateExecutionStatus: mocks.updateExecutionStatus,
+    attachRuntimeExecutionIdentity: mocks.attachRuntimeExecutionIdentity,
 }));
 vi.mock("@neuron/auth", () => ({ supabase: { auth: { getUser: vi.fn() } } }));
 vi.mock("@/composition/executeWorkflow", () => ({ executeWorkflow: mocks.executeWorkflow }));
+vi.mock("../src/adapters/credentialSecretReader.js", () => ({
+    credentialSecretReader: {
+        decryptDeploymentSecret: vi.fn(async (value: string) => value),
+    },
+}));
 vi.mock("@neuron/shared/server", () => ({
     decryptSecret: mocks.decryptSecret,
     encryptSecret: mocks.encryptSecret,
@@ -63,7 +70,7 @@ const DEPLOYMENT = {
     userId: "owner-1",
     private: true,
     secretKey: "master-secret",
-    nodes: [],
+    nodes: [{ id: "node-1", type: "trigger", config: {} }],
     edges: [],
     isActive: true,
 };
@@ -116,8 +123,12 @@ describe("public execution secret header contract", () => {
         expect(response.statusCode).toBe(200);
         expect(response.body).toEqual({ ok: true });
         expect(mocks.executeWorkflow).toHaveBeenCalledTimes(1);
-        expect(mocks.updateExecutionStatus).toHaveBeenCalledWith(
-            expect.objectContaining({ status: "success", executionId: "execution-1" }),
+        expect(mocks.updateExecutionStatus).toHaveBeenNthCalledWith(1,
+            expect.objectContaining({status: "running", executionId: "execution-1"}),
+            DEPLOYMENT.workflowId,
+        );
+        expect(mocks.updateExecutionStatus).toHaveBeenNthCalledWith(2,
+            expect.objectContaining({status: "success", executionId: "execution-1"}),
             DEPLOYMENT.workflowId,
         );
     });
@@ -181,6 +192,33 @@ describe("explicit public visibility (D-19)", () => {
         expect(mocks.createExecution).not.toHaveBeenCalled();
     });
 
+    it.each([
+        ["missing owner identity", { userId: undefined }],
+        ["missing workflow identity", { workflowId: undefined }],
+        ["missing graph nodes", { nodes: undefined }],
+        ["non-array graph edges", { edges: {} }],
+    ])("rejects a public deployment with %s before execution", async (_label, override) => {
+        const response = makeResponse();
+        mocks.getDeploymentById.mockResolvedValue({ ...DEPLOYMENT, private: false, ...override });
+        const request = {
+            params: { deploymentId: DEPLOYMENT.id },
+            headers: {},
+            query: {},
+            body: {},
+        };
+
+        await executeDeployedWorkflowController(request as any, response as any);
+
+        expect(response.statusCode).toBe(403);
+        expect(response.body).toEqual({
+            success: false,
+            error: "Invalid Deployment",
+            message: "The deployment identity or workflow graph is unavailable or invalid.",
+        });
+        expect(mocks.createExecution).not.toHaveBeenCalled();
+        expect(mocks.executeWorkflow).not.toHaveBeenCalled();
+    });
+
     it("executes a deployment explicitly marked public without a key", async () => {
         const response = makeResponse();
         const request = {
@@ -206,6 +244,7 @@ describe("public execution audit", () => {
             getDeploymentById: mocks.getDeploymentById,
             createExecution: mocks.createExecution,
             updateExecutionStatus: mocks.updateExecutionStatus,
+            decryptDeploymentSecret: async (value: string) => value,
             auditPublicExecution: audit,
         };
         return new DeployedExecutionService(deps);
@@ -238,6 +277,48 @@ describe("public execution audit", () => {
         expect(JSON.stringify(audit.mock.calls)).not.toContain(secret);
     });
 
+    it.each([
+        ["missing owner identity", { userId: undefined }],
+        ["missing deployment row identity", { id: undefined }],
+    ])("rejects a private deployment with %s before decryption", async (_label, override) => {
+        const response = makeResponse();
+        mocks.getDeploymentById.mockResolvedValue({ ...DEPLOYMENT, ...override });
+        const request = {
+            params: { deploymentId: DEPLOYMENT.id },
+            headers: { "x-neuron-key": "provided-key" },
+            query: {},
+            body: {},
+        };
+
+        await executeDeployedWorkflowController(request as any, response as any);
+
+        expect(response.statusCode).toBe(403);
+        expect(mocks.executeWorkflow).not.toHaveBeenCalled();
+        expect(mocks.createExecution).not.toHaveBeenCalled();
+    });
+
+    it("rejects a private deployment with a missing stored credential before decryption", async () => {
+        const response = makeResponse();
+        mocks.getDeploymentById.mockResolvedValue({ ...DEPLOYMENT, secretKey: null });
+        const request = {
+            params: { deploymentId: DEPLOYMENT.id },
+            headers: { "x-neuron-key": "provided-key" },
+            query: {},
+            body: {},
+        };
+
+        await executeDeployedWorkflowController(request as any, response as any);
+
+        expect(response.statusCode).toBe(403);
+        expect(response.body).toEqual({
+            success: false,
+            error: "Invalid Identity",
+            message: "The deployment credential is unavailable or invalid.",
+        });
+        expect(mocks.executeWorkflow).not.toHaveBeenCalled();
+        expect(mocks.createExecution).not.toHaveBeenCalled();
+    });
+
     it("does not emit a public audit event for a private execution", async () => {
         const audit = vi.fn();
         mocks.getDeploymentById.mockResolvedValue(DEPLOYMENT);
@@ -254,6 +335,29 @@ describe("public execution audit", () => {
 
         expect(response.statusCode).toBe(200);
         expect(audit).not.toHaveBeenCalled();
+    });
+});
+
+describe("deployment secret reader enforcement", () => {
+    it("fails closed instead of falling back to legacy process-key decryption", async () => {
+        const service = new DeployedExecutionService({
+            executeWorkflow: mocks.executeWorkflow,
+            getDeploymentById: mocks.getDeploymentById,
+            createExecution: mocks.createExecution,
+            updateExecutionStatus: mocks.updateExecutionStatus,
+        } as any);
+        const response = makeResponse();
+        const request = {
+            headers: { "x-neuron-key": DEPLOYMENT.secretKey },
+            ip: "192.0.2.10",
+        };
+
+        await service.execute(request as any, response as any, DEPLOYMENT.id);
+
+        expect(response.statusCode).toBe(403);
+        expect(mocks.executeWorkflow).not.toHaveBeenCalled();
+        expect(mocks.createExecution).not.toHaveBeenCalled();
+        expect(mocks.decryptSecret).not.toHaveBeenCalled();
     });
 });
 

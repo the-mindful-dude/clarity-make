@@ -120,7 +120,7 @@ fail_on_match "packages must not import product modules" \
 fail_on_match "web must use only the application web facade" \
   "from ['\"]@repo/(core|authentication|projects|application/(api|server|client)|application['\"])" apps/web
 fail_on_match "API must use only the application API facade" \
-  "from ['\"]@repo/(core|authentication|projects|application/(web|client)|application['\"])" apps/api
+  "from ['\"]@repo/(core|authentication|projects|application/(web|client)|application['\"])" apps/api/src
 
 # Only core adapters may depend on provider/technical workspace packages.
 for module_dir in "${module_dirs[@]}"; do

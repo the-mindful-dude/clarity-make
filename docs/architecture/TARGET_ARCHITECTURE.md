@@ -2,7 +2,7 @@
 
 ## 1. Architecture objective
 
-Clarity is a modular application and control plane around Neuron. The architecture separates domain ownership, application composition, transport shells, and replaceable infrastructure packages.
+Clarity is a modular, runtime-agnostic application and control plane. Xiron ([upstream repository](https://github.com/xiron-runtime/xiron), [integration reference](XIRON_RUNTIME_INTEGRATION.md)) is an initial runtime provider, not an architectural dependency. The architecture separates domain ownership, application composition, transport shells, and replaceable infrastructure packages.
 
 The repository must distinguish two concepts:
 
@@ -62,10 +62,10 @@ The actual module list may be adjusted during the inventory task, but each modul
 - **Frontend boundary:** `apps/web` consumes Clarity-owned business behavior only through `modules/application/web`. It does not import domain modules, `modules/core`, or workspace packages directly.
 - **Module composition:** application composition wires public domain-module registrations through the generic registration and port contracts owned by `modules/core`. Domain modules never import peer modules.
 - **Authorization:** organization roles are Owner, Admin, and Member; workspace roles are Admin, Editor, and Viewer. Project access inherits from the containing workspace; there are no project-specific role overrides in the initial model.
-- **Nested Assemblies:** defer all subassembly composition until Neuron provides native nested-Assembly support. Clarity implements no flattening, expansion, or emulation in the meantime.
+- **Nested Assemblies:** defer all subassembly composition until Xiron provides native nested-Assembly support. Clarity implements no flattening, expansion, or emulation in the meantime.
 - **Agent:** Eve is the chosen orchestration framework and is accessed only behind the `AgentService` port.
 - **GitHub:** each Clarity project has one dedicated GitHub repository.
-- **Initial hosting:** Clarity operates a shared managed Neuron service behind an authenticated gateway; do not provision one VM/VPS per project. A single runtime process serves multiple projects only after tenant isolation, concurrency and restart-persistence tests pass. Otherwise, isolate runtime instances behind the same shared control plane. Use durable PostgreSQL-backed storage and keep hosting providers replaceable.
+- **Initial hosting:** Clarity operates a shared managed Xiron service behind an authenticated gateway; do not provision one VM/VPS per project. A single runtime process serves multiple projects only after tenant isolation, concurrency and restart-persistence tests pass. Otherwise, isolate runtime instances behind the same shared control plane. Select a storage provider documented by the pinned Xiron revision; PostgreSQL parity is not assumed until integration, backup/restore and restart-persistence tests pass. Keep hosting providers replaceable.
 
 ## 3. Dependency rules
 
@@ -89,7 +89,7 @@ Cross-domain collaboration is expressed through interfaces, events, and identifi
 Core owns:
 
 - Stable cross-module contracts, identifiers, DTOs, and result/error shapes.
-- Ports for persistence, authentication, HTTP/API access, Neuron, GitHub, model providers, deployment targets, events, and clock/ID services.
+- Ports for persistence, authentication, HTTP/API access, workflow runtime providers, GitHub, model providers, deployment targets, events, and clock/ID services.
 - Typed event definitions and the event publication/subscription contract.
 - Dependency-injection or module-registration primitives used by application composition.
 - Browser-safe adapters and server-only adapters in separate entry points.
@@ -138,7 +138,7 @@ The web app must not own duplicated domain state, API calls, query keys, or busi
 
 It may own HTTP server setup, route registration, middleware, request/response adaptation, transport-level validation, and protocol concerns. It must call `modules/application/api` for application operations.
 
-It must not import workspace packages, database repositories, domain module internals, Neuron implementation internals, or UI modules. Controllers should be thin: authenticate/authorize at the appropriate boundary, validate transport input, invoke an application operation, and map the result to an HTTP response.
+It must not import workspace packages, database repositories, domain module internals, Xiron implementation internals, or UI modules. Controllers should be thin: authenticate/authorize at the appropriate boundary, validate transport input, invoke an application operation, and map the result to an HTTP response.
 
 Business logic, persistence orchestration, and provider integration belong in modules and core adapters.
 
@@ -177,28 +177,41 @@ Each module must document:
 - Its persistence and authorization assumptions.
 - How it is tested.
 
-## 5. Neuron boundary
+## 5. Workflow runtime boundary
 
-Neuron is the only workflow composition compiler and execution runtime.
+Clarity is a runtime-agnostic control plane. It owns project identity, authorization, Assembly authoring, deployment policy, and the mapping between Clarity resources and runtime resources. It does not own execution scheduling, durability, retries, or recovery.
 
-Clarity responsibilities:
-- Authoring a visual Assembly draft.
-- Maintaining project identity, revisions, editor layout, and metadata.
+### Provider-neutral contract
+
+All application and domain code interacts with the `WorkflowRuntimePort` in `modules/core/src/ports/workflow-runtime.ts`. The contract uses Clarity-owned concepts: immutable artifact references, runtime instances, normalized execution states, execution requests/results, cancellation, and signals. It must not expose vendor DTOs, SDK classes, HTTP paths, provider-specific status enums, or provider-specific identifiers as domain types.
+
+The server-side provider resolver selects an explicitly configured provider by stable provider ID. Missing or duplicate providers fail during composition; the system must never silently fail over an in-flight execution to a different provider. Provider choice is an infrastructure configuration, not a project-domain dependency.
+
+The server-only workflow runtime application service (`modules/core/src/runtime/workflow-runtime-application.ts`) coordinates artifact registration, instance provisioning, and execution start through the selected port. It validates provider ownership and resource consistency, requires a stable idempotency key for launch, and propagates cancellation. It is an orchestration boundary, not a second execution engine: durable scheduling, retries, and recovery remain provider responsibilities. Production API routing is not considered migrated until Assembly persistence, authorization, deployment mapping, and application composition are wired to this service.
+
+Provider adapters live behind the core boundary. Xiron is the first implemented adapter, not the canonical runtime abstraction. Its upstream source, reviewed revision, verified capabilities, and production acceptance gates are maintained in the [Xiron runtime integration reference](XIRON_RUNTIME_INTEGRATION.md). Another runtime must be addable by implementing the same port and its capability contract, without changing project, Assembly, deployment, or API domain logic. Provider-specific mapping and compatibility code stays inside that adapter.
+
+### Clarity responsibilities
+- Authoring visual Assembly drafts and maintaining project identity, revisions, editor layout, and metadata.
 - Discovering and searching the Capability catalogue.
-- Requesting validation, build, registration, and execution through a Neuron adapter.
-- Presenting build results, execution events, logs, and results.
-- Managing deployment targets and authorization.
+- Validating and producing immutable runtime-neutral artifact references.
+- Selecting an allowed runtime provider through server-side deployment configuration.
+- Enforcing tenant authorization and mapping Clarity projects to provider-scoped artifact/instance identities.
+- Presenting normalized execution state, events, logs, and results.
 
-Neuron responsibilities:
-- Canonical Assembly contracts and validation.
-- Assembly compilation and execution planning.
-- Capability Runtime resolution and version freezing.
-- Assembly registration, instance lifecycle, scheduling, and execution.
-- Execution persistence, event history, event streaming, results, cancellation, and signal delivery within its supported contract.
+### Runtime provider responsibilities
+- Canonical executable artifact validation/compilation where supported.
+- Runtime instance lifecycle and execution scheduling.
+- Execution persistence, durability, retry/recovery semantics, and cancellation.
+- Event history/streaming, result retrieval, and signal delivery where supported.
 
-The Clarity adapter uses Neuron's supported public CLI/API/SDK contracts. It must not import Neuron Go internals or duplicate N.O.R.E. semantics in TypeScript.
+Clarity must not reproduce a provider's durable execution engine. The legacy Clarity runtime remains a temporary migration source only; it is not the fallback when a selected external provider is unavailable. Runtime-provider capabilities are explicit, and use cases must reject unsupported operations rather than infer support from provider identity.
 
-Pin or record the Neuron tool/runtime version and the exact Assembly artifact hash used for each build/deployment. Compatibility checks must fail clearly on unsupported contracts.
+### Xiron adapter constraints
+The Xiron adapter uses only the public API/CLI/SDK contracts documented in [xiron-runtime/xiron](https://github.com/xiron-runtime/xiron). It must not import Xiron Go internals or reproduce N.O.R.E. semantics in TypeScript. Xiron is still under active development: pin the tested revision, isolate all wire DTOs and compatibility behavior in its adapter, and expect contract changes to be handled there. Do not make Xiron-specific assumptions part of the generic port.
+
+For every provider, record the provider ID, compatibility/version, immutable artifact digest, and provider-scoped artifact/instance references. A provider migration requires an explicit artifact compatibility/export/import strategy; never assume one provider can execute another provider's artifact or that a live execution can be moved between providers.
+
 
 ### Assembly document and editor layout
 
@@ -210,7 +223,7 @@ Keep executable Assembly semantics separate from presentation metadata:
 
 An exported project must build without the Clarity frontend. Editor layout must never change runtime semantics.
 
-The current Neuron contract reviewed for this architecture does not establish native nested-Assembly support. **Subassembly composition is deferred until Neuron explicitly ships and documents native nested-Assembly support.** Until that gate is met, Clarity must not implement nested Assembly authoring or execution, compile-time flattening, expansion/inlining, fake Capability Runtime wrappers, or any other emulation. A later implementation requires a separate compatibility review against the supported Neuron contract; it is not part of the current foundation scope.
+The current Xiron contract reviewed for this architecture does not establish native nested-Assembly support. **Subassembly composition is deferred until Xiron explicitly ships and documents native nested-Assembly support.** Until that gate is met, Clarity must not implement nested Assembly authoring or execution, compile-time flattening, expansion/inlining, fake Capability Runtime wrappers, or any other emulation. A later implementation requires a separate compatibility review against the supported Xiron contract; it is not part of the current foundation scope.
 
 ## 6. Agent architecture
 
@@ -222,7 +235,7 @@ The agent operates through typed, permission-checked tools for:
 - Reading project and Assembly context.
 - Searching the Capability catalogue.
 - Proposing and applying revision-aware Assembly patches.
-- Validating and building through Neuron.
+- Validating and building through the selected runtime provider's adapter.
 - Managing GitHub synchronization and deployments when authorized.
 
 Keep two event domains distinct:
@@ -234,7 +247,7 @@ Every write includes a base project revision. Reject or reconcile stale patches 
 
 Model selection is provider-neutral. Provider credentials and routing policy are stored server-side and governed by organization settings. Model capabilities (tool calls, structured output, image input, streaming) must be checked before selection.
 
-Neuron executes user Assemblies. Eve coordinates agent work. Neither should take ownership of the other's lifecycle.
+The selected runtime provider executes immutable artifacts. Eve coordinates agent work. Neither should take ownership of the other's lifecycle.
 
 ## 7. Organization and authorization model
 
@@ -278,15 +291,15 @@ The initial repository relationship is one-to-one: every Clarity project has exa
 
 A project synchronization record includes repository identity, installation/owner context, default branch, commit SHA, project revision, Assembly path, sync state, and conflict information. Repository synchronization is independent of deployment. A project may be committed without being deployed, and a validated Assembly may be deployed without making its source public.
 
-Deployment providers implement a core port. The first supported Neuron target is a **Clarity-operated managed Neuron service** shared by Clarity projects through an authenticated gateway. Do not provision one VM/VPS per project. Keep the early topology to one shared control plane/gateway and a small managed runtime service. The gateway authenticates callers, derives tenant/project identity from trusted Clarity auth context, authorizes access, and maps each project to its Neuron Assembly identity. The browser never receives an unauthenticated direct runtime endpoint or a service credential.
+Deployment providers implement core ports. The first runtime deployment target may be a **Clarity-operated managed Xiron service**, exposed through the same authenticated gateway and provider-neutral runtime port used for any later engine. Do not provision one VM/VPS per project. Keep the early topology to one shared control plane/gateway and a small managed runtime service. The gateway authenticates callers, derives tenant/project identity from trusted Clarity auth context, authorizes access, and maps each project to a provider-scoped artifact identity. The browser never receives an unauthenticated direct runtime endpoint or a service credential.
 
-A single Neuron runtime process may serve multiple projects only after the pinned Neuron contract passes integration tests for tenant isolation across Assembly registration/lookup, executions, events, results and administrative controls; concurrent execution; and restart persistence. Do not infer tenant isolation from CLI remote-endpoint support. If a single process cannot pass those tests, preserve the shared Clarity control plane but isolate runtime instances. Do not ship an unsafe shared process or make per-project VMs the default product model.
+A single Xiron runtime process may serve multiple projects only after the pinned Xiron contract passes integration tests for tenant isolation across Assembly registration/lookup, executions, events, results and administrative controls; concurrent execution; and restart persistence. Do not infer tenant isolation from CLI remote-endpoint support. If a single process cannot pass those tests, preserve the shared Clarity control plane but isolate runtime instances. Do not ship an unsafe shared process or make per-project VMs the default product model.
 
-Use Neuron's documented PostgreSQL storage provider for durable runtime state and managed PostgreSQL for Clarity data. Do not rely on ephemeral service filesystems or SQLite on ephemeral disk for durable production state. Local disk may hold disposable caches and temporary artifacts only. Verify backup/restore and restart behavior; do not promise in-memory execution resumption after a restart unless the pinned Neuron contract explicitly guarantees it.
+Use a storage provider documented by the pinned Xiron revision for runtime state. The upstream architecture documents PostgreSQL storage but explicitly states that PostgreSQL parity is unverified without a test DSN; production use is gated on integration, backup/restore and restart tests for the pinned revision. Use managed PostgreSQL for Clarity data. Do not rely on ephemeral service filesystems or SQLite on ephemeral disk for durable production state. Local disk may hold disposable caches and temporary artifacts only. Do not promise in-memory execution resumption after a restart unless the pinned Xiron contract explicitly guarantees it.
 
-A low-cost reference deployment can run the API/gateway and Neuron service on Render with PostgreSQL on Neon. Render Free can support a prototype, but its web services sleep when idle and use ephemeral filesystems with resource limits; it is not a production availability guarantee. Move to an always-on paid compute tier when predictable alpha availability is needed, and benchmark CPU/memory before selecting an instance size. Re-check provider limits at deployment time because free-tier terms can change. Keep compute and database providers behind deployment configuration so they can be replaced without changing domain modules.
+A low-cost reference deployment can run the API/gateway and Xiron service on Render with PostgreSQL on Neon. Render Free can support a prototype, but its web services sleep when idle and use ephemeral filesystems with resource limits; it is not a production availability guarantee. Move to an always-on paid compute tier when predictable alpha availability is needed, and benchmark CPU/memory before selecting an instance size. Re-check provider limits at deployment time because free-tier terms can change. Keep compute and database providers behind deployment configuration so they can be replaced without changing domain modules.
 
-A target and release refer to an immutable Neuron build artifact, pinned dependencies, a target environment, and secret references. Do not assume that planned Neuron container/remote Capability Runtime types are already supported. Do not add additional hosting targets or orchestration layers until the shared managed service path is operational and verified. Keep the initial service simple; Kubernetes and a multi-node control plane are not prerequisites.
+A target and release refer to an immutable Xiron build artifact, pinned dependencies, a target environment, and secret references. Do not assume that planned Xiron container/remote Capability Runtime types are already supported. Do not add additional hosting targets or orchestration layers until the shared managed service path is operational and verified. Keep the initial service simple; Kubernetes and a multi-node control plane are not prerequisites.
 
 ## 9. UI, styling and themes
 
@@ -310,7 +323,7 @@ Keep component behavior and styling consistent with the existing design system. 
 Required checks for the foundation migration:
 
 - Unit tests for domain invariants and use cases.
-- Adapter contract tests for database, authentication, API client, Neuron, GitHub, model, and deployment boundaries.
+- Adapter contract tests for database, authentication, API client, Xiron, GitHub, model, and deployment boundaries.
 - Module tests for query keys/options, cache invalidation, and module-owned state.
 - Application composition tests with fakes for each core port.
 - API transport tests that exercise only the application facade.
@@ -337,10 +350,10 @@ A boundary is not established by documentation alone; it must be enforced by too
 4. Extract authentication, organization/workspace, and project domain logic one vertical slice at a time. Keep temporary compatibility facades only at application boundaries.
 5. Move browser queries and local state into their owning domain modules. Give each module its own TanStack Query definitions and state; remove duplicated provider/context ownership.
 6. Move API use cases and persistence orchestration out of apps/api. Leave thin route and middleware adapters.
-7. Establish the Clarity Assembly document contract and the Neuron adapter. Prove build, register, execute, stream, result retrieval, and cancellation against a supported Neuron revision.
+7. Establish the Clarity executable-artifact contract and provider-neutral runtime port. Prove build, registration, execution, event delivery, result retrieval, and cancellation with the initial provider adapter.
 8. Migrate the editor and project revisions to Assembly source while preserving editor layout separately.
 9. Add organization tenancy and migrate existing user-owned data with explicit dry-run, integrity checks, safe backfill, and rollback plan.
-10. Integrate the Eve-backed `AgentService`, Capability catalogue, one-repository-per-project GitHub synchronization, and the shared managed Neuron service behind its authenticated gateway after the relevant contracts and permission boundaries are enforced. Keep nested Assembly/subassembly work deferred until Neuron's native contract is available.
+10. Integrate the Eve-backed `AgentService`, Capability catalogue, one-repository-per-project GitHub synchronization, and the selected managed runtime provider behind its authenticated gateway after the relevant contracts and permission boundaries are enforced. Keep nested Assembly/subassembly work deferred until Xiron's native contract is available.
 11. Retire legacy execution imports and data paths only after no active project or deployment depends on them and the replacement has passed migration verification.
 
 Do not combine this sequence into one repository-wide refactor. Each vertical slice must have a bounded owner, tests, and a revertible change set.

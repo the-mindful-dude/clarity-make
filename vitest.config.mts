@@ -41,7 +41,15 @@ export default defineConfig({
           name: "modules",
           environment: "node",
           include: ["modules/**/*.{test,spec}.{ts,tsx}"],
-          exclude: [...exclude, "apps/**", "packages/**", "tests/**"],
+          exclude: [...exclude, "apps/**", "packages/**", "tests/**", "**/*.integration.test.ts"],
+        },
+      },
+      {
+        test: {
+          name: "postgres",
+          environment: "node",
+          include: ["modules/**/*postgres*.integration.test.ts"],
+          fileParallelism: false,
         },
       },
       {

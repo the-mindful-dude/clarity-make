@@ -68,3 +68,30 @@ export function createPostgresPersistenceAdapter(
     }
   };
 }
+
+ 
+export interface PostgresPersistenceRuntime {
+  readonly persistence: PersistencePort;
+  /** Closes the owned postgres.js pool. Safe to call more than once. */
+  close(): Promise<void>;
+}
+
+/**
+ * Creates a persistence adapter together with an explicit owner for its
+ * postgres.js connection pool. Prefer this in long-lived application processes.
+ */
+export function createPostgresPersistenceRuntime(
+  client: PostgresTransactionalClient & { end(options?: { readonly timeout?: number }): Promise<void> } =
+    createDatabaseClient() as unknown as PostgresTransactionalClient & { end(options?: { readonly timeout?: number }): Promise<void> },
+  mapError: PersistenceErrorMapper = defaultErrorMapper
+): PostgresPersistenceRuntime {
+  const persistence = createPostgresPersistenceAdapter(client, mapError);
+  let closing: Promise<void> | null = null;
+  return {
+    persistence,
+    close() {
+      if (!closing) closing = client.end({ timeout: 5 });
+      return closing;
+    }
+  };
+}

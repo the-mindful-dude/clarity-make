@@ -11,8 +11,8 @@ export interface SecretEncryptionContext {
   readonly tenantId: string;
   readonly resourceType: string;
   readonly resourceId: string;
-  /** Canonical ISO-8601 UTC timestamp; adapters must reject encrypt/decrypt after expiry. */
-  readonly expiresAt: string;
+  /** Canonical ISO-8601 UTC timestamp, or null for credentials with no defined expiry. Null is authenticated and never synthesized into a date. */
+  readonly expiresAt: string | null;
 }
 
 export interface SecretCiphertextMetadata {
@@ -84,9 +84,11 @@ export function createSecretEncryptionAad(
   }
 
   if (
-    typeof context.expiresAt !== "string" ||
-    !Number.isFinite(Date.parse(context.expiresAt)) ||
-    new Date(context.expiresAt).toISOString() !== context.expiresAt
+    context.expiresAt !== null && (
+      typeof context.expiresAt !== "string" ||
+      !Number.isFinite(Date.parse(context.expiresAt)) ||
+      new Date(context.expiresAt).toISOString() !== context.expiresAt
+    )
   ) {
     throw new TypeError("Secret encryption context expiry must be a canonical ISO-8601 UTC timestamp.");
   }
@@ -114,4 +116,53 @@ export function createSecretEncryptionAad(
     context.resourceId,
     context.expiresAt
   ]);
+}
+
+
+const ENVELOPE_KEYS = [
+  "algorithm", "authenticationTag", "ciphertext", "formatVersion", "keyId", "nonce"
+] as const;
+
+/** Structural validation for envelopes crossing a persistence boundary. */
+export function isSecretCiphertextEnvelope(value: unknown): value is SecretCiphertextEnvelope {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const candidate = value as Record<string, unknown>;
+  const keys = Object.keys(candidate).sort();
+  if (keys.length !== ENVELOPE_KEYS.length ||
+    keys.some((key, index) => key !== ENVELOPE_KEYS[index])) return false;
+  const base64url = (field: unknown, length?: number, allowEmpty = false): field is string =>
+    typeof field === "string" &&
+    (allowEmpty || field.length > 0) &&
+    field.length % 4 !== 1 &&
+    /^[A-Za-z0-9_-]*$/.test(field) &&
+    (length === undefined || field.length === length) &&
+    (field.length === 0 || field.length % 4 === 0 ||
+      (field.length % 4 === 2 && "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".indexOf(field[field.length - 1]!) % 16 === 0) ||
+      (field.length % 4 === 3 && "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".indexOf(field[field.length - 1]!) % 4 === 0));
+  return candidate.formatVersion === 1 &&
+    candidate.algorithm === "AES-256-GCM" &&
+    typeof candidate.keyId === "string" &&
+    /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(candidate.keyId) &&
+    base64url(candidate.nonce, 16) &&
+    base64url(candidate.authenticationTag, 22) &&
+    base64url(candidate.ciphertext, undefined, true);
+}
+
+/** Serializes only supported versioned envelopes; rejects extra or malformed fields. */
+export function serializeSecretCiphertextEnvelope(envelope: SecretCiphertextEnvelope): string {
+  if (!isSecretCiphertextEnvelope(envelope)) {
+    throw new TypeError("Secret ciphertext envelope is malformed or unsupported.");
+  }
+  return JSON.stringify(envelope);
+}
+
+/** Parses persisted JSON without leaking parser details or accepting legacy ciphertext. */
+export function parseSecretCiphertextEnvelope(value: string): SecretCiphertextEnvelope | null {
+  if (typeof value !== "string" || value.length === 0 || value.length > 1_048_576) return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return isSecretCiphertextEnvelope(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
 }

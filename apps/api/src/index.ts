@@ -1,4 +1,6 @@
 import express from "express";
+import { createGracefulHttpShutdown } from "./runtime/graceful-http-shutdown.js";
+import { createReadinessProbe } from "./runtime/readiness.js";
 import type { ErrorRequestHandler } from "express";
 import cors from "cors";
 import rateLimit from 'express-rate-limit';
@@ -16,8 +18,54 @@ import secretRoutes from "./routes/vault.route";
 import deploymentRoutes from "./routes/deployment.route";
 import executionRoute from "./routes/execution.route";
 import workspaceRoute from "./routes/workspace.route";
+import { createOrganizationRouter } from "./routes/organization.route.js";
+import { createDefaultApiApplicationRuntime, createPostgresOperationalHealthReaderForApplication } from "@repo/application/api";
+import { createOperationalHealthRouter } from "./routes/operational-health.route.js";
+import { parseOperationalHealthReconciliationThresholds } from "@repo/application/server";
+import {credentialSecretReader} from "./adapters/credentialSecretReader.js";
+import {
+    claimRuntimeExecutionsForReconciliation,
+    releaseRuntimeExecutionReconciliationLease,
+    renewRuntimeExecutionReconciliationLease,
+    updateExecutionStatus,
+} from "@neuron/db";
+import {createConfiguredWorkflowRuntimeResolver} from "./runtime/workflow-runtime.js";
+import {createRuntimeExecutionReconciliationWorker} from "./application/runtime-execution-reconciliation.worker.js";
+
+// Compose the application once per process; infrastructure remains behind the application boundary.
+const apiRuntime = await createDefaultApiApplicationRuntime();
+const apiApplication = apiRuntime.application;
+
+const runtimeResolver = createConfiguredWorkflowRuntimeResolver();
+const runtimeReconciliationWorker = runtimeResolver.list().length > 0
+    ? createRuntimeExecutionReconciliationWorker({
+        claimBatch: ({batchSize, leaseMs}) => claimRuntimeExecutionsForReconciliation({batchSize, leaseMs}),
+        releaseLease: releaseRuntimeExecutionReconciliationLease,
+        renewLease: renewRuntimeExecutionReconciliationLease,
+        updateExecutionStatus: async (input, workflowId) => {
+            const updated = await updateExecutionStatus(input, workflowId);
+            return {
+                result: updated.result,
+                ...(updated.finishedAt instanceof Date ? { finishedAt: updated.finishedAt } : {}),
+            };
+        },
+        runtimeResolver,
+        batchSize: Number(process.env.RUNTIME_RECONCILIATION_BATCH_SIZE ?? 25),
+        concurrency: Number(process.env.RUNTIME_RECONCILIATION_CONCURRENCY ?? 5),
+        leaseMs: Number(process.env.RUNTIME_RECONCILIATION_LEASE_MS ?? 600_000),
+        pollIntervalMs: Number(process.env.RUNTIME_RECONCILIATION_POLL_INTERVAL_MS ?? 15_000),
+        retryInitialDelayMs: Number(process.env.RUNTIME_RECONCILIATION_RETRY_INITIAL_MS ?? 5_000),
+        retryMaxDelayMs: Number(process.env.RUNTIME_RECONCILIATION_RETRY_MAX_MS ?? 300_000),
+        supervisor: {
+            pollIntervalMs: Number(process.env.RUNTIME_RECONCILIATION_POLL_INTERVAL_MS ?? 15_000),
+            retryInitialDelayMs: Number(process.env.RUNTIME_RECONCILIATION_RETRY_INITIAL_MS ?? 5_000),
+            retryMaxDelayMs: Number(process.env.RUNTIME_RECONCILIATION_RETRY_MAX_MS ?? 300_000),
+        },
+    })
+    : null;
 
 const app = express();
+const readiness = createReadinessProbe();
 
 // Exact-match, fail-closed CORS policy defined in a testable schema seam.
 const allowedOrigins = parseAllowedOrigins(process.env.CORS_ALLOWED_ORIGINS);
@@ -42,6 +90,24 @@ const publicExecutionLimiter = rateLimit(publicExecutionRateLimit);
 const authenticatedExecutionLimiter = rateLimit(authenticatedExecutionRateLimit);
 
 // Mount your routes under paths
+// Operational aggregates are available only when both independent deployment
+// credentials are configured. Never expose the queue/key inventory publicly.
+const operationalHealthToken = process.env.OPERATIONAL_HEALTH_TOKEN;
+const activeEncryptionKeyId = process.env.SECRET_ENCRYPTION_ACTIVE_KEY_ID;
+if (operationalHealthToken && activeEncryptionKeyId) {
+    app.use("/internal/ops", createOperationalHealthRouter({
+        reader: createPostgresOperationalHealthReaderForApplication({
+            persistence: apiRuntime.persistence,
+            activeEncryptionKeyId,
+            thresholds: parseOperationalHealthReconciliationThresholds(process.env)
+        }),
+        token: operationalHealthToken
+    }));
+} else if (operationalHealthToken || activeEncryptionKeyId) {
+    logger.warn("Api", "Operational health endpoint disabled: both OPERATIONAL_HEALTH_TOKEN and SECRET_ENCRYPTION_ACTIVE_KEY_ID are required.");
+}
+
+app.use("/api/v1/organizations", createOrganizationRouter(apiApplication));
 app.use("/api/v1/workflows", workflowRoutes);
 app.use('/api/v1/workspaces',workspaceRoute);
 app.use('/api/v1/secrets', secretRoutes);
@@ -73,12 +139,54 @@ const globalErrorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 };
 app.use(globalErrorHandler);
 
-// Health check
-app.get("/", (req, res) => res.send("API is running"));
+// Health and orchestrator readiness probes.
+app.get("/livez", (_req, res) => res.status(200).json({ status: "alive" }));
+app.get("/readyz", (_req, res) => readiness.isReady()
+    ? res.status(200).json({ status: "ready" })
+    : res.status(503).json({ status: "draining" }));
+app.get("/", (_req, res) => res.send("API is running"));
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
     logger.info("Api", `Server listening on port ${PORT}`);
+    if (runtimeReconciliationWorker) {
+        void runtimeReconciliationWorker.start().then(snapshot => {
+            if (snapshot.status === "failed") {
+                logger.error("Api", "Runtime reconciliation worker stopped after a terminal failure", undefined, {
+                    lastErrorCode: snapshot.lastErrorCode,
+                });
+            }
+        }).catch(error => logger.error("Api", "Runtime reconciliation worker lifecycle failed", error));
+        logger.info("Api", "Provider execution reconciliation worker started");
+    }
+});
+
+const httpShutdown = createGracefulHttpShutdown(server, {
+    timeoutMs: Number(process.env.HTTP_SHUTDOWN_TIMEOUT_MS ?? 15_000),
+    onDraining: () => {
+        readiness.markDraining();
+        logger.info("Api", "HTTP server entering graceful shutdown");
+    },
+    onClosed: async () => {
+        logger.info("Api", "HTTP server closed; stopping background workers");
+        await runtimeReconciliationWorker?.stop();
+        logger.info("Api", "Background workers stopped; closing owned infrastructure");
+        await apiRuntime.close();
+        credentialSecretReader.close();
+        logger.info("Api", "Owned infrastructure closed");
+    }
+});
+process.on("SIGTERM", () => {
+    void httpShutdown.shutdown().catch(error => {
+        logger.error("Api", "Graceful shutdown failed", error);
+        process.exitCode = 1;
+    });
+});
+process.on("SIGINT", () => {
+    void httpShutdown.shutdown().catch(error => {
+        logger.error("Api", "Graceful shutdown failed", error);
+        process.exitCode = 1;
+    });
 });
 
 process.on('unhandledRejection', (reason) => {

@@ -1,6 +1,6 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { failure, success } from "@repo/core/client";
-import type { ApplicationError, Result } from "@repo/core/client";
+import type { ApplicationError, Result, SecretEncryptionPort } from "@repo/core/client";
 import type {
   WorkspaceAuthorizationPort,
   WorkspaceInvitationPort,
@@ -87,6 +87,7 @@ export interface WorkspaceInvitationServiceDependencies {
   readonly repository: WorkspaceInvitationRepositoryPort;
   readonly now?: () => Date;
   readonly generateToken?: () => { readonly token: string; readonly tokenHash: string };
+  readonly deliveryEncryption?: SecretEncryptionPort;
 }
 
 export function createWorkspaceInvitationService(
@@ -129,7 +130,25 @@ export function createWorkspaceInvitationService(
         return failure(TOKEN_GENERATION_FAILED);
       }
 
+      const invitationId = randomUUID();
+      let deliveryEnvelope;
+      if (dependencies.deliveryEncryption) {
+        let encrypted;
+        try {
+          encrypted = await dependencies.deliveryEncryption.encrypt({
+          plaintext: JSON.stringify({ recipientEmail: email, invitationToken: token.token }),
+          context: { purpose: "invitation-delivery", tenantId: input.organizationId, resourceType: "workspace-invitation", resourceId: invitationId, expiresAt: times.expiresAt.toISOString() }
+          });
+        } catch {
+          return failure({ code: "WORKSPACE_INVITATION_ENCRYPTION_FAILED", message: "The invitation delivery payload could not be encrypted.", retryable: true });
+        }
+        if (!encrypted.ok) return failure(encrypted.error);
+        deliveryEnvelope = encrypted.value;
+      }
       const created = await dependencies.repository.createOrReplacePending({
+        correlationId: input.correlationId,
+        id: invitationId,
+        ...(deliveryEnvelope ? { deliveryEnvelope } : {}),
         workspaceId: input.workspaceId,
         organizationId: input.organizationId,
         normalizedEmail: email,
@@ -146,7 +165,8 @@ export function createWorkspaceInvitationService(
         normalizedEmail: email,
         role: input.role,
         expiresAt: times.expiresAt.toISOString(),
-        token: token.token
+        deliveryQueued: !!deliveryEnvelope,
+        ...(!deliveryEnvelope ? { token: token.token } : {})
       });
     },
 
@@ -157,6 +177,7 @@ export function createWorkspaceInvitationService(
       const email = normalizeEmail(input.verifiedEmail);
       if (!email) return failure(INVALID);
       const accepted = await dependencies.repository.acceptPending({
+        correlationId: input.correlationId,
         tokenHash: digestToken(input.token),
         normalizedEmail: email,
         userId: input.userId
@@ -189,6 +210,7 @@ export function createWorkspaceInvitationService(
       );
       if (allowedRoles.length === 0) return failure(FORBIDDEN);
       const revoked = await dependencies.repository.revokePending({
+        correlationId: input.correlationId,
         workspaceId: input.workspaceId,
         invitationId: input.invitationId,
         revokedBy: input.actorId,

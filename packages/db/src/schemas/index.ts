@@ -31,3 +31,9 @@ export * from "./eventOutboxSchema.js";
 
 export * from "./eventConsumerCheckpointSchema.js";
 export * from "./eventHistorySchema.js";
+
+export * from "./eventConsumerSnapshotSchema.js";
+
+export * from "./invitationDeliveryTenantFairnessSchema.js";
+
+export * from "./workflowRuntimeArtifactSchema.js";

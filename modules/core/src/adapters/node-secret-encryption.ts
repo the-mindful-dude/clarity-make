@@ -54,7 +54,8 @@ function isCanonicalBase64Url(value: unknown, allowEmpty = false): value is stri
   return Buffer.from(value, "base64url").toString("base64url") === value;
 }
 
-function isContextUnexpired(context: { readonly expiresAt: string }, now: () => Date): boolean {
+function isContextUnexpired(context: { readonly expiresAt: string | null }, now: () => Date): boolean {
+  if (context.expiresAt === null) return true;
   try {
     const currentTime = now().getTime();
     const expiry = Date.parse(context.expiresAt);
@@ -110,6 +111,7 @@ export function createNodeSecretEncryptionAdapter(
         const active = await keyProvider.getActiveKey();
         if (!active || typeof active.keyId !== "string" || active.keyId.length === 0 || active.keyId.trim() !== active.keyId) return failure(KEY_UNAVAILABLE);
         key = copyKey(active.material);
+        active.material.fill(0);
         if (!key) return failure(KEY_UNAVAILABLE);
 
         const metadata = {
@@ -154,7 +156,11 @@ export function createNodeSecretEncryptionAdapter(
         if (!isContextUnexpired(input.context, now)) return failure(CONTEXT_EXPIRED);
         const material = await keyProvider.getKey(envelope.keyId);
         if (!material) return failure(DECRYPTION_FAILED);
-        key = copyKey(material);
+        try {
+          key = copyKey(material);
+        } finally {
+          material.fill(0);
+        }
         if (!key) return failure(DECRYPTION_FAILED);
 
         const decipher = createDecipheriv(

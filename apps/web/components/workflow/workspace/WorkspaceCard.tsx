@@ -14,6 +14,7 @@ interface WorkspaceCardProps {
     workspace: {
         id: string;
         name: string;
+        description?: string;
         workflows: Record<string, Workflow>;
     };
     onWorkflowClick: (id: string) => void;
@@ -29,7 +30,7 @@ export const WorkspaceCard = React.memo(({
     const workflowCount = workflowList.length;
     return (
         <div className="relative rounded-xl">
-            <WorkspaceGroup id={workspace.id} title={workspace.name} count={workflowCount}>
+            <WorkspaceGroup id={workspace.id} title={workspace.name} description={workspace.description} count={workflowCount}>
                 <div className="flex h-full min-h-0 flex-col">
                     {workflowCount === 0 ? (
                         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center">

@@ -29,16 +29,19 @@ type OwnerDeployment = {
     isActive: boolean;
     createdAt: Date;
     updatedAt: Date;
+    secretKey: string;
+    nodes: unknown[];
+    edges: unknown[];
 };
 
-type RecordedCall = { kind: string; where?: unknown };
+type RecordedCall = { kind: string; where?: unknown; selection?: Record<string, unknown> };
 
 // Captures predicates built by the real deployment repository at the drizzle layer.
 const clientHarness = vi.hoisted(() => {
     const calls: Array<{ kind: string; where?: unknown }> = [];
 
-    function builder(kind: string, result: unknown) {
-        const call: { kind: string; where?: unknown } = { kind };
+    function builder(kind: string, result: unknown, selection?: Record<string, unknown>) {
+        const call: { kind: string; where?: unknown; selection?: Record<string, unknown> } = { kind, selection };
         calls.push(call);
         const chain: any = {
             from() {
@@ -73,7 +76,7 @@ const clientHarness = vi.hoisted(() => {
     return {
         calls,
         db: {
-            select: () => builder("select", []),
+            select: (selection?: Record<string, unknown>) => builder("select", [], selection),
             insert: () => builder("insert", []),
             delete: () => builder("delete", []),
             update: () => builder("update", []),
@@ -167,6 +170,9 @@ function ownerDeployment(): OwnerDeployment {
         isActive: true,
         createdAt: CREATED_AT,
         updatedAt: UPDATED_AT,
+        secretKey: "encrypted-secret-ciphertext",
+        nodes: [{ id: "node-1", type: "Trigger.Manual" }],
+        edges: [],
     };
 }
 
@@ -213,6 +219,26 @@ describe("deployment repository owner scoping", () => {
         expect(query.sql).toContain('"user_id"');
         expect(query.params).toContain(WORKFLOW_ID);
         expect(query.params).toContain(ATTACKER_ID);
+    });
+
+    it("selects only deployment metadata for the single-deployment read", async () => {
+        await repositoryGetDeploymentByWorkflowId(WORKFLOW_ID, OWNER_ID);
+
+        const selection = clientHarness.calls.find((call) => call.kind === "select")?.selection;
+        expect(selection).toBeDefined();
+        expect(selection).not.toHaveProperty("secretKey");
+        expect(selection).not.toHaveProperty("nodes");
+        expect(selection).not.toHaveProperty("edges");
+    });
+
+    it("selects only deployment metadata for deployment history", async () => {
+        await repositoryGetAllDeploymentByWorkflowId(WORKFLOW_ID, OWNER_ID);
+
+        const selection = clientHarness.calls.find((call) => call.kind === "select")?.selection;
+        expect(selection).toBeDefined();
+        expect(selection).not.toHaveProperty("secretKey");
+        expect(selection).not.toHaveProperty("nodes");
+        expect(selection).not.toHaveProperty("edges");
     });
 
     it("scopes getALLDeploymentByWorkflowId to the authenticated userId", async () => {
@@ -303,7 +329,18 @@ describe("deployment controller cross-user authorization", () => {
         await getAllDeploymentController(makeRequest(OWNER_ID, WORKFLOW_ID), response);
 
         expect(response.statusCode).toBe(200);
-        expect(response.body).toEqual([ownerDeployment()]);
+        expect(response.body).toEqual([{
+            id: "deployment-1",
+            workflowId: WORKFLOW_ID,
+            name: "Deploy",
+            private: false,
+            isActive: true,
+            createdAt: CREATED_AT,
+            updatedAt: UPDATED_AT,
+        }]);
+        expect(response.body).not.toEqual(expect.arrayContaining([
+            expect.objectContaining({ secretKey: expect.anything() }),
+        ]));
     });
 
     it("returns 404 for a cross-user deployment delete and leaves the row intact", async () => {
@@ -325,8 +362,17 @@ describe("deployment controller cross-user authorization", () => {
         expect(response.body).toEqual({
             success: true,
             message: "Orchestration terminated successfully.",
-            data: ownerDeployment(),
+            data: {
+                id: "deployment-1",
+                workflowId: WORKFLOW_ID,
+                name: "Deploy",
+                private: false,
+                isActive: true,
+                createdAt: CREATED_AT,
+                updatedAt: UPDATED_AT,
+            },
         });
+        expect((response.body as any).data).not.toHaveProperty("secretKey");
         expect(store.deployments).toHaveLength(0);
     });
 });

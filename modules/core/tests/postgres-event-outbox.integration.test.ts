@@ -83,8 +83,9 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     });
 
     const [workerA, workerB] = await Promise.all([
-      store.claim({ limit: 6, leaseDurationMs: 24 * 60 * 60_000 }),
-      store.claim({ limit: 6, leaseDurationMs: 24 * 60 * 60_000 })
+      store.claim({ limit: 6, leaseDurationMs: 24 * 60 * 60_000,
+      maxAttempts: 8 }),
+      store.claim({ limit: 6, leaseDurationMs: 24 * 60 * 60_000, maxAttempts: 8 })
     ]);
 
     expect(workerA.ok).toBe(true);
@@ -105,7 +106,8 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     await store.enqueue(event);
     const first = await store.claim({
       limit: 1,
-      leaseDurationMs: 24 * 60 * 60_000
+      leaseDurationMs: 24 * 60 * 60_000,
+      maxAttempts: 8
     });
     expect(first.ok).toBe(true);
     if (!first.ok) throw new Error("Initial claim failed");
@@ -117,7 +119,8 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     });
     const second = await store.claim({
       limit: 1,
-      leaseDurationMs: 24 * 60 * 60_000
+      leaseDurationMs: 24 * 60 * 60_000,
+      maxAttempts: 8
     });
     expect(second.ok).toBe(true);
     if (!second.ok) throw new Error("Recovery claim failed");
@@ -139,11 +142,25 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     )).resolves.toMatchObject({ ok: true });
   });
 
+  it("renews only an active lease and refuses renewal after expiry", async () => {
+    const store = outbox!; const event = makeEvent("lease-renewal");
+    await expect(store.enqueue(event)).resolves.toMatchObject({ ok: true });
+    const claimed = await store.claim({ limit: 500, leaseDurationMs: 30_000, maxAttempts: 8 });
+    expect(claimed.ok).toBe(true); if (!claimed.ok) throw new Error("Lease renewal fixture claim failed");
+    const lease = claimed.value.find(record => record.event.id === event.id);
+    if (!lease) throw new Error("Lease renewal fixture event was not claimed");
+    await expect(store.renewLease!(event.id, lease.leaseToken, 60_000)).resolves.toMatchObject({ ok: true });
+    const extended = await persistence!.query<{ sufficiently_extended: boolean }>({ text: `SELECT "lease_expires_at" > clock_timestamp() + interval '50 seconds' AS "sufficiently_extended" FROM "event_outbox" WHERE "id" = $1`, values: [event.id] });
+    expect(extended).toMatchObject({ ok: true, value: [{ sufficiently_extended: true }] });
+    await persistence!.query({ text: `UPDATE "event_outbox" SET "lease_expires_at" = clock_timestamp() - interval '1 second' WHERE "id" = $1`, values: [event.id] });
+    await expect(store.renewLease!(event.id, lease.leaseToken, 60_000)).resolves.toMatchObject({ ok: false, error: { code: "OUTBOX_LEASE_LOST" } });
+  });
+
   it("reschedules retryable work and terminally fails after the next claim", async () => {
     const store = outbox!;
     const event = makeEvent("retry-terminal");
     await store.enqueue(event);
-    const first = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000 });
+    const first = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000, maxAttempts: 8 });
     expect(first.ok).toBe(true);
     if (!first.ok) throw new Error("Initial claim failed");
 
@@ -167,7 +184,8 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     });
     const retry = await store.claim({
       limit: 1,
-      leaseDurationMs: 24 * 60 * 60_000
+      leaseDurationMs: 24 * 60 * 60_000,
+      maxAttempts: 8
     });
     expect(retry.ok).toBe(true);
     if (!retry.ok) throw new Error("Retry claim failed");
@@ -183,11 +201,33 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     // Other tests may still have valid processing leases; assert this terminal event is absent.
     const terminal = await store.claim({
       limit: 1,
-      leaseDurationMs: 24 * 60 * 60_000
+      leaseDurationMs: 24 * 60 * 60_000,
+      maxAttempts: 8
     });
     expect(terminal.ok).toBe(true);
     if (!terminal.ok) throw new Error("Terminal-state claim failed");
     expect(terminal.value.some(record => record.event.id === event.id)).toBe(false);
+  });
+
+  it("terminalizes retry-exhausted pending work atomically during claims", async () => {
+    const store = outbox!;
+    const event = makeEvent("retry-exhaustion");
+    await store.enqueue(event);
+    await persistence!.query({
+      text: 'UPDATE "event_outbox" SET "attempts" = 8, "available_at" = clock_timestamp() + interval \'1 hour\' WHERE "id" = $1',
+      values: [event.id]
+    });
+
+    await expect(store.claimWithSummary!({ limit: 1, leaseDurationMs: 30_000, maxAttempts: 8 }))
+      .resolves.toMatchObject({ ok: true, value: { events: [], exhaustedCount: 1 } });
+    const terminal = await persistence!.query<{ status: string; failure_code: string | null; lease_token: string | null }>({
+      text: 'SELECT "status", "failure_code", "lease_token" FROM "event_outbox" WHERE "id" = $1',
+      values: [event.id]
+    });
+    expect(terminal).toMatchObject({
+      ok: true,
+      value: [{ status: "failed", failure_code: "EVENT_OUTBOX_ATTEMPTS_EXHAUSTED", lease_token: null }]
+    });
   });
 
   it("enforces persisted status and lease-state invariants", async () => {
@@ -207,7 +247,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     });
     expect(invalidLease.ok).toBe(false);
 
-    const claim = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000 });
+    const claim = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000, maxAttempts: 8 });
     expect(claim).toMatchObject({ ok: true });
     if (!claim.ok) throw new Error("Outbox claim failed after rejected invalid updates");
     expect(claim.value[0]!.event.id).toBe(event.id);
@@ -273,7 +313,7 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     const store = outbox!;
     const event = makeEvent("adapter-restart");
     await store.enqueue(event);
-    const first = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000 });
+    const first = await store.claim({ limit: 1, leaseDurationMs: 24 * 60 * 60_000, maxAttempts: 8 });
     expect(first.ok).toBe(true);
     if (!first.ok) throw new Error("Initial claim failed");
 
@@ -284,7 +324,8 @@ describeWithDatabase("PostgreSQL event outbox integration", () => {
     const restartedOutbox: EventOutboxPort = createPostgresEventOutboxAdapter(persistence!);
     const recovered = await restartedOutbox.claim({
       limit: 1,
-      leaseDurationMs: 24 * 60 * 60_000
+      leaseDurationMs: 24 * 60 * 60_000,
+      maxAttempts: 8
     });
     expect(recovered).toMatchObject({ ok: true });
     if (!recovered.ok) throw new Error("Restart recovery claim failed");

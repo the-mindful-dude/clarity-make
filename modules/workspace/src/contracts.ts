@@ -1,5 +1,5 @@
 import { createPortToken } from "@repo/core/client";
-import type { Result } from "@repo/core/client";
+import type { Result, SecretCiphertextEnvelope } from "@repo/core/client";
 
 export const WORKSPACE_ROLES = ["admin", "editor", "viewer"] as const;
 export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
@@ -71,6 +71,9 @@ export type WorkspaceInvitationAcceptance =
   | { readonly kind: "already-member" };
 
 export interface WorkspaceInvitationCreateInput {
+  readonly correlationId: string;
+  readonly id: string;
+  readonly deliveryEnvelope?: SecretCiphertextEnvelope;
   readonly workspaceId: string;
   readonly organizationId: string;
   readonly normalizedEmail: string;
@@ -86,11 +89,13 @@ export interface WorkspaceInvitationRepositoryPort {
   /** Expires a bounded batch using the database clock and appends audit events atomically. */
   expirePending(input: { readonly limit: number }): Promise<Result<number>>;
   acceptPending(input: {
+    readonly correlationId: string;
     readonly tokenHash: string;
     readonly normalizedEmail: string;
     readonly userId: string;
   }): Promise<Result<WorkspaceInvitationAcceptance>>;
   revokePending(input: {
+    readonly correlationId: string;
     readonly workspaceId: string;
     readonly invitationId: string;
     readonly revokedBy: string;
@@ -104,12 +109,14 @@ export interface WorkspaceInvitationReceipt {
   readonly normalizedEmail: string;
   readonly role: WorkspaceRole;
   readonly expiresAt: string;
-  /** Return this bearer token once through a trusted delivery channel; never persist or log it. */
-  readonly token: string;
+  /** Present only when no encrypted delivery channel is configured. */
+  readonly token?: string;
+  readonly deliveryQueued: boolean;
 }
 
 export interface WorkspaceInvitationPort {
   create(input: {
+    readonly correlationId: string;
     readonly workspaceId: string;
     readonly organizationId: string;
     readonly context: WorkspaceAuthorizationContext;
@@ -118,12 +125,14 @@ export interface WorkspaceInvitationPort {
     readonly role: WorkspaceRole;
   }): Promise<Result<WorkspaceInvitationReceipt>>;
   accept(input: {
+    readonly correlationId: string;
     readonly token: string;
     readonly userId: string;
     readonly verifiedEmail: string;
     readonly emailVerified: boolean;
   }): Promise<Result<{ readonly workspaceId: string; readonly organizationId: string; readonly role: WorkspaceRole }>>;
   revoke(input: {
+    readonly correlationId: string;
     readonly workspaceId: string;
     readonly context: WorkspaceAuthorizationContext;
     readonly actorId: string;
@@ -137,8 +146,11 @@ export const workspaceInvitationPort =
   createPortToken<WorkspaceInvitationPort>("workspace.invitations");
 
 
+export type WorkspaceMembershipMutationOutcome = "changed" | "last-admin" | "forbidden" | "not-found-or-changed";
+
 export interface WorkspaceMembershipRepositoryPort {
   changeRole(input: {
+    readonly correlationId: string;
     readonly workspaceId: string;
     readonly organizationId: string;
     readonly userId: string;
@@ -146,19 +158,21 @@ export interface WorkspaceMembershipRepositoryPort {
     readonly expectedRole: WorkspaceRole;
     readonly nextRole: WorkspaceRole;
     readonly allowedRoles: readonly WorkspaceRole[];
-  }): Promise<Result<boolean>>;
+  }): Promise<Result<WorkspaceMembershipMutationOutcome>>;
   remove(input: {
+    readonly correlationId: string;
     readonly workspaceId: string;
     readonly organizationId: string;
     readonly userId: string;
     readonly actorId: string;
     readonly expectedRole: WorkspaceRole;
     readonly allowedRoles: readonly WorkspaceRole[];
-  }): Promise<Result<boolean>>;
+  }): Promise<Result<WorkspaceMembershipMutationOutcome>>;
 }
 
 export interface WorkspaceMembershipPort {
   changeRole(input: {
+    readonly correlationId: string;
     readonly workspaceId: string;
     readonly organizationId: string;
     readonly context: WorkspaceAuthorizationContext;
@@ -168,6 +182,7 @@ export interface WorkspaceMembershipPort {
     readonly nextRole: WorkspaceRole;
   }): Promise<Result<void>>;
   remove(input: {
+    readonly correlationId: string;
     readonly workspaceId: string;
     readonly organizationId: string;
     readonly context: WorkspaceAuthorizationContext;

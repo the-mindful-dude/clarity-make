@@ -2,6 +2,7 @@ import {logger, NODE_KIND} from "@neuron/shared";
 import {Runtime} from "@neuron/runtime";
 import type {IVaultResolver, NodeExecutorRegistry, WorkflowEventSink, WorkflowVariableSource} from "@neuron/shared";
 import {sanitizeWebhookData} from "../schemas/webhook-data.js";
+import {deploymentGraphSchema} from "../schemas/deployment.js";
 
 /** Domain-level result of one orchestrated workflow execution. */
 export type WorkflowExecutionResult = {
@@ -46,19 +47,28 @@ export class ExecuteWorkflowUseCase {
     constructor(private readonly deps: ExecuteWorkflowUseCaseDeps) {}
 
     async execute(command: ExecuteWorkflowCommand): Promise<WorkflowExecutionResult> {
-        const triggerNode = command.graph.nodes.find(n => n.type === NODE_KIND.TRIGGER_WEBHOOK);
+        const graphResult = deploymentGraphSchema.safeParse(command.graph);
+        if (!graphResult.success) {
+            throw new Error("Invalid workflow graph: persisted or submitted graph failed execution validation");
+        }
+        // The boundary schema validates the persisted graph's executable shape; adapt its
+        // intentionally loose editor-metadata type to the legacy runtime's stricter contract.
+        const graph = graphResult.data as unknown as ConstructorParameters<typeof Runtime>[0]["graph"];
+        const triggerNode = graph.nodes.find(n => n.type === NODE_KIND.TRIGGER_WEBHOOK);
 
         if (triggerNode) {
-            triggerNode.config = {
-                ...(triggerNode.config ?? {}),
+            if (!triggerNode.config) {
+                throw new Error("Webhook trigger requires a configuration object");
+            }
+            Object.assign(triggerNode.config, {
                 webhookData: sanitizeWebhookData(command.request)
-            };
+            });
         }
 
         const runtime = new Runtime({
             executionId: command.executionId,
             workflowId: command.workflowId,
-            graph: command.graph,
+            graph,
             userId: command.userId,
             ...this.deps.collaborators,
             executors: this.deps.executors,

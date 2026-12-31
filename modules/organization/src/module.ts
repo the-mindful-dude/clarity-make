@@ -1,4 +1,5 @@
 import type { ModuleDescriptor } from "@repo/core/server";
+import type { SecretEncryptionPort } from "@repo/core/client";
 import { organizationAuthorizationService } from "./authorization.js";
 import {
   organizationAccessPort,
@@ -21,6 +22,7 @@ export interface OrganizationModuleOptions {
   readonly invitations?: OrganizationInvitationRepositoryPort;
   readonly memberships?: OrganizationMembershipRepositoryPort;
   readonly now?: () => Date;
+  readonly deliveryEncryption?: SecretEncryptionPort;
 }
 
 export function createOrganizationModule(options: OrganizationModuleOptions = {}): ModuleDescriptor {
@@ -42,7 +44,8 @@ export function createOrganizationModule(options: OrganizationModuleOptions = {}
         ports.provide(organizationInvitationPort, createOrganizationInvitationService({
           authorization: organizationAuthorizationService,
           repository: options.invitations,
-          ...(options.now ? { now: options.now } : {})
+          ...(options.now ? { now: options.now } : {}),
+          ...(options.deliveryEncryption ? { deliveryEncryption: options.deliveryEncryption } : {})
         }));
       }
     }

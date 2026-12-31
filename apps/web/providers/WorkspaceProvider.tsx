@@ -30,6 +30,7 @@ interface WorkspaceContextType {
     isLoading: boolean;
     refreshWorkspaces: () => Promise<boolean>;
     createWorkspace: (name: string, description?: string) => Promise<boolean>;
+    updateWorkspace: (id: string, name: string, description?: string) => Promise<boolean>;
     deleteWorkspace: (id: string) => Promise<boolean>;
     removeWorkflowFromWorkspaces: (workflowId: string) => void;
     assignWorkflow: (workflowId: string, workspaceId: string | null, workflow: WorkflowType) => Promise<void>;
@@ -142,6 +143,49 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
         }
 
         return false;
+    }, [token, workspaces]);
+
+    const updateWorkspace = useCallback(async (id: string, name: string, description?: string): Promise<boolean> => {
+        const normalizedName = name.trim();
+        const normalizedDescription = description?.trim();
+        if (!token || !id || !normalizedName) return false;
+
+        const duplicate = Object.values(workspaces).some(
+            workspace => workspace.id !== id &&
+                workspace.name.trim().toLocaleLowerCase() === normalizedName.toLocaleLowerCase()
+        );
+        if (duplicate) {
+            toast.error(`A workspace named "${normalizedName}" already exists.`);
+            return false;
+        }
+
+        try {
+            const [response, error] = await workspaceClient.update(
+                id,
+                { name: normalizedName, description: normalizedDescription },
+                token
+            ) as [WorkspaceSummary | null, Error | null, boolean];
+            if (error) throw error;
+            if (!response) throw new Error('The workspace service returned no updated workspace.');
+
+            setWorkspaces(previous => {
+                const current = previous[id];
+                if (!current) return previous;
+                return {
+                    ...previous,
+                    [id]: {
+                        ...current,
+                        name: response.name ?? normalizedName,
+                        description: response.description ?? normalizedDescription,
+                    },
+                };
+            });
+            toast.success('Workspace updated.');
+            return true;
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Unable to update workspace.');
+            return false;
+        }
     }, [token, workspaces]);
 
     const removeWorkspace = useCallback(async (id: string): Promise<boolean> => {
@@ -281,6 +325,7 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
         isLoading,
         refreshWorkspaces: loadWorkspaces,
         createWorkspace,
+        updateWorkspace,
         deleteWorkspace: removeWorkspace,
         removeWorkflowFromWorkspaces,
         assignWorkflow,
@@ -290,6 +335,7 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
         isLoading,
         loadWorkspaces,
         createWorkspace,
+        updateWorkspace,
         removeWorkspace,
         removeWorkflowFromWorkspaces,
         assignWorkflow,

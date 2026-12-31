@@ -16,8 +16,8 @@ const organizationAdmin = {
 
 function setup() {
   const repository: WorkspaceMembershipRepositoryPort = {
-    changeRole: vi.fn(async () => success(true)),
-    remove: vi.fn(async () => success(true))
+    changeRole: vi.fn(async () => success("changed")),
+    remove: vi.fn(async () => success("changed"))
   };
   const authorization: WorkspaceAuthorizationPort = {
     authorize: vi.fn(() => true),
@@ -45,6 +45,7 @@ describe("Workspace membership service", () => {
   it("allows a Workspace Admin to change Editor and Viewer roles", async () => {
     const { service, repository } = setup();
     await expect(service.changeRole({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,
@@ -54,6 +55,7 @@ describe("Workspace membership service", () => {
       nextRole: "editor"
     })).resolves.toEqual(success(undefined));
     expect(repository.changeRole).toHaveBeenCalledWith({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       userId: "viewer-1",
@@ -67,6 +69,7 @@ describe("Workspace membership service", () => {
   it("does not allow a Workspace Admin to promote or change a Workspace Admin", async () => {
     const { service, repository } = setup();
     await expect(service.changeRole({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,
@@ -79,6 +82,7 @@ describe("Workspace membership service", () => {
       error: { code: "WORKSPACE_MEMBERSHIP_FORBIDDEN" }
     });
     await expect(service.changeRole({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,
@@ -96,6 +100,7 @@ describe("Workspace membership service", () => {
   it("allows Organization administration to assign Workspace Admin", async () => {
     const { service, repository } = setup();
     await expect(service.changeRole({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: organizationAdmin,
@@ -111,9 +116,23 @@ describe("Workspace membership service", () => {
     }));
   });
 
+  it("prevents removing the final Workspace Admin", async () => {
+    const { service, repository } = setup();
+    vi.mocked(repository.remove).mockResolvedValue(success("last-admin"));
+    await expect(service.remove({
+      correlationId: "workspace-membership-request",
+      workspaceId: "workspace-1", organizationId: "organization-1",
+      context: organizationAdmin, actorId: "organization-admin-1",
+      userId: "only-admin", targetRole: "admin"
+    })).resolves.toMatchObject({
+      ok: false, error: { code: "WORKSPACE_LAST_ADMIN_REQUIRED", retryable: false }
+    });
+  });
+
   it("allows a Workspace Admin to remove an Editor but not another Admin", async () => {
     const { service, repository } = setup();
     await expect(service.remove({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,
@@ -122,6 +141,7 @@ describe("Workspace membership service", () => {
       targetRole: "editor"
     })).resolves.toEqual(success(undefined));
     await expect(service.remove({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,
@@ -137,8 +157,9 @@ describe("Workspace membership service", () => {
 
   it("rejects stale membership role changes", async () => {
     const { service, repository } = setup();
-    vi.mocked(repository.changeRole).mockResolvedValue(success(false));
+    vi.mocked(repository.changeRole).mockResolvedValue(success("not-found-or-changed"));
     await expect(service.changeRole({
+      correlationId: "workspace-membership-request",
       workspaceId: "workspace-1",
       organizationId: "organization-1",
       context: workspaceAdmin,

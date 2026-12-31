@@ -1,4 +1,5 @@
 import type { ModuleDescriptor } from "@repo/core/server";
+import type { SecretEncryptionPort } from "@repo/core/client";
 import type { WorkspaceAccessPort, WorkspaceInvitationRepositoryPort, WorkspaceMembershipRepositoryPort } from "./contracts.js";
 import {
   workspaceAccessPort,
@@ -17,6 +18,7 @@ export interface WorkspaceModuleOptions {
   readonly invitations?: WorkspaceInvitationRepositoryPort;
   readonly memberships?: WorkspaceMembershipRepositoryPort;
   readonly now?: () => Date;
+  readonly deliveryEncryption?: SecretEncryptionPort;
 }
 
 export function createWorkspaceModule(options: WorkspaceModuleOptions): ModuleDescriptor {
@@ -38,7 +40,8 @@ export function createWorkspaceModule(options: WorkspaceModuleOptions): ModuleDe
         ports.provide(workspaceInvitationPort, createWorkspaceInvitationService({
           authorization: workspaceAuthorizationService,
           repository: options.invitations,
-          ...(options.now ? { now: options.now } : {})
+          ...(options.now ? { now: options.now } : {}),
+          ...(options.deliveryEncryption ? { deliveryEncryption: options.deliveryEncryption } : {})
         }));
       }
     }

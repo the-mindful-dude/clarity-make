@@ -1,8 +1,17 @@
 import { Request, Response } from "express";
 import {logger} from "@neuron/shared";
+import {reconcileRuntimeExecution} from "../application/runtime-execution-reconciliation.service.js";
+import {cancelRuntimeExecution} from "../application/runtime-execution-cancellation.service.js";
+import {createConfiguredWorkflowRuntimeResolver} from "../runtime/workflow-runtime.js";
+import { executionConflictResponse } from "./execution-conflict-response.js";
+
+const workflowRuntimeResolver = createConfiguredWorkflowRuntimeResolver();
 
 import {
     createExecution,
+    ExecutionActiveDeletionError,
+    ExecutionLeaseConflictError,
+    ExecutionStateConflictError,
     getExecutionsByUser,
     getExecutionsByWorkflow,
     getExecutionById,
@@ -27,7 +36,7 @@ export type AuthRequest = Request & {
 
 export const INTERNAL_RUNTIME_ROLE = "internal_runtime";
 
-const EXECUTION_STATUSES = ["pending", "running", "success", "failed"] as const;
+const EXECUTION_STATUSES = ["pending", "running", "success", "failed", "timeout", "cancelled"] as const;
 type ExecutionStatus = (typeof EXECUTION_STATUSES)[number];
 
 function isExecutionStatus(value: unknown): value is ExecutionStatus {
@@ -69,6 +78,8 @@ export function isJsonValue(value: unknown): boolean {
         return false;
     }
 }
+
+
 
 function handleError(res: Response, err: unknown, message: string) {
     logger.error("ExecutionController", message, err);
@@ -153,9 +164,76 @@ export async function getExecutionByIdController(req: AuthRequest, res: Response
             return res.status(404).json({ message: "Execution not found" });
         }
 
+        if (execution.runtimeProviderId && execution.runtimeInstanceId && execution.runtimeExecutionId) {
+            const reconciled = await reconcileRuntimeExecution(execution, {
+                runtimeResolver: workflowRuntimeResolver,
+                updateExecutionStatus: async (input, workflowId) => {
+                    const updated = await updateExecutionStatus(input, workflowId);
+                    return {
+                        result: updated.result,
+                        ...(updated.finishedAt instanceof Date ? { finishedAt: updated.finishedAt } : {}),
+                    };
+                },
+            });
+            if (reconciled.ok) {
+                return res.status(200).json({
+                    ...execution,
+                    status: reconciled.value.status,
+                    result: reconciled.value.result,
+                    ...(reconciled.value.completedAt ? { finishedAt: new Date(reconciled.value.completedAt) } : {}),
+                    runtimeProviderStatus: reconciled.value.providerStatus,
+                });
+            }
+            logger.warn("ExecutionController", "Provider execution reconciliation unavailable", {
+                executionId,
+                code: reconciled.error.code,
+            });
+            return res.status(200).json({
+                ...execution,
+                runtimeReconciliation: { status: "unavailable", code: reconciled.error.code },
+            });
+        }
+
         return res.status(200).json(execution);
     } catch (err) {
         return handleError(res, err, "Failed to fetch execution");
+    }
+}
+
+export async function cancelExecutionController(req: AuthRequest, res: Response) {
+    try {
+        const { executionId } = req.params;
+        if (typeof executionId !== "string" || executionId.length === 0) {
+            return res.status(400).json({ message: "Missing executionId" });
+        }
+        const body = req.body ?? {};
+        if (body.reason !== undefined &&
+            (typeof body.reason !== "string" || body.reason.trim().length === 0 || body.reason.length > 500)) {
+            return res.status(400).json({ message: "reason must be a non-empty string of at most 500 characters" });
+        }
+
+        const outcome = await cancelRuntimeExecution({
+            executionId,
+            userId: req.user.id,
+            ...(body.reason ? { reason: body.reason.trim() } : {}),
+        }, {
+            getExecutionById,
+            runtimeResolver: workflowRuntimeResolver,
+            reconcileTerminalExecution: async (execution) => {
+                const reconciled = await reconcileRuntimeExecution({ ...execution, result: execution.result ?? null }, {
+                    runtimeResolver: workflowRuntimeResolver,
+                    updateExecutionStatus: async (input, workflowId) => updateExecutionStatus(input, workflowId),
+                });
+                return reconciled.ok ? reconciled.value : undefined;
+            },
+            updateExecutionStatus: async (input, workflowId) => updateExecutionStatus(input, workflowId),
+        });
+        if (!outcome.ok) {
+            return res.status(outcome.status).json({ message: outcome.message, code: outcome.code });
+        }
+        return res.status(outcome.status).json(outcome.body);
+    } catch (err) {
+        return handleError(res, err, "Failed to cancel execution");
     }
 }
 
@@ -204,6 +282,8 @@ export async function updateExecutionStatusController(
 
         return res.status(200).json(updated);
     } catch (err) {
+        const conflict = executionConflictResponse(err);
+        if (conflict) return res.status(conflict.status).json(conflict.body);
         return handleError(res, err, "Failed to update execution");
     }
 }
@@ -225,6 +305,8 @@ export async function deleteExecutionController(req: AuthRequest, res: Response)
 
         return res.status(200).json({ message: "Execution deleted" });
     } catch (err) {
+        const conflict = executionConflictResponse(err);
+        if (conflict) return res.status(conflict.status).json(conflict.body);
         return handleError(res, err, "Failed to delete execution");
     }
 }
@@ -241,9 +323,9 @@ export async function deleteExecutionsByWorkflowController(
             return res.status(400).json({ message: "Missing workflowId" });
         }
 
-        await deleteExecutionsByWorkflow(userId, workflowId);
+        const deleted = await deleteExecutionsByWorkflow(userId, workflowId);
 
-        return res.status(200).json({ message: "Executions deleted" });
+        return res.status(200).json({ message: "Terminal executions deleted", ...deleted });
     } catch (err) {
         return handleError(res, err, "Failed to delete executions");
     }

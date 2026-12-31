@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { failure, success } from "@repo/core/client";
-import type { DomainEvent, EventOutboxPort, PersistencePort, PersistenceSession } from "@repo/core/client";
+import type { DomainEvent, EventOutboxPort, PersistencePort, PersistenceSession, InvitationDeliveryIntentRepositoryPort } from "@repo/core/client";
 import type {
   OrganizationInvitationAcceptance,
   OrganizationInvitationRepositoryPort,
@@ -73,14 +73,34 @@ function membershipCreatedEvent(
   };
 }
 
+async function cancelDeliveryIntent(session: PersistenceSession, resourceId: string, deliveryIntents?: InvitationDeliveryIntentRepositoryPort): Promise<void> {
+  if (!deliveryIntents) return;
+  const cancelled = await deliveryIntents.cancel(session, { resourceType: "organization", resourceId });
+  if (!cancelled.ok) throw new Error(cancelled.error.code);
+}
+
 export function createPostgresOrganizationInvitationRepository(
   persistence: PersistencePort,
-  outboxForSession: TransactionalOutboxFactory
+  outboxForSession: TransactionalOutboxFactory,
+  deliveryIntents?: InvitationDeliveryIntentRepositoryPort
 ): OrganizationInvitationRepositoryPort {
   return {
     async createOrReplacePending(input: OrganizationInvitationCreateInput) {
       const transaction = await persistence.transaction(async (session) => {
-        const correlationId = randomUUID();
+        const correlationId = input.correlationId;
+        const organizations = await session.query<{ id: string }>({
+          text: `SELECT "id" FROM "organizations" WHERE "id" = $1 FOR KEY SHARE`,
+          values: [input.organizationId]
+        });
+        if (organizations.length !== 1) return null;
+        const actorMembership = await session.query<{ role: string }>({
+          text: `SELECT "role" FROM "organization_memberships"
+            WHERE "organization_id" = $1 AND "user_id" = $2
+            FOR SHARE`,
+          values: [input.organizationId, input.invitedBy]
+        });
+        const actorRole = actorMembership[0]?.role;
+        if (actorRole !== "owner" && !(actorRole === "admin" && input.role === "member")) return null;
         // Serialize replacements for this Organization/email pair before
         // relying on the partial unique index.
         await session.query({
@@ -98,11 +118,12 @@ export function createPostgresOrganizationInvitationRepository(
         });
         const inserted = await session.query<InvitationIdRow>({
           text: `INSERT INTO "organization_invitations" (
-              "organization_id", "normalized_email", "role", "token_hash",
+              "id", "organization_id", "normalized_email", "role", "token_hash",
               "status", "invited_by", "expires_at", "created_at"
-            ) VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7)
+            ) VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7, $8)
             RETURNING "id"`,
           values: [
+            input.id,
             input.organizationId,
             input.normalizedEmail,
             input.role,
@@ -114,11 +135,17 @@ export function createPostgresOrganizationInvitationRepository(
         });
         const row = inserted[0];
         if (!row || typeof row.id !== "string") throw new Error("Organization invitation insert returned no identity");
+        if (input.deliveryEnvelope) {
+          if (!deliveryIntents) throw new Error("Organization invitation delivery is not configured");
+          const queued = await deliveryIntents.create(session, { tenantId: input.organizationId, resourceType: "organization", resourceId: row.id, expiresAt: input.expiresAt.toISOString(), envelope: input.deliveryEnvelope });
+          if (!queued.ok) throw new Error(queued.error.code);
+        }
 
         for (const previous of replaced) {
           if (typeof previous.id !== "string" || !previous.role) {
             throw new Error("Replaced Organization invitation returned invalid audit data");
           }
+          await cancelDeliveryIntent(session, previous.id, deliveryIntents);
           await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
             organizationId: input.organizationId,
             invitationId: previous.id,
@@ -142,7 +169,14 @@ export function createPostgresOrganizationInvitationRepository(
         }), outboxForSession);
         return { id: row.id };
       });
-      return transaction.ok ? success(transaction.value) : failure(transaction.error);
+      if (!transaction.ok) return failure(transaction.error);
+      return transaction.value
+        ? success(transaction.value)
+        : failure({
+            code: "ORGANIZATION_INVITATION_FORBIDDEN",
+            message: "The persisted Organization role cannot issue this invitation.",
+            retryable: false
+          });
     },
 
     async expirePending(input) {
@@ -155,6 +189,39 @@ export function createPostgresOrganizationInvitationRepository(
       }
       const transaction = await persistence.transaction(async (session) => {
         const correlationId = randomUUID();
+        // Discover a bounded set of affected Organizations without locking
+        // child rows, then lock parents in deterministic order before claiming
+        // invitations. This preserves the parent-first lock order used by
+        // acceptance, user mutations, and Organization deletion.
+        const candidates = await session.query<{ organization_id: string }>({
+          text: `SELECT DISTINCT "organization_id"
+            FROM (
+              SELECT "organization_id"
+              FROM "organization_invitations"
+              WHERE "status" = 'pending' AND "expires_at" <= clock_timestamp()
+              ORDER BY "expires_at" ASC, "id" ASC
+              LIMIT $1
+            ) AS "candidates"
+            ORDER BY "organization_id" ASC`,
+          values: [input.limit]
+        });
+        const candidateOrganizationIds = candidates
+          .map(row => row.organization_id)
+          .filter((id): id is string => typeof id === "string");
+        if (candidateOrganizationIds.length === 0) return 0;
+
+        const lockedOrganizations = await session.query<{ id: string }>({
+          text: `SELECT "id" FROM "organizations"
+            WHERE "id" = ANY($1::uuid[])
+            ORDER BY "id" ASC
+            FOR KEY SHARE`,
+          values: [candidateOrganizationIds]
+        });
+        const lockedOrganizationIds = lockedOrganizations
+          .map(row => row.id)
+          .filter((id): id is string => typeof id === "string");
+        if (lockedOrganizationIds.length === 0) return 0;
+
         const expired = await session.query<{
           id: string;
           organization_id: string;
@@ -163,7 +230,9 @@ export function createPostgresOrganizationInvitationRepository(
           text: `WITH "candidates" AS (
               SELECT "id"
               FROM "organization_invitations"
-              WHERE "status" = 'pending' AND "expires_at" <= clock_timestamp()
+              WHERE "organization_id" = ANY($2::uuid[])
+                AND "status" = 'pending'
+                AND "expires_at" <= clock_timestamp()
               ORDER BY "expires_at" ASC, "id" ASC
               LIMIT $1
               FOR UPDATE SKIP LOCKED
@@ -175,14 +244,22 @@ export function createPostgresOrganizationInvitationRepository(
               AND "invitation"."status" = 'pending'
               AND "invitation"."expires_at" <= clock_timestamp()
             RETURNING "invitation"."id", "invitation"."organization_id", "invitation"."role"`,
-          values: [input.limit]
+          values: [input.limit, lockedOrganizationIds]
         });
+        if (deliveryIntents?.cancelMany && expired.length > 0) {
+          const cancelled = await deliveryIntents.cancelMany(session, {
+            resourceType: "organization",
+            resourceIds: expired.map(invitation => invitation.id)
+          });
+          if (!cancelled.ok) throw new Error(cancelled.error.code);
+        }
         for (const invitation of expired) {
           if (typeof invitation.id !== "string" ||
             typeof invitation.organization_id !== "string" ||
             (invitation.role !== "admin" && invitation.role !== "member")) {
             throw new Error("Expired Organization invitation returned invalid audit data");
           }
+          if (!deliveryIntents?.cancelMany) await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
           await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
             organizationId: invitation.organization_id,
             invitationId: invitation.id,
@@ -201,21 +278,41 @@ export function createPostgresOrganizationInvitationRepository(
 
     async acceptPending(input) {
       const transaction = await persistence.transaction(async (session): Promise<OrganizationInvitationAcceptance> => {
-        const correlationId = randomUUID();
+        const correlationId = input.correlationId;
+        // Discover the tenant without taking a child-row lock. Acquiring the
+        // parent lock first gives acceptance the same lock order as Organization
+        // deletion (Organization -> invitation -> membership), preventing a
+        // parent/child lock cycle when deletion races with invitation acceptance.
+        const candidate = await session.query<{ organization_id: string }>({
+          text: `SELECT "organization_id"
+            FROM "organization_invitations"
+            WHERE "token_hash" = $1`,
+          values: [input.tokenHash]
+        });
+        const organizationId = candidate[0]?.organization_id;
+        if (typeof organizationId !== "string") return { kind: "invalid" };
+
+        const organization = await session.query<{ id: string }>({
+          text: `SELECT "id" FROM "organizations" WHERE "id" = $1 FOR KEY SHARE`,
+          values: [organizationId]
+        });
+        if (organization.length !== 1) return { kind: "invalid" };
+
         const locked = await session.query<LockedInvitationRow>({
           text: `SELECT
               "id", "organization_id", "normalized_email", "role", "status",
               ("expires_at" > clock_timestamp()) AS "is_unexpired"
             FROM "organization_invitations"
-            WHERE "token_hash" = $1
+            WHERE "token_hash" = $1 AND "organization_id" = $2
             FOR UPDATE`,
-          values: [input.tokenHash]
+          values: [input.tokenHash, organizationId]
         });
         const invitation = locked[0];
         if (!invitation || invitation.status !== "pending" || invitation.normalized_email !== input.normalizedEmail) {
           return { kind: "invalid" };
         }
         if (!invitation.is_unexpired) {
+          await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
           await session.query({
             text: `UPDATE "organization_invitations"
               SET "status" = 'expired'
@@ -228,7 +325,8 @@ export function createPostgresOrganizationInvitationRepository(
             previousStatus: "pending",
             status: "expired",
             role: invitation.role,
-            actorId: input.userId,
+            // Expiry is a system lifecycle transition. The caller only discovered it while attempting acceptance.
+            actorId: null,
             subjectUserId: null,
             reason: "expired"
           }), outboxForSession);
@@ -249,6 +347,7 @@ export function createPostgresOrganizationInvitationRepository(
               WHERE "id" = $1 AND "status" = 'pending'`,
             values: [invitation.id]
           });
+          await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
           await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
             organizationId: invitation.organization_id,
             invitationId: invitation.id,
@@ -270,6 +369,7 @@ export function createPostgresOrganizationInvitationRepository(
           values: [invitation.id, input.userId]
         });
         if (accepted.length !== 1) throw new Error("Organization invitation could not be marked accepted");
+        await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
 
         await enqueueAuditEvent(session, membershipCreatedEvent(correlationId, {
           organizationId: invitation.organization_id,
@@ -299,7 +399,24 @@ export function createPostgresOrganizationInvitationRepository(
 
     async revokePending(input) {
       const transaction = await persistence.transaction(async (session) => {
-        const correlationId = randomUUID();
+        const correlationId = input.correlationId;
+        const organizations = await session.query<{ id: string }>({
+          text: `SELECT "id" FROM "organizations" WHERE "id" = $1 FOR KEY SHARE`,
+          values: [input.organizationId]
+        });
+        if (organizations.length !== 1) return null;
+        const actorMembership = await session.query<{ role: string }>({
+          text: `SELECT "role" FROM "organization_memberships"
+            WHERE "organization_id" = $1 AND "user_id" = $2
+            FOR SHARE`,
+          values: [input.organizationId, input.revokedBy]
+        });
+        const actorRole = actorMembership[0]?.role;
+        const roleCeiling = actorRole === "owner"
+          ? ["admin", "member"] as const
+          : actorRole === "admin" ? ["member"] as const : [];
+        const allowedRoles = roleCeiling.filter(role => input.allowedRoles.includes(role));
+        if (allowedRoles.length === 0) return null;
         const revoked = await session.query<InvitationIdRow>({
           text: `UPDATE "organization_invitations"
             SET "status" = 'revoked', "revoked_at" = clock_timestamp()
@@ -308,11 +425,12 @@ export function createPostgresOrganizationInvitationRepository(
               AND "status" = 'pending'
               AND "role" = ANY($3::text[])
             RETURNING "id", "role"`,
-          values: [input.invitationId, input.organizationId, input.allowedRoles]
+          values: [input.invitationId, input.organizationId, allowedRoles]
         });
         const invitation = revoked[0];
         if (!invitation) return false;
         if (!invitation.role) throw new Error("Revoked Organization invitation returned invalid audit data");
+        await cancelDeliveryIntent(session, invitation.id, deliveryIntents);
         await enqueueAuditEvent(session, invitationStateEvent(correlationId, {
           organizationId: input.organizationId,
           invitationId: invitation.id,
@@ -325,7 +443,14 @@ export function createPostgresOrganizationInvitationRepository(
         }), outboxForSession);
         return true;
       });
-      return transaction.ok ? success(transaction.value) : failure(transaction.error);
+      if (!transaction.ok) return failure(transaction.error);
+      return transaction.value === null
+        ? failure({
+            code: "ORGANIZATION_INVITATION_REVOKE_FORBIDDEN",
+            message: "The persisted Organization role cannot revoke this invitation.",
+            retryable: false
+          })
+        : success(transaction.value);
     }
   };
 }

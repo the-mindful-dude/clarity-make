@@ -7,7 +7,7 @@ export interface InternalExecutionDeps {
     executeWorkflow: ExecuteWorkflowFn;
     createExecution: (input: {workflowId: string; userId: string}) => Promise<{id: string} | null | undefined>;
     updateExecutionStatus: (
-        params: {executionId: string; userId: string; status: "success" | "failed"; result?: any},
+        params: {executionId: string; userId: string; status: "running" | "success" | "failed" | "timeout" | "cancelled"; result?: any},
         workflowId?: string
     ) => Promise<any>;
 }
@@ -47,14 +47,21 @@ export class InternalExecutionService {
         }
 
         try {
-            const handle = this.pool.submit(execution.id, signal => this.deps.executeWorkflow({
+            const handle = this.pool.submit(execution.id, async signal => {
+                await this.deps.updateExecutionStatus({
+                    executionId: execution.id,
+                    status: "running",
+                    userId: command.userId,
+                }, command.workflowId);
+                return this.deps.executeWorkflow({
                 executionId: execution.id,
                 workflowId: command.workflowId,
                 graph: command.graph,
                 userId: command.userId,
                 request: command.request,
                 signal,
-            }), {
+                });
+            }, {
                 deadlineMs: this.executionDeadlineMs()
             });
 
@@ -70,14 +77,21 @@ export class InternalExecutionService {
                     }, command.workflowId);
                 })
                 .catch(async err => {
-                    logger.error("InternalExecution", "Workflow execution failed", err, {
+                    const poolStatus = handle.status();
+                    const status = poolStatus === "timeout"
+                        ? "timeout" as const
+                        : poolStatus === "cancelled"
+                            ? "cancelled" as const
+                            : "failed" as const;
+                    logger.error("InternalExecution", "Workflow execution did not complete successfully", err, {
                         workflowId: command.workflowId,
                         executionId: execution.id,
+                        status,
                     });
                     try {
                         await this.deps.updateExecutionStatus({
                             executionId: execution.id,
-                            status: "failed",
+                            status,
                             userId: command.userId,
                             result: err instanceof Error ? err.message : String(err),
                         }, command.workflowId);
@@ -85,6 +99,7 @@ export class InternalExecutionService {
                         logger.error("InternalExecution", "Failed to persist terminal execution status", statusError, {
                             workflowId: command.workflowId,
                             executionId: execution.id,
+                            status,
                         });
                     }
                 });

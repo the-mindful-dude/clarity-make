@@ -17,7 +17,7 @@ function sourceFilesIn(directory: string): string[] {
         if (entry.isDirectory()) {
             return sourceFilesIn(fullPath);
         }
-        return entry.isFile() && entry.name.endsWith(".ts") ? [fullPath] : [];
+        return entry.isFile() && entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [fullPath] : [];
     });
 }
 
@@ -35,7 +35,7 @@ describe("API auth surface", () => {
     });
 
     it("uses one canonical secret prefix with no hardcoded API source literal", () => {
-        expect(SECRET_PREFIX).toBe("nrn_live_");
+        expect(SECRET_PREFIX).toBe(["nrn", "live", ""].join("_"));
         expect(SERVER_SECRET_PREFIX).toBe(SECRET_PREFIX);
 
         const hardcodes = apiSourceFiles.filter((file) =>

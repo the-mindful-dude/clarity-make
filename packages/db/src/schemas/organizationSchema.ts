@@ -2,7 +2,6 @@ import { sql } from "drizzle-orm";
 import {
   check,
   boolean,
-  foreignKey,
   index,
   pgTable,
   text,
@@ -28,6 +27,25 @@ export const organizations = pgTable("organizations", {
   nameCheck: check("organizations_name_check", sql`length(btrim(${table.name})) > 0`)
 }));
 
+/**
+ * Provider-synchronized, non-secret identity projection used by Organization
+ * directories. Email is returned only to Organization Owners and Admins.
+ */
+export const organizationUserProfiles = pgTable("organization_user_profiles", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  email: varchar("email", { length: 320 }),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  displayName: varchar("display_name", { length: 160 }),
+  avatarUrl: text("avatar_url"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+}, (table) => ({
+  emailIdx: index("organization_user_profiles_email_idx").on(table.email),
+  verifiedEmailCheck: check(
+    "organization_user_profiles_verified_email_check",
+    sql`${table.emailVerified} = false OR ${table.email} IS NOT NULL`
+  )
+}));
+
 export const organizationMemberships = pgTable("organization_memberships", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -45,7 +63,9 @@ export const organizationMemberships = pgTable("organization_memberships", {
     sql`${table.role} IN ('owner', 'admin', 'member')`
   ),
   organizationUserIdx: index("organization_memberships_user_organization_idx")
-    .on(table.userId, table.organizationId)
+    .on(table.userId, table.organizationId),
+  directoryCursorIdx: index("organization_memberships_directory_cursor_idx")
+    .on(table.organizationId, table.createdAt, table.userId)
 }));
 
 export const organizationInvitations = pgTable("organization_invitations", {
@@ -55,23 +75,23 @@ export const organizationInvitations = pgTable("organization_invitations", {
   role: text("role").notNull(),
   tokenHash: varchar("token_hash", { length: 64 }).notNull(),
   status: text("status").notNull().default("pending"),
-  invitedBy: uuid("invited_by").notNull(),
+  invitedBy: uuid("invited_by").notNull().references(() => users.id, { onDelete: "restrict" }),
   acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "restrict" }),
   acceptedAt: timestamp("accepted_at", { withTimezone: true }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   revokedAt: timestamp("revoked_at", { withTimezone: true })
 }, (table) => ({
-  inviterMembershipFk: foreignKey({
-    name: "organization_invitations_inviter_membership_fk",
-    columns: [table.organizationId, table.invitedBy],
-    foreignColumns: [organizationMemberships.organizationId, organizationMemberships.userId]
-  }).onDelete("restrict"),
   pendingEmailUnique: uniqueIndex("organization_invitations_pending_email_unique")
     .on(table.organizationId, table.normalizedEmail)
     .where(sql`${table.status} = 'pending'`),
   tokenHashUnique: uniqueIndex("organization_invitations_token_hash_unique").on(table.tokenHash),
-  expiryIdx: index("organization_invitations_expires_at_idx").on(table.expiresAt),
+  pendingExpiryIdx: index("organization_invitations_pending_expiry_idx")
+    .on(table.expiresAt, table.id)
+    .where(sql`${table.status} = 'pending'`),
+  pendingDirectoryCursorIdx: index("organization_invitations_pending_directory_cursor_idx")
+    .on(table.organizationId, table.createdAt.desc(), table.id)
+    .where(sql`${table.status} = 'pending'`),
   emailCheck: check(
     "organization_invitations_normalized_email_check",
     sql`${table.normalizedEmail} = lower(btrim(${table.normalizedEmail})) AND position(' ' in ${table.normalizedEmail}) = 0`

@@ -142,11 +142,17 @@ function extractImportsFromSource(source) {
   function visit(node) {
     if (ts.isCallExpression(node) && node.arguments.length > 0) {
       const first = node.arguments[0];
-      if (ts.isStringLiteralLike(first)) {
-        if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-          imports.push({ specifier: first.text, runtime: true });
-        } else if (ts.isIdentifier(node.expression) && node.expression.text === "require") {
-          imports.push({ specifier: first.text, runtime: true });
+      const isDynamicImport = node.expression.kind === ts.SyntaxKind.ImportKeyword;
+      const isRequire = ts.isIdentifier(node.expression) && node.expression.text === "require";
+      if (isDynamicImport || isRequire) {
+        const location = source.getLineAndCharacterOfPosition(node.getStart(source));
+        if (ts.isStringLiteralLike(first)) {
+          imports.push({ specifier: first.text, runtime: true, line: location.line + 1 });
+        } else {
+          // Computed module names cannot be resolved by this static graph checker.
+          // Preserve the fact that a runtime edge exists so client entry-point
+          // traversal can fail closed rather than silently skipping the boundary.
+          imports.push({ specifier: null, runtime: true, line: location.line + 1, computed: true });
         }
       }
     }
@@ -224,8 +230,9 @@ function assertImportExtractionSelfTest() {
     { specifier: "mixed-import", runtime: true },
     { specifier: "type-export", runtime: false },
     { specifier: "runtime-export", runtime: true },
-    { specifier: "dynamic-import", runtime: true },
-    { specifier: "required-import", runtime: true }
+    { specifier: "dynamic-import", runtime: true, line: 6 },
+    { specifier: "required-import", runtime: true, line: 7 },
+    { specifier: null, runtime: true, line: 8, computed: true }
   ];
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
     throw new Error("Dependency graph import parser failed its self-test.");
@@ -381,6 +388,12 @@ function checkClientEntryPoints(workspace) {
       visited.add(file);
 
       for (const item of extractImports(file).filter(candidate => candidate.runtime)) {
+        if (item.computed) {
+          violations.push(
+            `Computed runtime import cannot be statically verified from ${path.relative(repositoryRoot, file)}:${item.line}`
+          );
+          continue;
+        }
         const specifier = item.specifier;
         if (isNodeBuiltin(specifier)
           || specifier.startsWith("@neuron/")
