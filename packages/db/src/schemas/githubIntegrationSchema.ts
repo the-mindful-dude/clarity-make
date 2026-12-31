@@ -3,6 +3,8 @@ import {
   check,
   foreignKey,
   index,
+  integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -33,6 +35,7 @@ export const organizationGitHubInstallations = pgTable("organization_github_inst
     foreignColumns: [organizations.id]
   }).onDelete("cascade"),
   installationUnique: uniqueIndex("organization_github_installations_installation_id_uidx").on(table.installationId),
+  organizationInstallationUnique: uniqueIndex("organization_github_installations_org_installation_uidx").on(table.organizationId, table.installationId),
   accountIdx: index("organization_github_installations_account_idx").on(table.accountLogin),
   accountTypeCheck: check("organization_github_installations_account_type_check", sql`${table.accountType} IN ('Organization', 'User')`),
   statusCheck: check("organization_github_installations_status_check", sql`${table.status} IN ('active', 'suspended', 'uninstalled')`),
