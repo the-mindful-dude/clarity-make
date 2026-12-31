@@ -6,7 +6,7 @@ import type { SecretEncryptionPort } from "@repo/core/client";
 import { createAuthenticationModule } from "@repo/authentication/server";
 import type { AuthenticationInput, AuthenticationPort } from "@repo/authentication/client";
 import { authenticationPort } from "@repo/authentication/client";
-import { createPostgresProjectAccessAdapter, createPostgresProjectCommandAdapter, createPostgresProjectGitHubSyncAdapter, createProjectsModule } from "@repo/projects/server";
+import { createPostgresProjectAccessAdapter, createPostgresProjectCommandAdapter, createPostgresProjectGitHubSyncAdapter, createPostgresProjectGitHubInstallationLifecycleAdapter, createProjectsModule } from "@repo/projects/server";
 import {
   createOrganizationModule,
   createPostgresOrganizationAccessAdapter,
@@ -32,7 +32,7 @@ import {
   createPostgresWorkspaceInvitationRepository,
   createPostgresWorkspaceMembershipRepository
 } from "@repo/workspace/server";
-import type { ProjectAccessPort, ProjectCommandPort, ProjectDetail, ProjectLifecycleStatus, ProjectMutationResult, ProjectSummary, ProjectGitHubBinding, ProjectGitHubSyncPort } from "@repo/projects/client";
+import type { ProjectAccessPort, ProjectCommandPort, ProjectDetail, ProjectLifecycleStatus, ProjectMutationResult, ProjectSummary, ProjectGitHubBinding, ProjectGitHubSyncPort, VerifiedGitHubInstallationEvent, GitHubInstallationLifecycleResult, ProjectGitHubInstallationLifecyclePort } from "@repo/projects/server";
 import { projectAccessPort, projectCommandPort, projectGitHubSyncPort } from "@repo/projects/client";
 import type {
   WorkspaceAccessPort,
@@ -269,6 +269,7 @@ export interface CreateApiApplicationOptions {
   readonly projectAccess?: ProjectAccessPort;
   readonly projectCommands?: ProjectCommandPort;
   readonly projectGitHubSync?: ProjectGitHubSyncPort;
+  readonly projectGitHubInstallationLifecycle?: ProjectGitHubInstallationLifecyclePort;
   readonly workspaceAccess: WorkspaceAccessPort;
   readonly persistence: PersistencePort;
   /** When configured, invitation tokens are encrypted into durable delivery intents and omitted from API receipts. */
@@ -287,6 +288,8 @@ export interface ApiApplication {
   getProject(input: GetProjectOperation): Promise<Result<ProjectDetail>>;
   getProjectGitHubBinding(input: GetProjectGitHubBindingOperation): Promise<Result<ProjectGitHubBinding | null>>;
   disconnectProjectGitHubRepository(input: DisconnectProjectGitHubRepositoryOperation): Promise<Result<void>>;
+  /** Invoke only from a webhook handler that has verified the raw-body HMAC signature. */
+  applyVerifiedGitHubInstallationEvent(event: VerifiedGitHubInstallationEvent): Promise<Result<GitHubInstallationLifecycleResult>>;
   createProject(input: CreateProjectOperation): Promise<Result<ProjectMutationResult>>;
   updateProject(input: UpdateProjectOperation): Promise<Result<ProjectMutationResult>>;
   transitionProject(input: TransitionProjectOperation): Promise<Result<ProjectMutationResult>>;
@@ -332,6 +335,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
     projectAccess: options.projectAccess ?? createPostgresProjectAccessAdapter(options.persistence),
     projectCommands: options.projectCommands ?? createPostgresProjectCommandAdapter(options.persistence),
     projectGitHubSync: options.projectGitHubSync ?? createPostgresProjectGitHubSyncAdapter(options.persistence),
+    projectGitHubInstallationLifecycle: options.projectGitHubInstallationLifecycle ?? createPostgresProjectGitHubInstallationLifecycleAdapter(options.persistence),
     ...(options.onActorContextEstablished
       ? { onActorContextEstablished: options.onActorContextEstablished }
       : {})
@@ -381,6 +385,7 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   const projects = runtime.ports.resolve(projectAccessPort);
   const projectCommands = runtime.ports.resolve(projectCommandPort);
   const projectGitHubSync = runtime.ports.resolve(projectGitHubSyncPort);
+  const projectGitHubInstallationLifecycle = projectsOptions.projectGitHubInstallationLifecycle;
   const workspaceAccess = runtime.ports.resolve(workspaceAccessPort);
   const organizationAccess = runtime.ports.resolve(organizationAccessToken);
   const organizationAuthorization = runtime.ports.resolve(organizationAuthorizationPort);
@@ -971,6 +976,12 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       const authenticated = await authentication.authenticate(input.authentication);
       if (!authenticated.ok) return authenticated;
       return projectGitHubSync.getBinding(authenticated.value.actorId, input.projectId);
+    },
+
+    async applyVerifiedGitHubInstallationEvent(event) {
+      // Signature verification belongs to the HTTP adapter, which must pass
+      // the original raw request body through its HMAC verification first.
+      return projectGitHubInstallationLifecycle.applyVerifiedEvent(event);
     },
 
     async disconnectProjectGitHubRepository(input) {
