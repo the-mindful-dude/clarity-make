@@ -173,7 +173,7 @@ describe("runtime execution reconciliation leases", () => {
         expect(mocks.updateSet).toHaveProperty("runtimeReconciliationLeaseUntil");
         expect(mocks.updateSet).not.toHaveProperty("runtimeReconciliationLeaseToken");
         // Retry deadlines are calculated by PostgreSQL to avoid worker clock skew.
-        expect(mocks.updateSet.runtimeReconciliationLeaseUntil).not.toBeInstanceOf(Date);
+        expect((mocks.updateSet as Record<string, unknown>).runtimeReconciliationLeaseUntil).not.toBeInstanceOf(Date);
         expect(Date.now()).toBeGreaterThanOrEqual(before);
     });
 
