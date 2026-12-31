@@ -1953,3 +1953,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Corrected both PostgreSQL health-reader and consolidated-health fixtures to report six cleanup retries, matching their assertions and exceeding the default warning threshold of five.
 - Why: the previous fixture only changed the expected value; its SQL mock and consolidated snapshot still reported two retries, so the real threshold signal correctly remained absent.
 - Validation: rerun full GitHub Actions workflow after this commit.
+
+
+### Integrate main-only test changes into dev — 2026-12-31
+- Resolved the two PR #10 add/add conflicts by retaining the more complete `dev` versions of `legacy-secret-encryption-rewrap.test.ts` and `assembly-artifact.test.ts`; both include every test present on `main`, plus additional regression coverage.
+- Recorded `main` as the second parent of a merge commit on `dev`, preserving the existing `dev` tree and all six main-only commits without rewriting either branch.
+- Why: the divergence was limited to these two test files; the `dev` copies were strict functional supersets, so keeping them avoids dropping coverage while recording ancestry and removing the PR's behind-branch condition.
+- Validation: CI is required on the merge commit; PR merge remains a separate action and is not performed here.
