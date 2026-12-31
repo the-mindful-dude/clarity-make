@@ -246,6 +246,13 @@
       "when": 1798737661000,
       "tag": "0034_workflow_user_owner_constraints",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798737662000,
+      "tag": "0035_project_github_repository_bindings",
+      "breakpoints": true
     }
   ]
 }
