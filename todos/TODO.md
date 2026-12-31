@@ -2096,3 +2096,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Registered the sync port in the Projects module and wired its PostgreSQL adapter into the default application composition. Added authenticated application operations to inspect and disconnect a Project's binding.
 - Added PostgreSQL integration coverage for unique repository ownership, cross-Organization rejection, and durable sync checkpoints, plus adapter tests for authorization and compare-and-swap behavior.
 - Why: the repository relationship and synchronization lifecycle now have durable persistence and application-level access controls, rather than remaining contract-only. The provider API adapter and installation lifecycle/webhook handling are still required before remote GitHub operations can be considered end-to-end.
+
+
+### FND-044 — GitHub App installation lifecycle projection
+
+- Added a transactionally persisted webhook delivery ledger keyed by GitHub delivery ID, including collision detection for reused IDs.
+- Added provider timestamp ordering so delayed webhook deliveries cannot reverse newer installation state.
+- Added suspend, unsuspend, and uninstall transitions. Suspension fences in-flight sync revisions and marks bindings failed; uninstall disconnects bindings without deleting repository identity or sync history.
+- Added a PostgreSQL lifecycle adapter and regression tests for atomic changes, duplicates, delivery-ID collisions, stale events, and invalid input.
+- Webhook signature verification remains an HTTP/provider-boundary responsibility; this adapter accepts only events already verified against the raw request body.
+- Why: lifecycle events must stop unsafe repository writes, tolerate webhook retries, and preserve linkage for recovery after uninstall.
