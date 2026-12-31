@@ -1975,3 +1975,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added a regression test covering two upstream capabilities competing to populate one target input.
 - Why: duplicate producers make input resolution dependent on provider execution/manifest ordering. Failing closed keeps the generated Xiron manifest deterministic and prevents ambiguous dataflow.
 - Validation: CI build, type-check, lint, and migration checks passed; the first full test run exposed an invalid test fixture (missing required operation config), now corrected before rerunning.
+
+
+### Runtime artifact registration preflight — 2026-12-31
+- Resolve and validate the selected provider's compiler and runtime, including matching provider identity and artifact-registration capability, before compiling and persisting the canonical Assembly.
+- Normalize the provider ID once and use that value consistently for compiler selection, runtime selection, and registration.
+- Added regression coverage proving unavailable/mismatched provider configuration and unsupported registration capability do not persist a canonical artifact, and whitespace-normalized provider selection works end-to-end.
+- Why: configuration errors should fail before durable canonical-artifact writes; otherwise a failed provider registration can leave misleading partial lifecycle state. Provider selection must also be consistent across independently registered compiler/runtime ports.
+- Validation: full GitHub Actions workflow required on this direct `dev` commit.

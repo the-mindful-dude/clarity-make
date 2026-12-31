@@ -92,12 +92,24 @@ describe("compileRegisterWorkflowVersionRuntimeArtifact", () => {
       runtimeResolver: createWorkflowRuntimeResolver([runtime()])
     });
     expect(noCompiler).toMatchObject({ ok: false, error: { code: "WORKFLOW_ARTIFACT_COMPILER_NOT_CONFIGURED" } });
+    expect(mocks.compileCanonical).not.toHaveBeenCalled();
 
     const noRuntime = await compileRegisterWorkflowVersionRuntimeArtifact(command, {
       compilerResolver: createWorkflowArtifactCompilerResolver([compiler()]),
       runtimeResolver: createWorkflowRuntimeResolver([])
     });
     expect(noRuntime).toMatchObject({ ok: false, error: { code: "WORKFLOW_RUNTIME_PROVIDER_NOT_CONFIGURED" } });
+    expect(mocks.compileCanonical).not.toHaveBeenCalled();
+  });
+
+  it("normalizes the provider selection consistently across compiler and runtime resolution", async () => {
+    const runtimePort = runtime();
+    const result = await compileRegisterWorkflowVersionRuntimeArtifact({ ...command, providerId: " xiron " }, {
+      compilerResolver: createWorkflowArtifactCompilerResolver([compiler()]),
+      runtimeResolver: createWorkflowRuntimeResolver([runtimePort])
+    });
+    expect(result).toMatchObject({ ok: true });
+    expect(runtimePort.registerArtifact).toHaveBeenCalledTimes(1);
   });
 
   it("does not register or persist when provider compilation fails", async () => {
@@ -150,6 +162,7 @@ describe("compileRegisterWorkflowVersionRuntimeArtifact", () => {
     });
     expect(result).toMatchObject({ ok: false, error: { code: "WORKFLOW_RUNTIME_REGISTRATION_UNSUPPORTED" } });
     expect(unsupported.registerArtifact).not.toHaveBeenCalled();
+    expect(mocks.compileCanonical).not.toHaveBeenCalled();
 
     mocks.compileCanonical.mockClear();
     const controller = new AbortController();

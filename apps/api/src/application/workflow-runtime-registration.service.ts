@@ -36,7 +36,8 @@ export async function compileRegisterWorkflowVersionRuntimeArtifact(
     readonly runtimeResolver: WorkflowRuntimeResolver;
   }
 ): Promise<Result<RegisteredWorkflowVersionRuntimeArtifact>> {
-  if (!input.providerId.trim()) return failure({
+  const providerId = input.providerId.trim();
+  if (!providerId) return failure({
     code: "WORKFLOW_RUNTIME_PROVIDER_REQUIRED",
     message: "An explicit runtime provider must be selected.",
     retryable: false,
@@ -47,29 +48,41 @@ export async function compileRegisterWorkflowVersionRuntimeArtifact(
     retryable: true,
   });
 
-  const canonical = await compileAndPersistWorkflowVersion(input);
-  if (!canonical.ok) return canonical;
-
-  const compilation = await createWorkflowArtifactCompilationApplication(dependencies.compilerResolver).compile({
-    providerId: input.providerId,
-    artifact: canonical.value,
-    signal: input.signal,
+  // Resolve both sides of the provider contract before persisting a canonical
+  // artifact. Misconfiguration must not leave a version appearing ready for
+  // provider registration when no matching compiler/runtime can accept it.
+  const compiler = dependencies.compilerResolver.resolve(providerId);
+  if (!compiler.ok) return compiler;
+  if (compiler.value.providerId !== providerId) return failure({
+    code: "WORKFLOW_ARTIFACT_COMPILER_PROVIDER_MISMATCH",
+    message: "Resolved artifact compiler does not match the explicitly selected provider.",
+    retryable: false,
   });
-  if (!compilation.ok) return compilation;
 
-  const resolved = dependencies.runtimeResolver.resolve(input.providerId);
+  const resolved = dependencies.runtimeResolver.resolve(providerId);
   if (!resolved.ok) return resolved;
   const runtime = resolved.value;
-  if (runtime.providerId !== input.providerId) return failure({
+  if (runtime.providerId !== providerId) return failure({
     code: "WORKFLOW_RUNTIME_PROVIDER_MISMATCH",
     message: "Resolved runtime provider does not match the explicitly selected provider.",
     retryable: false,
   });
   if (!runtime.capabilities.artifactRegistration) return failure({
     code: "WORKFLOW_RUNTIME_REGISTRATION_UNSUPPORTED",
-    message: `Runtime provider "${input.providerId}" does not support artifact registration.`,
+    message: `Runtime provider "${providerId}" does not support artifact registration.`,
     retryable: false,
   });
+
+  const canonical = await compileAndPersistWorkflowVersion(input);
+  if (!canonical.ok) return canonical;
+
+  const compilation = await createWorkflowArtifactCompilationApplication(dependencies.compilerResolver).compile({
+    providerId,
+    artifact: canonical.value,
+    signal: input.signal,
+  });
+  if (!compilation.ok) return compilation;
+
   if (input.signal?.aborted) return failure({
     code: "WORKFLOW_RUNTIME_REGISTRATION_ABORTED",
     message: "Workflow runtime artifact registration was aborted before provider registration.",
@@ -78,7 +91,7 @@ export async function compileRegisterWorkflowVersionRuntimeArtifact(
 
   const registered = await runtime.registerArtifact(compilation.value.artifact, input.signal);
   if (!registered.ok) return registered;
-  if (registered.value.provider !== input.providerId) return failure({
+  if (registered.value.provider !== providerId) return failure({
     code: "WORKFLOW_RUNTIME_ARTIFACT_PROVIDER_MISMATCH",
     message: "Runtime registration returned an artifact reference for a different provider.",
     retryable: false,
