@@ -32,6 +32,7 @@ export interface OperationalHealthThresholds {
   readonly reconciliationMaxFailureWarningCount: number;
   readonly reconciliationCleanupAgeWarningMs: number;
   readonly reconciliationCleanupCountWarningCount: number;
+  readonly reconciliationCleanupRetryingWarningCount: number;
   readonly reconciliationCleanupMaxFailureWarningCount: number;
 }
 
@@ -82,6 +83,7 @@ const DEFAULT_THRESHOLDS: OperationalHealthThresholds = {
   reconciliationMaxFailureWarningCount: 5,
   reconciliationCleanupAgeWarningMs: 300_000,
   reconciliationCleanupCountWarningCount: 0,
+  reconciliationCleanupRetryingWarningCount: 5,
   reconciliationCleanupMaxFailureWarningCount: 5
 };
 
@@ -93,6 +95,7 @@ const RECONCILIATION_THRESHOLD_ENV: Readonly<Record<string, keyof Pick<Operation
   OPERATIONAL_HEALTH_RECONCILIATION_MAX_FAILURE_WARNING_COUNT: "reconciliationMaxFailureWarningCount",
   OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_AGE_WARNING_MS: "reconciliationCleanupAgeWarningMs",
   OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_COUNT_WARNING_COUNT: "reconciliationCleanupCountWarningCount",
+  OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_RETRYING_WARNING_COUNT: "reconciliationCleanupRetryingWarningCount",
   OPERATIONAL_HEALTH_RECONCILIATION_CLEANUP_MAX_FAILURE_WARNING_COUNT: "reconciliationCleanupMaxFailureWarningCount"
 };
 
@@ -133,6 +136,7 @@ function validThresholds(value: OperationalHealthThresholds): boolean {
     Number.isSafeInteger(value.reconciliationMaxFailureWarningCount) && value.reconciliationMaxFailureWarningCount >= 0 &&
     Number.isSafeInteger(value.reconciliationCleanupAgeWarningMs) && value.reconciliationCleanupAgeWarningMs > 0 &&
     Number.isSafeInteger(value.reconciliationCleanupCountWarningCount) && value.reconciliationCleanupCountWarningCount >= 0 &&
+    Number.isSafeInteger(value.reconciliationCleanupRetryingWarningCount) && value.reconciliationCleanupRetryingWarningCount >= 0 &&
     Number.isSafeInteger(value.reconciliationCleanupMaxFailureWarningCount) && value.reconciliationCleanupMaxFailureWarningCount >= 0;
 }
 
@@ -210,6 +214,7 @@ export function createOperationalHealthReader(options: OperationalHealthReaderOp
           add("runtimeExecutionReconciliation", "RUNTIME_RECONCILIATION_RETRYING_BACKLOG", reconciliation.value.retryingCount, thresholds.reconciliationRetryingWarningCount);
           add("runtimeExecutionReconciliation", "RUNTIME_RECONCILIATION_FAILURE_DEPTH", reconciliation.value.maxFailureCount, thresholds.reconciliationMaxFailureWarningCount, "critical");
           add("runtimeExecutionReconciliation", "RUNTIME_CLEANUP_REQUIRED_BACKLOG", reconciliation.value.cleanupRequiredCount, thresholds.reconciliationCleanupCountWarningCount);
+          add("runtimeExecutionReconciliation", "RUNTIME_CLEANUP_RETRYING_BACKLOG", reconciliation.value.cleanupRetryingCount, thresholds.reconciliationCleanupRetryingWarningCount);
           add("runtimeExecutionReconciliation", "RUNTIME_CLEANUP_BACKLOG_AGE", reconciliation.value.oldestCleanupAgeMs, thresholds.reconciliationCleanupAgeWarningMs);
           add("runtimeExecutionReconciliation", "RUNTIME_CLEANUP_FAILURE_DEPTH", reconciliation.value.cleanupMaxFailureCount, thresholds.reconciliationCleanupMaxFailureWarningCount, "critical");
         }
