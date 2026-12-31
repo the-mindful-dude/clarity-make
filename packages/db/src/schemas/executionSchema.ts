@@ -64,6 +64,11 @@ export const executions = pgTable("executions", {
         columns: [table.workflowId, table.workflowVersionId],
         foreignColumns: [workflowVersions.workflowId, workflowVersions.id],
     }).onDelete("restrict"),
+    workflowUserOwner: foreignKey({
+        name: "executions_workflow_user_owner_fk",
+        columns: [table.workflowId, table.userId],
+        foreignColumns: [workflows.id, workflows.userId],
+    }).onDelete("restrict"),
     runtimeReconciliationFailureCountNonnegative: check(
         "executions_runtime_reconciliation_failure_count_nonnegative_check",
         sql`${table.runtimeReconciliationFailureCount} >= 0`,
