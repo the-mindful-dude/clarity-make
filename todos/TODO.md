@@ -1940,3 +1940,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added a dedicated configurable warning threshold for cancelled executions repeatedly awaiting provider cleanup, separate from the total cleanup backlog and maximum per-execution failure depth.
 - Added strict environment parsing, consolidated health signaling, regression coverage, and the deployment variable reference in operational monitoring documentation.
 - Rationale: a cleanup queue can have many shallow retries or a single deeply failing item; separate signals distinguish aggregate retry pressure from the worst individual recovery path.
+
+
+### Cleanup retry threshold regression correction — 2026-12-31
+- Corrected the consolidated-health fixture to exceed the configured retry threshold (6 observed against 5), matching the production rule that signals are emitted only when observed values are greater than the threshold.
+- Added Prometheus exposition assertions for cleanup retry count and maximum cleanup failure depth, ensuring the aggregate retry metrics remain externally observable.
+- Why: the initial regression fixture expected a warning for a value below its configured threshold. The production comparison was correct; the test data did not represent a threshold breach.
+- Validation: the preceding CI run completed build, type-check, lint and migrations successfully; 1,282 tests passed and one operational-health assertion failed. A full rerun is required after this correction.

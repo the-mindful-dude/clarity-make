@@ -92,6 +92,8 @@ describe("authenticated operational health route", () => {
       expect(body).toContain("clarity_event_outbox_pending_count 12");
       expect(body).toContain("clarity_runtime_execution_reconciliation_due_count 8");
       expect(body).toContain("clarity_runtime_execution_reconciliation_cleanup_required_count 3");
+      expect(body).toContain("clarity_runtime_execution_reconciliation_cleanup_retrying_count 2");
+      expect(body).toContain("clarity_runtime_execution_reconciliation_cleanup_max_failure_count 6");
       expect(body).toContain("clarity_runtime_execution_reconciliation_oldest_cleanup_age_ms 900000");
       expect(body).toContain('clarity_operational_health_signal_observed{component="runtimeExecutionReconciliation",code="RUNTIME_RECONCILIATION_FAILURE_DEPTH",severity="critical"} 7');
       expect(body).toContain('clarity_operational_health_signal_threshold{component="runtimeExecutionReconciliation",code="RUNTIME_RECONCILIATION_FAILURE_DEPTH",severity="critical"} 5');
