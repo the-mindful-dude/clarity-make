@@ -11,7 +11,7 @@ describe("GitHub App installation provider", () => {
         "x-github-api-version": "2022-11-28"
       });
       const authorization = (init?.headers as Record<string, string>).authorization;
-      expect(authorization).toMatch(/^Bearer [^.]+\\.[^.]+\\.[^.]+$/);
+      expect(authorization).toMatch(/^Bearer [^.]+\.[^.]+\.[^.]+$/);
       return new Response(JSON.stringify({
         id: 90001, account: { login: "Acme", type: "Organization" },
         updated_at: "2026-12-31T12:00:00Z"
