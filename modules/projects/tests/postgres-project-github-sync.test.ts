@@ -80,6 +80,44 @@ describe("PostgreSQL Project GitHub synchronization adapter", () => {
     expect(query).toHaveBeenCalledTimes(2);
   });
 
+
+  it("rejects invalid Git refs before issuing persistence queries", async () => {
+    const invalidRefs = ["", "feature..unsafe", "feature/", "feature\\name", "feature\\u0000name", ".hidden", "feature/.hidden", "feature.lock", "feature/@{upstream}", "feature name"];
+    for (const branch of invalidRefs) {
+      const { persistence, query } = persistenceWithResponses([]);
+      const adapter = createPostgresProjectGitHubSyncAdapter(persistence);
+      const result = await adapter.connect(actorId, {
+        projectId,
+        installationId: "90001",
+        repositoryId: "90002",
+        repositoryFullName: "acme/project",
+        repositoryUrl: "https://github.com/acme/project",
+        defaultBranch: "main",
+        branch,
+        assemblyPath: "assembly.json"
+      });
+      expect(result.ok, `branch should be rejected: ${JSON.stringify(branch)}`).toBe(false);
+      expect(query, `persistence must not run for: ${JSON.stringify(branch)}`).not.toHaveBeenCalled();
+    }
+  });
+
+  it("rejects an invalid provider default branch before persistence", async () => {
+    const { persistence, query } = persistenceWithResponses([]);
+    const adapter = createPostgresProjectGitHubSyncAdapter(persistence);
+    const result = await adapter.connect(actorId, {
+      projectId,
+      installationId: "90001",
+      repositoryId: "90002",
+      repositoryFullName: "acme/project",
+      repositoryUrl: "https://github.com/acme/project",
+      defaultBranch: "release..broken",
+      branch: "main",
+      assemblyPath: "assembly.json"
+    });
+    expect(result.ok).toBe(false);
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("uses compare-and-swap revision and remote-head checks when starting sync", async () => {
     const { persistence, query } = persistenceWithResponses([[row({
       sync_status: "syncing",
