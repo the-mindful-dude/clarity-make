@@ -77,6 +77,7 @@ export function AuthForm({ className, ...props }: React.ComponentProps<'div'>) {
             Authentication handled securely by GitHub OAuth
           </div>
         </CardContent>
+        <p className="sr-only">GitHub is the currently supported sign-in provider.</p>
       </Card>
 
       <div className="flex items-center justify-between gap-4 px-1 text-[10px] text-muted-foreground/75">
