@@ -4,78 +4,85 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
 } from '@/components/ui/card';
 import { signInWithGithub } from '@/lib/auth/auth';
-import { Zap, Github, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, Github, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 
 export function AuthForm({ className, ...props }: React.ComponentProps<'div'>) {
-    const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-    const handleSignIn = async () => {
-        setLoading(true);
-        try {
-            await signInWithGithub();
-        } finally {
-            setLoading(false);
-        }
-    };
+  const handleSignIn = async () => {
+    setLoading(true);
+    try {
+      await signInWithGithub();
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    return (
-        <div className={cn('flex w-full max-w-[400px] flex-col gap-5', className)} {...props}>
-            <div className="mb-2 flex flex-col items-center gap-2">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-primary shadow-md">
-                    <Zap className="h-6 w-6 fill-primary-foreground text-primary-foreground" aria-hidden="true" />
-                </div>
-                <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground">Clarity Make</h1>
-                <p className="text-xs font-medium uppercase tracking-[0.3em] text-muted-foreground">
-                    Workflow orchestration
-                </p>
-            </div>
-
-            <Card className="overflow-hidden rounded-4xl border-border bg-card/90 p-0! shadow-2xl backdrop-blur-2xl">
-                <CardHeader className="pb-4 pt-4 text-center">
-                    <CardTitle className="text-2xl font-semibold tracking-tight text-foreground">
-                        Welcome back
-                    </CardTitle>
-                    <CardDescription className="text-muted-foreground">
-                        Sign in to access your workflows.
-                    </CardDescription>
-                </CardHeader>
-
-                <CardContent className="grid gap-4 p-7 pt-0!">
-                    <Button
-                        disabled={loading}
-                        variant="outline"
-                        type="button"
-                        onClick={handleSignIn}
-                        className="h-12 gap-3 rounded-xl border-border bg-secondary! font-medium transition-colors hover:bg-primary! hover:text-primary-foreground!"
-                    >
-                        <Github className="h-4 w-4" aria-hidden="true" />
-                        {loading ? 'Redirecting to GitHub…' : 'Continue with GitHub'}
-                    </Button>
-
-                    <p className="text-center text-xs text-muted-foreground">
-                        GitHub is the currently supported sign-in provider.
-                    </p>
-                </CardContent>
-            </Card>
-
-            <div className="flex flex-col items-center gap-3 px-4 text-center">
-                <div className="flex items-center gap-2 rounded-full border border-border bg-muted px-3 py-1">
-                    <ShieldCheck className="h-3 w-3 text-success" aria-hidden="true" />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        GitHub OAuth
-                    </span>
-                </div>
-                <p className="max-w-[280px] text-xs leading-relaxed text-muted-foreground">
-                    You’ll be redirected to GitHub to complete authentication.
-                </p>
-            </div>
+  return (
+    <div className={cn('flex w-full flex-col gap-8', className)} {...props}>
+      <div className="flex flex-col items-start gap-5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-[17px] border border-white/10 bg-white/[0.07] text-white">
+            <Zap className="h-[19px] w-[19px] fill-current" aria-hidden="true" />
+          </div>
+          <div>
+            <div className="text-[17px] font-semibold tracking-[-0.035em] text-foreground">Clarity Make</div>
+            <div className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.19em] text-muted-foreground">The workspace for what’s next</div>
+          </div>
         </div>
-    );
+        <div className="pt-3">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-border/70 bg-muted/45 px-3 py-1.5 text-[10px] font-medium tracking-wide text-muted-foreground">
+            <Sparkles size={12} className="text-signal" /> YOUR WORK, IN CLEAR VIEW
+          </div>
+          <h1 className="max-w-[390px] text-[34px] font-semibold leading-[1.08] tracking-[-0.055em] text-foreground sm:text-[40px]">
+            A clearer way to build and operate.
+          </h1>
+          <p className="mt-3 max-w-[360px] text-[13px] leading-6 text-muted-foreground">
+            Sign in to compose systems, collaborate with your team, and bring every project into focus.
+          </p>
+        </div>
+      </div>
+
+      <Card className="gap-0 overflow-hidden rounded-[28px] border border-border/70 bg-card/80 py-0 shadow-none backdrop-blur-2xl">
+        <CardHeader className="gap-2 px-6 pb-5 pt-7 text-left sm:px-7">
+          <CardTitle className="text-[19px] font-semibold tracking-[-0.035em] text-foreground">Welcome back</CardTitle>
+          <CardDescription className="text-[12px] leading-5 text-muted-foreground">
+            Continue securely with your GitHub account.
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent className="grid gap-4 px-6 pb-7 sm:px-7">
+          <Button
+            disabled={loading}
+            variant="outline"
+            type="button"
+            onClick={handleSignIn}
+            className="group h-[50px] justify-between rounded-[15px] border-border/80 bg-secondary/65 px-4 text-[13px] font-semibold text-foreground shadow-none transition-colors hover:border-foreground/20 hover:bg-secondary"
+          >
+            <span className="flex items-center gap-3">
+              <Github className="h-[17px] w-[17px]" aria-hidden="true" />
+              {loading ? 'Redirecting to GitHub…' : 'Continue with GitHub'}
+            </span>
+            <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
+          </Button>
+          <div className="flex items-center justify-center gap-2 text-[10px] text-muted-foreground">
+            <ShieldCheck size={12} className="text-success" />
+            Authentication handled securely by GitHub OAuth
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="flex items-center justify-between gap-4 px-1 text-[10px] text-muted-foreground/75">
+        <span>Clarity Make · Secure workspace access</span>
+        <span className="whitespace-nowrap">© {new Date().getFullYear()} Clarity Make</span>
+      </div>
+    </div>
+  );
 }
