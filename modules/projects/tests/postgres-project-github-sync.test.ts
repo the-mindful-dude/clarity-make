@@ -98,7 +98,8 @@ describe("PostgreSQL Project GitHub synchronization adapter", () => {
         repositoryUrl: "https://github.com/acme/project",
         defaultBranch: "main",
         branch,
-        assemblyPath: "assembly.json"
+        assemblyPath: "assembly.json",
+        remoteHeadSha: "a".repeat(40)
       });
       expect(result.ok, `branch should be rejected: ${JSON.stringify(branch)}`).toBe(false);
       expect(query, `persistence must not run for: ${JSON.stringify(branch)}`).not.toHaveBeenCalled();
@@ -116,7 +117,8 @@ describe("PostgreSQL Project GitHub synchronization adapter", () => {
       repositoryUrl: "https://github.com/acme/project",
       defaultBranch: "release..broken",
       branch: "main",
-      assemblyPath: "assembly.json"
+      assemblyPath: "assembly.json",
+      remoteHeadSha: "a".repeat(40)
     });
     expect(result.ok).toBe(false);
     expect(query).not.toHaveBeenCalled();
