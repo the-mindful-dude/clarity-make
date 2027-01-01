@@ -57,7 +57,7 @@ function AssemblyScene() {
   ];
   return (
     <div className="relative h-full min-h-[270px] overflow-hidden rounded-[26px] border border-white/10 bg-[#0c111a]/90 p-5 sm:p-7">
-      <div className="absolute inset-0 opacity-30 [background-image:linear-gradient(rgba(255,255,255,.06)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.06)_1px,transparent_1px)] [background-size:32px_32px]" />
+      <motion.div className="absolute inset-0 opacity-30 [background-image:linear-gradient(rgba(255,255,255,.06)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.06)_1px,transparent_1px)] [background-size:32px_32px]" animate={{ backgroundPosition: ["0px 0px", "32px 32px"] }} transition={{ duration: 8, repeat: Infinity, ease: "linear" }} />
       <div className="relative flex items-center justify-between">
         <div className="flex items-center gap-2 text-xs font-medium tracking-wide text-white/65"><Workflow size={15} /> ASSEMBLY / CUSTOMER INTAKE</div>
         <span className="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2.5 py-1 text-[10px] text-emerald-200">VALID</span>
@@ -91,15 +91,16 @@ function AssemblyScene() {
 function AgentScene() {
   return (
     <div className="relative flex h-full min-h-[270px] flex-col overflow-hidden rounded-[26px] border border-white/10 bg-[#10111a]/95 p-5 sm:p-7">
-      <div className="flex items-center justify-between text-xs text-white/60"><span className="flex items-center gap-2"><Bot size={15} /> EVE / ENGINEERING AGENT</span><span className="flex items-center gap-1.5 text-violet-200"><span className="h-1.5 w-1.5 rounded-full bg-violet-300" /> REVIEW REQUIRED</span></div>
+      <div className="flex items-center justify-between text-xs text-white/60"><span className="flex items-center gap-2"><Bot size={15} /> EVE / ENGINEERING AGENT</span><span className="flex items-center gap-1.5 text-violet-200"><motion.span className="h-1.5 w-1.5 rounded-full bg-violet-300" animate={{ opacity: [0.45, 1, 0.45], scale: [0.85, 1.2, 0.85] }} transition={{ duration: 1.8, repeat: Infinity }} /> REVIEW REQUIRED</span></div>
       <div className="mt-7 flex gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-violet-300/20 bg-violet-300/10 text-violet-200"><Sparkles size={17} /></div>
+        <motion.div animate={{ scale: [1, 1.07, 1], boxShadow: ["0 0 0 0 rgba(196,181,253,0)", "0 0 0 9px rgba(196,181,253,0.05)", "0 0 0 0 rgba(196,181,253,0)"] }} transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-violet-300/20 bg-violet-300/10 text-violet-200"><Sparkles size={17} /></motion.div>
         <div className="rounded-2xl rounded-tl-sm border border-white/10 bg-white/[0.045] px-4 py-3 text-xs leading-relaxed text-white/75">Add validation before a customer record is persisted.</div>
       </div>
-      <div className="ml-12 mt-4 space-y-2 rounded-2xl border border-white/10 bg-[#090d15]/75 p-4">
+      <div className="relative ml-12 mt-4 space-y-2 overflow-hidden rounded-2xl border border-white/10 bg-[#090d15]/75 p-4">
+        <motion.div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px origin-left bg-gradient-to-r from-transparent via-violet-200/80 to-transparent" animate={{ x: ["-100%", "100%"] }} transition={{ duration: 2.8, repeat: Infinity, ease: "linear" }} />
         <div className="mb-3 flex items-center justify-between text-[10px] text-white/45"><span>PROPOSED PLAN</span><span>3 steps</span></div>
         {['Inspect Assembly inputs', 'Add typed validation capability', 'Run checks and present diff'].map((item, index) => (
-          <motion.div key={item} initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: index * 0.18 }} className="flex items-center gap-3 text-[11px] text-white/75">
+          <motion.div key={item} initial={{ opacity: 0, x: 8 }} animate={{ opacity: [0.58, 1, 0.58], x: [0, 3, 0] }} transition={{ delay: index * 0.22, duration: 2.6, repeat: Infinity, ease: "easeInOut" }} className="flex items-center gap-3 text-[11px] text-white/75">
             <span className="flex h-5 w-5 items-center justify-center rounded-full border border-violet-300/25 text-[9px] text-violet-200">{index + 1}</span>{item}
           </motion.div>
         ))}
@@ -143,16 +144,16 @@ function OperationsScene() {
   ];
   return (
     <div className="relative h-full min-h-[270px] overflow-hidden rounded-[26px] border border-white/10 bg-[#11131a]/95 p-5 sm:p-7">
-      <div className="flex items-center justify-between text-xs text-white/60"><span className="flex items-center gap-2"><Activity size={15} /> OPERATIONS / PROJECT 042</span><span className="rounded-full bg-emerald-300/10 px-2.5 py-1 text-[10px] text-emerald-200">HEALTHY</span></div>
+      <div className="flex items-center justify-between text-xs text-white/60"><span className="flex items-center gap-2"><Activity size={15} /> OPERATIONS / PROJECT 042</span><span className="inline-flex items-center gap-2 rounded-full bg-emerald-300/10 px-2.5 py-1 text-[10px] text-emerald-200"><motion.span className="h-1.5 w-1.5 rounded-full bg-emerald-300" animate={{ opacity: [0.35, 1, 0.35], scale: [0.8, 1.25, 0.8] }} transition={{ duration: 1.6, repeat: Infinity }} />HEALTHY</span></div>
       <div className="mt-7 grid grid-cols-2 gap-3">
-        <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4"><div className="text-[10px] text-white/40">DEPLOYMENT</div><div className="mt-2 text-lg font-medium text-white/90">v1.8.0</div><div className="mt-1 text-[10px] text-emerald-200/80">Ready to serve</div></div>
+        <motion.div animate={{ borderColor: ["rgba(255,255,255,.10)", "rgba(110,231,183,.28)", "rgba(255,255,255,.10)"] }} transition={{ duration: 3.2, repeat: Infinity }} className="rounded-2xl border border-white/10 bg-white/[0.035] p-4"><div className="text-[10px] text-white/40">DEPLOYMENT</div><div className="mt-2 text-lg font-medium text-white/90">v1.8.0</div><div className="mt-1 flex items-center gap-2 text-[10px] text-emerald-200/80"><motion.span className="h-1 w-7 origin-left rounded-full bg-emerald-200/70" animate={{ scaleX: [0.35, 1, 0.35] }} transition={{ duration: 2.2, repeat: Infinity }} />Ready to serve</div></motion.div>
         <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4"><div className="text-[10px] text-white/40">SOURCE</div><div className="mt-2 flex items-center gap-2 text-lg font-medium text-white/90"><GitBranch size={15} /> main</div><div className="mt-1 text-[10px] text-white/45">Revision tracked</div></div>
       </div>
       <div className="mt-5 space-y-3">
         <div className="text-[10px] tracking-wide text-white/40">RECENT ACTIVITY</div>
         {events.map(({ title, meta, icon: Icon }, index) => (
           <motion.div key={title} initial={{ opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.16 }} className="flex items-center gap-3 border-b border-white/[0.06] pb-2.5 last:border-0">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-200/10 text-emerald-200"><Icon size={13} /></div><div className="min-w-0 flex-1"><div className="text-[11px] text-white/75">{title}</div><div className="mt-0.5 text-[9px] text-white/35">{meta}</div></div><ArrowDown size={12} className="text-white/25" />
+            <motion.div animate={{ y: [0, -2, 0], opacity: [0.65, 1, 0.65] }} transition={{ duration: 2.4, delay: index * 0.3, repeat: Infinity }} className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-200/10 text-emerald-200"><Icon size={13} /></motion.div><div className="min-w-0 flex-1"><div className="text-[11px] text-white/75">{title}</div><div className="mt-0.5 text-[9px] text-white/35">{meta}</div></div><motion.span animate={{ opacity: [0.25, 0.8, 0.25], y: [0, 3, 0] }} transition={{ duration: 2, delay: index * 0.25, repeat: Infinity }}><ArrowDown size={12} className="text-white/40" /></motion.span>
           </motion.div>
         ))}
       </div>
