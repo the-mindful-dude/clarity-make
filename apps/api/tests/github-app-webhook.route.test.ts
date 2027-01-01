@@ -116,7 +116,7 @@ describe("GitHub App installation webhook route", () => {
       });
       expect(response.status).toBe(503);
       expect(applyVerifiedGitHubInstallationEvent).not.toHaveBeenCalled();
-    }, undefined);
+    }, "");
   });
 
   it("normalizes lifecycle persistence failures", async () => {
