@@ -2193,3 +2193,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Validation: full GitHub Actions workflow required for this direct `dev` change.
 
 - Reconfiguration also pins the newly verified remote branch HEAD as the new sync base. This avoids treating an existing non-empty branch as an empty repository and protects remote content during the first sync after a branch change.
+
+
+### FND-044 — Initial connection remote baseline
+- Corrected the initial Project GitHub connection path to persist the selected branch HEAD verified through the installation-scoped GitHub API.
+- Passed the verified SHA through the API route, application facade, Projects port, and PostgreSQL insert. The value is validated as a 40-character commit SHA and stored in `last_synced_commit_sha` at connection time.
+- Added adapter and route assertions proving the remote SHA is persisted and passed from provider verification; updated integration documentation.
+- Why: the sync-start compare-and-swap requires the expected remote HEAD to equal the persisted checkpoint. Previously a connected repository with existing commits was persisted with a null checkpoint, making the first sync fail its remote-head precondition. The fix records a remote base without falsely marking any Project revision as synchronized.
+- Validation: GitHub Actions run #53180864482 was still building the preceding configuration-update change when this fix was prepared; the new push will trigger a combined full workflow.
