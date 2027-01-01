@@ -183,3 +183,12 @@ verified operation.
 - The API re-verifies the installation and its Organization association, discovers repositories from the installation (never trusting browser-supplied repository names or URLs), rejects repositories outside that installation or archived repositories, and verifies the selected branch through GitHub before calling the application operation.
 - The persistence adapter independently enforces Project workspace-admin and Organization Owner/Admin authorization, active installation state, and installation-to-Organization ownership. Repository identity fields are populated exclusively from verified GitHub metadata.
 - Successful requests return the persisted Project GitHub binding. Invalid repository or branch selections are rejected before persistence.
+
+
+Project connection settings can be changed without replacing the repository binding:
+
+- `PATCH /api/v1/organizations/:organizationId/projects/:projectId/github/connection/configuration`
+- Strict request body: `expectedSyncRevision`, `branch`, and relative `assemblyPath`.
+- The route reloads the binding, checks the Organization scope and expected revision, re-verifies the installation, confirms the exact repository is still granted to that installation, and verifies the selected branch with GitHub.
+- The persistence update is restricted to the existing repository identity, requires Workspace-admin and Organization Owner/Admin authority, an active installation, a matching sync revision, and a non-running synchronization state.
+- A successful update increments `syncRevision` and clears the previous commit/revision checkpoint and conflict/error state. The next synchronization must establish a new remote baseline. A running synchronization cannot be reconfigured; stale revisions receive HTTP 409.
