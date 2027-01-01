@@ -136,3 +136,28 @@ Rollout sequence:
 5. Monitor credential decryption errors and the aggregate legacy/v1 inventory before scheduling bounded rewrap.
 
 Vault and deployment writes generate the immutable row UUID before encryption and bind the envelope's authenticated context to that UUID and owner. The database insert persists the same UUID. The flag is not a substitute for deployment-wide coordination: do not enable it until every process that may read these rows supports v1 envelopes. Keep historical key material available until all legacy rows and external copies have been inventoried and retired under an approved procedure.
+
+## GitHub App installation verification and webhooks
+
+The API exposes an authenticated installation-association operation at
+`POST /api/v1/organizations/:organizationId/github/installation/verify`.
+The request body contains only the numeric `installationId`; the API verifies
+installation identity and Organization account metadata using a short-lived
+GitHub App JWT before asking the application layer to authorize and persist the
+Organization association. User installations are rejected. The App private key
+is server-only and installation access tokens are not returned by this flow.
+
+GitHub installation lifecycle deliveries are accepted at
+`POST /api/v1/github/webhooks`. This route is mounted before Express JSON
+parsing, verifies `X-Hub-Signature-256` over the original raw bytes, and then
+validates the event, delivery ID and installation payload before dispatch.
+Configure `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, and
+`GITHUB_APP_WEBHOOK_SECRET` through the deployment secret manager. The
+webhook secret must contain at least 32 non-padded characters. An unset or
+empty webhook secret leaves the endpoint disabled and returns HTTP 503; weak
+non-empty secrets fail application startup. Never commit production values.
+
+The installation verification endpoint requires a Supabase bearer access token
+and an Organization owner/admin. A successful provider lookup alone does not
+authorize association: the application registration adapter enforces the
+Organization membership and global installation-identity constraints.
