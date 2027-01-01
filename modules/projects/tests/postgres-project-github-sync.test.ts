@@ -53,11 +53,14 @@ describe("PostgreSQL Project GitHub synchronization adapter", () => {
       repositoryUrl: "https://github.com/acme/project",
       defaultBranch: "main",
       branch: "main",
-      assemblyPath: "assembly.json"
+      assemblyPath: "assembly.json",
+      remoteHeadSha: "a".repeat(40)
     });
     expect(result.ok).toBe(true);
     expect(query).toHaveBeenCalledTimes(3);
     expect(query.mock.calls[0]?.[0].text).toContain("ON CONFLICT DO NOTHING");
+    expect(query.mock.calls[0]?.[0].text).toContain('"last_synced_commit_sha")');
+    expect(query.mock.calls[0]?.[0].values?.[9]).toBe("a".repeat(40));
     expect(query.mock.calls[0]?.[0].text).toContain("installation.\"status\" = 'active'");
     expect(query.mock.calls[1]?.[0].text).toContain("workspace_memberships");
   });
