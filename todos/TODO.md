@@ -2141,3 +2141,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Fixed literal escaped-newline sequences in API route mounting so the raw-body webhook route is actually registered before Express JSON parsing; cleaned duplicate GitHub App environment entries.
 - Why: the installation association and signed webhook code must be reachable and must distinguish disabled configuration from invalid credentials. These defects were found by reviewing the integrated API entry point and the CI test failures, not by adding tests alone.
 - Validation: awaiting the full GitHub Actions workflow after this correction batch.
+
+### FND-044 — Installation-scoped repository discovery
+- Implemented installation access-token exchange using a short-lived GitHub App JWT; the token is held only inside the provider adapter.
+- Added bounded pagination of installation repositories, strict provider-response validation, normalized owner metadata, and safe error mapping.
+- Added an authenticated Organization-scoped repository discovery endpoint. It re-verifies the installation and repeats the Organization registration operation before listing, so current Owner/Admin authorization and installation uniqueness are enforced on every request.
+- Added provider and HTTP route regression tests for token exchange, repository metadata, malformed provider payloads, and authorization-before-discovery.
+- Why: repository selection must be based on the repositories actually accessible to the verified installation, not browser-supplied repository names or IDs. This establishes that trusted discovery boundary before Project binding is implemented.
+- Validation: awaiting CI for this implementation batch.
