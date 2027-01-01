@@ -11,7 +11,7 @@ describe("GitHub App installation provider", () => {
         "x-github-api-version": "2022-11-28"
       });
       const authorization = (init?.headers as Record<string, string>).authorization;
-      expect(authorization).toMatch(/^Bearer [^.]+\.[^.]+\.[^.]+$/);
+        expect((init?.headers as Record<string, string>).authorization).toMatch(/^Bearer [^.]+\.[^.]+\.[^.]+$/);
       return new Response(JSON.stringify({
         id: 90001, account: { login: "Acme", type: "Organization" },
         updated_at: "2026-12-31T12:00:00Z"
@@ -54,7 +54,7 @@ describe("GitHub App installation provider", () => {
     const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       if (String(url).endsWith("/access_tokens")) {
         expect(init?.method).toBe("POST");
-        expect((init?.headers as Record<string, string>).authorization).toMatch(/^Bearer [^.]+\\.[^.]+\\.[^.]+$/);
+        expect((init?.headers as Record<string, string>).authorization).toMatch(/^Bearer [^.]+\.[^.]+\.[^.]+$/);
         return new Response(JSON.stringify({ token: "installation-secret-token", expires_at: "2027-01-01T13:00:00Z" }), { status: 201 });
       }
       expect(String(url)).toContain("/installation/repositories?per_page=100&page=1");
@@ -85,6 +85,20 @@ describe("GitHub App installation provider", () => {
     });
     await expect(provider.listRepositories("90001")).rejects.toThrow("GITHUB_PROVIDER_RESPONSE_INVALID");
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+  it("rejects repository metadata whose owner, full name, and canonical URL disagree", async () => {
+    const fetch = vi.fn(async (url: string | URL | Request) => String(url).endsWith("/access_tokens")
+      ? new Response(JSON.stringify({ token: "temporary-token" }), { status: 201 })
+      : new Response(JSON.stringify({ repositories: [{
+        id: 70001, name: "assembly", full_name: "Other/assembly",
+        html_url: "https://github.com/Other/assembly", default_branch: "main",
+        private: true, archived: false, owner: { login: "Acme" }
+      }] }), { status: 200 }));
+    const provider = createGitHubAppInstallationProvider({
+      appId: "12345", privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+      fetch: fetch as typeof globalThis.fetch
+    });
+    await expect(provider.listRepositories("90001")).rejects.toThrow("GITHUB_PROVIDER_RESPONSE_INVALID");
   });
   it("fails closed on invalid server credentials", () => {
     expect(() => createGitHubAppInstallationProvider({ appId: "x", privateKey: "bad" })).toThrow();
