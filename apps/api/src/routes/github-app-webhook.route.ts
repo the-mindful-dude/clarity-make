@@ -35,7 +35,7 @@ function sendFailure(response: Response, status: number, code: string, message: 
  * parsing so HMAC verification is performed over the exact signed payload.
  */
 export function createGitHubAppWebhookRouter(options: GitHubAppWebhookRouterOptions): Router {
-  if (options.secret !== undefined &&
+  if (options.secret &&
     (options.secret.length < 32 || options.secret.trim() !== options.secret)) {
     throw new RangeError("GitHub App webhook secret must contain at least 32 non-padded characters.");
   }
