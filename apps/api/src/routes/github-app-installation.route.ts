@@ -9,6 +9,13 @@ export interface GitHubAppInstallationRouterOptions {
   readonly application: Pick<ApiApplication, "registerVerifiedGitHubInstallation" | "connectProjectGitHubRepository">;
   readonly provider: GitHubAppInstallationProvider | null;
 }
+function validGitBranch(value: string): boolean {
+  return value.length > 0 && value.length <= 255 && value !== "@" &&
+    /^[^\x00-\x20\x7f~^:?*\[\\]+$/.test(value) &&
+    !value.includes("..") && !value.includes("@{") &&
+    !value.endsWith("/") && !value.endsWith(".") &&
+    !value.split("/").some(part => !part || part.startsWith(".") || part.endsWith(".lock"));
+}
 function authentication(req: Request) {
   const match = req.header("authorization")?.match(/^Bearer\s+(.+)$/i);
   if (!match?.[1]?.trim()) return null;
@@ -122,7 +129,7 @@ export function createGitHubAppInstallationRouter(options: GitHubAppInstallation
     const body = z.object({
       installationId: z.string().regex(/^[0-9]{1,32}$/),
       repositoryId: z.string().regex(/^[0-9]{1,32}$/),
-      branch: z.string().min(1).max(255),
+      branch: z.string().refine(validGitBranch),
       assemblyPath: z.string().min(1).max(1024)
     }).strict().safeParse(req.body);
     if (!organizationId.success || !projectId.success || !body.success ||
