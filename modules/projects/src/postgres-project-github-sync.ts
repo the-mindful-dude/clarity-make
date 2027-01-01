@@ -223,11 +223,12 @@ export function createPostgresProjectGitHubSyncAdapter(persistence: PersistenceP
         !Number.isSafeInteger(input?.expectedSyncRevision) || input.expectedSyncRevision < 1 ||
         typeof input.branch !== "string" || !validBranch(input.branch) ||
         typeof input.defaultBranch !== "string" || !validBranch(input.defaultBranch) ||
+        typeof input.remoteHeadSha !== "string" || !SHA.test(input.remoteHeadSha) ||
         typeof input.assemblyPath !== "string" || !validAssemblyPath(input.assemblyPath)) return failure(INVALID);
       const result = await persistence.query<BindingRow>({
         text: `UPDATE "project_github_repositories" AS binding SET
           "branch" = $4, "assembly_path" = $5, "default_branch" = $6,
-          "last_synced_commit_sha" = NULL, "last_synced_project_revision" = NULL,
+          "last_synced_commit_sha" = lower($7), "last_synced_project_revision" = NULL,
           "syncing_project_revision" = NULL, "sync_base_commit_sha" = NULL,
           "sync_status" = 'idle', "conflict" = NULL, "last_error_code" = NULL,
           "sync_revision" = binding."sync_revision" + 1, "updated_at" = now()
@@ -242,7 +243,7 @@ export function createPostgresProjectGitHubSyncAdapter(persistence: PersistenceP
           )
           AND ${authorizedProjectExistsSql("admin")}
         RETURNING ${RETURNING}`,
-        values: [projectId, actorId, input.expectedSyncRevision, input.branch, input.assemblyPath, input.defaultBranch]
+        values: [projectId, actorId, input.expectedSyncRevision, input.branch, input.assemblyPath, input.defaultBranch, input.remoteHeadSha]
       });
       if (!result.ok) return failure(UNAVAILABLE);
       return decodeFirst(result.value);
