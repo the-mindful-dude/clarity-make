@@ -2209,3 +2209,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Extended adapter regression assertions for the active installation and Organization account-type checks; documented the persistence invariant.
 - Why: lifecycle state must remain authoritative at every synchronization transition, not only at connection and configuration time. A stale failed binding must not be enough to restart synchronization after suspension.
 - Validation: preceding baseline implementation passed GitHub Actions run #53181408083; this change requires its own full workflow.
+
+### FND-045 — Product-led authentication experience
+- Replaced the centered, single-column authentication screen with a responsive split composition: a focused sign-in surface on the left and an inset, glass-finished product showcase on the right at desktop widths.
+- Built four bespoke animated product scenes grounded in the Clarity product model: visual Assembly composition, permission-aware AI engineering, Organization/Workspace collaboration, and source/deployment operations visibility. Each scene uses its own diagram and visual language rather than generic feature cards.
+- Added a two-second cross-fade/slide carousel with direct accessible slide controls and reduced-motion support. The visual panel uses restrained ambient lighting, a fine grid texture, translucent surfaces, and minimal elevation; the page background has layered animated light fields.
+- Refined the authentication card with a rounder silhouette, lighter border treatment, no heavy shadow, clearer sign-in hierarchy, and responsive spacing. The existing GitHub OAuth operation remains unchanged.
+- Why: authentication is the first product touchpoint. The page should communicate Clarity's actual capabilities and visual quality before sign-in, while retaining the existing authentication contract and remaining usable on narrow screens and reduced-motion settings.
+- Validation: implementation committed to `dev`; GitHub Actions full workflow is the authoritative build/typecheck/lint/test validation and is pending for this change.
