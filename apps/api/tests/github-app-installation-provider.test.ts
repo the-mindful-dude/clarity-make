@@ -50,6 +50,42 @@ describe("GitHub App installation provider", () => {
     await expect(provider.getInstallation("not-an-id")).rejects.toThrow("invalid");
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+  it("exchanges an App JWT for an installation token and returns normalized repository metadata without exposing the token", async () => {
+    const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).endsWith("/access_tokens")) {
+        expect(init?.method).toBe("POST");
+        expect((init?.headers as Record<string, string>).authorization).toMatch(/^Bearer [^.]+\\.[^.]+\\.[^.]+$/);
+        return new Response(JSON.stringify({ token: "installation-secret-token", expires_at: "2027-01-01T13:00:00Z" }), { status: 201 });
+      }
+      expect(String(url)).toContain("/installation/repositories?per_page=100&page=1");
+      expect((init?.headers as Record<string, string>).authorization).toBe("Bearer installation-secret-token");
+      return new Response(JSON.stringify({ repositories: [{
+        id: 70001, name: "assembly", full_name: "Acme/assembly",
+        html_url: "https://github.com/Acme/assembly", default_branch: "main",
+        private: true, archived: false, owner: { login: "Acme" }
+      }] }), { status: 200 });
+    });
+    const provider = createGitHubAppInstallationProvider({
+      appId: "12345", privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+      fetch: fetch as typeof globalThis.fetch, now: () => Date.parse("2026-12-31T12:00:00Z")
+    });
+    await expect(provider.listRepositories("90001")).resolves.toEqual([{
+      id: "70001", ownerLogin: "acme", name: "assembly", fullName: "Acme/assembly",
+      htmlUrl: "https://github.com/Acme/assembly", defaultBranch: "main", private: true, archived: false
+    }]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+  it("rejects malformed repository metadata and never follows an unbounded page sequence", async () => {
+    const fetch = vi.fn(async (url: string | URL | Request) => String(url).endsWith("/access_tokens")
+      ? new Response(JSON.stringify({ token: "temporary-token" }), { status: 201 })
+      : new Response(JSON.stringify({ repositories: [{ id: 1, name: "bad" }] }), { status: 200 }));
+    const provider = createGitHubAppInstallationProvider({
+      appId: "12345", privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+      fetch: fetch as typeof globalThis.fetch
+    });
+    await expect(provider.listRepositories("90001")).rejects.toThrow("GITHUB_PROVIDER_RESPONSE_INVALID");
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
   it("fails closed on invalid server credentials", () => {
     expect(() => createGitHubAppInstallationProvider({ appId: "x", privateKey: "bad" })).toThrow();
   });
