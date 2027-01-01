@@ -169,7 +169,7 @@ describe("GitHub App installation provider", () => {
       const body = typeof init?.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : undefined;
       calls.push({ url: value, method, body });
       if (value.endsWith("/access_tokens")) return new Response(JSON.stringify({ token: "installation-secret-token" }), { status: 201 });
-      if (value.endsWith("/git/refs/heads/main")) return new Response(JSON.stringify({ object: { sha: expected } }), { status: 200 });
+      if (value.endsWith("/git/refs/heads/main") && method === "GET") return new Response(JSON.stringify({ object: { sha: expected } }), { status: 200 });
       if (value.endsWith("/git/commits/" + expected)) return new Response(JSON.stringify({ tree: { sha: treeSha } }), { status: 200 });
       if (value.endsWith("/git/blobs")) return new Response(JSON.stringify({ sha: "d".repeat(40) }), { status: 201 });
       if (value.endsWith("/git/trees")) return new Response(JSON.stringify({ sha: "e".repeat(40) }), { status: 201 });
