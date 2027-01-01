@@ -92,6 +92,32 @@ describe("GitHub App installation provider", () => {
       .resolves.toBe("a".repeat(40));
     expect(fetch).toHaveBeenCalledTimes(2);
   });
+
+  it("rejects malformed default branches from GitHub repository metadata", async () => {
+    const fetch = vi.fn(async (url: string | URL | Request) => String(url).endsWith("/access_tokens")
+      ? new Response(JSON.stringify({ token: "temporary-token" }), { status: 201 })
+      : new Response(JSON.stringify({ repositories: [{
+        id: 70001, name: "assembly", full_name: "Acme/assembly",
+        html_url: "https://github.com/Acme/assembly", default_branch: "release..broken",
+        private: true, archived: false, owner: { login: "Acme" }
+      }] }), { status: 200 }));
+    const provider = createGitHubAppInstallationProvider({
+      appId: "12345", privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+      fetch: fetch as typeof globalThis.fetch
+    });
+    await expect(provider.listRepositories("90001")).rejects.toThrow("GITHUB_PROVIDER_RESPONSE_INVALID");
+  });
+  it("rejects malformed branch refs before exchanging an installation token", async () => {
+    const fetch = vi.fn();
+    const provider = createGitHubAppInstallationProvider({
+      appId: "12345", privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+      fetch: fetch as typeof globalThis.fetch
+    });
+    await expect(provider.getBranchHead("90001", { ownerLogin: "acme", name: "assembly" }, "feature..bad"))
+      .rejects.toThrow("invalid");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("rejects missing branches without treating them as provider outages", async () => {
     const fetch = vi.fn(async (url: string | URL | Request) => String(url).endsWith("/access_tokens")
       ? new Response(JSON.stringify({ token: "temporary-token" }), { status: 201 })
