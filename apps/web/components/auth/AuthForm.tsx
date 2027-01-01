@@ -81,7 +81,7 @@ export function AuthForm({ className, ...props }: React.ComponentProps<'div'>) {
 
       <div className="flex items-center justify-between gap-4 px-1 text-[10px] text-muted-foreground/75">
         <span>Clarity Make · Secure workspace access</span>
-        <span className="whitespace-nowrap">© {new Date().getFullYear()} Clarity Make</span>
+        <span className="whitespace-nowrap">Built for clarity</span>
       </div>
     </div>
   );
