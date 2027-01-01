@@ -2173,3 +2173,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added regression coverage for forbidden Git ref sequences, hidden path components, lockfile suffixes, control characters, whitespace, and invalid default-branch metadata; assertions verify rejection occurs before any database query.
 - Why: the API route's provider lookup is not the final trust boundary. Direct application callers and persisted rows must obey Git ref syntax independently, preventing invalid refs from entering future synchronization operations.
 - Validation: full GitHub Actions workflow required for this direct `dev` change.
+
+
+### FND-044 — Reject malformed Git refs at HTTP ingress
+- Added Git-ref validation to the Project connection request schema, using the same prohibited characters and structural rules as the PostgreSQL adapter.
+- Invalid branch names now return HTTP 400 before installation verification, repository enumeration, branch lookup, or persistence.
+- Added HTTP regression coverage for malformed sequences, trailing separators, lone at-sign refs, and ASCII control characters; verifies no provider or application calls occur.
+- Why: reject malformed client input at the earliest boundary while retaining the PostgreSQL adapter's independent validation as defense in depth.
+- Validation: full GitHub Actions workflow required for this direct `dev` change.
