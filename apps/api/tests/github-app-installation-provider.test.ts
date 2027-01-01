@@ -188,7 +188,7 @@ describe("GitHub App installation provider", () => {
       branch: "main", expectedHeadSha: expected, message: "Sync Assembly revision",
       files: [{ path: "assembly.json", content: "{\\"version\\":1}" }]
     })).resolves.toMatchObject({ sha: next, treeSha: "e".repeat(40), parentShas: [expected] });
-    expect(calls.map(call => call.method)).toEqual(["POST", "GET", "GET", "POST", "POST", "POST", "PATCH"]);
+    expect(calls.map(call => call.method)).toEqual(["POST", "GET", "GET", "POST", "POST", "POST", "GET", "PATCH"]);
     expect(calls.at(-1)?.body).toEqual({ sha: next, force: false });
     expect(calls.find(call => call.url.endsWith("/git/commits"))?.body?.parents).toEqual([expected]);
   });
@@ -244,6 +244,54 @@ describe("GitHub App installation provider", () => {
       branch: "main", expectedHeadSha: "a".repeat(40), message: "Sync",
       files: [{ path: unsafePath, content: "{}" }]
     })).rejects.toThrow("invalid");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("rechecks the branch head after constructing the commit and before moving the ref", async () => {
+    const expected = "a".repeat(40);
+    const advanced = "f".repeat(40);
+    let branchReads = 0;
+    const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const value = String(url);
+      const method = init?.method ?? "GET";
+      if (value.endsWith("/access_tokens")) return new Response(JSON.stringify({ token: "temporary-token" }), { status: 201 });
+      if (value.endsWith("/git/refs/heads/main") && method === "GET") {
+        branchReads += 1;
+        return new Response(JSON.stringify({ object: { sha: branchReads === 1 ? expected : advanced } }), { status: 200 });
+      }
+      if (value.endsWith("/git/commits/" + expected)) return new Response(JSON.stringify({ tree: { sha: "c".repeat(40) } }), { status: 200 });
+      if (value.endsWith("/git/blobs")) return new Response(JSON.stringify({ sha: "d".repeat(40) }), { status: 201 });
+      if (value.endsWith("/git/trees")) return new Response(JSON.stringify({ sha: "e".repeat(40) }), { status: 201 });
+      if (value.endsWith("/git/commits")) return new Response(JSON.stringify({
+        sha: "b".repeat(40), tree: { sha: "e".repeat(40) }
+      }), { status: 201 });
+      throw new Error("Unexpected GitHub request: " + method + " " + value);
+    });
+    const provider = createGitHubAppInstallationProvider({
+      appId: "12345", privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+      fetch: fetch as typeof globalThis.fetch
+    });
+    await expect(provider.commitFiles("90001", { ownerLogin: "acme", name: "assembly" }, {
+      branch: "main", expectedHeadSha: expected, message: "Sync",
+      files: [{ path: "assembly.json", content: "{}" }]
+    })).rejects.toThrow("GITHUB_REMOTE_HEAD_CHANGED");
+    expect(branchReads).toBe(2);
+    expect(fetch).toHaveBeenCalledTimes(7);
+  });
+  it("rejects Git metadata paths and oversized file content before token exchange", async () => {
+    const fetch = vi.fn();
+    const provider = createGitHubAppInstallationProvider({
+      appId: "12345", privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+      fetch: fetch as typeof globalThis.fetch
+    });
+    for (const file of [
+      { path: ".git/config", content: "{}" },
+      { path: "assembly.json", content: "x".repeat(5_000_001) }
+    ]) {
+      await expect(provider.commitFiles("90001", { ownerLogin: "acme", name: "assembly" }, {
+        branch: "main", expectedHeadSha: "a".repeat(40), message: "Sync", files: [file]
+      })).rejects.toThrow("invalid");
+    }
     expect(fetch).not.toHaveBeenCalled();
   });
 });
