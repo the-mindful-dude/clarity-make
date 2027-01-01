@@ -157,4 +157,80 @@ describe("GitHub App installation provider", () => {
   it("fails closed on invalid server credentials", () => {
     expect(() => createGitHubAppInstallationProvider({ appId: "x", privateKey: "bad" })).toThrow();
   });
+
+  it("creates a commit from the expected remote head and updates the branch without force", async () => {
+    const expected = "a".repeat(40);
+    const next = "b".repeat(40);
+    const treeSha = "c".repeat(40);
+    const calls: Array<{ url: string; method: string; body?: Record<string, unknown> }> = [];
+    const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const value = String(url);
+      const method = init?.method ?? "GET";
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : undefined;
+      calls.push({ url: value, method, body });
+      if (value.endsWith("/access_tokens")) return new Response(JSON.stringify({ token: "installation-secret-token" }), { status: 201 });
+      if (value.endsWith("/git/refs/heads/main")) return new Response(JSON.stringify({ object: { sha: expected } }), { status: 200 });
+      if (value.endsWith("/git/commits/" + expected)) return new Response(JSON.stringify({ tree: { sha: treeSha } }), { status: 200 });
+      if (value.endsWith("/git/blobs")) return new Response(JSON.stringify({ sha: "d".repeat(40) }), { status: 201 });
+      if (value.endsWith("/git/trees")) return new Response(JSON.stringify({ sha: "e".repeat(40) }), { status: 201 });
+      if (value.endsWith("/git/commits")) return new Response(JSON.stringify({
+        sha: next, tree: { sha: "e".repeat(40) }, html_url: "https://github.com/acme/assembly/commit/" + next
+      }), { status: 201 });
+      if (value.endsWith("/git/refs/heads/main") && method === "PATCH") return new Response(JSON.stringify({ object: { sha: next } }), { status: 200 });
+      if (method === "PATCH") return new Response(JSON.stringify({ object: { sha: next } }), { status: 200 });
+      throw new Error("Unexpected GitHub request: " + method + " " + value);
+    });
+    const provider = createGitHubAppInstallationProvider({
+      appId: "12345", privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+      fetch: fetch as typeof globalThis.fetch
+    });
+    await expect(provider.commitFiles?.("90001", { ownerLogin: "acme", name: "assembly" }, {
+      branch: "main", expectedHeadSha: expected, message: "Sync Assembly revision",
+      files: [{ path: "assembly.json", content: "{\\"version\\":1}" }]
+    })).resolves.toMatchObject({ sha: next, treeSha: "e".repeat(40), parentShas: [expected] });
+    expect(calls.map(call => call.method)).toEqual(["POST", "GET", "GET", "POST", "POST", "POST", "PATCH"]);
+    expect(calls.at(-1)?.body).toEqual({ sha: next, force: false });
+    expect(calls.find(call => call.url.endsWith("/git/commits"))?.body?.parents).toEqual([expected]);
+  });
+  it("fences a commit when the remote branch has moved since sync began", async () => {
+    const fetch = vi.fn(async (url: string | URL | Request) => String(url).endsWith("/access_tokens")
+      ? new Response(JSON.stringify({ token: "temporary-token" }), { status: 201 })
+      : new Response(JSON.stringify({ object: { sha: "f".repeat(40) } }), { status: 200 }));
+    const provider = createGitHubAppInstallationProvider({
+      appId: "12345", privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+      fetch: fetch as typeof globalThis.fetch
+    });
+    await expect(provider.commitFiles?.("90001", { ownerLogin: "acme", name: "assembly" }, {
+      branch: "main", expectedHeadSha: "a".repeat(40), message: "Sync",
+      files: [{ path: "assembly.json", content: "{}" }]
+    })).rejects.toThrow("GITHUB_REMOTE_HEAD_CHANGED");
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+  it("compares commits using GitHub's merge-base and ahead/behind metadata", async () => {
+    const fetch = vi.fn(async (url: string | URL | Request) => String(url).endsWith("/access_tokens")
+      ? new Response(JSON.stringify({ token: "temporary-token" }), { status: 201 })
+      : new Response(JSON.stringify({
+        ahead_by: 3, behind_by: 1, merge_base_commit: { sha: "c".repeat(40) },
+        files: [{ filename: "assembly.json" }, { filename: "README.md" }]
+      }), { status: 200 }));
+    const provider = createGitHubAppInstallationProvider({
+      appId: "12345", privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+      fetch: fetch as typeof globalThis.fetch
+    });
+    await expect(provider.compareCommits?.(
+      "90001", { ownerLogin: "acme", name: "assembly" }, "a".repeat(40), "b".repeat(40)
+    )).resolves.toEqual({ aheadBy: 3, behindBy: 1, mergeBaseSha: "c".repeat(40), filesChanged: 2 });
+  });
+  it("rejects unsafe commit paths before exchanging credentials", async () => {
+    const fetch = vi.fn();
+    const provider = createGitHubAppInstallationProvider({
+      appId: "12345", privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+      fetch: fetch as typeof globalThis.fetch
+    });
+    await expect(provider.commitFiles?.("90001", { ownerLogin: "acme", name: "assembly" }, {
+      branch: "main", expectedHeadSha: "a".repeat(40), message: "Sync",
+      files: [{ path: "../escape", content: "{}" }]
+    })).rejects.toThrow("invalid");
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });
