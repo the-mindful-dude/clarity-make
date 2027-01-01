@@ -208,7 +208,7 @@ export function createGitHubAppInstallationProvider(
     const seen = new Set<string>();
     for (const file of input.files) {
       if (!file || typeof file.path !== "string" || !file.path || file.path.length > 1024 ||
-        file.path.startsWith("/") || file.path.includes("\\\\") || file.path.includes("\\0") ||
+        file.path.startsWith("/") || file.path.includes("\\\\") || file.path.includes(String.fromCharCode(0)) ||
         file.path.split("/").some(part => !part || part === "." || part === "..") ||
         typeof file.content !== "string" || seen.has(file.path)) {
         throw new TypeError("GitHub commit file input is invalid.");
