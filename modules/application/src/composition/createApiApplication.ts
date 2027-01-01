@@ -253,6 +253,14 @@ export interface ConnectProjectGitHubRepositoryOperation {
   readonly branch: string;
   readonly assemblyPath: string;
 }
+export interface UpdateProjectGitHubRepositoryConfigurationOperation {
+  readonly authentication: AuthenticationInput;
+  readonly projectId: string;
+  readonly expectedSyncRevision: number;
+  readonly branch: string;
+  readonly assemblyPath: string;
+  readonly defaultBranch: string;
+}
 export interface DisconnectProjectGitHubRepositoryOperation { readonly authentication: AuthenticationInput; readonly projectId: string; }
 
 export interface CreateProjectOperation {
@@ -300,6 +308,7 @@ export interface ApiApplication {
   getProject(input: GetProjectOperation): Promise<Result<ProjectDetail>>;
   getProjectGitHubBinding(input: GetProjectGitHubBindingOperation): Promise<Result<ProjectGitHubBinding | null>>;
   connectProjectGitHubRepository(input: ConnectProjectGitHubRepositoryOperation): Promise<Result<ProjectGitHubBinding>>;
+  updateProjectGitHubRepositoryConfiguration(input: UpdateProjectGitHubRepositoryConfigurationOperation): Promise<Result<ProjectGitHubBinding>>;
   disconnectProjectGitHubRepository(input: DisconnectProjectGitHubRepositoryOperation): Promise<Result<void>>;
   /** Invoke only from a webhook handler that has verified the raw-body HMAC signature. */
   applyVerifiedGitHubInstallationEvent(event: VerifiedGitHubInstallationEvent): Promise<Result<GitHubInstallationLifecycleResult>>;
@@ -1022,6 +1031,15 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       // Signature verification belongs to the HTTP adapter, which must pass
       // the original raw request body through its HMAC verification first.
       return projectGitHubInstallationLifecycle.applyVerifiedEvent(event);
+    },
+
+    async updateProjectGitHubRepositoryConfiguration(input) {
+      const authenticated = await authentication.authenticate(input.authentication);
+      if (!authenticated.ok) return authenticated;
+      return projectGitHubSync.updateConfiguration(authenticated.value.actorId, input.projectId, {
+        expectedSyncRevision: input.expectedSyncRevision,
+        branch: input.branch, assemblyPath: input.assemblyPath, defaultBranch: input.defaultBranch
+      });
     },
 
     async disconnectProjectGitHubRepository(input) {
