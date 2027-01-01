@@ -6,7 +6,7 @@ import type { ApiApplication } from "@repo/application/api";
 import type { GitHubAppInstallationProvider } from "../adapters/github-app-installation-provider.js";
 
 export interface GitHubAppInstallationRouterOptions {
-  readonly application: Pick<ApiApplication, "registerVerifiedGitHubInstallation">;
+  readonly application: Pick<ApiApplication, "registerVerifiedGitHubInstallation" | "connectProjectGitHubRepository">;
   readonly provider: GitHubAppInstallationProvider | null;
 }
 function authentication(req: Request) {
@@ -112,6 +112,73 @@ export function createGitHubAppInstallationRouter(options: GitHubAppInstallation
           "GitHub repositories could not be retrieved. Try again later.",
         retryable: !notFound
       } });
+    }
+  });
+  router.post("/:organizationId/projects/:projectId/github/connection", async (req: Request, res: Response) => {
+    const auth = authentication(req);
+    if (!auth) return res.status(401).json({ error: { code: "AUTH_CREDENTIALS_MISSING", message: "A bearer access token is required.", retryable: false } });
+    const organizationId = z.string().uuid().safeParse(req.params.organizationId);
+    const projectId = z.string().uuid().safeParse(req.params.projectId);
+    const body = z.object({
+      installationId: z.string().regex(/^[0-9]{1,32}$/),
+      repositoryId: z.string().regex(/^[0-9]{1,32}$/),
+      branch: z.string().min(1).max(255),
+      assemblyPath: z.string().min(1).max(1024)
+    }).strict().safeParse(req.body);
+    if (!organizationId.success || !projectId.success || !body.success ||
+      body.data.assemblyPath.startsWith("/") || body.data.assemblyPath.includes("\\") ||
+      body.data.assemblyPath.includes("\0") ||
+      body.data.assemblyPath.split("/").some(part => !part || part === "." || part === "..")) {
+      return res.status(400).json({ error: { code: "GITHUB_PROJECT_CONNECTION_INVALID", message: "A valid Organization, Project, installation, repository, branch, and relative Assembly path are required.", retryable: false } });
+    }
+    if (!options.provider) return res.status(503).json({ error: { code: "GITHUB_APP_NOT_CONFIGURED", message: "GitHub App verification is not configured.", retryable: true } });
+    try {
+      const installation = await options.provider.getInstallation(body.data.installationId);
+      const association = await options.application.registerVerifiedGitHubInstallation({
+        authentication: auth,
+        installation: {
+          organizationId: organizationId.data, installationId: installation.id,
+          accountLogin: installation.accountLogin, accountType: installation.accountType,
+          providerUpdatedAt: installation.providerUpdatedAt
+        }
+      });
+      if (!association.ok) {
+        const status = association.error.code.includes("FORBIDDEN") ? 403 :
+          association.error.code.includes("CONFLICT") ? 409 : association.error.retryable ? 503 : 400;
+        return res.status(status).json({ error: { code: association.error.code, message: status >= 500 ? "The GitHub installation could not be verified for this Organization." : association.error.message, retryable: association.error.retryable } });
+      }
+      const repositories = await options.provider.listRepositories(installation.id);
+      const repository = repositories.find(item => item.id === body.data.repositoryId);
+      if (!repository || repository.ownerLogin !== installation.accountLogin || repository.archived) {
+        return res.status(422).json({ error: { code: "GITHUB_REPOSITORY_NOT_AVAILABLE", message: "The selected repository is not available to this active Organization installation.", retryable: false } });
+      }
+      await options.provider.getBranchHead(installation.id, { ownerLogin: repository.ownerLogin, name: repository.name }, body.data.branch);
+      const connected = await options.application.connectProjectGitHubRepository({
+        authentication: auth, projectId: projectId.data, installationId: installation.id,
+        repositoryId: repository.id, repositoryFullName: repository.fullName,
+        repositoryUrl: repository.htmlUrl, defaultBranch: repository.defaultBranch,
+        branch: body.data.branch, assemblyPath: body.data.assemblyPath
+      });
+      if (!connected.ok) {
+        const status = connected.error.code.includes("FORBIDDEN") ? 403 :
+          connected.error.code.includes("CONFLICT") ? 409 : connected.error.retryable ? 503 : 400;
+        return res.status(status).json({ error: { code: connected.error.code, message: status >= 500 ? "The Project GitHub connection could not be saved." : connected.error.message, retryable: connected.error.retryable } });
+      }
+      return res.status(201).json({ data: connected.value });
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "GITHUB_PROVIDER_UNAVAILABLE";
+      const notFound = code === "GITHUB_INSTALLATION_NOT_FOUND";
+      const branchMissing = code === "GITHUB_BRANCH_NOT_FOUND";
+      const unavailable = code === "GITHUB_PROVIDER_UNAVAILABLE";
+      return res.status(notFound ? 404 : branchMissing ? 422 : unavailable ? 503 : 502).json({
+        error: {
+          code: notFound || branchMissing ? code : unavailable ? code : "GITHUB_PROVIDER_CONNECTION_VERIFICATION_FAILED",
+          message: notFound ? "The installation was not found for this GitHub App." :
+            branchMissing ? "The selected branch does not exist in the repository." :
+            "GitHub could not verify the selected repository and branch. Try again later.",
+          retryable: !notFound && !branchMissing
+        }
+      });
     }
   });
   return router;
