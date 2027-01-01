@@ -2134,3 +2134,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Rejects User installations, malformed IDs, mismatched provider identities, and provider failures; never issues, caches, or returns installation access tokens.
 - Added cryptographic/provider tests and documented server credential environment variables.
 - Why: the installation association must be backed by the GitHub App's own credentials before it can activate repository integration.
+
+### FND-044 — GitHub App ingress and credential hardening follow-up
+- Corrected the installation verification route's bearer-token parser so it accepts standard HTTP whitespace between the Bearer scheme and credential; strengthened the JWT test to require the three dot-separated compact-token segments.
+- Corrected webhook-secret configuration semantics: an empty or unset value now consistently disables processing with HTTP 503, while a non-empty secret shorter than 32 characters or padded with whitespace is rejected at startup.
+- Fixed literal escaped-newline sequences in API route mounting so the raw-body webhook route is actually registered before Express JSON parsing; cleaned duplicate GitHub App environment entries.
+- Why: the installation association and signed webhook code must be reachable and must distinguish disabled configuration from invalid credentials. These defects were found by reviewing the integrated API entry point and the CI test failures, not by adding tests alone.
+- Validation: awaiting the full GitHub Actions workflow after this correction batch.
