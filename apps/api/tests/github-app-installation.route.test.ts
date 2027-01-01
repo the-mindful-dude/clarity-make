@@ -138,7 +138,7 @@ describe("GitHub App installation verification route", () => {
       expect(response.status).toBe(200);
       expect(provider.getBranchHead).toHaveBeenCalledWith(installationId, { ownerLogin: "acme", name: "assembly" }, "release/next");
       expect(updateProjectGitHubRepositoryConfiguration).toHaveBeenCalledWith(expect.objectContaining({
-        projectId, expectedSyncRevision: 4, branch: "release/next", assemblyPath: "config/assembly.json", defaultBranch: "trunk"
+        projectId, expectedSyncRevision: 4, branch: "release/next", assemblyPath: "config/assembly.json", defaultBranch: "trunk", remoteHeadSha: "b".repeat(40)
       }));
     });
   });
