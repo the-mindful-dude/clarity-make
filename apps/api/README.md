@@ -192,3 +192,6 @@ Project connection settings can be changed without replacing the repository bind
 - The route reloads the binding, checks the Organization scope and expected revision, re-verifies the installation, confirms the exact repository is still granted to that installation, and verifies the selected branch with GitHub.
 - The persistence update is restricted to the existing repository identity, requires Workspace-admin and Organization Owner/Admin authority, an active installation, a matching sync revision, and a non-running synchronization state.
 - A successful update increments `syncRevision`, records the newly verified remote branch HEAD as the new base, clears the previous Project revision checkpoint and conflict/error state, and requires the next synchronization to reconcile against that exact remote commit. This avoids treating a populated branch as empty. A running synchronization cannot be reconfigured; stale revisions receive HTTP 409.
+
+
+Initial repository connection records the server-verified selected-branch HEAD as `lastSyncedCommitSha` (the remote base only; no Project revision is marked synchronized). The first sync can therefore compare against the actual repository state instead of assuming the branch is empty.
