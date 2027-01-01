@@ -77,7 +77,7 @@ export function createGitHubAppWebhookRouter(options: GitHubAppWebhookRouterOpti
     if (!result.ok) {
       const status = result.error.retryable ? 503 :
         result.error.code === "GITHUB_INSTALLATION_NOT_FOUND" ? 404 : 409;
-      return sendFailure(response, status, result.error.code, result.error.message);
+      return sendFailure(response, status, result.error.code, status >= 500 ? "GitHub installation lifecycle processing is temporarily unavailable." : result.error.message);
     }
     return response.status(202).json({ data: result.value });
   });
