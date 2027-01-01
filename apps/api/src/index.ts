@@ -22,6 +22,8 @@ import { createOrganizationRouter } from "./routes/organization.route.js";
 import { createDefaultApiApplicationRuntime, createPostgresOperationalHealthReaderForApplication } from "@repo/application/api";
 import { createOperationalHealthRouter } from "./routes/operational-health.route.js";
 import { createGitHubAppWebhookRouter } from "./routes/github-app-webhook.route.js";
+import { createGitHubAppInstallationProvider } from "./adapters/github-app-installation-provider.js";
+import { createGitHubAppInstallationRouter } from "./routes/github-app-installation.route.js";
 import { parseOperationalHealthReconciliationThresholds } from "@repo/application/server";
 import {credentialSecretReader} from "./adapters/credentialSecretReader.js";
 import {
@@ -108,6 +110,16 @@ if (operationalHealthToken && activeEncryptionKeyId) {
     logger.warn("Api", "Operational health endpoint disabled: both OPERATIONAL_HEALTH_TOKEN and SECRET_ENCRYPTION_ACTIVE_KEY_ID are required.");
 }
 
+const githubAppInstallationProvider = process.env.GITHUB_APP_ID && process.env.GITHUB_APP_PRIVATE_KEY
+    ? createGitHubAppInstallationProvider({
+        appId: process.env.GITHUB_APP_ID,
+        privateKey: process.env.GITHUB_APP_PRIVATE_KEY
+    })
+    : null;
+app.use("/api/v1/organizations", createGitHubAppInstallationRouter({
+    application: apiApplication,
+    provider: githubAppInstallationProvider
+}));
 app.use("/api/v1/organizations", createOrganizationRouter(apiApplication));
 app.use("/api/v1/workflows", workflowRoutes);
 app.use('/api/v1/workspaces',workspaceRoute);
