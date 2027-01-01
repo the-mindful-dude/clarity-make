@@ -16,10 +16,33 @@ export interface GitHubAppRepositoryMetadata {
   readonly private: boolean;
   readonly archived: boolean;
 }
+export interface GitHubAppCommitMetadata {
+  readonly sha: string;
+  readonly treeSha: string;
+  readonly parentShas: readonly string[];
+  readonly htmlUrl: string;
+}
+export interface GitHubAppCommitComparison {
+  readonly aheadBy: number;
+  readonly behindBy: number;
+  readonly mergeBaseSha: string;
+  readonly filesChanged: number;
+}
 export interface GitHubAppInstallationProvider {
   getInstallation(installationId: string): Promise<GitHubAppInstallationMetadata>;
   listRepositories(installationId: string): Promise<readonly GitHubAppRepositoryMetadata[]>;
   getBranchHead(installationId: string, repository: { readonly ownerLogin: string; readonly name: string }, branch: string): Promise<string>;
+  commitFiles?(
+    installationId: string,
+    repository: { readonly ownerLogin: string; readonly name: string },
+    input: { readonly branch: string; readonly expectedHeadSha: string; readonly message: string; readonly files: readonly { readonly path: string; readonly content: string }[] }
+  ): Promise<GitHubAppCommitMetadata>;
+  compareCommits?(
+    installationId: string,
+    repository: { readonly ownerLogin: string; readonly name: string },
+    baseSha: string,
+    headSha: string
+  ): Promise<GitHubAppCommitComparison>;
 }
 export interface GitHubAppInstallationProviderOptions {
   readonly appId: string;
@@ -169,9 +192,158 @@ export function createGitHubAppInstallationProvider(
     }
     return commit.sha.toLowerCase();
   }
+  async function commitFiles(
+    installationId: string,
+    repository: { readonly ownerLogin: string; readonly name: string },
+    input: { readonly branch: string; readonly expectedHeadSha: string; readonly message: string; readonly files: readonly { readonly path: string; readonly content: string }[] }
+  ): Promise<GitHubAppCommitMetadata> {
+    if (!/^[0-9]{1,32}$/.test(installationId) ||
+      !/^[A-Za-z0-9-]{1,39}$/.test(repository.ownerLogin) ||
+      !/^[A-Za-z0-9_.-]{1,100}$/.test(repository.name) ||
+      !validGitBranch(input.branch) || !/^[0-9a-f]{40}$/i.test(input.expectedHeadSha) ||
+      typeof input.message !== "string" || !input.message.trim() || input.message.length > 500 ||
+      !Array.isArray(input.files) || input.files.length === 0 || input.files.length > 500) {
+      throw new TypeError("GitHub commit input is invalid.");
+    }
+    const seen = new Set<string>();
+    for (const file of input.files) {
+      if (!file || typeof file.path !== "string" || !file.path || file.path.length > 1024 ||
+        file.path.startsWith("/") || file.path.includes("\\\\") || file.path.includes("\\0") ||
+        file.path.split("/").some(part => !part || part === "." || part === "..") ||
+        typeof file.content !== "string" || seen.has(file.path)) {
+        throw new TypeError("GitHub commit file input is invalid.");
+      }
+      seen.add(file.path);
+    }
+    const token = await installationToken(installationId);
+    const base = "https://api.github.com/repos/" + encodeURIComponent(repository.ownerLogin) + "/" + encodeURIComponent(repository.name);
+    const headers = {
+      accept: "application/vnd.github+json",
+      authorization: "Bearer " + token,
+      "content-type": "application/json",
+      "x-github-api-version": "2022-11-28",
+      "user-agent": "Clarity-Make-GitHub-App"
+    };
+    async function jsonRequest(url: string, method: string, body?: unknown): Promise<{ response: Response; data: Record<string, unknown> }> {
+      let response: Response;
+      try {
+        response = await request(url, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(10_000) });
+      } catch { throw new Error("GITHUB_PROVIDER_UNAVAILABLE"); }
+      let data: unknown = {};
+      try { data = await response.json(); } catch {
+        if (response.ok) throw new Error("GITHUB_PROVIDER_RESPONSE_INVALID");
+      }
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        if (response.ok) throw new Error("GITHUB_PROVIDER_RESPONSE_INVALID");
+        data = {};
+      }
+      return { response, data: data as Record<string, unknown> };
+    }
+    const current = await jsonRequest(base + "/git/refs/heads/" + encodeURIComponent(input.branch), "GET");
+    if (current.response.status === 404) throw new Error("GITHUB_BRANCH_NOT_FOUND");
+    if (!current.response.ok) throw new Error("GITHUB_PROVIDER_BRANCH_LOOKUP_FAILED");
+    const refObject = current.data.object && typeof current.data.object === "object" ? current.data.object as Record<string, unknown> : null;
+    if (typeof refObject?.sha !== "string" || !/^[0-9a-f]{40}$/i.test(refObject.sha)) {
+      throw new Error("GITHUB_PROVIDER_RESPONSE_INVALID");
+    }
+    if (refObject.sha.toLowerCase() !== input.expectedHeadSha.toLowerCase()) {
+      throw new Error("GITHUB_REMOTE_HEAD_CHANGED");
+    }
+    const parent = await jsonRequest(base + "/git/commits/" + input.expectedHeadSha, "GET");
+    if (!parent.response.ok) throw new Error("GITHUB_PROVIDER_COMMIT_LOOKUP_FAILED");
+    const parentTree = parent.data.tree && typeof parent.data.tree === "object" ? parent.data.tree as Record<string, unknown> : null;
+    if (typeof parentTree?.sha !== "string" || !/^[0-9a-f]{40}$/i.test(parentTree.sha)) {
+      throw new Error("GITHUB_PROVIDER_RESPONSE_INVALID");
+    }
+    const entries: Array<{ path: string; mode: "100644"; type: "blob"; sha: string }> = [];
+    for (const file of input.files) {
+      const blob = await jsonRequest(base + "/git/blobs", "POST", { content: file.content, encoding: "utf-8" });
+      if (blob.response.status === 403 || blob.response.status === 422) throw new Error("GITHUB_PROVIDER_BLOB_CREATE_FAILED");
+      if (!blob.response.ok || typeof blob.data.sha !== "string" || !/^[0-9a-f]{40}$/i.test(blob.data.sha)) {
+        throw new Error("GITHUB_PROVIDER_BLOB_CREATE_FAILED");
+      }
+      entries.push({ path: file.path, mode: "100644", type: "blob", sha: blob.data.sha });
+    }
+    const tree = await jsonRequest(base + "/git/trees", "POST", { base_tree: parentTree.sha, tree: entries });
+    if (!tree.response.ok || typeof tree.data.sha !== "string" || !/^[0-9a-f]{40}$/i.test(tree.data.sha)) {
+      throw new Error("GITHUB_PROVIDER_TREE_CREATE_FAILED");
+    }
+    const commit = await jsonRequest(base + "/git/commits", "POST", {
+      message: input.message.trim(), tree: tree.data.sha, parents: [input.expectedHeadSha.toLowerCase()]
+    });
+    const commitTree = commit.data.tree && typeof commit.data.tree === "object" ? commit.data.tree as Record<string, unknown> : null;
+    if (!commit.response.ok || typeof commit.data.sha !== "string" || !/^[0-9a-f]{40}$/i.test(commit.data.sha) ||
+      typeof commitTree?.sha !== "string" || !/^[0-9a-f]{40}$/i.test(commitTree.sha)) {
+      throw new Error("GITHUB_PROVIDER_COMMIT_CREATE_FAILED");
+    }
+    const update = await jsonRequest(base + "/git/refs/heads/" + encodeURIComponent(input.branch), "PATCH", {
+      sha: commit.data.sha, force: false
+    });
+    if (update.response.status === 409 || update.response.status === 422) throw new Error("GITHUB_REMOTE_HEAD_CHANGED");
+    if (!update.response.ok) throw new Error("GITHUB_PROVIDER_REF_UPDATE_FAILED");
+    const htmlUrl = typeof commit.data.html_url === "string"
+      ? commit.data.html_url
+      : "https://github.com/" + repository.ownerLogin + "/" + repository.name + "/commit/" + commit.data.sha;
+    return {
+      sha: commit.data.sha.toLowerCase(),
+      treeSha: commitTree.sha.toLowerCase(),
+      parentShas: [input.expectedHeadSha.toLowerCase()],
+      htmlUrl
+    };
+  }
+  async function compareCommits(
+    installationId: string,
+    repository: { readonly ownerLogin: string; readonly name: string },
+    baseSha: string,
+    headSha: string
+  ): Promise<GitHubAppCommitComparison> {
+    if (!/^[0-9]{1,32}$/.test(installationId) ||
+      !/^[A-Za-z0-9-]{1,39}$/.test(repository.ownerLogin) ||
+      !/^[A-Za-z0-9_.-]{1,100}$/.test(repository.name) ||
+      !/^[0-9a-f]{40}$/i.test(baseSha) || !/^[0-9a-f]{40}$/i.test(headSha)) {
+      throw new TypeError("GitHub comparison input is invalid.");
+    }
+    const token = await installationToken(installationId);
+    let response: Response;
+    try {
+      response = await request(
+        "https://api.github.com/repos/" + encodeURIComponent(repository.ownerLogin) + "/" +
+        encodeURIComponent(repository.name) + "/compare/" + baseSha.toLowerCase() + "..." + headSha.toLowerCase(),
+        {
+          method: "GET",
+          headers: {
+            accept: "application/vnd.github+json",
+            authorization: "Bearer " + token,
+            "x-github-api-version": "2022-11-28",
+            "user-agent": "Clarity-Make-GitHub-App"
+          },
+          signal: AbortSignal.timeout(10_000)
+        }
+      );
+    } catch { throw new Error("GITHUB_PROVIDER_UNAVAILABLE"); }
+    if (response.status === 404) throw new Error("GITHUB_COMMIT_NOT_FOUND");
+    if (!response.ok) throw new Error("GITHUB_PROVIDER_COMPARISON_FAILED");
+    let data: unknown;
+    try { data = await response.json(); } catch { throw new Error("GITHUB_PROVIDER_RESPONSE_INVALID"); }
+    const record = data && typeof data === "object" ? data as Record<string, unknown> : null;
+    const mergeBase = record?.merge_base_commit && typeof record.merge_base_commit === "object"
+      ? record.merge_base_commit as Record<string, unknown> : null;
+    if (!record || !Number.isSafeInteger(record.ahead_by) || (record.ahead_by as number) < 0 ||
+      !Number.isSafeInteger(record.behind_by) || (record.behind_by as number) < 0 ||
+      typeof mergeBase?.sha !== "string" || !/^[0-9a-f]{40}$/i.test(mergeBase.sha) ||
+      !Array.isArray(record.files)) throw new Error("GITHUB_PROVIDER_RESPONSE_INVALID");
+    return {
+      aheadBy: record.ahead_by as number,
+      behindBy: record.behind_by as number,
+      mergeBaseSha: mergeBase.sha.toLowerCase(),
+      filesChanged: record.files.length
+    };
+  }
   return {
     listRepositories,
     getBranchHead,
+    commitFiles,
+    compareCommits,
     async getInstallation(installationId) {
       if (!/^[0-9]{1,32}$/.test(installationId)) throw new TypeError("GitHub installation ID is invalid.");
       const jwt = createAppJwt(appId, privateKey, (options.now ?? Date.now)());
