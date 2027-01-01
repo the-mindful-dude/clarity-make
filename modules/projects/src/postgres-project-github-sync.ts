@@ -34,7 +34,7 @@ const REPOSITORY_ID = /^[0-9]{1,32}$/;
 const BRANCH = /^[^\s~^:?*\[\\]+$/;
 
 function validBranch(value: string): boolean {
-  return value.length > 0 && value.length <= 255 && BRANCH.test(value) &&
+  return value.length > 0 && value.length <= 255 && value !== "@" && BRANCH.test(value) &&
     !value.includes("..") && !value.includes("@{") &&
     !value.endsWith("/") && !value.endsWith(".") &&
     !value.split("/").some(part => !part || part.startsWith(".") || part.endsWith(".lock"));
