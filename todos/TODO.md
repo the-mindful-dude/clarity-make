@@ -2217,3 +2217,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Refined the authentication card with a rounder silhouette, lighter border treatment, no heavy shadow, clearer sign-in hierarchy, and responsive spacing. The existing GitHub OAuth operation remains unchanged.
 - Why: authentication is the first product touchpoint. The page should communicate Clarity's actual capabilities and visual quality before sign-in, while retaining the existing authentication contract and remaining usable on narrow screens and reduced-motion settings.
 - Validation: implementation committed to `dev`; GitHub Actions full workflow is the authoritative build/typecheck/lint/test validation and is pending for this change.
+
+### FND-046 — Continuous motion and authentication contract regression
+- Upgraded the product showcase scenes so all four illustrations have recurring motion while active: Assembly graph flow and node movement, agent activity/pulsing review state and a travelling scan highlight, rotating collaboration topology and floating role nodes, and operations health heartbeat, deployment pulse, and recurring activity indicators.
+- Kept the two-second carousel transition and interactive slide controls; the scene-level animation now continues between carousel transitions instead of relying only on entrance animation.
+- Restored the explicit supported-provider sentence in the authentication component as visually hidden accessible content. The authentication redesign had removed this text, causing the existing semantic theme contract test to fail even though GitHub OAuth itself remained wired correctly.
+- Why: each product scene should visibly communicate a live, working system rather than a static mockup, and existing product/authentication contract tests must remain valid through visual redesigns.
+- Validation: the failure in GitHub Actions run `53195788300` was isolated to the missing `GitHub is the currently supported sign-in provider.` contract string; 170 of 171 test files passed and type checking/linting completed successfully. The regression is restored. CI for the follow-up commits is pending.
