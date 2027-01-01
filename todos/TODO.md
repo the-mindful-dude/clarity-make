@@ -2181,3 +2181,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added HTTP regression coverage for malformed sequences, trailing separators, lone at-sign refs, and ASCII control characters; verifies no provider or application calls occur.
 - Why: reject malformed client input at the earliest boundary while retaining the PostgreSQL adapter's independent validation as defense in depth.
 - Validation: full GitHub Actions workflow required for this direct `dev` change.
+
+
+### FND-044 — Revision-fenced Project GitHub configuration updates
+- Added a dedicated configuration-update operation across the Projects port, PostgreSQL adapter, application facade, and API route.
+- Added authenticated `PATCH /api/v1/organizations/:organizationId/projects/:projectId/github/connection/configuration`. The route loads the current binding, checks Organization ownership and expected sync revision, re-verifies the GitHub App installation, confirms the exact existing repository remains available, and verifies the requested branch with GitHub.
+- Persistence cannot change repository or installation identity. It requires Workspace-admin plus Organization Owner/Admin authorization, an active installation, a matching sync revision, and a non-running sync state.
+- A successful branch/path change increments the sync revision and clears the previous commit/revision checkpoint, conflict, and error state; the next sync must establish a fresh baseline.
+- Added adapter and HTTP tests for successful reconfiguration, provider verification, stale-revision fencing, invalid inputs, and checkpoint invalidation.
+- Why: users can correct a branch or Assembly location without disconnecting/recreating the integration. Configuration changes must invalidate stale checkpoints and must never redirect a running sync or silently replace the connected repository.
+- Validation: full GitHub Actions workflow required for this direct `dev` change.
