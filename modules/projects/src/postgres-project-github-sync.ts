@@ -76,9 +76,9 @@ function decode(row: BindingRow): Result<ProjectGitHubBinding> {
     !INSTALLATION_ID.test(row.installation_id) || !REPOSITORY_ID.test(row.repository_id) ||
     typeof row.repository_full_name !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(row.repository_full_name) ||
     typeof row.repository_url !== "string" || !/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/?$/.test(row.repository_url) ||
-    typeof row.default_branch !== "string" || !row.default_branch.trim() ||
-    typeof row.branch !== "string" || !row.branch.trim() ||
-    typeof row.assembly_path !== "string" || !row.assembly_path.trim() ||
+    typeof row.default_branch !== "string" || !validBranch(row.default_branch) ||
+    typeof row.branch !== "string" || !validBranch(row.branch) ||
+    typeof row.assembly_path !== "string" || !validAssemblyPath(row.assembly_path) ||
     !(row.last_synced_commit_sha === null || (typeof row.last_synced_commit_sha === "string" && SHA.test(row.last_synced_commit_sha))) ||
     !(row.last_synced_project_revision === null || (Number.isSafeInteger(row.last_synced_project_revision) && row.last_synced_project_revision! > 0)) ||
     !(row.syncing_project_revision === null || (Number.isSafeInteger(row.syncing_project_revision) && row.syncing_project_revision! > 0)) ||
@@ -165,8 +165,8 @@ export function createPostgresProjectGitHubSyncAdapter(persistence: PersistenceP
         !INSTALLATION_ID.test(input?.installationId ?? "") || !REPOSITORY_ID.test(input?.repositoryId ?? "") ||
         typeof input?.repositoryFullName !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(input.repositoryFullName) ||
         typeof input?.repositoryUrl !== "string" || input.repositoryUrl !== `https://github.com/${input.repositoryFullName}` ||
-        typeof input?.defaultBranch !== "string" || !input.defaultBranch.trim() || input.defaultBranch.length > 255 ||
-        typeof input?.branch !== "string" || !input.branch.trim() || input.branch.length > 255 || !BRANCH.test(input.branch) ||
+        typeof input?.defaultBranch !== "string" || !validBranch(input.defaultBranch) ||
+        typeof input?.branch !== "string" || !validBranch(input.branch) ||
         typeof input?.assemblyPath !== "string" || !validAssemblyPath(input.assemblyPath)
       ) return failure(INVALID);
 
