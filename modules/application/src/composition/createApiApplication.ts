@@ -252,6 +252,7 @@ export interface ConnectProjectGitHubRepositoryOperation {
   readonly defaultBranch: string;
   readonly branch: string;
   readonly assemblyPath: string;
+  readonly remoteHeadSha: string;
 }
 export interface UpdateProjectGitHubRepositoryConfigurationOperation {
   readonly authentication: AuthenticationInput;
@@ -1015,7 +1016,8 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
         repositoryUrl: input.repositoryUrl,
         defaultBranch: input.defaultBranch,
         branch: input.branch,
-        assemblyPath: input.assemblyPath
+        assemblyPath: input.assemblyPath,
+        remoteHeadSha: input.remoteHeadSha
       });
     },
 
