@@ -233,4 +233,17 @@ describe("GitHub App installation provider", () => {
     })).rejects.toThrow("invalid");
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it.each(["nested\\\\escape", "bad\\0path"])("rejects unsafe repository path %s before token exchange", async (unsafePath) => {
+    const fetch = vi.fn();
+    const provider = createGitHubAppInstallationProvider({
+      appId: "12345", privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+      fetch: fetch as typeof globalThis.fetch
+    });
+    await expect(provider.commitFiles?.("90001", { ownerLogin: "acme", name: "assembly" }, {
+      branch: "main", expectedHeadSha: "a".repeat(40), message: "Sync",
+      files: [{ path: unsafePath, content: "{}" }]
+    })).rejects.toThrow("invalid");
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });
