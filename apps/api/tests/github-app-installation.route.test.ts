@@ -88,7 +88,7 @@ describe("GitHub App installation verification route", () => {
     const connectProjectGitHubRepository = vi.fn(async () => success({
       projectId, organizationId, installationId, repositoryId: "70001", repositoryFullName: "Acme/assembly",
       repositoryUrl: "https://github.com/Acme/assembly", defaultBranch: "main", branch: "main",
-      assemblyPath: "assembly.json", lastSyncedCommitSha: null, lastSyncedProjectRevision: null,
+      assemblyPath: "assembly.json", lastSyncedCommitSha: "a".repeat(40), lastSyncedProjectRevision: null,
       syncingProjectRevision: null, syncBaseCommitSha: null, syncStatus: "idle" as const, syncRevision: 1,
       conflict: null, lastErrorCode: null, updatedAt: "2027-01-01T00:00:00.000Z"
     }));
@@ -103,7 +103,7 @@ describe("GitHub App installation verification route", () => {
       expect(provider.getBranchHead).toHaveBeenCalledWith(installationId, { ownerLogin: "acme", name: "assembly" }, "main");
       expect(connectProjectGitHubRepository).toHaveBeenCalledWith(expect.objectContaining({
         projectId, installationId, repositoryId: "70001", repositoryFullName: "Acme/assembly",
-        branch: "main", assemblyPath: "assembly.json"
+        branch: "main", assemblyPath: "assembly.json", remoteHeadSha: "a".repeat(40)
       }));
     });
   });
