@@ -19,6 +19,7 @@ export interface GitHubAppRepositoryMetadata {
 export interface GitHubAppInstallationProvider {
   getInstallation(installationId: string): Promise<GitHubAppInstallationMetadata>;
   listRepositories(installationId: string): Promise<readonly GitHubAppRepositoryMetadata[]>;
+  getBranchHead(installationId: string, repository: { readonly ownerLogin: string; readonly name: string }, branch: string): Promise<string>;
 }
 export interface GitHubAppInstallationProviderOptions {
   readonly appId: string;
@@ -129,8 +130,41 @@ export function createGitHubAppInstallationProvider(
     }
     throw new Error("GITHUB_PROVIDER_REPOSITORY_LIMIT_EXCEEDED");
   }
+  async function getBranchHead(installationId: string, repository: { readonly ownerLogin: string; readonly name: string }, branch: string): Promise<string> {
+    if (!/^[0-9]{1,32}$/.test(installationId) || !/^[A-Za-z0-9-]{1,39}$/.test(repository.ownerLogin) ||
+      !/^[A-Za-z0-9_.-]{1,100}$/.test(repository.name) || !branch || branch.length > 255) {
+      throw new TypeError("GitHub branch lookup input is invalid.");
+    }
+    const token = await installationToken(installationId);
+    let response: Response;
+    try {
+      response = await request("https://api.github.com/repos/" + encodeURIComponent(repository.ownerLogin) + "/" +
+        encodeURIComponent(repository.name) + "/branches/" + encodeURIComponent(branch), {
+        method: "GET",
+        headers: {
+          accept: "application/vnd.github+json",
+          authorization: "Bearer " + token,
+          "x-github-api-version": "2022-11-28",
+          "user-agent": "Clarity-Make-GitHub-App"
+        },
+        signal: AbortSignal.timeout(10_000)
+      });
+    } catch { throw new Error("GITHUB_PROVIDER_UNAVAILABLE"); }
+    if (response.status === 404) throw new Error("GITHUB_BRANCH_NOT_FOUND");
+    if (!response.ok) throw new Error("GITHUB_PROVIDER_BRANCH_LOOKUP_FAILED");
+    let data: unknown;
+    try { data = await response.json(); } catch { throw new Error("GITHUB_PROVIDER_RESPONSE_INVALID"); }
+    const record = data && typeof data === "object" ? data as Record<string, unknown> : null;
+    const commit = record?.commit && typeof record.commit === "object" ? record.commit as Record<string, unknown> : null;
+    if (typeof record?.name !== "string" || record.name !== branch ||
+      typeof commit?.sha !== "string" || !/^[0-9a-f]{40}$/i.test(commit.sha)) {
+      throw new Error("GITHUB_PROVIDER_RESPONSE_INVALID");
+    }
+    return commit.sha.toLowerCase();
+  }
   return {
     listRepositories,
+    getBranchHead,
     async getInstallation(installationId) {
       if (!/^[0-9]{1,32}$/.test(installationId)) throw new TypeError("GitHub installation ID is invalid.");
       const jwt = createAppJwt(appId, privateKey, (options.now ?? Date.now)());
