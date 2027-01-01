@@ -223,3 +223,12 @@ These provider capabilities do not themselves start or retry Project sync jobs.
 The external workflow runtime remains responsible for durable execution and
 retry policy; the application must continue to fence state transitions with
 the persisted sync revision and expected remote head.
+
+
+The commit writer also re-reads the selected branch immediately before its
+non-forced ref update and aborts if the head changed while blobs, tree, and
+commit were being constructed. GitHub's REST ref update does not expose an
+expected-SHA compare-and-swap parameter, so this second check narrows the
+concurrency window but is not a server-side atomic CAS; the non-forced update
+remains the final fast-forward protection. Commit payload validation rejects
+Git metadata paths and bounds each UTF-8 file payload to 5 MB.
