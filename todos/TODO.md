@@ -2224,3 +2224,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Restored the explicit supported-provider sentence in the authentication component as visually hidden accessible content. The authentication redesign had removed this text, causing the existing semantic theme contract test to fail even though GitHub OAuth itself remained wired correctly.
 - Why: each product scene should visibly communicate a live, working system rather than a static mockup, and existing product/authentication contract tests must remain valid through visual redesigns.
 - Validation: the failure in GitHub Actions run `53195788300` was isolated to the missing `GitHub is the currently supported sign-in provider.` contract string; 170 of 171 test files passed and type checking/linting completed successfully. The regression is restored. CI for the follow-up commits is pending.
+
+
+### FND-047 — Guarded GitHub commit and comparison primitives
+- Extended the GitHub App installation provider with commitFiles and compareCommits operations for the remote Project synchronization path.
+- Commit creation first reads the selected branch ref and rejects a changed remote head, loads the expected parent's tree, creates validated UTF-8 blobs and a derived tree, creates a commit whose only parent is the expected base, and advances the branch with a non-forced ref update. Concurrent updates are surfaced as GITHUB_REMOTE_HEAD_CHANGED; the provider does not force-push or silently overwrite remote work.
+- Comparison returns GitHub's ahead/behind counts and merge-base SHA, plus the count of returned changed-file entries. The documented GitHub response file-list limit is respected; divergence decisions must use ahead/behind and merge-base metadata rather than treating the file count as exhaustive.
+- Added provider tests for the complete Git data API call sequence, non-forced ref update, stale-head rejection before blob writes, commit comparison mapping, and unsafe path rejection before token exchange.
+- Why: the existing sync state machine already fences local revisions and expected remote heads, but the provider lacked the remote Git operations required to publish or inspect a synchronization result. These primitives close that provider capability gap without introducing an internal retry queue or bypassing the existing revision fencing.
+- Validation: GitHub Actions run for the implementation commits is pending; no test-pass claim is made until the workflow completes.
