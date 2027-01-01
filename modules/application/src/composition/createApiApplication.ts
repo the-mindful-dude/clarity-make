@@ -260,6 +260,7 @@ export interface UpdateProjectGitHubRepositoryConfigurationOperation {
   readonly branch: string;
   readonly assemblyPath: string;
   readonly defaultBranch: string;
+  readonly remoteHeadSha: string;
 }
 export interface DisconnectProjectGitHubRepositoryOperation { readonly authentication: AuthenticationInput; readonly projectId: string; }
 
@@ -1038,7 +1039,8 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       if (!authenticated.ok) return authenticated;
       return projectGitHubSync.updateConfiguration(authenticated.value.actorId, input.projectId, {
         expectedSyncRevision: input.expectedSyncRevision,
-        branch: input.branch, assemblyPath: input.assemblyPath, defaultBranch: input.defaultBranch
+        branch: input.branch, assemblyPath: input.assemblyPath, defaultBranch: input.defaultBranch,
+        remoteHeadSha: input.remoteHeadSha
       });
     },
 
