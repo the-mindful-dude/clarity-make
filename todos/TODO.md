@@ -2165,3 +2165,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added route tests for successful verified connection and rejection of repositories not granted to the installation, plus provider tests for branch-head lookup and missing branches.
 - Why: repository discovery alone does not establish a Project binding. This completes the secure selection-to-persistence path while keeping provider credentials and untrusted browser metadata outside the domain boundary.
 - Validation: CI queued after implementation; awaiting workflow results.
+
+
+### FND-044 — Enforce complete Git ref validation at the persistence boundary
+- Replaced the selected-branch regex-only check with the existing Git-ref validator for both the selected branch and provider-reported default branch.
+- Applied the same validation when decoding persisted bindings, and revalidated the Assembly path on read so malformed legacy or externally written rows fail closed.
+- Added regression coverage for forbidden Git ref sequences, hidden path components, lockfile suffixes, control characters, whitespace, and invalid default-branch metadata; assertions verify rejection occurs before any database query.
+- Why: the API route's provider lookup is not the final trust boundary. Direct application callers and persisted rows must obey Git ref syntax independently, preventing invalid refs from entering future synchronization operations.
+- Validation: full GitHub Actions workflow required for this direct `dev` change.
