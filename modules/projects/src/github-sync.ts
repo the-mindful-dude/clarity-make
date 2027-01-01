@@ -59,6 +59,7 @@ export interface ProjectGitHubSyncPort {
     readonly branch: string;
     readonly assemblyPath: string;
   }): Promise<Result<ProjectGitHubBinding>>;
+  updateConfiguration(actorId: string, projectId: string, input: { readonly expectedSyncRevision: number; readonly branch: string; readonly assemblyPath: string; readonly defaultBranch: string }): Promise<Result<ProjectGitHubBinding>>;
   beginSync(actorId: string, projectId: string, input: BeginProjectGitHubSyncInput): Promise<Result<ProjectGitHubBinding>>;
   completeSync(actorId: string, projectId: string, input: CompleteProjectGitHubSyncInput): Promise<Result<ProjectGitHubBinding>>;
   recordConflict(actorId: string, projectId: string, input: {
