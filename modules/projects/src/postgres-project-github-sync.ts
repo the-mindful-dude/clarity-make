@@ -167,15 +167,16 @@ export function createPostgresProjectGitHubSyncAdapter(persistence: PersistenceP
         typeof input?.repositoryUrl !== "string" || input.repositoryUrl !== `https://github.com/${input.repositoryFullName}` ||
         typeof input?.defaultBranch !== "string" || !validBranch(input.defaultBranch) ||
         typeof input?.branch !== "string" || !validBranch(input.branch) ||
-        typeof input?.assemblyPath !== "string" || !validAssemblyPath(input.assemblyPath)
+        typeof input?.assemblyPath !== "string" || !validAssemblyPath(input.assemblyPath) ||
+        typeof input?.remoteHeadSha !== "string" || !SHA.test(input.remoteHeadSha)
       ) return failure(INVALID);
 
       const result = await persistence.query<BindingRow>({
         text: `INSERT INTO "project_github_repositories"
           ("project_id", "workspace_id", "organization_id", "installation_id", "repository_id",
-           "repository_full_name", "repository_url", "default_branch", "branch", "assembly_path")
+           "repository_full_name", "repository_url", "default_branch", "branch", "assembly_path", "last_synced_commit_sha")
         SELECT workflow."id", workspace."id", workspace."organization_id", installation."installation_id",
-          $4, $5, $6, $7, $8, $9
+          $4, $5, $6, $7, $8, $9, lower($10)
         FROM "workflows" AS workflow
         INNER JOIN "workspaces" AS workspace ON workspace."id" = workflow."workspace_id"
         INNER JOIN "organization_github_installations" AS installation
@@ -193,7 +194,7 @@ export function createPostgresProjectGitHubSyncAdapter(persistence: PersistenceP
         ON CONFLICT DO NOTHING
         RETURNING ${RETURNING}`,
         values: [input.projectId, actorId, input.installationId, input.repositoryId,
-          input.repositoryFullName, input.repositoryUrl, input.defaultBranch, input.branch, input.assemblyPath]
+          input.repositoryFullName, input.repositoryUrl, input.defaultBranch, input.branch, input.assemblyPath, input.remoteHeadSha]
       });
       if (!result.ok) return failure(UNAVAILABLE);
       if (result.value[0]) return decode(result.value[0]);
