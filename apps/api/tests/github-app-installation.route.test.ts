@@ -9,7 +9,7 @@ const organizationId = "00000000-0000-4000-8000-000000000001";
 const installationId = "90001";
 describe("GitHub App installation verification route", () => {
   let server: ReturnType<typeof createServer> | undefined;
-  async function withServer(provider: { getInstallation: ReturnType<typeof vi.fn> } | null,
+  async function withServer(provider: { getInstallation: ReturnType<typeof vi.fn>; listRepositories?: ReturnType<typeof vi.fn> } | null,
     application: { registerVerifiedGitHubInstallation: ReturnType<typeof vi.fn> },
     run: (url: string) => Promise<void>) {
     const app = express();
@@ -50,6 +50,31 @@ describe("GitHub App installation verification route", () => {
         authentication: expect.objectContaining({ credentials: { accessToken: "user-token" } }),
         installation: expect.objectContaining({ organizationId, installationId, accountLogin: "acme", accountType: "Organization" })
       }));
+    });
+  });
+  it("rechecks Organization authorization before listing installation-scoped repositories", async () => {
+    const provider = {
+      getInstallation: vi.fn(async () => ({
+        id: installationId, accountLogin: "acme", accountType: "Organization" as const,
+        providerUpdatedAt: "2026-12-31T12:00:00Z"
+      })),
+      listRepositories: vi.fn(async () => [{
+        id: "70001", ownerLogin: "acme", name: "assembly", fullName: "Acme/assembly",
+        htmlUrl: "https://github.com/Acme/assembly", defaultBranch: "main", private: true, archived: false
+      }])
+    };
+    const registerVerifiedGitHubInstallation = vi.fn(async () => success({
+      organizationId, installationId, accountLogin: "acme", status: "active" as const,
+      providerUpdatedAt: "2026-12-31T12:00:00.000000Z"
+    }));
+    await withServer(provider, { registerVerifiedGitHubInstallation }, async verifyUrl => {
+      const url = verifyUrl.replace("/github/installation/verify", "/github/installation/" + installationId + "/repositories");
+      const response = await fetch(url, { headers: { authorization: "Bearer user-token" } });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ data: [{ id: "70001", fullName: "Acme/assembly", defaultBranch: "main" }] });
+      expect(provider.getInstallation).toHaveBeenCalledWith(installationId);
+      expect(registerVerifiedGitHubInstallation).toHaveBeenCalledTimes(1);
+      expect(provider.listRepositories).toHaveBeenCalledWith(installationId);
     });
   });
   it("requires authentication and does not call GitHub for malformed input", async () => {
