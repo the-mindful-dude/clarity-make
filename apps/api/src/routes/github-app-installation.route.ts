@@ -10,7 +10,7 @@ export interface GitHubAppInstallationRouterOptions {
   readonly provider: GitHubAppInstallationProvider | null;
 }
 function authentication(req: Request) {
-  const match = req.header("authorization")?.match(/^Bearer\\s+(.+)$/i);
+  const match = req.header("authorization")?.match(/^Bearer\s+(.+)$/i);
   if (!match?.[1]?.trim()) return null;
   return { credentials: { accessToken: match[1].trim() }, context: { correlationId: randomUUID() } };
 }
