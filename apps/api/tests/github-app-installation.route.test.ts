@@ -10,7 +10,7 @@ const installationId = "90001";
 describe("GitHub App installation verification route", () => {
   let server: ReturnType<typeof createServer> | undefined;
   async function withServer(provider: { getInstallation: ReturnType<typeof vi.fn>; listRepositories?: ReturnType<typeof vi.fn>; getBranchHead?: ReturnType<typeof vi.fn> } | null,
-    application: { registerVerifiedGitHubInstallation: ReturnType<typeof vi.fn>; connectProjectGitHubRepository?: ReturnType<typeof vi.fn> },
+    application: { registerVerifiedGitHubInstallation: ReturnType<typeof vi.fn>; connectProjectGitHubRepository?: ReturnType<typeof vi.fn>; getProjectGitHubBinding?: ReturnType<typeof vi.fn>; updateProjectGitHubRepositoryConfiguration?: ReturnType<typeof vi.fn> },
     run: (url: string) => Promise<void>) {
     const app = express();
     app.use(express.json());
@@ -104,6 +104,41 @@ describe("GitHub App installation verification route", () => {
       expect(connectProjectGitHubRepository).toHaveBeenCalledWith(expect.objectContaining({
         projectId, installationId, repositoryId: "70001", repositoryFullName: "Acme/assembly",
         branch: "main", assemblyPath: "assembly.json"
+      }));
+    });
+  });
+
+
+  it("reconfigures only the existing verified repository and fences its old checkpoint", async () => {
+    const projectId = "00000000-0000-4000-8000-000000000002";
+    const binding = {
+      projectId, organizationId, installationId, repositoryId: "70001",
+      repositoryFullName: "Acme/assembly", repositoryUrl: "https://github.com/Acme/assembly",
+      defaultBranch: "main", branch: "main", assemblyPath: "assembly.json",
+      lastSyncedCommitSha: "a".repeat(40), lastSyncedProjectRevision: 8,
+      syncingProjectRevision: null, syncBaseCommitSha: null, syncStatus: "synced" as const,
+      syncRevision: 4, conflict: null, lastErrorCode: null, updatedAt: "2027-01-01T00:00:00.000Z"
+    };
+    const provider = {
+      getInstallation: vi.fn(async () => ({ id: installationId, accountLogin: "acme", accountType: "Organization" as const, providerUpdatedAt: "2027-01-01T00:00:00Z" })),
+      listRepositories: vi.fn(async () => [{ id: "70001", ownerLogin: "acme", name: "assembly", fullName: "Acme/assembly", htmlUrl: "https://github.com/Acme/assembly", defaultBranch: "trunk", private: true, archived: false }]),
+      getBranchHead: vi.fn(async () => "b".repeat(40))
+    };
+    const registerVerifiedGitHubInstallation = vi.fn(async () => success({ organizationId, installationId, accountLogin: "acme", status: "active" as const, providerUpdatedAt: "2027-01-01T00:00:00.000000Z" }));
+    const getProjectGitHubBinding = vi.fn(async () => success(binding));
+    const updateProjectGitHubRepositoryConfiguration = vi.fn(async () => success({
+      ...binding, defaultBranch: "trunk", branch: "release/next", assemblyPath: "config/assembly.json",
+      lastSyncedCommitSha: null, lastSyncedProjectRevision: null, syncStatus: "idle" as const, syncRevision: 5
+    }));
+    await withServer(provider, { registerVerifiedGitHubInstallation, getProjectGitHubBinding, updateProjectGitHubRepositoryConfiguration }, async verifyUrl => {
+      const response = await fetch(verifyUrl.replace("/github/installation/verify", "/projects/" + projectId + "/github/connection/configuration"), {
+        method: "PATCH", headers: { authorization: "Bearer user-token", "content-type": "application/json" },
+        body: JSON.stringify({ expectedSyncRevision: 4, branch: "release/next", assemblyPath: "config/assembly.json" })
+      });
+      expect(response.status).toBe(200);
+      expect(provider.getBranchHead).toHaveBeenCalledWith(installationId, { ownerLogin: "acme", name: "assembly" }, "release/next");
+      expect(updateProjectGitHubRepositoryConfiguration).toHaveBeenCalledWith(expect.objectContaining({
+        projectId, expectedSyncRevision: 4, branch: "release/next", assemblyPath: "config/assembly.json", defaultBranch: "trunk"
       }));
     });
   });
