@@ -82,7 +82,7 @@ describe("PostgreSQL Project GitHub synchronization adapter", () => {
 
 
   it("rejects invalid Git refs before issuing persistence queries", async () => {
-    const invalidRefs = ["", "feature..unsafe", "feature/", "feature\\name", "feature\\u0000name", ".hidden", "feature/.hidden", "feature.lock", "feature/@{upstream}", "feature name"];
+    const invalidRefs = ["", "feature..unsafe", "feature/", "feature\\name", "feature\\u0000name", ".hidden", "feature/.hidden", "feature.lock", "feature/@{upstream}", "feature name", "@", "\\u001fbranch"];
     for (const branch of invalidRefs) {
       const { persistence, query } = persistenceWithResponses([]);
       const adapter = createPostgresProjectGitHubSyncAdapter(persistence);
