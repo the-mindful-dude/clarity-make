@@ -242,6 +242,17 @@ export interface AcceptWorkspaceInvitationOperation {
 
 export interface GetProjectOperation { readonly authentication: AuthenticationInput; readonly projectId: string; }
 export interface GetProjectGitHubBindingOperation { readonly authentication: AuthenticationInput; readonly projectId: string; }
+export interface ConnectProjectGitHubRepositoryOperation {
+  readonly authentication: AuthenticationInput;
+  readonly projectId: string;
+  readonly installationId: string;
+  readonly repositoryId: string;
+  readonly repositoryFullName: string;
+  readonly repositoryUrl: string;
+  readonly defaultBranch: string;
+  readonly branch: string;
+  readonly assemblyPath: string;
+}
 export interface DisconnectProjectGitHubRepositoryOperation { readonly authentication: AuthenticationInput; readonly projectId: string; }
 
 export interface CreateProjectOperation {
@@ -288,6 +299,7 @@ export interface ApiApplication {
   authenticateAndListProjects(input: AuthenticationInput): Promise<Result<readonly ProjectSummary[]>>;
   getProject(input: GetProjectOperation): Promise<Result<ProjectDetail>>;
   getProjectGitHubBinding(input: GetProjectGitHubBindingOperation): Promise<Result<ProjectGitHubBinding | null>>;
+  connectProjectGitHubRepository(input: ConnectProjectGitHubRepositoryOperation): Promise<Result<ProjectGitHubBinding>>;
   disconnectProjectGitHubRepository(input: DisconnectProjectGitHubRepositoryOperation): Promise<Result<void>>;
   /** Invoke only from a webhook handler that has verified the raw-body HMAC signature. */
   applyVerifiedGitHubInstallationEvent(event: VerifiedGitHubInstallationEvent): Promise<Result<GitHubInstallationLifecycleResult>>;
@@ -980,6 +992,21 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       const authenticated = await authentication.authenticate(input.authentication);
       if (!authenticated.ok) return authenticated;
       return projectGitHubSync.getBinding(authenticated.value.actorId, input.projectId);
+    },
+
+    async connectProjectGitHubRepository(input) {
+      const authenticated = await authentication.authenticate(input.authentication);
+      if (!authenticated.ok) return authenticated;
+      return projectGitHubSync.connect(authenticated.value.actorId, {
+        projectId: input.projectId,
+        installationId: input.installationId,
+        repositoryId: input.repositoryId,
+        repositoryFullName: input.repositoryFullName,
+        repositoryUrl: input.repositoryUrl,
+        defaultBranch: input.defaultBranch,
+        branch: input.branch,
+        assemblyPath: input.assemblyPath
+      });
     },
 
     async registerVerifiedGitHubInstallation(input) {
