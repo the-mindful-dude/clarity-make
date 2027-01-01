@@ -113,9 +113,9 @@ export function createGitHubAppInstallationProvider(
         if (!/^[0-9]{1,32}$/.test(String(repository.id)) || !owner ||
           typeof owner.login !== "string" || !/^[A-Za-z0-9-]{1,39}$/.test(owner.login) ||
           typeof repository.name !== "string" || !/^[A-Za-z0-9_.-]{1,100}$/.test(repository.name) ||
-          typeof repository.full_name !== "string" || !repository.full_name.includes("/") ||
-          typeof repository.html_url !== "string" || !repository.html_url.startsWith("https://github.com/") ||
-          typeof repository.default_branch !== "string" || !repository.default_branch ||
+          typeof repository.full_name !== "string" || repository.full_name !== owner.login + "/" + repository.name ||
+          typeof repository.html_url !== "string" || repository.html_url !== "https://github.com/" + repository.full_name ||
+          typeof repository.default_branch !== "string" || !repository.default_branch || repository.default_branch.length > 255 ||
           typeof repository.private !== "boolean" || typeof repository.archived !== "boolean") {
           throw new Error("GITHUB_PROVIDER_RESPONSE_INVALID");
         }
