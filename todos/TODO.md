@@ -2156,3 +2156,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added a regression case for inconsistent owner/full-name metadata.
 - Why: repository selection must not accept internally inconsistent provider identity fields, and the test must validate the actual JWT authorization format rather than an incorrectly escaped pattern.
 - Validation: previous CI had 170/171 test files and 1325/1326 tests passing; the single failure was this mock assertion. Re-run CI is required for the correction.
+
+### FND-044 — Verified Project repository connection
+- Added an application-facade operation for connecting a Project GitHub binding; it authenticates the actor and delegates persistence to the existing Project GitHub sync port.
+- Added installation-scoped branch lookup using a short-lived installation token. The provider returns only the verified commit SHA and never exposes the token.
+- Added `POST /api/v1/organizations/:organizationId/projects/:projectId/github/connection`. The route re-verifies the installation association, selects repository identity from installation-scoped GitHub discovery, rejects unavailable or archived repositories, verifies the requested branch with GitHub, validates the relative Assembly path, and only then invokes the application operation.
+- The existing PostgreSQL adapter remains the final authorization boundary: Project workspace-admin membership, Organization Owner/Admin membership, active installation, and installation Organization ownership are checked in the persistence query.
+- Added route tests for successful verified connection and rejection of repositories not granted to the installation, plus provider tests for branch-head lookup and missing branches.
+- Why: repository discovery alone does not establish a Project binding. This completes the secure selection-to-persistence path while keeping provider credentials and untrusted browser metadata outside the domain boundary.
+- Validation: CI queued after implementation; awaiting workflow results.
