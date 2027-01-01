@@ -31,7 +31,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const SHA = /^[0-9a-f]{40}$/i;
 const INSTALLATION_ID = /^[0-9]{1,32}$/;
 const REPOSITORY_ID = /^[0-9]{1,32}$/;
-const BRANCH = /^[^\s~^:?*\[\\]+$/;
+const BRANCH = /^[^\x00-\x20\x7f~^:?*\[\\]+$/;
 
 function validBranch(value: string): boolean {
   return value.length > 0 && value.length <= 255 && value !== "@" && BRANCH.test(value) &&
