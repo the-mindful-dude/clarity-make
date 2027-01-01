@@ -84,3 +84,6 @@ The application exposes `registerVerifiedGitHubInstallation` for the post-instal
 ### Verified initial remote baseline
 
 Repository connection now persists the selected branch HEAD obtained from the installation-scoped GitHub API in `last_synced_commit_sha` as part of the initial binding insert. This is the first synchronization's expected remote base; it is not a claim that a Project revision has already been published. The initial connect route passes only the server-verified SHA into the application and persistence boundary. This prevents a newly connected, already-populated repository from being represented as an empty remote branch and rejected by the compare-and-swap sync-start check.
+
+
+Sync start and completion both re-check that the binding's Organization GitHub App installation is still active. Installation lifecycle events already revision-fence in-flight operations; this additional SQL predicate prevents a previously failed binding from starting a new synchronization while its installation is suspended or uninstalled, and prevents completion if the installation is no longer active.
