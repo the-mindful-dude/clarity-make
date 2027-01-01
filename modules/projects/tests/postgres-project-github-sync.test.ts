@@ -76,7 +76,8 @@ describe("PostgreSQL Project GitHub synchronization adapter", () => {
       repositoryUrl: "https://github.com/acme/project",
       defaultBranch: "main",
       branch: "main",
-      assemblyPath: "assembly.json"
+      assemblyPath: "assembly.json",
+      remoteHeadSha: "a".repeat(40)
     });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe("PROJECT_GITHUB_FORBIDDEN");
