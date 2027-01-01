@@ -195,3 +195,31 @@ Project connection settings can be changed without replacing the repository bind
 
 
 Initial repository connection records the server-verified selected-branch HEAD as `lastSyncedCommitSha` (the remote base only; no Project revision is marked synchronized). The first sync can therefore compare against the actual repository state instead of assuming the branch is empty.
+
+
+### GitHub repository commit and comparison provider operations
+
+The GitHub App provider now exposes two remote operations for the Project
+synchronization implementation:
+
+- commitFiles verifies that the selected branch still points at the caller's
+  expected base SHA, creates file blobs and a tree based on that exact commit,
+  creates a child commit, and advances the branch reference with
+  force: false. A changed base or non-fast-forward ref update is surfaced as
+  GITHUB_REMOTE_HEAD_CHANGED; callers must reconcile rather than overwrite
+  concurrent remote work.
+- compareCommits uses GitHub's compare endpoint and returns ahead/behind
+  counts, merge-base SHA, and the number of file entries returned by GitHub.
+
+Both operations exchange an installation token internally and never return it.
+Commit input is bounded and validated before credential exchange: file count,
+message length, unique relative paths, path traversal, branch refs, repository
+identity, and full commit SHAs are checked. GitHub's compare endpoint limits
+the file list it returns; filesChanged therefore represents the returned
+comparison file entries, while ahead/behind counts and merge base remain the
+authoritative divergence indicators.
+
+These provider capabilities do not themselves start or retry Project sync jobs.
+The external workflow runtime remains responsible for durable execution and
+retry policy; the application must continue to fence state transitions with
+the persisted sync revision and expected remote head.
