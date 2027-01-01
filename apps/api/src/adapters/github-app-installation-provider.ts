@@ -32,12 +32,12 @@ export interface GitHubAppInstallationProvider {
   getInstallation(installationId: string): Promise<GitHubAppInstallationMetadata>;
   listRepositories(installationId: string): Promise<readonly GitHubAppRepositoryMetadata[]>;
   getBranchHead(installationId: string, repository: { readonly ownerLogin: string; readonly name: string }, branch: string): Promise<string>;
-  commitFiles?(
+  commitFiles(
     installationId: string,
     repository: { readonly ownerLogin: string; readonly name: string },
     input: { readonly branch: string; readonly expectedHeadSha: string; readonly message: string; readonly files: readonly { readonly path: string; readonly content: string }[] }
   ): Promise<GitHubAppCommitMetadata>;
-  compareCommits?(
+  compareCommits(
     installationId: string,
     repository: { readonly ownerLogin: string; readonly name: string },
     baseSha: string,
@@ -209,8 +209,8 @@ export function createGitHubAppInstallationProvider(
     for (const file of input.files) {
       if (!file || typeof file.path !== "string" || !file.path || file.path.length > 1024 ||
         file.path.startsWith("/") || file.path.includes("\\") || file.path.includes(String.fromCharCode(0)) ||
-        file.path.split("/").some(part => !part || part === "." || part === "..") ||
-        typeof file.content !== "string" || seen.has(file.path)) {
+        file.path.split("/").some(part => !part || part === "." || part === ".." || part.toLowerCase() === ".git") ||
+        typeof file.content !== "string" || Buffer.byteLength(file.content, "utf8") > 5_000_000 || seen.has(file.path)) {
         throw new TypeError("GitHub commit file input is invalid.");
       }
       seen.add(file.path);
@@ -275,6 +275,20 @@ export function createGitHubAppInstallationProvider(
     if (!commit.response.ok || typeof commit.data.sha !== "string" || !/^[0-9a-f]{40}$/i.test(commit.data.sha) ||
       typeof commitTree?.sha !== "string" || !/^[0-9a-f]{40}$/i.test(commitTree.sha)) {
       throw new Error("GITHUB_PROVIDER_COMMIT_CREATE_FAILED");
+    }
+    // Re-read immediately before moving the ref. The GitHub REST ref API does
+    // not expose an expected-SHA compare-and-swap parameter; this second fence
+    // closes the commit-construction window for ordinary concurrent pushes.
+    const beforeUpdate = await jsonRequest(base + "/git/refs/heads/" + encodeURIComponent(input.branch), "GET");
+    if (beforeUpdate.response.status === 404) throw new Error("GITHUB_BRANCH_NOT_FOUND");
+    const latestRef = beforeUpdate.data.object && typeof beforeUpdate.data.object === "object"
+      ? beforeUpdate.data.object as Record<string, unknown> : null;
+    if (!beforeUpdate.response.ok || typeof latestRef?.sha !== "string" ||
+      !/^[0-9a-f]{40}$/i.test(latestRef.sha)) {
+      throw new Error("GITHUB_PROVIDER_BRANCH_LOOKUP_FAILED");
+    }
+    if (latestRef.sha.toLowerCase() !== input.expectedHeadSha.toLowerCase()) {
+      throw new Error("GITHUB_REMOTE_HEAD_CHANGED");
     }
     const update = await jsonRequest(base + "/git/refs/heads/" + encodeURIComponent(input.branch), "PATCH", {
       sha: commit.data.sha, force: false
