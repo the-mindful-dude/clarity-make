@@ -161,3 +161,17 @@ The installation verification endpoint requires a Supabase bearer access token
 and an Organization owner/admin. A successful provider lookup alone does not
 authorize association: the application registration adapter enforces the
 Organization membership and global installation-identity constraints.
+
+Installation repository discovery is available at
+`GET /api/v1/organizations/:organizationId/github/installation/:installationId/repositories`.
+The route first re-verifies the installation against the GitHub App and repeats
+the Organization association operation, which enforces the caller's current
+Owner/Admin authorization and installation-to-Organization uniqueness before
+repository data is returned. The provider exchanges its App JWT for a
+short-lived installation access token, paginates the installation's repository
+list in bounded pages, validates the provider response shape, and returns only
+repository metadata (ID, owner, full name, HTTPS URL, default branch, privacy,
+and archived state). Access tokens remain inside the provider adapter and are
+never returned to the API caller. This is repository discovery, not yet Project
+binding: branch/path selection and persisted connection remain a separate
+verified operation.
