@@ -2191,3 +2191,5 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added adapter and HTTP tests for successful reconfiguration, provider verification, stale-revision fencing, invalid inputs, and checkpoint invalidation.
 - Why: users can correct a branch or Assembly location without disconnecting/recreating the integration. Configuration changes must invalidate stale checkpoints and must never redirect a running sync or silently replace the connected repository.
 - Validation: full GitHub Actions workflow required for this direct `dev` change.
+
+- Reconfiguration also pins the newly verified remote branch HEAD as the new sync base. This avoids treating an existing non-empty branch as an empty repository and protects remote content during the first sync after a branch change.
