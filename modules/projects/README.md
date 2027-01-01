@@ -79,3 +79,8 @@ The API exposes `POST /api/v1/github/webhooks` for GitHub App installation lifec
 ### Organization installation registration
 
 The application exposes `registerVerifiedGitHubInstallation` for the post-installation callback/provider orchestration. It authenticates the actor, requires Organization owner/admin authorization, and persists only Organization-type installation metadata obtained from a server-side GitHub verification. Re-registration is limited to the same installation ID and monotonically newer provider timestamps; an installation cannot be reassigned to another Organization. This operation does not itself call GitHub or verify OAuth state—the provider/callback layer must do so before invoking it.
+
+
+### Verified initial remote baseline
+
+Repository connection now persists the selected branch HEAD obtained from the installation-scoped GitHub API in `last_synced_commit_sha` as part of the initial binding insert. This is the first synchronization's expected remote base; it is not a claim that a Project revision has already been published. The initial connect route passes only the server-verified SHA into the application and persistence boundary. This prevents a newly connected, already-populated repository from being represented as an empty remote branch and rejected by the compare-and-swap sync-start check.
