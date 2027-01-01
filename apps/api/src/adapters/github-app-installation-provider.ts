@@ -209,7 +209,7 @@ export function createGitHubAppInstallationProvider(
     for (const file of input.files) {
       if (!file || typeof file.path !== "string" || !file.path || file.path.length > 1024 ||
         file.path.startsWith("/") || file.path.includes("\\") || file.path.includes(String.fromCharCode(0)) ||
-        file.path.split("/").some(part => !part || part === "." || part === ".." || part.toLowerCase() === ".git") ||
+        file.path.split("/").some((part: string) => !part || part === "." || part === ".." || part.toLowerCase() === ".git") ||
         typeof file.content !== "string" || Buffer.byteLength(file.content, "utf8") > 5_000_000 || seen.has(file.path)) {
         throw new TypeError("GitHub commit file input is invalid.");
       }
