@@ -218,6 +218,36 @@ export function createPostgresProjectGitHubSyncAdapter(persistence: PersistenceP
       return failure(CONFLICT);
     },
 
+    async updateConfiguration(actorId, projectId, input) {
+      if (!validActor(actorId) || !UUID.test(projectId) ||
+        !Number.isSafeInteger(input?.expectedSyncRevision) || input.expectedSyncRevision < 1 ||
+        typeof input.branch !== "string" || !validBranch(input.branch) ||
+        typeof input.defaultBranch !== "string" || !validBranch(input.defaultBranch) ||
+        typeof input.assemblyPath !== "string" || !validAssemblyPath(input.assemblyPath)) return failure(INVALID);
+      const result = await persistence.query<BindingRow>({
+        text: `UPDATE "project_github_repositories" AS binding SET
+          "branch" = $4, "assembly_path" = $5, "default_branch" = $6,
+          "last_synced_commit_sha" = NULL, "last_synced_project_revision" = NULL,
+          "syncing_project_revision" = NULL, "sync_base_commit_sha" = NULL,
+          "sync_status" = 'idle', "conflict" = NULL, "last_error_code" = NULL,
+          "sync_revision" = binding."sync_revision" + 1, "updated_at" = now()
+        WHERE binding."project_id" = $1::uuid AND binding."sync_revision" = $3
+          AND binding."sync_status" IN ('idle', 'synced', 'failed', 'conflict')
+          AND EXISTS (
+            SELECT 1 FROM "organization_github_installations" AS installation
+            WHERE installation."organization_id" = binding."organization_id"
+              AND installation."installation_id" = binding."installation_id"
+              AND installation."status" = 'active'
+              AND installation."account_type" = 'Organization'
+          )
+          AND ${authorizedProjectExistsSql("admin")}
+        RETURNING ${RETURNING}`,
+        values: [projectId, actorId, input.expectedSyncRevision, input.branch, input.assemblyPath, input.defaultBranch]
+      });
+      if (!result.ok) return failure(UNAVAILABLE);
+      return decodeFirst(result.value);
+    },
+
     async beginSync(actorId, projectId, input) {
       if (!validActor(actorId) || !UUID.test(projectId) ||
         !Number.isSafeInteger(input?.expectedSyncRevision) || input.expectedSyncRevision < 1 ||
