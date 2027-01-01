@@ -107,6 +107,28 @@ describe("GitHub App installation verification route", () => {
       }));
     });
   });
+
+  it("rejects malformed Git refs before installation or branch API calls", async () => {
+    const projectId = "00000000-0000-4000-8000-000000000002";
+    const provider = { getInstallation: vi.fn(), listRepositories: vi.fn(), getBranchHead: vi.fn() };
+    const registerVerifiedGitHubInstallation = vi.fn();
+    const connectProjectGitHubRepository = vi.fn();
+    await withServer(provider, { registerVerifiedGitHubInstallation, connectProjectGitHubRepository }, async verifyUrl => {
+      for (const branch of ["feature..unsafe", "feature/", "feature/@{upstream}", "@", String.fromCharCode(31) + "branch"]) {
+        const response = await fetch(verifyUrl.replace("/github/installation/verify", "/projects/" + projectId + "/github/connection"), {
+          method: "POST", headers: { authorization: "Bearer user-token", "content-type": "application/json" },
+          body: JSON.stringify({ installationId, repositoryId: "70001", branch, assemblyPath: "assembly.json" })
+        });
+        expect(response.status, branch).toBe(400);
+      }
+      expect(provider.getInstallation).not.toHaveBeenCalled();
+      expect(provider.listRepositories).not.toHaveBeenCalled();
+      expect(provider.getBranchHead).not.toHaveBeenCalled();
+      expect(registerVerifiedGitHubInstallation).not.toHaveBeenCalled();
+      expect(connectProjectGitHubRepository).not.toHaveBeenCalled();
+    });
+  });
+
   it("rejects a repository not included in the installation before persistence", async () => {
     const projectId = "00000000-0000-4000-8000-000000000002";
     const provider = {
