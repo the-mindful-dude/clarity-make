@@ -234,7 +234,7 @@ describe("GitHub App installation provider", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it.each(["nested\\\\escape", "bad\\0path"])("rejects unsafe repository path %s before token exchange", async (unsafePath) => {
+  it.each(["nested\\\\escape", "bad" + String.fromCharCode(0) + "path"])("rejects unsafe repository path %s before token exchange", async (unsafePath) => {
     const fetch = vi.fn();
     const provider = createGitHubAppInstallationProvider({
       appId: "12345", privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
