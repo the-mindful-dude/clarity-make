@@ -175,3 +175,11 @@ and archived state). Access tokens remain inside the provider adapter and are
 never returned to the API caller. This is repository discovery, not yet Project
 binding: branch/path selection and persisted connection remain a separate
 verified operation.
+
+### Project GitHub repository connection
+
+- `POST /api/v1/organizations/:organizationId/projects/:projectId/github/connection` — connect a Project to a repository available to the specified active GitHub App installation.
+- The strict request body contains `installationId`, `repositoryId`, `branch`, and a relative `assemblyPath`.
+- The API re-verifies the installation and its Organization association, discovers repositories from the installation (never trusting browser-supplied repository names or URLs), rejects repositories outside that installation or archived repositories, and verifies the selected branch through GitHub before calling the application operation.
+- The persistence adapter independently enforces Project workspace-admin and Organization Owner/Admin authorization, active installation state, and installation-to-Organization ownership. Repository identity fields are populated exclusively from verified GitHub metadata.
+- Successful requests return the persisted Project GitHub binding. Invalid repository or branch selections are rejected before persistence.
