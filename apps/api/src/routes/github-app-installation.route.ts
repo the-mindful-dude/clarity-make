@@ -237,12 +237,12 @@ export function createGitHubAppInstallationRouter(options: GitHubAppInstallation
         repository.fullName !== current.value.repositoryFullName) {
         return res.status(422).json({ error: { code: "GITHUB_REPOSITORY_NOT_AVAILABLE", message: "The connected repository is no longer available to this installation.", retryable: false } });
       }
-      await options.provider.getBranchHead(installation.id, { ownerLogin: repository.ownerLogin, name: repository.name }, body.data.branch);
+      const remoteHeadSha = await options.provider.getBranchHead(installation.id, { ownerLogin: repository.ownerLogin, name: repository.name }, body.data.branch);
       const updated = await options.application.updateProjectGitHubRepositoryConfiguration({
         authentication: auth, projectId: projectId.data,
         expectedSyncRevision: body.data.expectedSyncRevision,
         branch: body.data.branch, assemblyPath: body.data.assemblyPath,
-        defaultBranch: repository.defaultBranch
+        defaultBranch: repository.defaultBranch, remoteHeadSha
       });
       if (!updated.ok) {
         const status = updated.error.code.includes("FORBIDDEN") ? 403 :
