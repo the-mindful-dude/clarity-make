@@ -2243,3 +2243,9 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added tests for remote advancement during object construction, the second read in the successful request sequence, Git metadata path rejection, and oversized payload rejection.
 - Why: checking the branch only before constructing Git objects leaves a substantial interval in which another actor can update the remote branch. A second check materially reduces the stale-write window and the final non-forced update still prevents non-fast-forward overwrites.
 - Validation: GitHub Actions workflow for the latest commit is pending; no local test execution or CI success is claimed.
+
+### FND-048 — CI type-check correction
+- Fixed the implicit-`any` parameter in the GitHub commit path-segment validator by explicitly typing each segment as a string.
+- The first full Actions run for the FND-048 implementation reached type checking and stopped on this compiler error; lint, migration, and test steps were consequently skipped. A fresh full workflow is required after this correction.
+- Why: the validator must remain strict under the repository's TypeScript no-implicit-any configuration; this is a build-blocking correction, not a behavioral relaxation.
+- Validation: correction committed to `dev`; follow-up GitHub Actions validation is pending.
