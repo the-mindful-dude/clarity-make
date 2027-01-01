@@ -264,6 +264,13 @@ export function createPostgresProjectGitHubSyncAdapter(persistence: PersistenceP
         WHERE binding."project_id" = $1::uuid AND binding."sync_revision" = $3
           AND binding."sync_status" IN ('idle', 'synced', 'failed')
           AND binding."last_synced_commit_sha" IS NOT DISTINCT FROM $5
+          AND EXISTS (
+            SELECT 1 FROM "organization_github_installations" AS installation
+            WHERE installation."organization_id" = binding."organization_id"
+              AND installation."installation_id" = binding."installation_id"
+              AND installation."status" = 'active'
+              AND installation."account_type" = 'Organization'
+          )
           AND ${authorizedProjectExistsSql("write")}
         RETURNING ${RETURNING}`,
         values: [projectId, actorId, input.expectedSyncRevision, input.projectRevision, input.expectedHeadSha, input.startedAt]
@@ -286,6 +293,13 @@ export function createPostgresProjectGitHubSyncAdapter(persistence: PersistenceP
           "sync_revision" = binding."sync_revision" + 1, "updated_at" = $6::timestamptz
         WHERE binding."project_id" = $1::uuid AND binding."sync_revision" = $3
           AND binding."sync_status" = 'syncing' AND binding."syncing_project_revision" = $4
+          AND EXISTS (
+            SELECT 1 FROM "organization_github_installations" AS installation
+            WHERE installation."organization_id" = binding."organization_id"
+              AND installation."installation_id" = binding."installation_id"
+              AND installation."status" = 'active'
+              AND installation."account_type" = 'Organization'
+          )
           AND ${authorizedProjectExistsSql("write")}
         RETURNING ${RETURNING}`,
         values: [projectId, actorId, input.expectedSyncRevision, input.projectRevision, input.commitSha, input.committedAt]
