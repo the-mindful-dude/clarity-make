@@ -6,8 +6,19 @@ export interface GitHubAppInstallationMetadata {
   readonly accountType: "Organization";
   readonly providerUpdatedAt: string;
 }
+export interface GitHubAppRepositoryMetadata {
+  readonly id: string;
+  readonly ownerLogin: string;
+  readonly name: string;
+  readonly fullName: string;
+  readonly htmlUrl: string;
+  readonly defaultBranch: string;
+  readonly private: boolean;
+  readonly archived: boolean;
+}
 export interface GitHubAppInstallationProvider {
   getInstallation(installationId: string): Promise<GitHubAppInstallationMetadata>;
+  listRepositories(installationId: string): Promise<readonly GitHubAppRepositoryMetadata[]>;
 }
 export interface GitHubAppInstallationProviderOptions {
   readonly appId: string;
@@ -46,7 +57,80 @@ export function createGitHubAppInstallationProvider(
   if (!privateKey.includes("-----BEGIN") || !privateKey.includes("PRIVATE KEY-----")) {
     throw new Error("GITHUB_APP_PRIVATE_KEY must contain a PEM-encoded private key.");
   }
+  async function installationToken(installationId: string): Promise<string> {
+    if (!/^[0-9]{1,32}$/.test(installationId)) throw new TypeError("GitHub installation ID is invalid.");
+    const jwt = createAppJwt(appId, privateKey, (options.now ?? Date.now)());
+    let response: Response;
+    try {
+      response = await request("https://api.github.com/app/installations/" + installationId + "/access_tokens", {
+        method: "POST",
+        headers: {
+          accept: "application/vnd.github+json",
+          authorization: "Bearer " + jwt,
+          "x-github-api-version": "2022-11-28",
+          "user-agent": "Clarity-Make-GitHub-App"
+        },
+        signal: AbortSignal.timeout(10_000)
+      });
+    } catch { throw new Error("GITHUB_PROVIDER_UNAVAILABLE"); }
+    if (response.status === 404) throw new Error("GITHUB_INSTALLATION_NOT_FOUND");
+    if (!response.ok) throw new Error("GITHUB_PROVIDER_AUTHENTICATION_FAILED");
+    let data: unknown;
+    try { data = await response.json(); } catch { throw new Error("GITHUB_PROVIDER_RESPONSE_INVALID"); }
+    if (!data || typeof data !== "object" || typeof (data as Record<string, unknown>).token !== "string" ||
+      !(data as Record<string, unknown>).token) throw new Error("GITHUB_PROVIDER_RESPONSE_INVALID");
+    return (data as Record<string, unknown>).token as string;
+  }
+  async function listRepositories(installationId: string): Promise<readonly GitHubAppRepositoryMetadata[]> {
+    const token = await installationToken(installationId);
+    const repositories: GitHubAppRepositoryMetadata[] = [];
+    for (let page = 1; page <= 100; page += 1) {
+      let response: Response;
+      try {
+        response = await request("https://api.github.com/installation/repositories?per_page=100&page=" + page, {
+          method: "GET",
+          headers: {
+            accept: "application/vnd.github+json",
+            authorization: "Bearer " + token,
+            "x-github-api-version": "2022-11-28",
+            "user-agent": "Clarity-Make-GitHub-App"
+          },
+          signal: AbortSignal.timeout(10_000)
+        });
+      } catch { throw new Error("GITHUB_PROVIDER_UNAVAILABLE"); }
+      if (!response.ok) throw new Error("GITHUB_PROVIDER_REPOSITORY_LIST_FAILED");
+      let data: unknown;
+      try { data = await response.json(); } catch { throw new Error("GITHUB_PROVIDER_RESPONSE_INVALID"); }
+      if (!data || typeof data !== "object" || !Array.isArray((data as Record<string, unknown>).repositories)) {
+        throw new Error("GITHUB_PROVIDER_RESPONSE_INVALID");
+      }
+      const pageItems = (data as { repositories: unknown[] }).repositories;
+      for (const item of pageItems) {
+        if (!item || typeof item !== "object") throw new Error("GITHUB_PROVIDER_RESPONSE_INVALID");
+        const repository = item as Record<string, unknown>;
+        const owner = repository.owner && typeof repository.owner === "object"
+          ? repository.owner as Record<string, unknown> : null;
+        if (!/^[0-9]{1,32}$/.test(String(repository.id)) || !owner ||
+          typeof owner.login !== "string" || !/^[A-Za-z0-9-]{1,39}$/.test(owner.login) ||
+          typeof repository.name !== "string" || !/^[A-Za-z0-9_.-]{1,100}$/.test(repository.name) ||
+          typeof repository.full_name !== "string" || !repository.full_name.includes("/") ||
+          typeof repository.html_url !== "string" || !repository.html_url.startsWith("https://github.com/") ||
+          typeof repository.default_branch !== "string" || !repository.default_branch ||
+          typeof repository.private !== "boolean" || typeof repository.archived !== "boolean") {
+          throw new Error("GITHUB_PROVIDER_RESPONSE_INVALID");
+        }
+        repositories.push({
+          id: String(repository.id), ownerLogin: owner.login.toLowerCase(), name: repository.name,
+          fullName: repository.full_name, htmlUrl: repository.html_url,
+          defaultBranch: repository.default_branch, private: repository.private, archived: repository.archived
+        });
+      }
+      if (pageItems.length < 100) return repositories;
+    }
+    throw new Error("GITHUB_PROVIDER_REPOSITORY_LIMIT_EXCEEDED");
+  }
   return {
+    listRepositories,
     async getInstallation(installationId) {
       if (!/^[0-9]{1,32}$/.test(installationId)) throw new TypeError("GitHub installation ID is invalid.");
       const jwt = createAppJwt(appId, privateKey, (options.now ?? Date.now)());
