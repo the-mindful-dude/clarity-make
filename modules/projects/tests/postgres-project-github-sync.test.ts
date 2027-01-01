@@ -169,6 +169,8 @@ describe("PostgreSQL Project GitHub synchronization adapter", () => {
     expect(result.ok).toBe(true);
     expect(query.mock.calls[0]?.[0].text).toContain('"sync_revision" = $3');
     expect(query.mock.calls[0]?.[0].text).toContain('"last_synced_commit_sha" IS NOT DISTINCT FROM $5');
+    expect(query.mock.calls[0]?.[0].text).toContain('installation."status" = \'active\'');
+    expect(query.mock.calls[0]?.[0].text).toContain('installation."account_type" = \'Organization\'');
     expect(query.mock.calls[0]?.[0].values).toEqual([
       projectId, actorId, 1, 7, null, "2026-12-31T12:01:00.000Z"
     ]);
