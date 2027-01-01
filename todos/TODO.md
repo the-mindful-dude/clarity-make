@@ -2125,3 +2125,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Exposed the registration operation through the application facade and Projects module; added adapter tests for authorization, reassignment, stale metadata, invalid account types, and persistence failure.
 - Why: lifecycle events can only update a trusted installation projection after an initial, explicitly authorized Organization association exists.
 - Integration boundary: caller must obtain installation metadata from a server-side GitHub API request using the GitHub App credential flow. Browser-supplied metadata is not trusted.
+
+
+### FND-044 — GitHub App installation provider verification
+
+- Added a native GitHub App provider adapter that signs short-lived RS256 App JWTs and calls GitHub's authenticated installation endpoint.
+- Added an authenticated Organization installation verification endpoint. It obtains installation identity from GitHub rather than trusting browser-supplied account metadata, then delegates the association to the application authorization/persistence boundary.
+- Rejects User installations, malformed IDs, mismatched provider identities, and provider failures; never issues, caches, or returns installation access tokens.
+- Added cryptographic/provider tests and documented server credential environment variables.
+- Why: the installation association must be backed by the GitHub App's own credentials before it can activate repository integration.
