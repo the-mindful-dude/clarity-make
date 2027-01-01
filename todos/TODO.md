@@ -2201,3 +2201,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added adapter and route assertions proving the remote SHA is persisted and passed from provider verification; updated integration documentation.
 - Why: the sync-start compare-and-swap requires the expected remote HEAD to equal the persisted checkpoint. Previously a connected repository with existing commits was persisted with a null checkpoint, making the first sync fail its remote-head precondition. The fix records a remote base without falsely marking any Project revision as synchronized.
 - Validation: GitHub Actions run #53180864482 was still building the preceding configuration-update change when this fix was prepared; the new push will trigger a combined full workflow.
+
+
+### FND-044 — Enforce active installation at synchronization boundaries
+- Added active Organization installation predicates to the PostgreSQL sync-start and sync-completion compare-and-swap statements.
+- Both transitions now require the exact installation associated with the Project binding to remain active. This complements webhook revision fencing: a suspended installation cannot restart a failed binding, and completion cannot be accepted after the installation becomes inactive.
+- Extended adapter regression assertions for the active installation and Organization account-type checks; documented the persistence invariant.
+- Why: lifecycle state must remain authoritative at every synchronization transition, not only at connection and configuration time. A stale failed binding must not be enough to restart synchronization after suspension.
+- Validation: preceding baseline implementation passed GitHub Actions run #53181408083; this change requires its own full workflow.
