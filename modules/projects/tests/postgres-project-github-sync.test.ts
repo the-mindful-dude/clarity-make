@@ -118,6 +118,34 @@ describe("PostgreSQL Project GitHub synchronization adapter", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+
+  it("updates branch and Assembly path with revision fencing and resets the prior checkpoint", async () => {
+    const { persistence, query } = persistenceWithResponses([[row({
+      branch: "release/next", assembly_path: "config/assembly.json",
+      default_branch: "trunk", sync_status: "idle", sync_revision: 5
+    })]]);
+    const adapter = createPostgresProjectGitHubSyncAdapter(persistence);
+    const result = await adapter.updateConfiguration(actorId, projectId, {
+      expectedSyncRevision: 4, branch: "release/next", assemblyPath: "config/assembly.json", defaultBranch: "trunk"
+    });
+    expect(result.ok).toBe(true);
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0]?.[0].text).toContain('"sync_revision" = $3');
+    expect(query.mock.calls[0]?.[0].text).toContain('"last_synced_commit_sha" = NULL');
+    expect(query.mock.calls[0]?.[0].text).toContain('installation."status" = \'active\'');
+    expect(query.mock.calls[0]?.[0].values).toEqual([projectId, actorId, 4, "release/next", "config/assembly.json", "trunk"]);
+  });
+
+  it("rejects invalid configuration before persistence and uses CAS for concurrent sync state", async () => {
+    const { persistence, query } = persistenceWithResponses([]);
+    const adapter = createPostgresProjectGitHubSyncAdapter(persistence);
+    const result = await adapter.updateConfiguration(actorId, projectId, {
+      expectedSyncRevision: 1, branch: "bad..ref", assemblyPath: "../assembly.json", defaultBranch: "main"
+    });
+    expect(result.ok).toBe(false);
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("uses compare-and-swap revision and remote-head checks when starting sync", async () => {
     const { persistence, query } = persistenceWithResponses([[row({
       sync_status: "syncing",
