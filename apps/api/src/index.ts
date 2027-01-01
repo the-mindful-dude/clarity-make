@@ -74,7 +74,13 @@ const readiness = createReadinessProbe();
 const allowedOrigins = parseAllowedOrigins(process.env.CORS_ALLOWED_ORIGINS);
 app.use(cors(createCorsOptions(allowedOrigins)));
 
-// GitHub signs the exact request bytes. Mount this raw-body endpoint before the JSON parser.\napp.use("/api/v1/github/webhooks", createGitHubAppWebhookRouter({\n    application: apiApplication,\n    secret: process.env.GITHUB_APP_WEBHOOK_SECRET\n}));\n\n// Bound JSON request bodies before they reach any controller. The default is
+// GitHub signs the exact request bytes. Mount this raw-body endpoint before the JSON parser.
+app.use("/api/v1/github/webhooks", createGitHubAppWebhookRouter({
+    application: apiApplication,
+    secret: process.env.GITHUB_APP_WEBHOOK_SECRET
+}));
+
+// Bound JSON request bodies before they reach any controller. The default is
 // deliberately small; override only with a conscious deployment decision.
 const JSON_BODY_LIMIT = process.env.JSON_BODY_LIMIT ?? "1mb";
 app.use(express.json({ limit: JSON_BODY_LIMIT }));
