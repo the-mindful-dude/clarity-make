@@ -2149,3 +2149,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added provider and HTTP route regression tests for token exchange, repository metadata, malformed provider payloads, and authorization-before-discovery.
 - Why: repository selection must be based on the repositories actually accessible to the verified installation, not browser-supplied repository names or IDs. This establishes that trusted discovery boundary before Project binding is implemented.
 - Validation: awaiting CI for this implementation batch.
+
+### FND-044 — Repository discovery provider trust-boundary correction
+- Corrected the installation-token exchange test's JWT assertion: the mock had been matching literal backslash characters instead of the three compact-JWT segments, causing the provider test to fail before exercising repository discovery.
+- Tightened GitHub repository response validation so `full_name` must exactly match the verified owner login and repository name, and `html_url` must be the canonical URL for that full name. Bounded default-branch metadata length.
+- Added a regression case for inconsistent owner/full-name metadata.
+- Why: repository selection must not accept internally inconsistent provider identity fields, and the test must validate the actual JWT authorization format rather than an incorrectly escaped pattern.
+- Validation: previous CI had 170/171 test files and 1325/1326 tests passing; the single failure was this mock assertion. Re-run CI is required for the correction.
