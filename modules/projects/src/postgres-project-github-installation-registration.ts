@@ -69,7 +69,7 @@ export function createPostgresProjectGitHubInstallationRegistrationAdapter(
           to_char("provider_updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "provider_updated_at"`,
         values: [input.organizationId, input.installationId, input.accountLogin.toLowerCase(), input.providerUpdatedAt]
       });
-      if (!persisted.ok) return failure(CONFLICT);
+      if (!persisted.ok) return failure(UNAVAILABLE);
       const row = persisted.value[0];
       if (!row) return failure(CONFLICT);
       return success({
