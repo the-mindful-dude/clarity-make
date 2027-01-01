@@ -1,12 +1,21 @@
 'use client';
 
-import { motion } from 'motion/react';
+import { motion, useSpring } from 'motion/react';
+import { useCallback } from 'react';
 import { AuthForm } from '@/components/auth/AuthForm';
 import { AuthShowcase } from '@/components/auth/AuthShowcase';
 
 export default function Auth() {
+  const glowX = useSpring(-500, { stiffness: 45, damping: 22, mass: 0.8 });
+  const glowY = useSpring(-500, { stiffness: 45, damping: 22, mass: 0.8 });
+  const handlePointerMove = useCallback((event: React.PointerEvent<HTMLElement>) => {
+    if (event.pointerType === 'touch') return;
+    glowX.set(event.clientX - 190);
+    glowY.set(event.clientY - 190);
+  }, [glowX, glowY]);
+
   return (
-    <main className="relative isolate min-h-svh overflow-hidden bg-[#080b11] text-white">
+    <main onPointerMove={handlePointerMove} className="dark relative isolate min-h-svh overflow-hidden bg-[#080b11] text-white">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute inset-0 opacity-[0.22] [background-image:radial-gradient(rgba(255,255,255,.24)_0.65px,transparent_0.65px)] [background-size:22px_22px]" />
         <motion.div
@@ -19,6 +28,7 @@ export default function Auth() {
           animate={{ x: [0, -65, 0], y: [0, -45, 0], scale: [1, 1.12, 1] }}
           transition={{ duration: 30, repeat: Infinity, ease: 'easeInOut' }}
         />
+        <motion.div style={{ x: glowX, y: glowY }} className="absolute left-0 top-0 h-[380px] w-[380px] rounded-full bg-cyan-300/[0.045] blur-[85px]" />
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
       </div>
 
