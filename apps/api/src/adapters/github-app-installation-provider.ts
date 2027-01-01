@@ -40,6 +40,13 @@ function createAppJwt(appId: string, privateKey: string, now: number): string {
   signer.end();
   return unsigned + "." + signer.sign(privateKey).toString("base64url");
 }
+function validGitBranch(value: string): boolean {
+  return value.length > 0 && value.length <= 255 && value !== "@" &&
+    /^[^\x00-\x20\x7f~^:?*\[\\]+$/.test(value) &&
+    !value.includes("..") && !value.includes("@{") &&
+    !value.endsWith("/") && !value.endsWith(".") &&
+    !value.split("/").some(part => !part || part.startsWith(".") || part.endsWith(".lock"));
+}
 function normalizePrivateKey(value: string): string {
   return value.replace(/\\n/g, "\n").trim();
 }
@@ -116,7 +123,7 @@ export function createGitHubAppInstallationProvider(
           typeof repository.name !== "string" || !/^[A-Za-z0-9_.-]{1,100}$/.test(repository.name) ||
           typeof repository.full_name !== "string" || repository.full_name !== owner.login + "/" + repository.name ||
           typeof repository.html_url !== "string" || repository.html_url !== "https://github.com/" + repository.full_name ||
-          typeof repository.default_branch !== "string" || !repository.default_branch || repository.default_branch.length > 255 ||
+          typeof repository.default_branch !== "string" || !validGitBranch(repository.default_branch) ||
           typeof repository.private !== "boolean" || typeof repository.archived !== "boolean") {
           throw new Error("GITHUB_PROVIDER_RESPONSE_INVALID");
         }
@@ -132,7 +139,7 @@ export function createGitHubAppInstallationProvider(
   }
   async function getBranchHead(installationId: string, repository: { readonly ownerLogin: string; readonly name: string }, branch: string): Promise<string> {
     if (!/^[0-9]{1,32}$/.test(installationId) || !/^[A-Za-z0-9-]{1,39}$/.test(repository.ownerLogin) ||
-      !/^[A-Za-z0-9_.-]{1,100}$/.test(repository.name) || !branch || branch.length > 255) {
+      !/^[A-Za-z0-9_.-]{1,100}$/.test(repository.name) || !validGitBranch(branch)) {
       throw new TypeError("GitHub branch lookup input is invalid.");
     }
     const token = await installationToken(installationId);
