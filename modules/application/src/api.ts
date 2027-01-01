@@ -29,6 +29,7 @@ export type {
   GetProjectOperation,
   GetProjectGitHubBindingOperation,
   ConnectProjectGitHubRepositoryOperation,
+  UpdateProjectGitHubRepositoryConfigurationOperation,
   DisconnectProjectGitHubRepositoryOperation,
   CreateProjectOperation,
   UpdateProjectOperation,
