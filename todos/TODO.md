@@ -2233,3 +2233,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added provider tests for the complete Git data API call sequence, non-forced ref update, stale-head rejection before blob writes, commit comparison mapping, and unsafe path rejection before token exchange.
 - Why: the existing sync state machine already fences local revisions and expected remote heads, but the provider lacked the remote Git operations required to publish or inspect a synchronization result. These primitives close that provider capability gap without introducing an internal retry queue or bypassing the existing revision fencing.
 - Validation: GitHub Actions run for the implementation commits is pending; no test-pass claim is made until the workflow completes.
+
+
+### FND-048 — Final remote-head fence for GitHub commits
+- Added a second branch-head read after blob/tree/commit construction and immediately before the non-forced branch reference update. If the branch moved during commit construction, the operation now returns GITHUB_REMOTE_HEAD_CHANGED without attempting to advance it.
+- Kept the non-forced ref update as the final GitHub fast-forward safeguard. GitHub's REST reference update does not expose an expected-SHA atomic compare-and-swap, so documentation explicitly records that the second read narrows (but cannot eliminate) the race window.
+- Tightened commit payload validation: reject .git path segments, backslashes, NUL bytes, traversal, duplicate paths, and individual UTF-8 file payloads above 5 MB before installation-token exchange.
+- Made commitFiles and compareCommits required members of the concrete installation provider contract now that the implementation exists.
+- Added tests for remote advancement during object construction, the second read in the successful request sequence, Git metadata path rejection, and oversized payload rejection.
+- Why: checking the branch only before constructing Git objects leaves a substantial interval in which another actor can update the remote branch. A second check materially reduces the stale-write window and the final non-forced update still prevents non-fast-forward overwrites.
+- Validation: GitHub Actions workflow for the latest commit is pending; no local test execution or CI success is claimed.
