@@ -12,8 +12,8 @@ const organizationId = "00000000-0000-4000-8000-000000000001";
 const installationId = "90001";
 describe("GitHub App installation verification route", () => {
   let server: ReturnType<typeof createServer> | undefined;
-  async function withServer(provider: { getInstallation: ReturnType<typeof vi.fn>; listRepositories?: ReturnType<typeof vi.fn>; getBranchHead?: ReturnType<typeof vi.fn>; compareCommits?: ReturnType<typeof vi.fn>; commitFiles?: ReturnType<typeof vi.fn> } | null,
-    application: { registerVerifiedGitHubInstallation: ReturnType<typeof vi.fn>; connectProjectGitHubRepository?: ReturnType<typeof vi.fn>; getProjectGitHubBinding?: ReturnType<typeof vi.fn>; updateProjectGitHubRepositoryConfiguration?: ReturnType<typeof vi.fn>; getAuthenticatedActor?: ReturnType<typeof vi.fn>; beginProjectGitHubSync?: ReturnType<typeof vi.fn>; completeProjectGitHubSync?: ReturnType<typeof vi.fn>; recordProjectGitHubConflict?: ReturnType<typeof vi.fn>; recordProjectGitHubFailure?: ReturnType<typeof vi.fn> },
+  async function withServer(provider: { getInstallation?: ReturnType<typeof vi.fn>; listRepositories?: ReturnType<typeof vi.fn>; getBranchHead?: ReturnType<typeof vi.fn>; compareCommits?: ReturnType<typeof vi.fn>; commitFiles?: ReturnType<typeof vi.fn> } | null,
+    application: { registerVerifiedGitHubInstallation?: ReturnType<typeof vi.fn>; connectProjectGitHubRepository?: ReturnType<typeof vi.fn>; getProjectGitHubBinding?: ReturnType<typeof vi.fn>; updateProjectGitHubRepositoryConfiguration?: ReturnType<typeof vi.fn>; getAuthenticatedActor?: ReturnType<typeof vi.fn>; getProject?: ReturnType<typeof vi.fn>; beginProjectGitHubSync?: ReturnType<typeof vi.fn>; completeProjectGitHubSync?: ReturnType<typeof vi.fn>; recordProjectGitHubConflict?: ReturnType<typeof vi.fn>; recordProjectGitHubFailure?: ReturnType<typeof vi.fn> },
     run: (url: string) => Promise<void>) {
     const app = express();
     app.use(express.json());
@@ -169,6 +169,7 @@ describe("GitHub App installation verification route", () => {
     const application = {
       getAuthenticatedActor: vi.fn(async () => success({ actorId: "00000000-0000-4000-8000-000000000003" })),
       getProjectGitHubBinding: vi.fn(async () => success(binding)),
+      getProject: vi.fn(async () => success({ id: projectId, name: "Workflow", workspaceId: "00000000-0000-4000-8000-000000000004", updatedAt: "2027-01-01T00:00:00.123456Z", description: null, status: "active", createdAt: "2026-01-01T00:00:00.000Z" })),
       beginProjectGitHubSync: vi.fn(async () => success(syncing)),
       completeProjectGitHubSync: vi.fn(async () => success(completed)),
       recordProjectGitHubFailure: vi.fn(),
@@ -185,10 +186,10 @@ describe("GitHub App installation verification route", () => {
         branch: "main", expectedHeadSha: baseSha, files: [{ path: "assembly.json", content: "{\"version\":1}" }]
       }));
       expect(application.beginProjectGitHubSync).toHaveBeenCalledWith(expect.objectContaining({
-        projectId, expectedSyncRevision: 8, projectRevision: 8, expectedHeadSha: baseSha
+        projectId, expectedSyncRevision: 8, projectRevision: Date.parse("${projectUpdatedAt}") * 1000 + 456, expectedHeadSha: baseSha
       }));
       expect(application.completeProjectGitHubSync).toHaveBeenCalledWith(expect.objectContaining({
-        projectId, expectedSyncRevision: 9, projectRevision: 8, commitSha
+        projectId, expectedSyncRevision: 9, projectRevision: Date.parse("${projectUpdatedAt}") * 1000 + 456, commitSha
       }));
       expect(application.recordProjectGitHubFailure).not.toHaveBeenCalled();
     });
@@ -216,6 +217,7 @@ describe("GitHub App installation verification route", () => {
     const application = {
       getAuthenticatedActor: vi.fn(async () => success({ actorId: "00000000-0000-4000-8000-000000000003" })),
       getProjectGitHubBinding: vi.fn(async () => success(binding)),
+      getProject: vi.fn(async () => success({ id: projectId, name: "Workflow", workspaceId: "00000000-0000-4000-8000-000000000004", updatedAt: "2027-01-01T00:00:00.123456Z", description: null, status: "active", createdAt: "2026-01-01T00:00:00.000Z" })),
       beginProjectGitHubSync: vi.fn(async () => success(syncing)),
       recordProjectGitHubConflict: vi.fn(async () => success(conflict)),
       recordProjectGitHubFailure: vi.fn()

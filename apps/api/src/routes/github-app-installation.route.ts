@@ -7,7 +7,7 @@ import type { GitHubAppInstallationProvider } from "../adapters/github-app-insta
 import { compileAndPersistWorkflowVersion } from "../application/workflow-version-artifact.service.js";
 
 export interface GitHubAppInstallationRouterOptions {
-  readonly application: Pick<ApiApplication, "registerVerifiedGitHubInstallation" | "connectProjectGitHubRepository" | "getProjectGitHubBinding" | "updateProjectGitHubRepositoryConfiguration" | "getAuthenticatedActor" | "beginProjectGitHubSync" | "completeProjectGitHubSync" | "recordProjectGitHubConflict" | "recordProjectGitHubFailure">;
+  readonly application: Pick<ApiApplication, "registerVerifiedGitHubInstallation" | "connectProjectGitHubRepository" | "getProjectGitHubBinding" | "updateProjectGitHubRepositoryConfiguration" | "getAuthenticatedActor" | "getProject" | "beginProjectGitHubSync" | "completeProjectGitHubSync" | "recordProjectGitHubConflict" | "recordProjectGitHubFailure">;
   readonly provider: GitHubAppInstallationProvider | null;
 }
 function validGitBranch(value: string): boolean {
@@ -16,6 +16,14 @@ function validGitBranch(value: string): boolean {
     !value.includes("..") && !value.includes("@{") &&
     !value.endsWith("/") && !value.endsWith(".") &&
     !value.split("/").some(part => !part || part.startsWith(".") || part.endsWith(".lock"));
+}
+function projectRevisionFromUpdatedAt(value: string): number | null {
+  const match = /\.(\d{1,6})(?:Z|[+-]\d{2}:?\d{2})$/.exec(value);
+  const milliseconds = Date.parse(value);
+  if (!Number.isFinite(milliseconds)) return null;
+  const subMillisecondMicros = Number((match?.[1] ?? "").padEnd(6, "0").slice(3, 6));
+  const revision = milliseconds * 1000 + subMillisecondMicros;
+  return Number.isSafeInteger(revision) && revision > 0 ? revision : null;
 }
 function authentication(req: Request) {
   const match = req.header("authorization")?.match(/^Bearer\s+(.+)$/i);
@@ -294,9 +302,18 @@ export function createGitHubAppInstallationRouter(options: GitHubAppInstallation
       return res.status(409).json({ error: { code: "PROJECT_GITHUB_STATE_CONFLICT", message: "The GitHub connection changed. Reload it before publishing.", retryable: true } });
     }
 
+    const project = await options.application.getProject({ authentication: auth, projectId: projectId.data });
+    if (!project.ok) {
+      const status = project.error.code.includes("FORBIDDEN") || project.error.code.includes("NOT_FOUND") ? 404 : project.error.retryable ? 503 : 400;
+      return res.status(status).json({ error: project.error });
+    }
+    const projectRevision = projectRevisionFromUpdatedAt(project.value.updatedAt);
+    if (projectRevision === null) {
+      return res.status(409).json({ error: { code: "PROJECT_REVISION_INVALID", message: "The persisted Project revision could not be verified.", retryable: false } });
+    }
     const begun = await options.application.beginProjectGitHubSync({
       ...auth, projectId: projectId.data, expectedSyncRevision: body.data.expectedSyncRevision,
-      projectRevision: body.data.workflowVersion, expectedHeadSha: binding.lastSyncedCommitSha,
+      projectRevision, expectedHeadSha: binding.lastSyncedCommitSha,
       startedAt: new Date().toISOString()
     });
     if (!begun.ok) {
@@ -339,7 +356,7 @@ export function createGitHubAppInstallationRouter(options: GitHubAppInstallation
         const conflict = await options.application.recordProjectGitHubConflict({
           ...auth, projectId: projectId.data, expectedSyncRevision: syncing.syncRevision,
           conflict: {
-            baseCommitSha: syncing.syncBaseCommitSha, localProjectRevision: body.data.workflowVersion,
+            baseCommitSha: syncing.syncBaseCommitSha, localProjectRevision: projectRevision,
             remoteCommitSha: remoteHeadSha, detectedAt: new Date().toISOString(),
             reason: comparison.aheadBy > 0 && comparison.behindBy === 0 ? "remote_advanced" : "diverged"
           }
@@ -361,7 +378,7 @@ export function createGitHubAppInstallationRouter(options: GitHubAppInstallation
       });
       const completed = await options.application.completeProjectGitHubSync({
         ...auth, projectId: projectId.data, expectedSyncRevision: syncing.syncRevision,
-        projectRevision: body.data.workflowVersion, commitSha: commit.sha, committedAt: new Date().toISOString()
+        projectRevision, commitSha: commit.sha, committedAt: new Date().toISOString()
       });
       if (!completed.ok) {
         return res.status(completed.error.retryable ? 503 : 409).json({ error: completed.error, commit: { sha: commit.sha, url: commit.htmlUrl } });
@@ -371,6 +388,31 @@ export function createGitHubAppInstallationRouter(options: GitHubAppInstallation
       const code = error instanceof Error ? error.message : "GITHUB_PROVIDER_UNAVAILABLE";
       const known = new Set(["GITHUB_REMOTE_HEAD_CHANGED", "GITHUB_BRANCH_NOT_FOUND", "GITHUB_INSTALLATION_NOT_FOUND", "GITHUB_PROVIDER_UNAVAILABLE"]);
       const safeCode = known.has(code) ? code : "GITHUB_SYNC_PUBLICATION_FAILED";
+      if (safeCode === "GITHUB_REMOTE_HEAD_CHANGED" && syncing.syncBaseCommitSha) {
+        try {
+          const repository = {
+            ownerLogin: syncing.repositoryFullName.split("/")[0]!,
+            name: syncing.repositoryFullName.split("/")[1]!
+          };
+          const remoteHeadSha = await options.provider.getBranchHead(syncing.installationId, repository, syncing.branch);
+          const comparison = await options.provider.compareCommits(
+            syncing.installationId, repository, syncing.syncBaseCommitSha, remoteHeadSha
+          );
+          const conflict = await options.application.recordProjectGitHubConflict({
+            ...auth, projectId: projectId.data, expectedSyncRevision: syncing.syncRevision,
+            conflict: {
+              baseCommitSha: syncing.syncBaseCommitSha, localProjectRevision: projectRevision,
+              remoteCommitSha: remoteHeadSha, detectedAt: new Date().toISOString(),
+              reason: comparison.aheadBy > 0 && comparison.behindBy === 0 ? "remote_advanced" : "diverged"
+            }
+          });
+          if (conflict.ok) return res.status(409).json({ data: conflict.value, error: {
+            code: "PROJECT_GITHUB_REMOTE_ADVANCED",
+            message: "The remote branch changed during publication. Resolve the repository conflict before publishing.",
+            retryable: false
+          } });
+        } catch { /* Preserve the original provider failure if the remote state cannot be re-read. */ }
+      }
       const status = safeCode === "GITHUB_REMOTE_HEAD_CHANGED" ? 409 :
         safeCode === "GITHUB_BRANCH_NOT_FOUND" ? 422 :
         safeCode === "GITHUB_INSTALLATION_NOT_FOUND" ? 404 : 502;

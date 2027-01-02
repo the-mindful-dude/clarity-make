@@ -2284,7 +2284,7 @@ The invitation delivery repository now supports token-fenced release of claimed 
 
 
 ### FND-049 — Project workflow version publication to GitHub
-- Added an authenticated publication operation that compiles the exact persisted workflow version, starts the existing compare-and-swap sync state transition, verifies the remote branch still matches the recorded baseline, and commits the canonical Assembly artifact to the configured repository path.
-- Remote advancement is recorded as a durable conflict instead of being overwritten. Publication completion advances the persisted commit SHA and workflow-version checkpoint; provider failures are recorded through the existing failure transition.
+- Added an authenticated publication operation that compiles the exact persisted workflow version, starts the existing compare-and-swap sync state transition, verifies the remote branch still matches the recorded baseline, and commits the canonical Assembly artifact to the configured repository path. The synchronization checkpoint uses the Project's persisted `updated_at` revision encoded at PostgreSQL microsecond precision; the Assembly source revision remains the independently selected workflow-version number.
+- Remote advancement is recorded as a durable conflict instead of being overwritten, including branch movement detected during the provider's final ref update. Publication completion advances the persisted commit SHA and Project revision checkpoint; provider failures are recorded through the existing failure transition.
 - Why: the repository binding and provider commit primitives existed, but there was no end-to-end application path connecting an immutable workflow version to a guarded GitHub publication.
 - Validation: added route coverage for successful publication and remote-advance conflict handling. Awaiting GitHub Actions for the implementation commit.
