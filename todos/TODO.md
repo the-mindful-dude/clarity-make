@@ -2296,3 +2296,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Kept the workflow-version number distinct from the Project's persisted timestamp revision. Remote branch movement detected during the provider's final commit check is re-read and recorded as a conflict where possible.
 - Corrected the publication adapter boundary to serialize the compiled Assembly object as JSON text before passing it to the GitHub provider. The route test now models the compiler's structured artifact instead of an incorrect pre-serialized string.
 - Validation follow-up: GitHub Actions type-check on the initial publication implementation exposed this object/string contract mismatch; the correction is awaiting a fresh Actions run. Earlier steps (workspace build and boundary/migration checks) passed on the failing run; lint and tests were skipped after type-check failed.
+
+
+### FND-050 — Fence GitHub sync transitions against concurrent Project edits
+
+- Added a database-level Project timestamp revision predicate to both synchronization start and completion compare-and-swap updates. The revision is compared at microsecond precision against the persisted workflow row, not merely carried as application metadata.
+- A Project edit between the initial read and sync start now prevents the sync transition. An edit during publication prevents the completion checkpoint from claiming the older artifact represents the latest Project revision; the committed SHA remains available in the HTTP response for reconciliation.
+- Extended PostgreSQL adapter coverage to assert that the revision fence is part of the guarded SQL update. This closes a concurrency gap that could otherwise mark a stale Assembly artifact as synchronized.

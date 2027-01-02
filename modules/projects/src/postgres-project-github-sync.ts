@@ -271,6 +271,11 @@ export function createPostgresProjectGitHubSyncAdapter(persistence: PersistenceP
               AND installation."status" = 'active'
               AND installation."account_type" = 'Organization'
           )
+          AND EXISTS (
+            SELECT 1 FROM "workflows" AS revisioned_workflow
+            WHERE revisioned_workflow."id" = binding."project_id"
+              AND floor(extract(epoch FROM revisioned_workflow."updated_at") * 1000000) = $4::numeric
+          )
           AND ${authorizedProjectExistsSql("write")}
         RETURNING ${RETURNING}`,
         values: [projectId, actorId, input.expectedSyncRevision, input.projectRevision, input.expectedHeadSha, input.startedAt]
@@ -299,6 +304,11 @@ export function createPostgresProjectGitHubSyncAdapter(persistence: PersistenceP
               AND installation."installation_id" = binding."installation_id"
               AND installation."status" = 'active'
               AND installation."account_type" = 'Organization'
+          )
+          AND EXISTS (
+            SELECT 1 FROM "workflows" AS revisioned_workflow
+            WHERE revisioned_workflow."id" = binding."project_id"
+              AND floor(extract(epoch FROM revisioned_workflow."updated_at") * 1000000) = $4::numeric
           )
           AND ${authorizedProjectExistsSql("write")}
         RETURNING ${RETURNING}`,
