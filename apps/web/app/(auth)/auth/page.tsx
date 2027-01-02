@@ -10,7 +10,10 @@ export default function Auth() {
   const reduceMotionPreference = useReducedMotion();
   const reduceMotion = mounted && (reduceMotionPreference ?? false);
 
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setMounted(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
   const glowX = useSpring(-500, { stiffness: 45, damping: 22, mass: 0.8 });
   const glowY = useSpring(-500, { stiffness: 45, damping: 22, mass: 0.8 });
   const handlePointerMove = useCallback((event: React.PointerEvent<HTMLElement>) => {

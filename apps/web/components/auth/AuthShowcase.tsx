@@ -40,7 +40,10 @@ export function AuthShowcase() {
   const reduceMotionPreference = useReducedMotion();
   const reduceMotion = mounted && (reduceMotionPreference ?? false);
 
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setMounted(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
   const active = highlights[activeIndex];
   const Scene = active.Scene;
 
