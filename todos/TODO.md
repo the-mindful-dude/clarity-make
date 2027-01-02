@@ -2254,3 +2254,12 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Corrected the GitHub provider test's JSON fixture to use a valid TypeScript string literal. The previous Actions run passed workspace build, type checking, lint, and migrations, but Vitest could not parse this test file because of an invalid Unicode escape sequence.
 - The earlier provider callback implicit-`any` compiler error was also corrected in the preceding commit.
 - Validation: awaiting a fresh full GitHub Actions run against the corrected source and fixture.
+
+
+### AUTH-001 — Refine the authentication experience
+- Reworked the sign-in composition around the existing Clarity Make dark theme, shared brand mark, restrained signal accents, and layered surfaces. Removed numbered eyebrow labels and decorative status chips; tightened the copy around workflows, projects, and team collaboration.
+- Separated the four product highlight scenes from the carousel controller so each concern remains independently maintainable. Rebuilt the Assembly scene with responsive stacked-to-column nodes to prevent overlap at narrow widths.
+- Replaced the rapid automatic carousel with a slower rotation, accessible pause/resume control, manual-selection pause, visible keyboard-focus pause, and reduced-motion-aware scene animation. Disabled pointer-following effects when reduced motion is requested.
+- Preserved the existing GitHub OAuth server action and its accessible provider contract.
+- Why: authentication is the first product interaction; it must communicate the real product clearly, remain usable across screen sizes, and avoid distracting motion or decorative interface noise.
+- Validation: implementation committed to `dev`; GitHub Actions validation is required before claiming build or test success.
