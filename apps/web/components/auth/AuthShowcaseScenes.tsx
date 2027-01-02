@@ -30,7 +30,7 @@ export function AssemblyScene({ reduceMotion }: SceneProps) {
               transition={{ duration: 3.2, repeat: Infinity, delay: index * 0.3, ease: 'easeInOut' }}
               className="relative flex items-center gap-3 rounded-2xl border border-white/10 bg-[#151d29]/95 p-3.5 sm:min-h-[112px] sm:flex-col sm:justify-center sm:text-center"
             >
-              <Icon className={\`h-5 w-5 shrink-0 \${tone}\`} />
+              <Icon className={`h-5 w-5 shrink-0 ${tone}`} />
               <div><div className="text-[12px] font-medium text-white/90">{label}</div><div className="mt-1 text-[10px] text-white/40">{detail}</div></div>
             </motion.div>
           </div>
@@ -79,7 +79,7 @@ export function CollaborationScene({ reduceMotion }: SceneProps) {
         <div className="absolute h-36 w-36 rounded-full border border-emerald-200/10" />
         <motion.div className="absolute h-36 w-36 rounded-full border border-dashed border-emerald-200/20" animate={reduceMotion ? undefined : { rotate: 360 }} transition={{ duration: 32, repeat: Infinity, ease: 'linear' }} />
         <div className="z-10 flex h-[76px] w-[76px] flex-col items-center justify-center rounded-[22px] border border-emerald-200/20 bg-emerald-200/10 text-emerald-100"><Layers3 size={20} /><span className="mt-1 text-[9px]">PROJECTS</span></div>
-        {roles.map((role, index) => <motion.div key={role.name} className={\`absolute flex items-center gap-2 rounded-full border border-white/10 bg-[#182326] px-3 py-2 text-[10px] text-white/75 \${index === 0 ? 'left-0 top-2' : index === 1 ? 'right-0 top-2' : 'bottom-0 left-1/2 -translate-x-1/2'}\`} animate={reduceMotion ? undefined : { y: [0, -2, 0] }} transition={{ duration: 3.5, repeat: Infinity, delay: index * 0.25 }}><span className={\`flex h-6 w-6 items-center justify-center rounded-full text-[9px] \${role.tone}\`}>{role.name[0]}</span>{role.name}</motion.div>)}
+        {roles.map((role, index) => <motion.div key={role.name} className={`absolute flex items-center gap-2 rounded-full border border-white/10 bg-[#182326] px-3 py-2 text-[10px] text-white/75 ${index === 0 ? 'left-0 top-2' : index === 1 ? 'right-0 top-2' : 'bottom-0 left-1/2 -translate-x-1/2'}`} animate={reduceMotion ? undefined : { y: [0, -2, 0] }} transition={{ duration: 3.5, repeat: Infinity, delay: index * 0.25 }}><span className={`flex h-6 w-6 items-center justify-center rounded-full text-[9px] ${role.tone}`}>{role.name[0]}</span>{role.name}</motion.div>)}
       </div>
       <div className="mt-6 grid grid-cols-3 gap-2 border-t border-white/[0.08] pt-4 text-center">
         {['Organization', 'Workspace', 'Project'].map((item, index) => <div key={item}><div className="text-[10px] text-white/75">{item}</div><div className="mt-1 text-[9px] text-white/35">{['Ownership', 'Membership', 'Access'][index]}</div></div>)}

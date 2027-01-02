@@ -2263,3 +2263,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Preserved the existing GitHub OAuth server action and its accessible provider contract.
 - Why: authentication is the first product interaction; it must communicate the real product clearly, remain usable across screen sizes, and avoid distracting motion or decorative interface noise.
 - Validation: implementation committed to `dev`; GitHub Actions validation is required before claiming build or test success.
+
+
+### AUTH-001 — Correct CI JSX compilation failure
+- Fixed escaped template-literal delimiters and interpolation markers in the authentication showcase controller and scene components. The malformed JSX prevented Next.js from parsing the showcase module, stopping the production build before type checking, lint, migrations, or tests.
+- Why: the initial PR build exposed a source-generation escaping defect. Correcting the source syntax restores the intended component expressions without changing the authentication behavior.
+- Validation: awaiting a fresh GitHub Actions run; no success claim until the complete workflow finishes.
+
+### Repository-wide implementation quality rule
+- Added an explicit rule to AGENTS.md requiring every task to be treated as production-important work, never as a demo by default, and requiring cohesive separation of responsibilities across files and folders rather than monolithic implementation files.
+- Why: make delivery quality and maintainable file ownership consistent across all future repository work.

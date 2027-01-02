@@ -81,7 +81,7 @@ export function AuthShowcase() {
         <div className="flex min-w-0 items-center gap-2 text-[11px] text-white/55"><Check size={13} className="shrink-0 text-emerald-200" /><span>{active.proof}</span></div>
         <div className="flex shrink-0 items-center gap-2" aria-label="Choose product highlight">
           {highlights.map((item, index) => (
-            <button key={item.proof} type="button" aria-label={\`Show highlight: \${item.proof}\`} aria-pressed={activeIndex === index} onClick={() => { setActiveIndex(index); setPaused(true); }} className={\`h-2 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080b11] \${activeIndex === index ? 'w-7 bg-sky-200' : 'w-2 bg-white/25 hover:bg-white/55'}\`} />
+            <button key={item.proof} type="button" aria-label={`Show highlight: ${item.proof}`} aria-pressed={activeIndex === index} onClick={() => { setActiveIndex(index); setPaused(true); }} className={`h-2 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080b11] ${activeIndex === index ? 'w-7 bg-sky-200' : 'w-2 bg-white/25 hover:bg-white/55'}`} />
           ))}
         </div>
       </div>
