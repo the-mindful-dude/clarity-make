@@ -1,6 +1,6 @@
 /* ==========================================================================
 APP BRAND CONSTANTS
-PURPOSE: Reusable brand configuration for Neuron Engine
+PURPOSE: Shared Clarity Make brand configuration
 ========================================================================== */
 
 import { Zap } from "lucide-react";
@@ -10,7 +10,7 @@ export const APP_BRAND_DEFAULTS = {
 
     logo: Zap,
 
-    descriptor: "Workflow Automation Platform",
+    descriptor: "Visual software studio",
 } as const;
 
 export type AppBrandSize = (typeof APP_BRAND_SIZES)[number];
