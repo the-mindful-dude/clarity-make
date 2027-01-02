@@ -2249,3 +2249,8 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - The first full Actions run for the FND-048 implementation reached type checking and stopped on this compiler error; lint, migration, and test steps were consequently skipped. A fresh full workflow is required after this correction.
 - Why: the validator must remain strict under the repository's TypeScript no-implicit-any configuration; this is a build-blocking correction, not a behavioral relaxation.
 - Validation: correction committed to `dev`; follow-up GitHub Actions validation is pending.
+
+### FND-048 — CI regression corrections
+- Corrected the GitHub provider test's JSON fixture to use a valid TypeScript string literal. The previous Actions run passed workspace build, type checking, lint, and migrations, but Vitest could not parse this test file because of an invalid Unicode escape sequence.
+- The earlier provider callback implicit-`any` compiler error was also corrected in the preceding commit.
+- Validation: awaiting a fresh full GitHub Actions run against the corrected source and fixture.
