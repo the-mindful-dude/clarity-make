@@ -171,11 +171,34 @@ describe("PostgreSQL Project GitHub synchronization adapter", () => {
     expect(query.mock.calls[0]?.[0].text).toContain('"last_synced_commit_sha" IS NOT DISTINCT FROM $5');
     expect(query.mock.calls[0]?.[0].text).toContain('installation."status" = \'active\'');
     expect(query.mock.calls[0]?.[0].text).toContain('installation."account_type" = \'Organization\'');
+    expect(query.mock.calls[0]?.[0].text).toContain('floor(extract(epoch FROM revisioned_workflow."updated_at") * 1000000) = $4::numeric');
     expect(query.mock.calls[0]?.[0].values).toEqual([
       projectId, actorId, 1, 7, null, "2026-12-31T12:01:00.000Z"
     ]);
   });
 
+  it("persists microsecond Project revisions beyond the PostgreSQL 32-bit integer range", async () => {
+    const projectRevision = 1_798_000_000_123_456;
+    const { persistence, query } = persistenceWithResponses([[row({ sync_status: "syncing", sync_revision: 2, syncing_project_revision: projectRevision, sync_base_commit_sha: sha })]]);
+    const adapter = createPostgresProjectGitHubSyncAdapter(persistence);
+    const started = await adapter.beginSync(actorId, projectId, { expectedSyncRevision: 1, projectRevision, expectedHeadSha: null, startedAt: "2027-01-01T00:00:00.000Z" });
+    expect(started.ok).toBe(true);
+    if (started.ok) expect(started.value.syncingProjectRevision).toBe(projectRevision);
+    expect(query.mock.calls[0]?.[0].values?.[3]).toBe(projectRevision);
+    expect(query.mock.calls[0]?.[0].text).toContain('"syncing_project_revision"::double precision AS "syncing_project_revision"');
+  });
+
+  it("returns bigint completion revisions as safe JavaScript numbers", async () => {
+    const projectRevision = 1_798_000_000_123_456;
+    const commitSha = "b".repeat(40);
+    const { persistence, query } = persistenceWithResponses([[row({ last_synced_commit_sha: commitSha, last_synced_project_revision: projectRevision, sync_status: "synced", sync_revision: 3 })]]);
+    const adapter = createPostgresProjectGitHubSyncAdapter(persistence);
+    const completed = await adapter.completeSync(actorId, projectId, { expectedSyncRevision: 2, projectRevision, commitSha, committedAt: "2027-01-01T00:01:00.000Z" });
+    expect(completed.ok).toBe(true);
+    if (completed.ok) expect(completed.value.lastSyncedProjectRevision).toBe(projectRevision);
+    expect(query.mock.calls[0]?.[0].values?.[3]).toBe(projectRevision);
+    expect(query.mock.calls[0]?.[0].text).toContain('"last_synced_project_revision"::double precision AS "last_synced_project_revision"');
+  });
   it("rejects stale synchronization writes when the conditional update affects no row", async () => {
     const { persistence } = persistenceWithResponses([[]]);
     const adapter = createPostgresProjectGitHubSyncAdapter(persistence);

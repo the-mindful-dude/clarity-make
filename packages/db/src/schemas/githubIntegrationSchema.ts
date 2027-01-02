@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   check,
   foreignKey,
   index,
@@ -61,8 +62,8 @@ export const projectGitHubRepositories = pgTable("project_github_repositories", 
   branch: varchar("branch", { length: 255 }).notNull(),
   assemblyPath: varchar("assembly_path", { length: 1024 }).notNull().default("assembly.json"),
   lastSyncedCommitSha: varchar("last_synced_commit_sha", { length: 40 }),
-  lastSyncedProjectRevision: integer("last_synced_project_revision"),
-  syncingProjectRevision: integer("syncing_project_revision"),
+  lastSyncedProjectRevision: bigint("last_synced_project_revision", { mode: "number" }),
+  syncingProjectRevision: bigint("syncing_project_revision", { mode: "number" }),
   syncBaseCommitSha: varchar("sync_base_commit_sha", { length: 40 }),
   syncStatus: text("sync_status").notNull().default("idle"),
   syncRevision: integer("sync_revision").notNull().default(1),

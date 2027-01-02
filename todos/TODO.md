@@ -2254,3 +2254,77 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Corrected the GitHub provider test's JSON fixture to use a valid TypeScript string literal. The previous Actions run passed workspace build, type checking, lint, and migrations, but Vitest could not parse this test file because of an invalid Unicode escape sequence.
 - The earlier provider callback implicit-`any` compiler error was also corrected in the preceding commit.
 - Validation: awaiting a fresh full GitHub Actions run against the corrected source and fixture.
+
+
+### AUTH-001 — Refine the authentication experience
+- Reworked the sign-in composition around the existing Clarity Make dark theme, shared brand mark, restrained signal accents, and layered surfaces. Removed numbered eyebrow labels and decorative status chips; tightened the copy around workflows, projects, and team collaboration.
+- Separated the four product highlight scenes from the carousel controller so each concern remains independently maintainable. Rebuilt the Assembly scene with responsive stacked-to-column nodes to prevent overlap at narrow widths.
+- Replaced the rapid automatic carousel with a slower rotation, accessible pause/resume control, manual-selection pause, visible keyboard-focus pause, and reduced-motion-aware scene animation. Disabled pointer-following effects when reduced motion is requested.
+- Preserved the existing GitHub OAuth server action and its accessible provider contract.
+- Why: authentication is the first product interaction; it must communicate the real product clearly, remain usable across screen sizes, and avoid distracting motion or decorative interface noise.
+- Validation: implementation committed to `dev`; GitHub Actions validation is required before claiming build or test success.
+
+
+### AUTH-001 — Correct CI JSX compilation failure
+- Fixed escaped template-literal delimiters and interpolation markers in the authentication showcase controller and scene components. The malformed JSX prevented Next.js from parsing the showcase module, stopping the production build before type checking, lint, migrations, or tests.
+- Why: the initial PR build exposed a source-generation escaping defect. Correcting the source syntax restores the intended component expressions without changing the authentication behavior.
+- Validation: awaiting a fresh GitHub Actions run; no success claim until the complete workflow finishes.
+
+### Repository-wide implementation quality rule
+- Added an explicit rule to AGENTS.md requiring every task to be treated as production-important work, never as a demo by default, and requiring cohesive separation of responsibilities across files and folders rather than monolithic implementation files.
+- Why: make delivery quality and maintainable file ownership consistent across all future repository work.
+
+
+### AUTH-001 — Theme, motion, and interaction corrections
+- Replaced raw RGB shadow declarations with shared semantic shadow utilities and converted the authentication showcase surfaces and controls to semantic theme tokens. Removed the forced dark theme from the auth route so the existing system/user theme selection remains effective.
+- Separated explicit pause state from keyboard-focus pause, preventing the first click on the pause control from undoing the focus pause. The pause control is omitted after mount when reduced motion is enabled, while manual highlight selection remains available.
+- Deferred reduced-motion-dependent glow rendering until after mount to keep server and first-client markup consistent.
+- Why: resolve the theme-contract test and the concrete interaction, reduced-motion, and hydration defects identified during PR review.
+- Validation: awaiting GitHub Actions for the latest commit; no build/test pass is claimed until the full workflow completes.
+
+
+### FND-049 — Project workflow version publication to GitHub
+- Added an authenticated publication operation that compiles the exact persisted workflow version, starts the existing compare-and-swap sync state transition, verifies the remote branch still matches the recorded baseline, and commits the canonical Assembly artifact to the configured repository path. The synchronization checkpoint uses the Project's persisted `updated_at` revision encoded at PostgreSQL microsecond precision; the Assembly source revision remains the independently selected workflow-version number.
+- Remote advancement is recorded as a durable conflict instead of being overwritten, including branch movement detected during the provider's final ref update. Publication completion advances the persisted commit SHA and Project revision checkpoint; provider failures are recorded through the existing failure transition.
+- Why: the repository binding and provider commit primitives existed, but there was no end-to-end application path connecting an immutable workflow version to a guarded GitHub publication.
+- Validation: added route coverage for successful publication and remote-advance conflict handling. Awaiting GitHub Actions for the implementation commit.
+
+
+### FND-049 — Project workflow publication through GitHub App
+
+- Added an authenticated Project publication endpoint that compiles a persisted, caller-authorized workflow version, fences the Project and connection revisions, verifies the remote branch baseline, records remote-advance conflicts, commits the Assembly artifact, and advances the durable synchronization checkpoint.
+- Kept the workflow-version number distinct from the Project's persisted timestamp revision. Remote branch movement detected during the provider's final commit check is re-read and recorded as a conflict where possible.
+- Corrected the publication adapter boundary to serialize the compiled Assembly object as JSON text before passing it to the GitHub provider. The route test now models the compiler's structured artifact instead of an incorrect pre-serialized string.
+- Validation follow-up: GitHub Actions type-check on the initial publication implementation exposed this object/string contract mismatch; the correction is awaiting a fresh Actions run. Earlier steps (workspace build and boundary/migration checks) passed on the failing run; lint and tests were skipped after type-check failed.
+
+
+### FND-050 — Fence GitHub sync transitions against concurrent Project edits
+
+- Added a database-level Project timestamp revision predicate to both synchronization start and completion compare-and-swap updates. The revision is compared at microsecond precision against the persisted workflow row, not merely carried as application metadata.
+- A Project edit between the initial read and sync start now prevents the sync transition. An edit during publication prevents the completion checkpoint from claiming the older artifact represents the latest Project revision; the committed SHA remains available in the HTTP response for reconciliation.
+- Extended PostgreSQL adapter coverage to assert that the revision fence is part of the guarded SQL update. This closes a concurrency gap that could otherwise mark a stale Assembly artifact as synchronized.
+
+
+### FND-051 — Release publication lease after checkpoint failure
+
+- When GitHub accepts a commit but the local completion transition fails, the API now attempts to move the still-current synchronization revision to the existing failed state instead of leaving the binding permanently marked as syncing. The committed SHA and reconciliation requirement are returned to the caller; the successful remote commit is never recorded as a synchronized checkpoint by this recovery path.
+- Added route coverage for the remote-success/local-checkpoint-failure boundary, including the recovery transition and returned commit identity.
+- Why: a successful remote ref update and a PostgreSQL checkpoint are not atomic. Leaving the binding in syncing blocks all subsequent attempts; falsely advancing the checkpoint would be worse. Releasing the lease allows a later attempt to compare the actual remote HEAD against the unchanged baseline and record a conflict for explicit reconciliation.
+- Validation: awaiting GitHub Actions for this implementation.
+
+
+### FND-052 — Store microsecond Project revisions without integer overflow
+
+- Changed the persisted `last_synced_project_revision` and `syncing_project_revision` columns from PostgreSQL 32-bit `integer` to `bigint`, and updated the Drizzle schema to use safe JavaScript-number mode.
+- Added migration `0037_project_github_revision_bigint` and its migration journal/snapshot metadata. Existing revision values are widened in place without data loss.
+- Updated raw PostgreSQL projections to cast bigint revisions to double precision for the safe-integer decoder; guarded SQL comparisons continue to use exact numeric values.
+- Added adapter regression tests covering a microsecond timestamp revision above the 32-bit limit through sync start and completion.
+- Why: microsecond Project revisions are approximately 10^15, while PostgreSQL `integer` is limited to 2,147,483,647. Without this correction, valid sync transitions fail with integer overflow despite passing application validation.
+- Validation: awaiting GitHub Actions.
+
+### FND-053 — Recover accepted GitHub commits when checkpoint persistence fails
+- When GitHub accepts a publication but the local completion checkpoint fails, the API now attempts a revision-fenced transition to the existing failed state, releasing the active sync lease without advancing the successful commit or Project revision checkpoint.
+- The response preserves the accepted commit SHA and URL, identifies the checkpoint failure, and explicitly reports whether lease recovery succeeded. A later sync must inspect the remote HEAD against the unchanged baseline and resolve the resulting remote advancement rather than silently treating the artifact as synchronized.
+- Added route regression coverage for remote commit acceptance, failed local completion, lease-release invocation, and preservation of the commit identity.
+- Why: the remote Git ref update and local database checkpoint are not atomic. This path must expose the irreversible remote result and avoid leaving the binding stuck in `syncing` or falsely claiming synchronization.
+- Validation: GitHub Actions required for this direct `dev` change.

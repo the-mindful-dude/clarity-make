@@ -107,6 +107,14 @@ Use the architecture document as the source of truth for dependency direction. I
 - Keep tests deterministic; isolate external providers behind fakes or contract-test servers.
 - Update documentation only where it is the authoritative place for the changed contract. Avoid duplicate architecture descriptions.
 
+## Task importance and implementation structure
+
+- Treat every task as important production work, regardless of size, apparent simplicity, or whether it is described as exploratory. Never treat a task or deliverable as a demo, joke, disposable prototype, or placeholder unless the repository owner explicitly requests a prototype.
+- Understand the requested outcome, inspect the existing product and architecture, and implement the complete relevant behavior to the agreed scope. Do not substitute superficial UI, placeholder logic, or tests-only changes for the requested implementation.
+- Separate responsibilities into cohesive files and folders. Keep presentation, domain/application logic, adapters, schemas, and tests in their appropriate locations; do not put unrelated responsibilities or an entire feature into one oversized file.
+- Prefer small, focused modules with explicit contracts and imports. Extract shared behavior when it has a clear owner; avoid both monolithic files and unnecessary fragmentation.
+- Validate the finished implementation with the repository's relevant build, type-check, lint, boundary, migration, and test workflows. Resolve CI failures caused by the change before considering the work complete.
+
 ## Parallel implementation
 
 - Split work by module and assign explicit path ownership.

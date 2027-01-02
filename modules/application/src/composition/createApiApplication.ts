@@ -32,7 +32,7 @@ import {
   createPostgresWorkspaceInvitationRepository,
   createPostgresWorkspaceMembershipRepository
 } from "@repo/workspace/server";
-import type { ProjectAccessPort, ProjectCommandPort, ProjectDetail, ProjectLifecycleStatus, ProjectMutationResult, ProjectSummary, ProjectGitHubBinding, ProjectGitHubSyncPort, VerifiedGitHubInstallationEvent, GitHubInstallationLifecycleResult, ProjectGitHubInstallationLifecyclePort, VerifiedGitHubInstallationRegistration, ProjectGitHubInstallationRegistrationPort } from "@repo/projects/server";
+import type { ProjectAccessPort, ProjectCommandPort, ProjectDetail, ProjectLifecycleStatus, ProjectMutationResult, ProjectSummary, ProjectGitHubBinding, ProjectGitHubConflict, ProjectGitHubSyncPort, VerifiedGitHubInstallationEvent, GitHubInstallationLifecycleResult, ProjectGitHubInstallationLifecyclePort, VerifiedGitHubInstallationRegistration, ProjectGitHubInstallationRegistrationPort } from "@repo/projects/server";
 import { projectAccessPort, projectCommandPort, projectGitHubSyncPort } from "@repo/projects/client";
 import type {
   WorkspaceAccessPort,
@@ -308,7 +308,12 @@ export interface ApiApplication {
   updateOrganizationMetadata(input: UpdateOrganizationMetadataOperation): Promise<Result<{ readonly id: string; readonly name: string; readonly updatedAt: string }>>;
   authenticateAndListProjects(input: AuthenticationInput): Promise<Result<readonly ProjectSummary[]>>;
   getProject(input: GetProjectOperation): Promise<Result<ProjectDetail>>;
+  getAuthenticatedActor(input: AuthenticationInput): Promise<Result<{ readonly actorId: string }>>;
   getProjectGitHubBinding(input: GetProjectGitHubBindingOperation): Promise<Result<ProjectGitHubBinding | null>>;
+  beginProjectGitHubSync(input: AuthenticationInput & { readonly projectId: string; readonly expectedSyncRevision: number; readonly projectRevision: number; readonly expectedHeadSha: string | null; readonly startedAt: string }): Promise<Result<ProjectGitHubBinding>>;
+  completeProjectGitHubSync(input: AuthenticationInput & { readonly projectId: string; readonly expectedSyncRevision: number; readonly projectRevision: number; readonly commitSha: string; readonly committedAt: string }): Promise<Result<ProjectGitHubBinding>>;
+  recordProjectGitHubConflict(input: AuthenticationInput & { readonly projectId: string; readonly expectedSyncRevision: number; readonly conflict: ProjectGitHubConflict }): Promise<Result<ProjectGitHubBinding>>;
+  recordProjectGitHubFailure(input: AuthenticationInput & { readonly projectId: string; readonly expectedSyncRevision: number; readonly errorCode: string }): Promise<Result<ProjectGitHubBinding>>;
   connectProjectGitHubRepository(input: ConnectProjectGitHubRepositoryOperation): Promise<Result<ProjectGitHubBinding>>;
   updateProjectGitHubRepositoryConfiguration(input: UpdateProjectGitHubRepositoryConfigurationOperation): Promise<Result<ProjectGitHubBinding>>;
   disconnectProjectGitHubRepository(input: DisconnectProjectGitHubRepositoryOperation): Promise<Result<void>>;
@@ -999,10 +1004,50 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       return projects.getAccessibleProject(authenticated.value, input.projectId);
     },
 
+    async getAuthenticatedActor(input) {
+      const authenticated = await authentication.authenticate(input);
+      if (!authenticated.ok) return authenticated;
+      return { ok: true as const, value: { actorId: authenticated.value.actorId } };
+    },
+
     async getProjectGitHubBinding(input) {
       const authenticated = await authentication.authenticate(input.authentication);
       if (!authenticated.ok) return authenticated;
       return projectGitHubSync.getBinding(authenticated.value.actorId, input.projectId);
+    },
+
+    async beginProjectGitHubSync(input) {
+      const authenticated = await authentication.authenticate(input);
+      if (!authenticated.ok) return authenticated;
+      return projectGitHubSync.beginSync(authenticated.value.actorId, input.projectId, {
+        expectedSyncRevision: input.expectedSyncRevision, projectRevision: input.projectRevision,
+        expectedHeadSha: input.expectedHeadSha, startedAt: input.startedAt
+      });
+    },
+
+    async completeProjectGitHubSync(input) {
+      const authenticated = await authentication.authenticate(input);
+      if (!authenticated.ok) return authenticated;
+      return projectGitHubSync.completeSync(authenticated.value.actorId, input.projectId, {
+        expectedSyncRevision: input.expectedSyncRevision, projectRevision: input.projectRevision,
+        commitSha: input.commitSha, committedAt: input.committedAt
+      });
+    },
+
+    async recordProjectGitHubConflict(input) {
+      const authenticated = await authentication.authenticate(input);
+      if (!authenticated.ok) return authenticated;
+      return projectGitHubSync.recordConflict(authenticated.value.actorId, input.projectId, {
+        expectedSyncRevision: input.expectedSyncRevision, conflict: input.conflict
+      });
+    },
+
+    async recordProjectGitHubFailure(input) {
+      const authenticated = await authentication.authenticate(input);
+      if (!authenticated.ok) return authenticated;
+      return projectGitHubSync.recordFailure(authenticated.value.actorId, input.projectId, {
+        expectedSyncRevision: input.expectedSyncRevision, errorCode: input.errorCode
+      });
     },
 
     async connectProjectGitHubRepository(input) {
