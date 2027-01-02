@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono, Urbanist } from 'next/font/google';
+import {Geist, Geist_Mono, Urbanist} from 'next/font/google';
 import './globals.css';
 import React from 'react';
 import { Toaster } from '@/components/ui/sonner';
@@ -16,36 +16,36 @@ const geistMono = Geist_Mono({
 });
 
 const urbanist = Urbanist({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-urbanist',
-  weight: ['300', '400', '500', '600', '700', '900'],
-});
+    subsets: ['latin'],
+    display: 'swap',
+    variable: '--font-urbanist', // Defines a CSS variable
+    weight: ['300', '400', '500', '600', '700', '900'], // Choose the weights you need
+})
 
 export const metadata: Metadata = {
-  title: 'Clarity Make — Visual software studio',
-  description:
-    'Compose Neuron Capabilities into portable Assemblies, collaborate with your team, and manage the software you operate with Clarity Make.',
+  title: 'Clarity Make — Workflow Orchestration',
+  description: 'Design, execute, and observe reliable workflows with Clarity Make.',
 };
 
 export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
+                                       children,
+                                   }: Readonly<{
+    children: React.ReactNode;
 }>) {
-  return (
-    <html
-      lang="en"
-      className={`no-scrollbar ${urbanist.variable} ${geistSans.variable} ${geistMono.variable} scroll-smooth`}
-      suppressHydrationWarning
-    >
-      <body
-        data-scrollbar="hidden"
-        className={`${geistSans.className} no-scrollbar antialiased`}
-      >
+    return (
+        <html
+            lang="en"
+            className={`no-scrollbar ${urbanist.variable} ${geistSans.variable} ${geistMono.variable} scroll-smooth`}
+            suppressHydrationWarning
+        >
+        <body
+            data-scrollbar="hidden"
+            // Combined all font variables here so they are available to all child components
+            className={`${geistSans.className} no-scrollbar antialiased`}
+        >
         <Providers>{children}</Providers>
         <Toaster />
-      </body>
-    </html>
-  );
+        </body>
+        </html>
+    );
 }
