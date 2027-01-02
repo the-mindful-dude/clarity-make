@@ -186,10 +186,10 @@ describe("GitHub App installation verification route", () => {
         branch: "main", expectedHeadSha: baseSha, files: [{ path: "assembly.json", content: "{\"version\":1}" }]
       }));
       expect(application.beginProjectGitHubSync).toHaveBeenCalledWith(expect.objectContaining({
-        projectId, expectedSyncRevision: 8, projectRevision: Date.parse("${projectUpdatedAt}") * 1000 + 456, expectedHeadSha: baseSha
+        projectId, expectedSyncRevision: 8, projectRevision: Date.parse("2027-01-01T00:00:00.123456Z") * 1000 + 456, expectedHeadSha: baseSha
       }));
       expect(application.completeProjectGitHubSync).toHaveBeenCalledWith(expect.objectContaining({
-        projectId, expectedSyncRevision: 9, projectRevision: Date.parse("${projectUpdatedAt}") * 1000 + 456, commitSha
+        projectId, expectedSyncRevision: 9, projectRevision: Date.parse("2027-01-01T00:00:00.123456Z") * 1000 + 456, commitSha
       }));
       expect(application.recordProjectGitHubFailure).not.toHaveBeenCalled();
     });
