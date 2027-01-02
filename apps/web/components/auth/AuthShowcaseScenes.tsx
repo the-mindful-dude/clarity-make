@@ -19,12 +19,12 @@ export function AssemblyScene({ reduceMotion }: SceneProps) {
       <div className="absolute inset-0 opacity-25 [background-image:linear-gradient(var(--border)_1px,transparent_1px),linear-gradient(90deg,var(--border)_1px,transparent_1px)] [background-size:34px_34px]" />
       <div className="relative flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
         <span className="flex items-center gap-2"><Workflow size={15} /> CUSTOMER INTAKE</span>
-        <span className="flex items-center gap-2 text-success"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> Ready</span>
+        <span className="flex items-center gap-2 text-success"><span className="h-1.5 w-1.5 rounded-full bg-success" /> Ready</span>
       </div>
       <div className="relative mt-9 grid grid-cols-1 items-center gap-3 sm:grid-cols-3 sm:gap-4">
         {nodes.map(({ label, detail, icon: Icon, tone }, index) => (
           <div key={label} className="relative">
-            {index > 0 && <div className="absolute -left-4 top-1/2 hidden h-px w-4 bg-white/20 sm:block" />}
+            {index > 0 && <div className="absolute -left-4 top-1/2 hidden h-px w-4 bg-border sm:block" />}
             <motion.div
               animate={reduceMotion ? undefined : { y: [0, -3, 0] }}
               transition={{ duration: 3.2, repeat: Infinity, delay: index * 0.3, ease: 'easeInOut' }}
@@ -36,7 +36,7 @@ export function AssemblyScene({ reduceMotion }: SceneProps) {
           </div>
         ))}
       </div>
-      <div className="relative mt-6 flex items-center justify-center gap-2 border-t border-border pt-4 text-[10px] text-white/50">
+      <div className="relative mt-6 flex items-center justify-center gap-2 border-t border-border pt-4 text-[10px] text-muted-foreground">
         <GitBranch size={12} /> Connected capabilities <ArrowRight size={11} /> Portable Assembly
       </div>
     </div>
@@ -96,7 +96,7 @@ export function OperationsScene({ reduceMotion }: SceneProps) {
   ];
   return (
     <div className="min-h-[270px] overflow-hidden rounded-[24px] border border-border bg-card p-5 sm:p-7">
-      <div className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground"><span className="flex items-center gap-2"><Activity size={15} /> PROJECT ACTIVITY</span><span className="flex items-center gap-2 text-success"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> Operational</span></div>
+      <div className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground"><span className="flex items-center gap-2"><Activity size={15} /> PROJECT ACTIVITY</span><span className="flex items-center gap-2 text-success"><span className="h-1.5 w-1.5 rounded-full bg-success" /> Operational</span></div>
       <div className="mt-7 grid grid-cols-2 gap-3">
         <motion.div animate={reduceMotion ? undefined : { opacity: [0.85, 1, 0.85] }} transition={{ duration: 4, repeat: Infinity }} className="rounded-2xl border border-border bg-muted/50 p-4"><div className="text-[10px] text-muted-foreground">DEPLOYMENT</div><div className="mt-2 text-lg font-medium text-foreground">Ready</div><div className="mt-1 text-[10px] text-success/75">Available to serve</div></motion.div>
         <div className="rounded-2xl border border-border bg-muted/50 p-4"><div className="text-[10px] text-muted-foreground">SOURCE</div><div className="mt-2 flex items-center gap-2 text-lg font-medium text-foreground"><GitBranch size={15} /> main</div><div className="mt-1 text-[10px] text-muted-foreground">Revision tracked</div></div>

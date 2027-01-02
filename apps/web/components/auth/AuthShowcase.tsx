@@ -71,7 +71,7 @@ export function AuthShowcase() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={activeIndex} initial={reduceMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduceMotion ? undefined : { opacity: 0, y: -8 }} transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }} className="flex h-full flex-col">
               <h2 className="max-w-[560px] text-[clamp(1.8rem,3vw,2.9rem)] font-medium leading-[1.12] tracking-[-0.045em] text-foreground">{active.title}</h2>
-              <p className="mt-4 max-w-[490px] text-[13px] leading-6 text-white/55 sm:text-sm">{active.description}</p>
+              <p className="mt-4 max-w-[490px] text-[13px] leading-6 text-muted-foreground sm:text-sm">{active.description}</p>
               <div className="mt-7 flex-1">
                 <AnimatePresence mode="wait">
                   <motion.div key={activeIndex} initial={reduceMotion ? false : { opacity: 0, scale: 0.99 }} animate={{ opacity: 1, scale: 1 }} exit={reduceMotion ? undefined : { opacity: 0, scale: 0.99 }} transition={{ duration: 0.25 }}>
@@ -84,10 +84,10 @@ export function AuthShowcase() {
         </div>
       </div>
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-        <div className="flex min-w-0 items-center gap-2 text-[11px] text-white/55"><Check size={13} className="shrink-0 text-success" /><span>{active.proof}</span></div>
+        <div className="flex min-w-0 items-center gap-2 text-[11px] text-muted-foreground"><Check size={13} className="shrink-0 text-success" /><span>{active.proof}</span></div>
         <div className="flex shrink-0 items-center gap-2" aria-label="Choose product highlight">
           {highlights.map((item, index) => (
-            <button key={item.proof} type="button" aria-label={`Show highlight: ${item.proof}`} aria-pressed={activeIndex === index} onClick={() => { setActiveIndex(index); setPaused(true); }} className={`h-2 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:ring-offset-2 focus-visible:ring-offset-card ${activeIndex === index ? 'w-7 bg-primary' : 'w-2 bg-white/25 hover:bg-white/55'}`} />
+            <button key={item.proof} type="button" aria-label={`Show highlight: ${item.proof}`} aria-pressed={activeIndex === index} onClick={() => { setActiveIndex(index); setPaused(true); }} className={`h-2 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${activeIndex === index ? 'w-7 bg-primary' : 'w-2 bg-muted-foreground/30 hover:bg-muted-foreground/60'}`} />
           ))}
         </div>
       </div>
