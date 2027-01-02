@@ -2303,3 +2303,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added a database-level Project timestamp revision predicate to both synchronization start and completion compare-and-swap updates. The revision is compared at microsecond precision against the persisted workflow row, not merely carried as application metadata.
 - A Project edit between the initial read and sync start now prevents the sync transition. An edit during publication prevents the completion checkpoint from claiming the older artifact represents the latest Project revision; the committed SHA remains available in the HTTP response for reconciliation.
 - Extended PostgreSQL adapter coverage to assert that the revision fence is part of the guarded SQL update. This closes a concurrency gap that could otherwise mark a stale Assembly artifact as synchronized.
+
+
+### FND-051 — Release publication lease after checkpoint failure
+
+- When GitHub accepts a commit but the local completion transition fails, the API now attempts to move the still-current synchronization revision to the existing failed state instead of leaving the binding permanently marked as syncing. The committed SHA and reconciliation requirement are returned to the caller; the successful remote commit is never recorded as a synchronized checkpoint by this recovery path.
+- Added route coverage for the remote-success/local-checkpoint-failure boundary, including the recovery transition and returned commit identity.
+- Why: a successful remote ref update and a PostgreSQL checkpoint are not atomic. Leaving the binding in syncing blocks all subsequent attempts; falsely advancing the checkpoint would be worse. Releasing the lease allows a later attempt to compare the actual remote HEAD against the unchanged baseline and record a conflict for explicit reconciliation.
+- Validation: awaiting GitHub Actions for this implementation.
