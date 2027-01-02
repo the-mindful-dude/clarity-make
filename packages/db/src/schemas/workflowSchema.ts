@@ -3,7 +3,7 @@ import {
     uuid,
     text,
     boolean,
-    timestamp, primaryKey, serial, pgEnum, integer,
+    timestamp, primaryKey, serial, pgEnum, integer, uniqueIndex,
 } from "drizzle-orm/pg-core"
 import {users} from "./authSchema.js";
 import {relations} from "drizzle-orm";
@@ -50,7 +50,10 @@ export const workflows = pgTable("workflows", {
     updatedAt: timestamp("updated_at", { withTimezone: true })
         .defaultNow()
         .notNull(),
-})
+}, (table) => ({
+    ownerIdentity: uniqueIndex("workflows_id_user_id_uidx").on(table.id, table.userId),
+    projectWorkspaceIdentity: uniqueIndex("workflows_id_workspace_id_uidx").on(table.id, table.workspaceId),
+}))
 
 export const workflowRelations = relations(workflows, ({ many }) => ({
     nodes: many(workflowNodes),

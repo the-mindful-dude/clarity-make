@@ -5,7 +5,7 @@ Owns project-facing contracts, Workspace-scoped project reads, and transactional
 ## Public entry points
 
 - `@repo/projects/client`: browser-safe project summary and access-port contracts.
-- `@repo/projects/server`: client contracts, module registration, `createPostgresProjectAccessAdapter`, and `createPostgresProjectCommandAdapter`.
+- `@repo/projects/server`: client contracts, module registration, `createPostgresProjectAccessAdapter`, `createPostgresProjectCommandAdapter`, and `createPostgresProjectGitHubSyncAdapter`.
 - `@repo/projects`: browser-safe common contracts.
 
 ## Contract and dependencies
@@ -57,3 +57,33 @@ Project list reads treat an empty Workspace membership scope as a valid empty re
 ## Organization membership revocation safety
 
 Project list and detail queries now require both a live Workspace membership and a live Organization membership, joined through the Workspace's persisted Organization ID. Project creation, metadata updates, and lifecycle transitions enforce the same dual-membership requirement inside their write transaction and hold both membership rows with `FOR SHARE` until commit. This prevents a stale Workspace membership row from preserving project access after Organization membership removal, and serializes project writes against concurrent removal or role changes in either membership table. No schema migration or UI/theme change is required.
+
+
+## GitHub repository synchronization boundary
+
+The browser-safe Project contract now defines a single repository binding per Project and a revision-fenced synchronization lifecycle. The binding captures Organization GitHub App installation identity, immutable GitHub repository identity, default/selected branch, Assembly path, last successful commit and Project revision, sync revision/status, and structured conflict metadata. Installation credentials and access tokens are excluded from all domain contracts.
+
+The core `GitHubRepositoryPort` isolates installation lookup, repository discovery/creation, branch-head inspection, compare, and optimistic commit operations from the GitHub SDK/API. The Projects module owns authorization and the Project-to-repository relationship; application composition supplies the core provider and a persistence implementation. Sync start is accepted only when both the persisted sync revision and expected remote head match. Completion is accepted only for the exact Project revision captured at start. Conflicts preserve the last successful checkpoint and cannot be silently cleared by starting another sync.
+
+The current slice includes the provider-neutral port, Project synchronization contract, PostgreSQL installation and repository-binding schemas, migration, authorization-aware persistence adapter, and application-facade operations for inspecting and disconnecting a binding. Repository connect is currently an internal persistence operation that requires a pre-existing active Organization installation projection and verified repository metadata. The concrete GitHub API adapter, installation webhook/signature lifecycle, provider-verified connect orchestration, and remote synchronization worker remain open under FND-044; this is not yet an end-to-end GitHub integration.
+
+
+### GitHub App installation lifecycle
+
+The Projects server exports `createPostgresProjectGitHubInstallationLifecycleAdapter`. It applies verified `suspend`, `unsuspend`, and `deleted` events in one PostgreSQL transaction, deduplicates delivery IDs, rejects delivery-ID collisions, and ignores stale provider timestamps. Suspension fences active synchronization and marks bindings failed; uninstall marks bindings disconnected while retaining repository identity. The caller must verify `X-Hub-Signature-256` against the original raw request body. Initial installation-to-Organization association and the concrete GitHub App credential/provider adapter remain separate integration work.
+
+
+The API exposes `POST /api/v1/github/webhooks` for GitHub App installation lifecycle events. Configure `GITHUB_APP_WEBHOOK_SECRET` with the exact secret configured in the GitHub App settings (minimum 32 non-padded characters). The route verifies the HMAC over raw request bytes before parsing or dispatching the event; it is mounted ahead of the global JSON body parser.
+
+
+### Organization installation registration
+
+The application exposes `registerVerifiedGitHubInstallation` for the post-installation callback/provider orchestration. It authenticates the actor, requires Organization owner/admin authorization, and persists only Organization-type installation metadata obtained from a server-side GitHub verification. Re-registration is limited to the same installation ID and monotonically newer provider timestamps; an installation cannot be reassigned to another Organization. This operation does not itself call GitHub or verify OAuth state—the provider/callback layer must do so before invoking it.
+
+
+### Verified initial remote baseline
+
+Repository connection now persists the selected branch HEAD obtained from the installation-scoped GitHub API in `last_synced_commit_sha` as part of the initial binding insert. This is the first synchronization's expected remote base; it is not a claim that a Project revision has already been published. The initial connect route passes only the server-verified SHA into the application and persistence boundary. This prevents a newly connected, already-populated repository from being represented as an empty remote branch and rejected by the compare-and-swap sync-start check.
+
+
+Sync start and completion both re-check that the binding's Organization GitHub App installation is still active. Installation lifecycle events already revision-fence in-flight operations; this additional SQL predicate prevents a previously failed binding from starting a new synchronization while its installation is suspended or uninstalled, and prevents completion if the installation is no longer active.

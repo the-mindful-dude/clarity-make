@@ -27,6 +27,10 @@ export type {
   RevokeWorkspaceInvitationOperation,
   AcceptWorkspaceInvitationOperation,
   GetProjectOperation,
+  GetProjectGitHubBindingOperation,
+  ConnectProjectGitHubRepositoryOperation,
+  UpdateProjectGitHubRepositoryConfigurationOperation,
+  DisconnectProjectGitHubRepositoryOperation,
   CreateProjectOperation,
   UpdateProjectOperation,
   TransitionProjectOperation

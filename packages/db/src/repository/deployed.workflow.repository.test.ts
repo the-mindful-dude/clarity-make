@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
     runtimeArtifactRows: [] as Array<Record<string, unknown> | undefined>,
     executionRows: [] as Array<Array<Record<string, unknown>>>,
     executionSelection: undefined as Record<string, unknown> | undefined,
+    executionJoins: [] as Array<{table: unknown; condition: unknown}>,
     insertedRows: [{ id: "deployment-1" }],
     insertedValues: undefined as Record<string, unknown> | undefined,
     deploymentListQuery: undefined as Record<string, unknown> | undefined,
@@ -21,7 +22,10 @@ vi.mock("../client.js", () => ({
             mocks.executionSelection = selection;
             const chain: any = {
                 from: vi.fn(() => chain),
-                leftJoin: vi.fn(() => chain),
+                leftJoin: vi.fn((table: unknown, condition: unknown) => {
+                    mocks.executionJoins.push({table, condition});
+                    return chain;
+                }),
                 where: vi.fn(() => chain),
                 limit: vi.fn(async () => mocks.executionRows.shift() ?? []),
             };
@@ -107,6 +111,7 @@ describe("saveDeployWorkflowData tenant ownership", () => {
         mocks.runtimeArtifactRows = [];
         mocks.executionRows = [];
         mocks.executionSelection = undefined;
+        mocks.executionJoins = [];
         mocks.insertedRows = [{ id: "deployment-1" }];
         mocks.insertedValues = undefined;
         mocks.deploymentListQuery = undefined;
@@ -319,6 +324,7 @@ describe("getDeploymentById execution projection", () => {
         vi.clearAllMocks();
         mocks.executionRows = [];
         mocks.executionSelection = undefined;
+        mocks.executionJoins = [];
     });
 
     it("loads only the persisted execution contract", async () => {
@@ -365,6 +371,9 @@ describe("getDeploymentById execution projection", () => {
         expect(mocks.executionSelection).not.toHaveProperty("name");
         expect(mocks.executionSelection).not.toHaveProperty("createdAt");
         expect(mocks.executionSelection).not.toHaveProperty("updatedAt");
+        expect(mocks.executionJoins).toHaveLength(2);
+        expect(mocks.executionJoins[0]?.condition).toBeDefined();
+        expect(mocks.executionJoins[1]?.condition).toBeDefined();
     });
 
     it("returns null when no active owned deployment matches", async () => {

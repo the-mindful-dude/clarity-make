@@ -117,6 +117,32 @@ describe("pinned deployment runtime execution", () => {
     });
 
 
+    it("rejects a provisioned artifact whose provider digest differs from the deployment pin", async () => {
+        const { provider, resolver } = runtime({
+            provision: vi.fn(async (artifact) => success({
+                id: "instance-1",
+                provider: "xiron",
+                artifact: { ...artifact, digest: "sha256:different" },
+                status: "ready" as const,
+            })),
+        });
+        const dependencies = deps(resolver);
+        const res = response();
+
+        await new DeployedExecutionService(dependencies as any).execute(
+            { headers: {}, ip: "127.0.0.1" }, res as any, "deployment-1",
+        );
+
+        expect(provider.start).not.toHaveBeenCalled();
+        expect(dependencies.attachRuntimeExecutionIdentity).not.toHaveBeenCalled();
+        expect(dependencies.updateExecutionStatus).toHaveBeenCalledWith(expect.objectContaining({
+            executionId: "execution-1",
+            status: "failed",
+            result: { message: "The runtime provisioned an instance for a different artifact identity or digest." },
+        }), "workflow-1");
+        expect(res.statusCode).toBe(502);
+    });
+
     it("fails closed before provisioning when the provider cannot guarantee idempotent startup", async () => {
         const { provider, resolver } = runtime({
             capabilities: {

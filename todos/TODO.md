@@ -69,7 +69,7 @@ Operational health scraping and alert rules are documented in [Operational Healt
 
 ### FND-013 — Add automated dependency-boundary checks
 
-- Status: **In progress (static and compilation-graph enforcement implemented; computed runtime imports reachable from module client entry points now fail closed with source diagnostics)**. CI checks module manifests, README/public exports, sibling-domain imports, provider-package isolation outside core, private module paths, package-to-module imports, web/API facade entry points, cross-package relative source imports, module file/package cycles, and statically reachable server-only dependencies from module client entry points. The Next.js client webpack compilation inspects its resolved module graph and fails the build when server-only packages, Node built-ins (including subpath exports and webpack external forms), server adapters, or server workspace source enter browser chunks; issuer-chain diagnostics identify the importing path. Dedicated positive/negative fixtures run in CI, and the production Next.js build executes the guard against its actual client compilation. The Next.js build also performs its own TypeScript validation; `ignoreBuildErrors` is not enabled. Computed import expressions webpack cannot resolve remain outside the guarantee.
+- Status: **In progress (static and compilation-graph enforcement implemented; computed runtime imports reachable from module client entry points fail closed with source diagnostics)**. CI checks module manifests, README/public exports, sibling-domain imports, provider-package isolation outside core, private module paths, package-to-module imports, web/API facade entry points, cross-package relative source imports, module file/package cycles, and statically reachable server-only dependencies from module client entry points. The Next.js client webpack compilation inspects its resolved module graph and fails the build when server-only packages, Node built-ins (including subpath exports and webpack external forms), server adapters, or server workspace source enter browser chunks; issuer-chain diagnostics identify the importing path. Dedicated positive/negative fixtures run in CI, and the production Next.js build executes the guard against its actual client compilation. The Next.js build also performs its own TypeScript validation; `ignoreBuildErrors` is not enabled. Computed runtime imports reachable from a module client entry are rejected by the static checker; framework-generated chunks remain covered by the webpack graph guard.
 
 - Add a deterministic boundary checker to the repository's validation pipeline.
 - Inspect the resolved Next.js client webpack module graph during production builds; reject server-only packages, Node builtins, server adapters, and server workspace source, and include issuer-chain diagnostics.
@@ -1968,3 +1968,289 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Extended the checker's executable parser self-test to cover computed imports.
 - Why: the existing graph checker could prove only statically named dependencies; a computed runtime import reachable from a browser-safe entry could bypass its server-only dependency guarantee.
 - Validation: the checker self-test runs as part of the CI dependency-graph step; full CI is required on this commit.
+
+
+### Xiron Assembly binding determinism — 2026-12-31
+- Reject provider compilation when more than one edge assigns the same target capability input, including assignments arriving on separate edges.
+- Added a regression test covering two upstream capabilities competing to populate one target input.
+- Why: duplicate producers make input resolution dependent on provider execution/manifest ordering. Failing closed keeps the generated Xiron manifest deterministic and prevents ambiguous dataflow.
+- Validation: CI build, type-check, lint, and migration checks passed; the first full test run exposed an invalid test fixture (missing required operation config), now corrected before rerunning.
+
+
+### Runtime artifact registration preflight — 2026-12-31
+- Resolve and validate the selected provider's compiler and runtime, including matching provider identity and artifact-registration capability, before compiling and persisting the canonical Assembly.
+- Normalize the provider ID once and use that value consistently for compiler selection, runtime selection, and registration.
+- Added regression coverage proving unavailable/mismatched provider configuration and unsupported registration capability do not persist a canonical artifact, and whitespace-normalized provider selection works end-to-end.
+- Why: configuration errors should fail before durable canonical-artifact writes; otherwise a failed provider registration can leave misleading partial lifecycle state. Provider selection must also be consistent across independently registered compiler/runtime ports.
+- Validation: full GitHub Actions workflow required on this direct `dev` commit.
+
+
+### Reuse immutable provider artifact registrations — 2026-12-31
+- Added an owner-scoped lookup for the provider mapping associated with a persisted workflow version. Registration now checks the mapping against the canonical artifact digest and returns its existing provider reference without recompiling or issuing another remote registration request.
+- Treat a stored mapping with a different canonical digest as an integrity failure; never silently adopt a provider artifact from another source revision.
+- Added regression coverage for mapping reuse, digest mismatch rejection, and the absence of compiler/provider side effects on the reuse path.
+- Corrected the Xiron duplicate-binding fixture to declare its source result port explicitly, so the test reaches the intended duplicate-target validation instead of failing earlier source-port validation.
+- Why: repeated registration requests should be idempotent at the application boundary and avoid unnecessary provider API calls, while preserving canonical provenance and deterministic compiler validation.
+- Validation: full GitHub Actions workflow required on this direct `dev` commit.
+
+### Runtime deployment integrity — persisted provider mapping verification
+
+- Hardened execution-time deployment reads so a provider mapping is exposed only when it belongs to the deployment's exact immutable workflow version and its canonical digest matches that version.
+- Added repository regression assertions for the version and mapping joins. Existing deployed-runtime tests verify provisioning uses the persisted provider reference without re-registration.
+- Why: a stale or inconsistent mapping must fail closed rather than provision an artifact registered from another workflow version.
+- Validation: full GitHub Actions workflow required on this direct `dev` commit.
+
+### Verify provider artifact digest at deployment provisioning — 2026-12-31
+- Extended the deployed execution identity check to compare the provider-returned artifact digest with the digest pinned in the deployment mapping whenever the pin contains one.
+- Added a regression test proving a provider that provisions the correct artifact ID/revision but returns a different digest is rejected before execution startup or identity attachment.
+- Why: artifact ID and revision checks alone do not prove content identity when a provider exposes a digest. A deployment must not execute a provider artifact whose immutable content fingerprint differs from its stored pin.
+- Validation: full GitHub Actions workflow required on this direct `dev` commit.
+
+### Fence deployment execution reads to same-workflow Assembly versions — 2026-12-31
+- Tightened the deployment execution projection's workflow-version join: the pinned version must belong to the deployment's workflow and use the supported `clarity-assembly-v1` canonical format before a provider mapping can be exposed.
+- Extended repository regression coverage to assert that both the workflow-version and provider-mapping joins carry explicit predicates.
+- Why: the mapping's version ID and digest alone are insufficient protection against malformed cross-workflow references or a version row using an unsupported artifact format. Execution reads now fail closed for either condition.
+- Validation: CI will run on this direct `dev` commit.
+
+
+### Enforce deployment/provider artifact version pairing in PostgreSQL — 2026-12-31
+- Added a composite foreign key from deployed workflow `(runtime_artifact_id, workflow_version_id)` to the provider mapping's `(id, workflow_version_id)`, backed by a unique index on the referenced pair.
+- Added a migration preflight that aborts with a clear error if existing deployment rows contain a mismatched provider mapping/version pair; no deployment data is silently rewritten.
+- Kept the paired-null check and individual references, while expressing the composite ownership invariant in the Drizzle schema and migration snapshot.
+- Why: read-time provenance checks fail closed, but only a database constraint prevents other write paths from persisting cross-version provider artifact references.
+- Validation: migration-history, schema build/typecheck, PostgreSQL migration application, and full test suite are required on this direct `dev` commit.
+
+
+### PostgreSQL regression coverage for deployment artifact/version ownership — 2026-12-31
+- Added a database-backed integration test that creates two immutable workflow versions and their provider mappings, proves a deployment cannot pair version A with version B's provider mapping, and then proves the matching pair is accepted.
+- The test runs against the CI PostgreSQL database and skips only when `DATABASE_URL` is absent, following the repository's existing integration-test convention.
+- Why: migration application verifies DDL compatibility, while this test verifies the actual referential invariant and its valid-write path against PostgreSQL.
+- Validation: full CI required on this direct `dev` commit.
+
+
+### Enforce deployment/workflow-version ownership in PostgreSQL — 2026-12-31
+- Added a composite foreign key from deployment `(workflow_id, workflow_version_id)` to the exact owning workflow-version pair, backed by a unique index on `workflow_versions(workflow_id, id)`.
+- Added a migration preflight that aborts rather than silently accepting or rewriting any existing deployment pinned to another workflow's version.
+- Extended PostgreSQL integration coverage to distinguish cross-workflow version pins from cross-version provider mappings and to verify the valid pair remains insertable. The fixture creates two workflows, two versions of the deployment workflow, and three provider mappings to exercise both constraints independently.
+- Why: the provider-mapping constraint ensures mapping/version agreement but does not ensure the pinned version belongs to the deployment's workflow. This closes that separate persistence-level integrity gap.
+- Validation: migration-history, schema build/typecheck, PostgreSQL migration application, and full test suite are required on this direct `dev` commit.
+
+
+### PostgreSQL provenance fixture owner-membership correction — 2026-12-31
+- Create the organization and its required Owner membership in one SQL statement in the deployment provenance integration fixture.
+- Why: the database enforces an organization-owner invariant at transaction commit, so creating the organization in a standalone autocommit statement fails before workflow/version constraints can be exercised. A single statement makes the fixture satisfy the real tenant invariant without weakening production constraints.
+- Validation: preceding CI completed build, type-check, lint and migrations successfully; the PostgreSQL-backed test failed during fixture setup. Full CI rerun required after this correction.
+
+
+### Enforce immutable provider artifact registrations in PostgreSQL — 2026-12-31
+- Added migration `0031` with a database trigger that rejects updates to `workflow_runtime_artifacts`; deletion remains governed by deployment foreign keys and workflow-version lifecycle cascades.
+- Extended the PostgreSQL provenance integration test to attempt a provider artifact identity replacement and verify the original artifact ID remains unchanged.
+- Why: application persistence already treats provider mappings as immutable, but direct SQL or future write paths could otherwise rewrite the remote artifact identity after a deployment pins it. The database now enforces the same invariant at the persistence boundary.
+- Validation: CI migration-history, migration application, and PostgreSQL integration checks required on the resulting direct `dev` commits.
+
+
+### Enforce canonical workflow-version artifact immutability in PostgreSQL — 2026-12-31
+- Added migration `0032` with a trigger that permits the initial canonical artifact attachment but rejects later changes to its format, digest, or JSON content.
+- Extended the PostgreSQL provenance integration test to attach a valid canonical artifact, attempt to replace its digest, and verify the original digest remains persisted.
+- Why: the repository already enforces write-once canonical artifacts in application code, but SQL-level updates could otherwise invalidate the provenance used by provider mappings and deployments. The database now independently protects the canonical source of that provenance.
+- Validation: migration-history, migration-application, type-check, lint, and PostgreSQL integration CI required after the current commit series.
+
+- The same trigger also freezes the version's source identity (`workflow_id`, `version_number`) and graph (`nodes`, `edges`) after canonical compilation. This prevents the stored digest from becoming detached from the source graph it represents.
+- Added a PostgreSQL assertion that attempts to mutate the source nodes after compilation and verifies the original graph remains unchanged.
+
+
+### Enforce execution/workflow-version ownership in PostgreSQL — 2026-12-31
+- Replaced the scalar execution-to-version foreign key with a composite foreign key over `(workflow_id, workflow_version_id)`, referencing the exact owning pair in `workflow_versions`.
+- Added migration `0033` with a preflight that aborts if existing execution rows pin a version belonging to another workflow; legacy rows with a null version remain supported.
+- Added PostgreSQL integration coverage for rejected cross-workflow pins, accepted matching pins, and accepted legacy unpinned executions.
+- Why: application-level ownership checks in execution creation do not protect direct SQL, maintenance scripts, or future repository paths. The database now independently guarantees that an execution's immutable version belongs to its workflow.
+- Validation: run migration-history checks, PostgreSQL migration application, type-check, lint, and the full CI test suite on this direct `dev` change.
+
+
+### Enforce workflow owner identity on executions and deployments — 2026-12-31
+- Added a unique `(id, user_id)` workflow key and composite foreign keys from executions and deployed workflows to that owner identity.
+- Added migration `0034` with fail-closed preflight checks for existing execution/deployment rows whose user differs from the workflow owner.
+- Updated Drizzle schemas, migration journal, and snapshot metadata.
+- Expanded PostgreSQL integration coverage to reject cross-owner execution and deployment writes while retaining valid owner writes.
+- Corrected prior integration assertions to account for the persistence adapter's intentional sanitization of database constraint errors; tests now assert rejection without depending on internal PostgreSQL constraint names.
+- Why: independent workflow and user foreign keys only prove both records exist. They do not prove the user owns the referenced workflow. Composite constraints enforce that relationship in PostgreSQL.
+- Validation: migration-history, migration-application, type-check, lint, and PostgreSQL test results are required before considering this invariant verified.
+
+
+### FND-044 implementation progress — 2026-12-31
+
+- Added the provider-neutral `GitHubRepositoryPort` in core for installation inspection, repository discovery/creation, branch-head inspection, commit comparison, and expected-head-fenced file commits. Installation access tokens remain private to the adapter and are not represented in domain contracts.
+- Added the Project GitHub binding/synchronization contract with organization installation identity, dedicated repository identity, default and selected branches, Assembly path, last successful commit and Project revision, sync status/revision, and structured conflict information.
+- Added revision-fenced state transitions: a sync starts only from the expected persisted sync revision and known remote head; completion must match the Project revision captured at start; unresolved conflicts cannot be cleared by a new sync attempt; conflict recording preserves the last successful checkpoint.
+- Added unit coverage for successful start/completion, stale sync revisions, unexpected remote heads, stale Project revision completion, divergence recording, and conflict non-bypass.
+- Why: the core provider boundary prevents GitHub SDK coupling, while the domain state machine prevents concurrent or stale synchronization attempts from overwriting a newer Project or remote repository state.
+- Remaining: durable PostgreSQL organization-installation and one-to-one repository binding, migration/snapshot, authorization-aware application operations, concrete GitHub adapter, and API composition. FND-044 remains in progress; this slice is not an end-to-end integration.
+
+
+### FND-044 implementation progress — durable repository binding and PostgreSQL adapter
+
+- Added migration `0035_project_github_repository_bindings.sql` and Drizzle schemas for Organization GitHub App installation projections and Project repository bindings.
+- Added a globally unique installation identity, one binding per Project, one Project per GitHub repository, and installation-scoped repository-name uniqueness.
+- Added composite foreign keys tying each binding to its exact workflow-backed Project, Workspace, Organization, and the installation registered to that Organization. Added database checks for sync lifecycle, revisions, commit SHAs, branch names, repository identity, and conflict-state consistency.
+- Added `createPostgresProjectGitHubSyncAdapter` with membership/role authorization, idempotent connect behavior, optimistic sync revision and remote-head compare-and-swap, revision-pinned completion, conflict/failure recording, and guarded disconnect.
+- Registered the sync port in the Projects module and wired its PostgreSQL adapter into the default application composition. Added authenticated application operations to inspect and disconnect a Project's binding.
+- Added PostgreSQL integration coverage for unique repository ownership, cross-Organization rejection, and durable sync checkpoints, plus adapter tests for authorization and compare-and-swap behavior.
+- Why: the repository relationship and synchronization lifecycle now have durable persistence and application-level access controls, rather than remaining contract-only. The provider API adapter and installation lifecycle/webhook handling are still required before remote GitHub operations can be considered end-to-end.
+
+
+### FND-044 — GitHub App installation lifecycle projection
+
+- Added a transactionally persisted webhook delivery ledger keyed by GitHub delivery ID, including collision detection for reused IDs.
+- Added provider timestamp ordering so delayed webhook deliveries cannot reverse newer installation state.
+- Added suspend, unsuspend, and uninstall transitions. Suspension fences in-flight sync revisions and marks bindings failed; uninstall disconnects bindings without deleting repository identity or sync history.
+- Added a PostgreSQL lifecycle adapter and regression tests for atomic changes, duplicates, delivery-ID collisions, stale events, and invalid input.
+- Webhook signature verification remains an HTTP/provider-boundary responsibility; this adapter accepts only events already verified against the raw request body.
+- Why: lifecycle events must stop unsafe repository writes, tolerate webhook retries, and preserve linkage for recovery after uninstall.
+
+
+### FND-044 — Signed GitHub App installation webhook ingress
+
+- Added an API route mounted before the global JSON parser so GitHub's exact raw request bytes remain available for HMAC verification.
+- Verifies `X-Hub-Signature-256` using SHA-256 HMAC and constant-time digest comparison; validates event type, delivery UUID, action, installation ID, and provider timestamp before application dispatch.
+- Fails closed when the webhook secret is missing or weak, rejects unsupported/malformed payloads, and returns retryable 503 responses for persistence failures without exposing internal error details.
+- Added HTTP-level tests for valid signatures, invalid signatures, unsupported events, malformed payloads, missing secrets, weak secrets, and normalized persistence errors.
+- Why: a lifecycle projection must only accept authentic GitHub deliveries. Raw-body verification at the HTTP boundary closes the trust gap left by the persistence adapter's verified-event contract.
+
+
+### FND-044 — Organization-scoped GitHub App installation registration
+
+- Added an installation-registration port and PostgreSQL adapter for server-verified GitHub App installation metadata.
+- Registration requires an authenticated Organization owner/admin and supports safe refresh of the same installation association.
+- The upsert refuses installation-ID reassignment across Organizations and rejects provider timestamps older than the persisted projection.
+- Exposed the registration operation through the application facade and Projects module; added adapter tests for authorization, reassignment, stale metadata, invalid account types, and persistence failure.
+- Why: lifecycle events can only update a trusted installation projection after an initial, explicitly authorized Organization association exists.
+- Integration boundary: caller must obtain installation metadata from a server-side GitHub API request using the GitHub App credential flow. Browser-supplied metadata is not trusted.
+
+
+### FND-044 — GitHub App installation provider verification
+
+- Added a native GitHub App provider adapter that signs short-lived RS256 App JWTs and calls GitHub's authenticated installation endpoint.
+- Added an authenticated Organization installation verification endpoint. It obtains installation identity from GitHub rather than trusting browser-supplied account metadata, then delegates the association to the application authorization/persistence boundary.
+- Rejects User installations, malformed IDs, mismatched provider identities, and provider failures; never issues, caches, or returns installation access tokens.
+- Added cryptographic/provider tests and documented server credential environment variables.
+- Why: the installation association must be backed by the GitHub App's own credentials before it can activate repository integration.
+
+### FND-044 — GitHub App ingress and credential hardening follow-up
+- Corrected the installation verification route's bearer-token parser so it accepts standard HTTP whitespace between the Bearer scheme and credential; strengthened the JWT test to require the three dot-separated compact-token segments.
+- Corrected webhook-secret configuration semantics: an empty or unset value now consistently disables processing with HTTP 503, while a non-empty secret shorter than 32 characters or padded with whitespace is rejected at startup.
+- Fixed literal escaped-newline sequences in API route mounting so the raw-body webhook route is actually registered before Express JSON parsing; cleaned duplicate GitHub App environment entries.
+- Why: the installation association and signed webhook code must be reachable and must distinguish disabled configuration from invalid credentials. These defects were found by reviewing the integrated API entry point and the CI test failures, not by adding tests alone.
+- Validation: awaiting the full GitHub Actions workflow after this correction batch.
+
+### FND-044 — Installation-scoped repository discovery
+- Implemented installation access-token exchange using a short-lived GitHub App JWT; the token is held only inside the provider adapter.
+- Added bounded pagination of installation repositories, strict provider-response validation, normalized owner metadata, and safe error mapping.
+- Added an authenticated Organization-scoped repository discovery endpoint. It re-verifies the installation and repeats the Organization registration operation before listing, so current Owner/Admin authorization and installation uniqueness are enforced on every request.
+- Added provider and HTTP route regression tests for token exchange, repository metadata, malformed provider payloads, and authorization-before-discovery.
+- Why: repository selection must be based on the repositories actually accessible to the verified installation, not browser-supplied repository names or IDs. This establishes that trusted discovery boundary before Project binding is implemented.
+- Validation: awaiting CI for this implementation batch.
+
+### FND-044 — Repository discovery provider trust-boundary correction
+- Corrected the installation-token exchange test's JWT assertion: the mock had been matching literal backslash characters instead of the three compact-JWT segments, causing the provider test to fail before exercising repository discovery.
+- Tightened GitHub repository response validation so `full_name` must exactly match the verified owner login and repository name, and `html_url` must be the canonical URL for that full name. Bounded default-branch metadata length.
+- Added a regression case for inconsistent owner/full-name metadata.
+- Why: repository selection must not accept internally inconsistent provider identity fields, and the test must validate the actual JWT authorization format rather than an incorrectly escaped pattern.
+- Validation: previous CI had 170/171 test files and 1325/1326 tests passing; the single failure was this mock assertion. Re-run CI is required for the correction.
+
+### FND-044 — Verified Project repository connection
+- Added an application-facade operation for connecting a Project GitHub binding; it authenticates the actor and delegates persistence to the existing Project GitHub sync port.
+- Added installation-scoped branch lookup using a short-lived installation token. The provider returns only the verified commit SHA and never exposes the token.
+- Added `POST /api/v1/organizations/:organizationId/projects/:projectId/github/connection`. The route re-verifies the installation association, selects repository identity from installation-scoped GitHub discovery, rejects unavailable or archived repositories, verifies the requested branch with GitHub, validates the relative Assembly path, and only then invokes the application operation.
+- The existing PostgreSQL adapter remains the final authorization boundary: Project workspace-admin membership, Organization Owner/Admin membership, active installation, and installation Organization ownership are checked in the persistence query.
+- Added route tests for successful verified connection and rejection of repositories not granted to the installation, plus provider tests for branch-head lookup and missing branches.
+- Why: repository discovery alone does not establish a Project binding. This completes the secure selection-to-persistence path while keeping provider credentials and untrusted browser metadata outside the domain boundary.
+- Validation: CI queued after implementation; awaiting workflow results.
+
+
+### FND-044 — Enforce complete Git ref validation at the persistence boundary
+- Replaced the selected-branch regex-only check with the existing Git-ref validator for both the selected branch and provider-reported default branch.
+- Applied the same validation when decoding persisted bindings, and revalidated the Assembly path on read so malformed legacy or externally written rows fail closed.
+- Added regression coverage for forbidden Git ref sequences, hidden path components, lockfile suffixes, control characters, whitespace, and invalid default-branch metadata; assertions verify rejection occurs before any database query.
+- Why: the API route's provider lookup is not the final trust boundary. Direct application callers and persisted rows must obey Git ref syntax independently, preventing invalid refs from entering future synchronization operations.
+- Validation: full GitHub Actions workflow required for this direct `dev` change.
+
+
+### FND-044 — Reject malformed Git refs at HTTP ingress
+- Added Git-ref validation to the Project connection request schema, using the same prohibited characters and structural rules as the PostgreSQL adapter.
+- Invalid branch names now return HTTP 400 before installation verification, repository enumeration, branch lookup, or persistence.
+- Added HTTP regression coverage for malformed sequences, trailing separators, lone at-sign refs, and ASCII control characters; verifies no provider or application calls occur.
+- Why: reject malformed client input at the earliest boundary while retaining the PostgreSQL adapter's independent validation as defense in depth.
+- Validation: full GitHub Actions workflow required for this direct `dev` change.
+
+
+### FND-044 — Revision-fenced Project GitHub configuration updates
+- Added a dedicated configuration-update operation across the Projects port, PostgreSQL adapter, application facade, and API route.
+- Added authenticated `PATCH /api/v1/organizations/:organizationId/projects/:projectId/github/connection/configuration`. The route loads the current binding, checks Organization ownership and expected sync revision, re-verifies the GitHub App installation, confirms the exact existing repository remains available, and verifies the requested branch with GitHub.
+- Persistence cannot change repository or installation identity. It requires Workspace-admin plus Organization Owner/Admin authorization, an active installation, a matching sync revision, and a non-running sync state.
+- A successful branch/path change increments the sync revision and clears the previous commit/revision checkpoint, conflict, and error state; the next sync must establish a fresh baseline.
+- Added adapter and HTTP tests for successful reconfiguration, provider verification, stale-revision fencing, invalid inputs, and checkpoint invalidation.
+- Why: users can correct a branch or Assembly location without disconnecting/recreating the integration. Configuration changes must invalidate stale checkpoints and must never redirect a running sync or silently replace the connected repository.
+- Validation: full GitHub Actions workflow required for this direct `dev` change.
+
+- Reconfiguration also pins the newly verified remote branch HEAD as the new sync base. This avoids treating an existing non-empty branch as an empty repository and protects remote content during the first sync after a branch change.
+
+
+### FND-044 — Initial connection remote baseline
+- Corrected the initial Project GitHub connection path to persist the selected branch HEAD verified through the installation-scoped GitHub API.
+- Passed the verified SHA through the API route, application facade, Projects port, and PostgreSQL insert. The value is validated as a 40-character commit SHA and stored in `last_synced_commit_sha` at connection time.
+- Added adapter and route assertions proving the remote SHA is persisted and passed from provider verification; updated integration documentation.
+- Why: the sync-start compare-and-swap requires the expected remote HEAD to equal the persisted checkpoint. Previously a connected repository with existing commits was persisted with a null checkpoint, making the first sync fail its remote-head precondition. The fix records a remote base without falsely marking any Project revision as synchronized.
+- Validation: GitHub Actions run #53180864482 was still building the preceding configuration-update change when this fix was prepared; the new push will trigger a combined full workflow.
+
+
+### FND-044 — Enforce active installation at synchronization boundaries
+- Added active Organization installation predicates to the PostgreSQL sync-start and sync-completion compare-and-swap statements.
+- Both transitions now require the exact installation associated with the Project binding to remain active. This complements webhook revision fencing: a suspended installation cannot restart a failed binding, and completion cannot be accepted after the installation becomes inactive.
+- Extended adapter regression assertions for the active installation and Organization account-type checks; documented the persistence invariant.
+- Why: lifecycle state must remain authoritative at every synchronization transition, not only at connection and configuration time. A stale failed binding must not be enough to restart synchronization after suspension.
+- Validation: preceding baseline implementation passed GitHub Actions run #53181408083; this change requires its own full workflow.
+
+### FND-045 — Product-led authentication experience
+- Replaced the centered, single-column authentication screen with a responsive split composition: a focused sign-in surface on the left and an inset, glass-finished product showcase on the right at desktop widths.
+- Built four bespoke animated product scenes grounded in the Clarity product model: visual Assembly composition, permission-aware AI engineering, Organization/Workspace collaboration, and source/deployment operations visibility. Each scene uses its own diagram and visual language rather than generic feature cards.
+- Added a two-second cross-fade/slide carousel with direct accessible slide controls and reduced-motion support. The visual panel uses restrained ambient lighting, a fine grid texture, translucent surfaces, and minimal elevation; the page background has layered animated light fields.
+- Refined the authentication card with a rounder silhouette, lighter border treatment, no heavy shadow, clearer sign-in hierarchy, and responsive spacing. The existing GitHub OAuth operation remains unchanged.
+- Why: authentication is the first product touchpoint. The page should communicate Clarity's actual capabilities and visual quality before sign-in, while retaining the existing authentication contract and remaining usable on narrow screens and reduced-motion settings.
+- Validation: implementation committed to `dev`; GitHub Actions full workflow is the authoritative build/typecheck/lint/test validation and is pending for this change.
+
+### FND-046 — Continuous motion and authentication contract regression
+- Upgraded the product showcase scenes so all four illustrations have recurring motion while active: Assembly graph flow and node movement, agent activity/pulsing review state and a travelling scan highlight, rotating collaboration topology and floating role nodes, and operations health heartbeat, deployment pulse, and recurring activity indicators.
+- Kept the two-second carousel transition and interactive slide controls; the scene-level animation now continues between carousel transitions instead of relying only on entrance animation.
+- Restored the explicit supported-provider sentence in the authentication component as visually hidden accessible content. The authentication redesign had removed this text, causing the existing semantic theme contract test to fail even though GitHub OAuth itself remained wired correctly.
+- Why: each product scene should visibly communicate a live, working system rather than a static mockup, and existing product/authentication contract tests must remain valid through visual redesigns.
+- Validation: the failure in GitHub Actions run `53195788300` was isolated to the missing `GitHub is the currently supported sign-in provider.` contract string; 170 of 171 test files passed and type checking/linting completed successfully. The regression is restored. CI for the follow-up commits is pending.
+
+
+### FND-047 — Guarded GitHub commit and comparison primitives
+- Extended the GitHub App installation provider with commitFiles and compareCommits operations for the remote Project synchronization path.
+- Commit creation first reads the selected branch ref and rejects a changed remote head, loads the expected parent's tree, creates validated UTF-8 blobs and a derived tree, creates a commit whose only parent is the expected base, and advances the branch with a non-forced ref update. Concurrent updates are surfaced as GITHUB_REMOTE_HEAD_CHANGED; the provider does not force-push or silently overwrite remote work.
+- Comparison returns GitHub's ahead/behind counts and merge-base SHA, plus the count of returned changed-file entries. The documented GitHub response file-list limit is respected; divergence decisions must use ahead/behind and merge-base metadata rather than treating the file count as exhaustive.
+- Added provider tests for the complete Git data API call sequence, non-forced ref update, stale-head rejection before blob writes, commit comparison mapping, and unsafe path rejection before token exchange.
+- Why: the existing sync state machine already fences local revisions and expected remote heads, but the provider lacked the remote Git operations required to publish or inspect a synchronization result. These primitives close that provider capability gap without introducing an internal retry queue or bypassing the existing revision fencing.
+- Validation: GitHub Actions run for the implementation commits is pending; no test-pass claim is made until the workflow completes.
+
+
+### FND-048 — Final remote-head fence for GitHub commits
+- Added a second branch-head read after blob/tree/commit construction and immediately before the non-forced branch reference update. If the branch moved during commit construction, the operation now returns GITHUB_REMOTE_HEAD_CHANGED without attempting to advance it.
+- Kept the non-forced ref update as the final GitHub fast-forward safeguard. GitHub's REST reference update does not expose an expected-SHA atomic compare-and-swap, so documentation explicitly records that the second read narrows (but cannot eliminate) the race window.
+- Tightened commit payload validation: reject .git path segments, backslashes, NUL bytes, traversal, duplicate paths, and individual UTF-8 file payloads above 5 MB before installation-token exchange.
+- Made commitFiles and compareCommits required members of the concrete installation provider contract now that the implementation exists.
+- Added tests for remote advancement during object construction, the second read in the successful request sequence, Git metadata path rejection, and oversized payload rejection.
+- Why: checking the branch only before constructing Git objects leaves a substantial interval in which another actor can update the remote branch. A second check materially reduces the stale-write window and the final non-forced update still prevents non-fast-forward overwrites.
+- Validation: GitHub Actions workflow for the latest commit is pending; no local test execution or CI success is claimed.
+
+### FND-048 — CI type-check correction
+- Fixed the implicit-`any` parameter in the GitHub commit path-segment validator by explicitly typing each segment as a string.
+- The first full Actions run for the FND-048 implementation reached type checking and stopped on this compiler error; lint, migration, and test steps were consequently skipped. A fresh full workflow is required after this correction.
+- Why: the validator must remain strict under the repository's TypeScript no-implicit-any configuration; this is a build-blocking correction, not a behavioral relaxation.
+- Validation: correction committed to `dev`; follow-up GitHub Actions validation is pending.
+
+### FND-048 — CI regression corrections
+- Corrected the GitHub provider test's JSON fixture to use a valid TypeScript string literal. The previous Actions run passed workspace build, type checking, lint, and migrations, but Vitest could not parse this test file because of an invalid Unicode escape sequence.
+- The earlier provider callback implicit-`any` compiler error was also corrected in the preceding commit.
+- Validation: awaiting a fresh full GitHub Actions run against the corrected source and fixture.

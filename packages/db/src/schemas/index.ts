@@ -37,3 +37,4 @@ export * from "./eventConsumerSnapshotSchema.js";
 export * from "./invitationDeliveryTenantFairnessSchema.js";
 
 export * from "./workflowRuntimeArtifactSchema.js";
+export * from "./githubIntegrationSchema.js";

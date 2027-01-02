@@ -21,6 +21,8 @@ export const workflowRuntimeArtifacts = pgTable("workflow_runtime_artifacts", {
 }, (table) => ({
     identityUnique: uniqueIndex("workflow_runtime_artifacts_identity_uidx")
         .on(table.workflowVersionId, table.providerId, table.canonicalDigest),
+    idVersionUnique: uniqueIndex("workflow_runtime_artifacts_id_version_uidx")
+        .on(table.id, table.workflowVersionId),
     providerLookup: index("workflow_runtime_artifacts_provider_idx")
         .on(table.providerId, table.artifactId),
 }));

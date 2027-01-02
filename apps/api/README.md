@@ -136,3 +136,99 @@ Rollout sequence:
 5. Monitor credential decryption errors and the aggregate legacy/v1 inventory before scheduling bounded rewrap.
 
 Vault and deployment writes generate the immutable row UUID before encryption and bind the envelope's authenticated context to that UUID and owner. The database insert persists the same UUID. The flag is not a substitute for deployment-wide coordination: do not enable it until every process that may read these rows supports v1 envelopes. Keep historical key material available until all legacy rows and external copies have been inventoried and retired under an approved procedure.
+
+## GitHub App installation verification and webhooks
+
+The API exposes an authenticated installation-association operation at
+`POST /api/v1/organizations/:organizationId/github/installation/verify`.
+The request body contains only the numeric `installationId`; the API verifies
+installation identity and Organization account metadata using a short-lived
+GitHub App JWT before asking the application layer to authorize and persist the
+Organization association. User installations are rejected. The App private key
+is server-only and installation access tokens are not returned by this flow.
+
+GitHub installation lifecycle deliveries are accepted at
+`POST /api/v1/github/webhooks`. This route is mounted before Express JSON
+parsing, verifies `X-Hub-Signature-256` over the original raw bytes, and then
+validates the event, delivery ID and installation payload before dispatch.
+Configure `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, and
+`GITHUB_APP_WEBHOOK_SECRET` through the deployment secret manager. The
+webhook secret must contain at least 32 non-padded characters. An unset or
+empty webhook secret leaves the endpoint disabled and returns HTTP 503; weak
+non-empty secrets fail application startup. Never commit production values.
+
+The installation verification endpoint requires a Supabase bearer access token
+and an Organization owner/admin. A successful provider lookup alone does not
+authorize association: the application registration adapter enforces the
+Organization membership and global installation-identity constraints.
+
+Installation repository discovery is available at
+`GET /api/v1/organizations/:organizationId/github/installation/:installationId/repositories`.
+The route first re-verifies the installation against the GitHub App and repeats
+the Organization association operation, which enforces the caller's current
+Owner/Admin authorization and installation-to-Organization uniqueness before
+repository data is returned. The provider exchanges its App JWT for a
+short-lived installation access token, paginates the installation's repository
+list in bounded pages, validates the provider response shape, and returns only
+repository metadata (ID, owner, full name, HTTPS URL, default branch, privacy,
+and archived state). Access tokens remain inside the provider adapter and are
+never returned to the API caller. This is repository discovery, not yet Project
+binding: branch/path selection and persisted connection remain a separate
+verified operation.
+
+### Project GitHub repository connection
+
+- `POST /api/v1/organizations/:organizationId/projects/:projectId/github/connection` — connect a Project to a repository available to the specified active GitHub App installation.
+- The strict request body contains `installationId`, `repositoryId`, `branch`, and a relative `assemblyPath`.
+- The API re-verifies the installation and its Organization association, discovers repositories from the installation (never trusting browser-supplied repository names or URLs), rejects repositories outside that installation or archived repositories, and verifies the selected branch through GitHub before calling the application operation.
+- The persistence adapter independently enforces Project workspace-admin and Organization Owner/Admin authorization, active installation state, and installation-to-Organization ownership. Repository identity fields are populated exclusively from verified GitHub metadata.
+- Successful requests return the persisted Project GitHub binding. Invalid repository or branch selections are rejected before persistence.
+
+
+Project connection settings can be changed without replacing the repository binding:
+
+- `PATCH /api/v1/organizations/:organizationId/projects/:projectId/github/connection/configuration`
+- Strict request body: `expectedSyncRevision`, `branch`, and relative `assemblyPath`.
+- The route reloads the binding, checks the Organization scope and expected revision, re-verifies the installation, confirms the exact repository is still granted to that installation, and verifies the selected branch with GitHub.
+- The persistence update is restricted to the existing repository identity, requires Workspace-admin and Organization Owner/Admin authority, an active installation, a matching sync revision, and a non-running synchronization state.
+- A successful update increments `syncRevision`, records the newly verified remote branch HEAD as the new base, clears the previous Project revision checkpoint and conflict/error state, and requires the next synchronization to reconcile against that exact remote commit. This avoids treating a populated branch as empty. A running synchronization cannot be reconfigured; stale revisions receive HTTP 409.
+
+
+Initial repository connection records the server-verified selected-branch HEAD as `lastSyncedCommitSha` (the remote base only; no Project revision is marked synchronized). The first sync can therefore compare against the actual repository state instead of assuming the branch is empty.
+
+
+### GitHub repository commit and comparison provider operations
+
+The GitHub App provider now exposes two remote operations for the Project
+synchronization implementation:
+
+- commitFiles verifies that the selected branch still points at the caller's
+  expected base SHA, creates file blobs and a tree based on that exact commit,
+  creates a child commit, and advances the branch reference with
+  force: false. A changed base or non-fast-forward ref update is surfaced as
+  GITHUB_REMOTE_HEAD_CHANGED; callers must reconcile rather than overwrite
+  concurrent remote work.
+- compareCommits uses GitHub's compare endpoint and returns ahead/behind
+  counts, merge-base SHA, and the number of file entries returned by GitHub.
+
+Both operations exchange an installation token internally and never return it.
+Commit input is bounded and validated before credential exchange: file count,
+message length, unique relative paths, path traversal, branch refs, repository
+identity, and full commit SHAs are checked. GitHub's compare endpoint limits
+the file list it returns; filesChanged therefore represents the returned
+comparison file entries, while ahead/behind counts and merge base remain the
+authoritative divergence indicators.
+
+These provider capabilities do not themselves start or retry Project sync jobs.
+The external workflow runtime remains responsible for durable execution and
+retry policy; the application must continue to fence state transitions with
+the persisted sync revision and expected remote head.
+
+
+The commit writer also re-reads the selected branch immediately before its
+non-forced ref update and aborts if the head changed while blobs, tree, and
+commit were being constructed. GitHub's REST ref update does not expose an
+expected-SHA compare-and-swap parameter, so this second check narrows the
+concurrency window but is not a server-side atomic CAS; the non-forced update
+remains the final fast-forward protection. Commit payload validation rejects
+Git metadata paths and bounds each UTF-8 file payload to 5 MB.

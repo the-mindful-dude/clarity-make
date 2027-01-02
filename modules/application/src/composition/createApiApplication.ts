@@ -6,7 +6,7 @@ import type { SecretEncryptionPort } from "@repo/core/client";
 import { createAuthenticationModule } from "@repo/authentication/server";
 import type { AuthenticationInput, AuthenticationPort } from "@repo/authentication/client";
 import { authenticationPort } from "@repo/authentication/client";
-import { createPostgresProjectAccessAdapter, createPostgresProjectCommandAdapter, createProjectsModule } from "@repo/projects/server";
+import { createPostgresProjectAccessAdapter, createPostgresProjectCommandAdapter, createPostgresProjectGitHubSyncAdapter, createPostgresProjectGitHubInstallationLifecycleAdapter, createPostgresProjectGitHubInstallationRegistrationAdapter, createProjectsModule } from "@repo/projects/server";
 import {
   createOrganizationModule,
   createPostgresOrganizationAccessAdapter,
@@ -32,8 +32,8 @@ import {
   createPostgresWorkspaceInvitationRepository,
   createPostgresWorkspaceMembershipRepository
 } from "@repo/workspace/server";
-import type { ProjectAccessPort, ProjectCommandPort, ProjectDetail, ProjectLifecycleStatus, ProjectMutationResult, ProjectSummary } from "@repo/projects/client";
-import { projectAccessPort, projectCommandPort } from "@repo/projects/client";
+import type { ProjectAccessPort, ProjectCommandPort, ProjectDetail, ProjectLifecycleStatus, ProjectMutationResult, ProjectSummary, ProjectGitHubBinding, ProjectGitHubSyncPort, VerifiedGitHubInstallationEvent, GitHubInstallationLifecycleResult, ProjectGitHubInstallationLifecyclePort, VerifiedGitHubInstallationRegistration, ProjectGitHubInstallationRegistrationPort } from "@repo/projects/server";
+import { projectAccessPort, projectCommandPort, projectGitHubSyncPort } from "@repo/projects/client";
 import type {
   WorkspaceAccessPort,
   WorkspaceInvitationReceipt,
@@ -241,6 +241,29 @@ export interface AcceptWorkspaceInvitationOperation {
 }
 
 export interface GetProjectOperation { readonly authentication: AuthenticationInput; readonly projectId: string; }
+export interface GetProjectGitHubBindingOperation { readonly authentication: AuthenticationInput; readonly projectId: string; }
+export interface ConnectProjectGitHubRepositoryOperation {
+  readonly authentication: AuthenticationInput;
+  readonly projectId: string;
+  readonly installationId: string;
+  readonly repositoryId: string;
+  readonly repositoryFullName: string;
+  readonly repositoryUrl: string;
+  readonly defaultBranch: string;
+  readonly branch: string;
+  readonly assemblyPath: string;
+  readonly remoteHeadSha: string;
+}
+export interface UpdateProjectGitHubRepositoryConfigurationOperation {
+  readonly authentication: AuthenticationInput;
+  readonly projectId: string;
+  readonly expectedSyncRevision: number;
+  readonly branch: string;
+  readonly assemblyPath: string;
+  readonly defaultBranch: string;
+  readonly remoteHeadSha: string;
+}
+export interface DisconnectProjectGitHubRepositoryOperation { readonly authentication: AuthenticationInput; readonly projectId: string; }
 
 export interface CreateProjectOperation {
   readonly authentication: AuthenticationInput;
@@ -266,6 +289,9 @@ export interface CreateApiApplicationOptions {
   readonly authentication: AuthenticationPort;
   readonly projectAccess?: ProjectAccessPort;
   readonly projectCommands?: ProjectCommandPort;
+  readonly projectGitHubSync?: ProjectGitHubSyncPort;
+  readonly projectGitHubInstallationLifecycle?: ProjectGitHubInstallationLifecyclePort;
+  readonly projectGitHubInstallationRegistration?: ProjectGitHubInstallationRegistrationPort;
   readonly workspaceAccess: WorkspaceAccessPort;
   readonly persistence: PersistencePort;
   /** When configured, invitation tokens are encrypted into durable delivery intents and omitted from API receipts. */
@@ -282,6 +308,13 @@ export interface ApiApplication {
   updateOrganizationMetadata(input: UpdateOrganizationMetadataOperation): Promise<Result<{ readonly id: string; readonly name: string; readonly updatedAt: string }>>;
   authenticateAndListProjects(input: AuthenticationInput): Promise<Result<readonly ProjectSummary[]>>;
   getProject(input: GetProjectOperation): Promise<Result<ProjectDetail>>;
+  getProjectGitHubBinding(input: GetProjectGitHubBindingOperation): Promise<Result<ProjectGitHubBinding | null>>;
+  connectProjectGitHubRepository(input: ConnectProjectGitHubRepositoryOperation): Promise<Result<ProjectGitHubBinding>>;
+  updateProjectGitHubRepositoryConfiguration(input: UpdateProjectGitHubRepositoryConfigurationOperation): Promise<Result<ProjectGitHubBinding>>;
+  disconnectProjectGitHubRepository(input: DisconnectProjectGitHubRepositoryOperation): Promise<Result<void>>;
+  /** Invoke only from a webhook handler that has verified the raw-body HMAC signature. */
+  applyVerifiedGitHubInstallationEvent(event: VerifiedGitHubInstallationEvent): Promise<Result<GitHubInstallationLifecycleResult>>;
+  registerVerifiedGitHubInstallation(input: { readonly authentication: AuthenticationInput; readonly installation: VerifiedGitHubInstallationRegistration }): Promise<Result<{ readonly organizationId: string; readonly installationId: string; readonly accountLogin: string; readonly status: "active"; readonly providerUpdatedAt: string }>>;
   createProject(input: CreateProjectOperation): Promise<Result<ProjectMutationResult>>;
   updateProject(input: UpdateProjectOperation): Promise<Result<ProjectMutationResult>>;
   transitionProject(input: TransitionProjectOperation): Promise<Result<ProjectMutationResult>>;
@@ -326,6 +359,9 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   const projectsOptions = {
     projectAccess: options.projectAccess ?? createPostgresProjectAccessAdapter(options.persistence),
     projectCommands: options.projectCommands ?? createPostgresProjectCommandAdapter(options.persistence),
+    projectGitHubSync: options.projectGitHubSync ?? createPostgresProjectGitHubSyncAdapter(options.persistence),
+    projectGitHubInstallationLifecycle: options.projectGitHubInstallationLifecycle ?? createPostgresProjectGitHubInstallationLifecycleAdapter(options.persistence),
+    projectGitHubInstallationRegistration: options.projectGitHubInstallationRegistration ?? createPostgresProjectGitHubInstallationRegistrationAdapter(options.persistence),
     ...(options.onActorContextEstablished
       ? { onActorContextEstablished: options.onActorContextEstablished }
       : {})
@@ -374,6 +410,9 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
   const authentication = runtime.ports.resolve(authenticationPort);
   const projects = runtime.ports.resolve(projectAccessPort);
   const projectCommands = runtime.ports.resolve(projectCommandPort);
+  const projectGitHubSync = runtime.ports.resolve(projectGitHubSyncPort);
+  const projectGitHubInstallationLifecycle = projectsOptions.projectGitHubInstallationLifecycle;
+  const projectGitHubInstallationRegistration = projectsOptions.projectGitHubInstallationRegistration;
   const workspaceAccess = runtime.ports.resolve(workspaceAccessPort);
   const organizationAccess = runtime.ports.resolve(organizationAccessToken);
   const organizationAuthorization = runtime.ports.resolve(organizationAuthorizationPort);
@@ -958,6 +997,66 @@ export async function createApiApplication(options: CreateApiApplicationOptions)
       const authenticated = await authentication.authenticate(input.authentication);
       if (!authenticated.ok) return authenticated;
       return projects.getAccessibleProject(authenticated.value, input.projectId);
+    },
+
+    async getProjectGitHubBinding(input) {
+      const authenticated = await authentication.authenticate(input.authentication);
+      if (!authenticated.ok) return authenticated;
+      return projectGitHubSync.getBinding(authenticated.value.actorId, input.projectId);
+    },
+
+    async connectProjectGitHubRepository(input) {
+      const authenticated = await authentication.authenticate(input.authentication);
+      if (!authenticated.ok) return authenticated;
+      return projectGitHubSync.connect(authenticated.value.actorId, {
+        projectId: input.projectId,
+        installationId: input.installationId,
+        repositoryId: input.repositoryId,
+        repositoryFullName: input.repositoryFullName,
+        repositoryUrl: input.repositoryUrl,
+        defaultBranch: input.defaultBranch,
+        branch: input.branch,
+        assemblyPath: input.assemblyPath,
+        remoteHeadSha: input.remoteHeadSha
+      });
+    },
+
+    async registerVerifiedGitHubInstallation(input) {
+      const authenticated = await authentication.authenticate(input.authentication);
+      if (!authenticated.ok) return authenticated;
+      return projectGitHubInstallationRegistration.registerVerifiedInstallation(
+        authenticated.value.actorId,
+        input.installation
+      );
+    },
+
+    async applyVerifiedGitHubInstallationEvent(event) {
+      // Signature verification belongs to the HTTP adapter, which must pass
+      // the original raw request body through its HMAC verification first.
+      return projectGitHubInstallationLifecycle.applyVerifiedEvent(event);
+    },
+
+    async updateProjectGitHubRepositoryConfiguration(input) {
+      const authenticated = await authentication.authenticate(input.authentication);
+      if (!authenticated.ok) return authenticated;
+      return projectGitHubSync.updateConfiguration(authenticated.value.actorId, input.projectId, {
+        expectedSyncRevision: input.expectedSyncRevision,
+        branch: input.branch, assemblyPath: input.assemblyPath, defaultBranch: input.defaultBranch,
+        remoteHeadSha: input.remoteHeadSha
+      });
+    },
+
+    async disconnectProjectGitHubRepository(input) {
+      const authenticated = await authentication.authenticate(input.authentication);
+      if (!authenticated.ok) return authenticated;
+      const binding = await projectGitHubSync.getBinding(authenticated.value.actorId, input.projectId);
+      if (!binding.ok) return binding;
+      if (!binding.value) return failure({
+        code: "PROJECT_GITHUB_NOT_CONNECTED",
+        message: "The Project does not have a connected GitHub repository.",
+        retryable: false
+      });
+      return projectGitHubSync.disconnect(authenticated.value.actorId, input.projectId, binding.value.syncRevision);
     },
 
     async createProject(input) {

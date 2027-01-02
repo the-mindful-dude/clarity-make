@@ -21,6 +21,9 @@ import workspaceRoute from "./routes/workspace.route";
 import { createOrganizationRouter } from "./routes/organization.route.js";
 import { createDefaultApiApplicationRuntime, createPostgresOperationalHealthReaderForApplication } from "@repo/application/api";
 import { createOperationalHealthRouter } from "./routes/operational-health.route.js";
+import { createGitHubAppWebhookRouter } from "./routes/github-app-webhook.route.js";
+import { createGitHubAppInstallationProvider } from "./adapters/github-app-installation-provider.js";
+import { createGitHubAppInstallationRouter } from "./routes/github-app-installation.route.js";
 import { parseOperationalHealthReconciliationThresholds } from "@repo/application/server";
 import {credentialSecretReader} from "./adapters/credentialSecretReader.js";
 import {
@@ -71,6 +74,12 @@ const readiness = createReadinessProbe();
 const allowedOrigins = parseAllowedOrigins(process.env.CORS_ALLOWED_ORIGINS);
 app.use(cors(createCorsOptions(allowedOrigins)));
 
+// GitHub signs the exact request bytes. Mount this raw-body endpoint before the JSON parser.
+app.use("/api/v1/github/webhooks", createGitHubAppWebhookRouter({
+    application: apiApplication,
+    secret: process.env.GITHUB_APP_WEBHOOK_SECRET
+}));
+
 // Bound JSON request bodies before they reach any controller. The default is
 // deliberately small; override only with a conscious deployment decision.
 const JSON_BODY_LIMIT = process.env.JSON_BODY_LIMIT ?? "1mb";
@@ -107,6 +116,16 @@ if (operationalHealthToken && activeEncryptionKeyId) {
     logger.warn("Api", "Operational health endpoint disabled: both OPERATIONAL_HEALTH_TOKEN and SECRET_ENCRYPTION_ACTIVE_KEY_ID are required.");
 }
 
+const githubAppInstallationProvider = process.env.GITHUB_APP_ID && process.env.GITHUB_APP_PRIVATE_KEY
+    ? createGitHubAppInstallationProvider({
+        appId: process.env.GITHUB_APP_ID,
+        privateKey: process.env.GITHUB_APP_PRIVATE_KEY
+    })
+    : null;
+app.use("/api/v1/organizations", createGitHubAppInstallationRouter({
+    application: apiApplication,
+    provider: githubAppInstallationProvider
+}));
 app.use("/api/v1/organizations", createOrganizationRouter(apiApplication));
 app.use("/api/v1/workflows", workflowRoutes);
 app.use('/api/v1/workspaces',workspaceRoute);

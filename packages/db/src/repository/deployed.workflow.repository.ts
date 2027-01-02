@@ -57,7 +57,17 @@ export async function getDeploymentById(id: string): Promise<DeploymentExecution
             runtimeArtifactMetadata: workflowRuntimeArtifacts.metadata,
         })
         .from(deployedWorkflows)
-        .leftJoin(workflowRuntimeArtifacts, eq(deployedWorkflows.runtimeArtifactId, workflowRuntimeArtifacts.id))
+        // Expose a mapping only when it belongs to the exact pinned version and digest.
+        .leftJoin(workflowVersions, and(
+            eq(deployedWorkflows.workflowVersionId, workflowVersions.id),
+            eq(workflowVersions.workflowId, deployedWorkflows.workflowId),
+            eq(workflowVersions.artifactFormat, "clarity-assembly-v1"),
+        ))
+        .leftJoin(workflowRuntimeArtifacts, and(
+            eq(deployedWorkflows.runtimeArtifactId, workflowRuntimeArtifacts.id),
+            eq(workflowRuntimeArtifacts.workflowVersionId, deployedWorkflows.workflowVersionId),
+            eq(workflowRuntimeArtifacts.canonicalDigest, workflowVersions.artifactDigest),
+        ))
         .where(
             and(
                 eq(deployedWorkflows.id, id),

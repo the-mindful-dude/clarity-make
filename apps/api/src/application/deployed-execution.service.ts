@@ -116,8 +116,9 @@ export class DeployedExecutionService {
         if (!provisioned.ok) return failExecution(provisioned.error.message);
         if (provisioned.value.provider !== reference.provider ||
             provisioned.value.artifact.artifactId !== reference.artifactId ||
-            provisioned.value.artifact.revision !== reference.revision) {
-            return failExecution("The runtime provisioned an instance for a different artifact revision.", 502);
+            provisioned.value.artifact.revision !== reference.revision ||
+            (reference.digest !== undefined && provisioned.value.artifact.digest !== reference.digest)) {
+            return failExecution("The runtime provisioned an instance for a different artifact identity or digest.", 502);
         }
 
         let started;
