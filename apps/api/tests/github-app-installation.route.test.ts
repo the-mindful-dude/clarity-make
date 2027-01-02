@@ -5,7 +5,7 @@ import express from "express";
 import { success } from "@repo/core/client";
 import { createGitHubAppInstallationRouter } from "../src/routes/github-app-installation.route.js";
 vi.mock("../src/application/workflow-version-artifact.service.js", () => ({
-  compileAndPersistWorkflowVersion: vi.fn(async () => ({ ok: true, value: { format: "application/vnd.clarity.assembly+json", digest: "sha256:test", content: "{\"version\":1}" } }))
+  compileAndPersistWorkflowVersion: vi.fn(async () => ({ ok: true, value: { format: "application/vnd.clarity.assembly+json", digest: "sha256:test", content: { version: 1 } } }))
 }));
 
 const organizationId = "00000000-0000-4000-8000-000000000001";

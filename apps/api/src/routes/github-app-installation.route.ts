@@ -374,7 +374,7 @@ export function createGitHubAppInstallationRouter(options: GitHubAppInstallation
       const commit = await options.provider.commitFiles(syncing.installationId, repository, {
         branch: syncing.branch, expectedHeadSha: remoteHeadSha,
         message: "Publish workflow version " + body.data.workflowVersion,
-        files: [{ path: syncing.assemblyPath, content: artifact.value.content }]
+        files: [{ path: syncing.assemblyPath, content: JSON.stringify(artifact.value.content) }]
       });
       const completed = await options.application.completeProjectGitHubSync({
         ...auth, projectId: projectId.data, expectedSyncRevision: syncing.syncRevision,
