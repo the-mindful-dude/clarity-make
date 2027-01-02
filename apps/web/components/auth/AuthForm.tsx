@@ -24,7 +24,7 @@ export function AuthForm({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div className={cn('flex w-full flex-col gap-8', className)} {...props}>
       <div className="flex items-center gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-[16px] border border-border/80 bg-card shadow-[inset_0_1px_0_rgba(255,255,255,.07),0_8px_24px_rgba(0,0,0,.12)]">
+        <div className="flex h-11 w-11 items-center justify-center rounded-[16px] border border-border/80 bg-card shadow-md">
           <BrandMark className="h-[19px] w-[19px] fill-current text-foreground" aria-hidden="true" />
         </div>
         <div>
@@ -42,7 +42,7 @@ export function AuthForm({ className, ...props }: React.ComponentProps<'div'>) {
         </p>
       </div>
 
-      <Card className="gap-0 overflow-hidden rounded-[25px] border border-border/80 bg-card/90 py-0 shadow-[0_18px_48px_rgba(0,0,0,.16)] backdrop-blur-xl">
+      <Card className="gap-0 overflow-hidden rounded-[25px] border border-border/80 bg-card/90 py-0 shadow-xl backdrop-blur-xl">
         <CardHeader className="gap-2 px-6 pb-5 pt-7 text-left sm:px-7">
           <CardTitle className="text-[20px] font-semibold tracking-[-0.035em] text-foreground">Welcome to Clarity Make</CardTitle>
           <CardDescription className="text-[13px] leading-5 text-muted-foreground">

@@ -2273,3 +2273,11 @@ The invitation delivery repository now supports token-fenced release of claimed 
 ### Repository-wide implementation quality rule
 - Added an explicit rule to AGENTS.md requiring every task to be treated as production-important work, never as a demo by default, and requiring cohesive separation of responsibilities across files and folders rather than monolithic implementation files.
 - Why: make delivery quality and maintainable file ownership consistent across all future repository work.
+
+
+### AUTH-001 — Theme, motion, and interaction corrections
+- Replaced raw RGB shadow declarations with shared semantic shadow utilities and converted the authentication showcase surfaces and controls to semantic theme tokens. Removed the forced dark theme from the auth route so the existing system/user theme selection remains effective.
+- Separated explicit pause state from keyboard-focus pause, preventing the first click on the pause control from undoing the focus pause. The pause control is omitted after mount when reduced motion is enabled, while manual highlight selection remains available.
+- Deferred reduced-motion-dependent glow rendering until after mount to keep server and first-client markup consistent.
+- Why: resolve the theme-contract test and the concrete interaction, reduced-motion, and hydration defects identified during PR review.
+- Validation: awaiting GitHub Actions for the latest commit; no build/test pass is claimed until the full workflow completes.
