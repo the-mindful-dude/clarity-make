@@ -186,7 +186,7 @@ describe("GitHub App installation provider", () => {
     });
     await expect(provider.commitFiles?.("90001", { ownerLogin: "acme", name: "assembly" }, {
       branch: "main", expectedHeadSha: expected, message: "Sync Assembly revision",
-      files: [{ path: "assembly.json", content: "{\\"version\\":1}" }]
+      files: [{ path: "assembly.json", content: '{"version":1}' }]
     })).resolves.toMatchObject({ sha: next, treeSha: "e".repeat(40), parentShas: [expected] });
     expect(calls.map(call => call.method)).toEqual(["POST", "GET", "GET", "POST", "POST", "POST", "GET", "PATCH"]);
     expect(calls.at(-1)?.body).toEqual({ sha: next, force: false });
