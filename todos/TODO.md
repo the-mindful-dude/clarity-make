@@ -2321,3 +2321,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added adapter regression tests covering a microsecond timestamp revision above the 32-bit limit through sync start and completion.
 - Why: microsecond Project revisions are approximately 10^15, while PostgreSQL `integer` is limited to 2,147,483,647. Without this correction, valid sync transitions fail with integer overflow despite passing application validation.
 - Validation: awaiting GitHub Actions.
+
+### FND-053 — Recover accepted GitHub commits when checkpoint persistence fails
+- When GitHub accepts a publication but the local completion checkpoint fails, the API now attempts a revision-fenced transition to the existing failed state, releasing the active sync lease without advancing the successful commit or Project revision checkpoint.
+- The response preserves the accepted commit SHA and URL, identifies the checkpoint failure, and explicitly reports whether lease recovery succeeded. A later sync must inspect the remote HEAD against the unchanged baseline and resolve the resulting remote advancement rather than silently treating the artifact as synchronized.
+- Added route regression coverage for remote commit acceptance, failed local completion, lease-release invocation, and preservation of the commit identity.
+- Why: the remote Git ref update and local database checkpoint are not atomic. This path must expose the irreversible remote result and avoid leaving the binding stuck in `syncing` or falsely claiming synchronization.
+- Validation: GitHub Actions required for this direct `dev` change.

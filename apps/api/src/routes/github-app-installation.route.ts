@@ -381,7 +381,26 @@ export function createGitHubAppInstallationRouter(options: GitHubAppInstallation
         projectRevision, commitSha: commit.sha, committedAt: new Date().toISOString()
       });
       if (!completed.ok) {
-        return res.status(completed.error.retryable ? 503 : 409).json({ error: completed.error, commit: { sha: commit.sha, url: commit.htmlUrl } });
+        let leaseReleased = false;
+        try {
+          const recovery = await options.application.recordProjectGitHubFailure({
+            ...auth, projectId: projectId.data, expectedSyncRevision: syncing.syncRevision,
+            errorCode: "GITHUB_SYNC_CHECKPOINT_FAILED"
+          });
+          leaseReleased = recovery.ok;
+        } catch {
+          // Keep the accepted remote commit visible even if local lease recovery is unavailable.
+        }
+        return res.status(completed.error.retryable ? 503 : 409).json({
+          error: {
+            code: "GITHUB_SYNC_CHECKPOINT_FAILED",
+            message: "GitHub accepted the commit, but Clarity could not persist the synchronization checkpoint. Reconcile the remote commit before retrying.",
+            retryable: true,
+            cause: completed.error.code
+          },
+          commit: { sha: commit.sha, url: commit.htmlUrl },
+          recovery: { leaseReleased }
+        });
       }
       return res.status(200).json({ data: completed.value, commit: { sha: commit.sha, url: commit.htmlUrl } });
     } catch (error) {
