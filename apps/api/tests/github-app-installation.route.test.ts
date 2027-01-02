@@ -4,13 +4,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import { success } from "@repo/core/client";
 import { createGitHubAppInstallationRouter } from "../src/routes/github-app-installation.route.js";
+vi.mock("../src/application/workflow-version-artifact.service.js", () => ({
+  compileAndPersistWorkflowVersion: vi.fn(async () => ({ ok: true, value: { format: "application/vnd.clarity.assembly+json", digest: "sha256:test", content: "{\"version\":1}" } }))
+}));
 
 const organizationId = "00000000-0000-4000-8000-000000000001";
 const installationId = "90001";
 describe("GitHub App installation verification route", () => {
   let server: ReturnType<typeof createServer> | undefined;
-  async function withServer(provider: { getInstallation: ReturnType<typeof vi.fn>; listRepositories?: ReturnType<typeof vi.fn>; getBranchHead?: ReturnType<typeof vi.fn> } | null,
-    application: { registerVerifiedGitHubInstallation: ReturnType<typeof vi.fn>; connectProjectGitHubRepository?: ReturnType<typeof vi.fn>; getProjectGitHubBinding?: ReturnType<typeof vi.fn>; updateProjectGitHubRepositoryConfiguration?: ReturnType<typeof vi.fn> },
+  async function withServer(provider: { getInstallation: ReturnType<typeof vi.fn>; listRepositories?: ReturnType<typeof vi.fn>; getBranchHead?: ReturnType<typeof vi.fn>; compareCommits?: ReturnType<typeof vi.fn>; commitFiles?: ReturnType<typeof vi.fn> } | null,
+    application: { registerVerifiedGitHubInstallation: ReturnType<typeof vi.fn>; connectProjectGitHubRepository?: ReturnType<typeof vi.fn>; getProjectGitHubBinding?: ReturnType<typeof vi.fn>; updateProjectGitHubRepositoryConfiguration?: ReturnType<typeof vi.fn>; getAuthenticatedActor?: ReturnType<typeof vi.fn>; beginProjectGitHubSync?: ReturnType<typeof vi.fn>; completeProjectGitHubSync?: ReturnType<typeof vi.fn>; recordProjectGitHubConflict?: ReturnType<typeof vi.fn>; recordProjectGitHubFailure?: ReturnType<typeof vi.fn> },
     run: (url: string) => Promise<void>) {
     const app = express();
     app.use(express.json());
@@ -139,6 +142,94 @@ describe("GitHub App installation verification route", () => {
       expect(provider.getBranchHead).toHaveBeenCalledWith(installationId, { ownerLogin: "acme", name: "assembly" }, "release/next");
       expect(updateProjectGitHubRepositoryConfiguration).toHaveBeenCalledWith(expect.objectContaining({
         projectId, expectedSyncRevision: 4, branch: "release/next", assemblyPath: "config/assembly.json", defaultBranch: "trunk", remoteHeadSha: "b".repeat(40)
+      }));
+    });
+  });
+
+
+  it("publishes an authorized persisted workflow version and advances the durable GitHub checkpoint", async () => {
+    const projectId = "00000000-0000-4000-8000-000000000002";
+    const baseSha = "a".repeat(40);
+    const commitSha = "b".repeat(40);
+    const binding = {
+      projectId, organizationId, installationId, repositoryId: "70001",
+      repositoryFullName: "Acme/assembly", repositoryUrl: "https://github.com/Acme/assembly",
+      defaultBranch: "main", branch: "main", assemblyPath: "assembly.json",
+      lastSyncedCommitSha: baseSha, lastSyncedProjectRevision: 7,
+      syncingProjectRevision: null, syncBaseCommitSha: null, syncStatus: "synced" as const,
+      syncRevision: 8, conflict: null, lastErrorCode: null, updatedAt: "2027-01-01T00:00:00.000Z"
+    };
+    const syncing = { ...binding, syncStatus: "syncing" as const, syncRevision: 9, syncingProjectRevision: 8, syncBaseCommitSha: baseSha };
+    const completed = { ...binding, syncStatus: "synced" as const, syncRevision: 10, lastSyncedCommitSha: commitSha, lastSyncedProjectRevision: 8 };
+    const provider = {
+      getBranchHead: vi.fn(async () => baseSha),
+      compareCommits: vi.fn(),
+      commitFiles: vi.fn(async () => ({ sha: commitSha, treeSha: "c".repeat(40), parentShas: [baseSha], htmlUrl: "https://github.com/Acme/assembly/commit/" + commitSha }))
+    };
+    const application = {
+      getAuthenticatedActor: vi.fn(async () => success({ actorId: "00000000-0000-4000-8000-000000000003" })),
+      getProjectGitHubBinding: vi.fn(async () => success(binding)),
+      beginProjectGitHubSync: vi.fn(async () => success(syncing)),
+      completeProjectGitHubSync: vi.fn(async () => success(completed)),
+      recordProjectGitHubFailure: vi.fn(),
+      recordProjectGitHubConflict: vi.fn()
+    };
+    await withServer(provider, application, async verifyUrl => {
+      const response = await fetch(verifyUrl.replace("/github/installation/verify", "/projects/" + projectId + "/github/sync"), {
+        method: "POST", headers: { authorization: "Bearer user-token", "content-type": "application/json" },
+        body: JSON.stringify({ expectedSyncRevision: 8, workflowVersion: 8 })
+      });
+      expect(response.status).toBe(200);
+      expect(provider.getBranchHead).toHaveBeenCalledWith(installationId, { ownerLogin: "Acme", name: "assembly" }, "main");
+      expect(provider.commitFiles).toHaveBeenCalledWith(installationId, { ownerLogin: "Acme", name: "assembly" }, expect.objectContaining({
+        branch: "main", expectedHeadSha: baseSha, files: [{ path: "assembly.json", content: "{\"version\":1}" }]
+      }));
+      expect(application.beginProjectGitHubSync).toHaveBeenCalledWith(expect.objectContaining({
+        projectId, expectedSyncRevision: 8, projectRevision: 8, expectedHeadSha: baseSha
+      }));
+      expect(application.completeProjectGitHubSync).toHaveBeenCalledWith(expect.objectContaining({
+        projectId, expectedSyncRevision: 9, projectRevision: 8, commitSha
+      }));
+      expect(application.recordProjectGitHubFailure).not.toHaveBeenCalled();
+    });
+  });
+
+  it("records a remote-advance conflict without writing to the branch", async () => {
+    const projectId = "00000000-0000-4000-8000-000000000002";
+    const baseSha = "a".repeat(40);
+    const remoteSha = "d".repeat(40);
+    const binding = {
+      projectId, organizationId, installationId, repositoryId: "70001",
+      repositoryFullName: "Acme/assembly", repositoryUrl: "https://github.com/Acme/assembly",
+      defaultBranch: "main", branch: "main", assemblyPath: "assembly.json",
+      lastSyncedCommitSha: baseSha, lastSyncedProjectRevision: 7,
+      syncingProjectRevision: null, syncBaseCommitSha: null, syncStatus: "synced" as const,
+      syncRevision: 8, conflict: null, lastErrorCode: null, updatedAt: "2027-01-01T00:00:00.000Z"
+    };
+    const syncing = { ...binding, syncStatus: "syncing" as const, syncRevision: 9, syncingProjectRevision: 8, syncBaseCommitSha: baseSha };
+    const conflict = { ...syncing, syncStatus: "conflict" as const, syncRevision: 10, syncingProjectRevision: null, syncBaseCommitSha: null };
+    const provider = {
+      getBranchHead: vi.fn(async () => remoteSha),
+      compareCommits: vi.fn(async () => ({ aheadBy: 1, behindBy: 0, mergeBaseSha: baseSha, filesChanged: 1 })),
+      commitFiles: vi.fn()
+    };
+    const application = {
+      getAuthenticatedActor: vi.fn(async () => success({ actorId: "00000000-0000-4000-8000-000000000003" })),
+      getProjectGitHubBinding: vi.fn(async () => success(binding)),
+      beginProjectGitHubSync: vi.fn(async () => success(syncing)),
+      recordProjectGitHubConflict: vi.fn(async () => success(conflict)),
+      recordProjectGitHubFailure: vi.fn()
+    };
+    await withServer(provider, application, async verifyUrl => {
+      const response = await fetch(verifyUrl.replace("/github/installation/verify", "/projects/" + projectId + "/github/sync"), {
+        method: "POST", headers: { authorization: "Bearer user-token", "content-type": "application/json" },
+        body: JSON.stringify({ expectedSyncRevision: 8, workflowVersion: 8 })
+      });
+      expect(response.status).toBe(409);
+      expect(provider.commitFiles).not.toHaveBeenCalled();
+      expect(application.recordProjectGitHubConflict).toHaveBeenCalledWith(expect.objectContaining({
+        projectId, expectedSyncRevision: 9,
+        conflict: expect.objectContaining({ baseCommitSha: baseSha, remoteCommitSha: remoteSha, reason: "remote_advanced" })
       }));
     });
   });

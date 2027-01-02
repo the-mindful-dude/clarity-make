@@ -4,9 +4,10 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import type { ApiApplication } from "@repo/application/api";
 import type { GitHubAppInstallationProvider } from "../adapters/github-app-installation-provider.js";
+import { compileAndPersistWorkflowVersion } from "../application/workflow-version-artifact.service.js";
 
 export interface GitHubAppInstallationRouterOptions {
-  readonly application: Pick<ApiApplication, "registerVerifiedGitHubInstallation" | "connectProjectGitHubRepository" | "getProjectGitHubBinding" | "updateProjectGitHubRepositoryConfiguration">;
+  readonly application: Pick<ApiApplication, "registerVerifiedGitHubInstallation" | "connectProjectGitHubRepository" | "getProjectGitHubBinding" | "updateProjectGitHubRepositoryConfiguration" | "getAuthenticatedActor" | "beginProjectGitHubSync" | "completeProjectGitHubSync" | "recordProjectGitHubConflict" | "recordProjectGitHubFailure">;
   readonly provider: GitHubAppInstallationProvider | null;
 }
 function validGitBranch(value: string): boolean {
@@ -262,6 +263,121 @@ export function createGitHubAppInstallationRouter(options: GitHubAppInstallation
             "GitHub could not verify the connected repository configuration. Try again later.",
           retryable: !notFound && !branchMissing }
       });
+    }
+  });
+  router.post("/:organizationId/projects/:projectId/github/sync", async (req: Request, res: Response) => {
+    const auth = authentication(req);
+    if (!auth) return res.status(401).json({ error: { code: "AUTH_CREDENTIALS_MISSING", message: "A bearer access token is required.", retryable: false } });
+    const organizationId = z.string().uuid().safeParse(req.params.organizationId);
+    const projectId = z.string().uuid().safeParse(req.params.projectId);
+    const body = z.object({
+      expectedSyncRevision: z.number().int().positive().safe(),
+      workflowVersion: z.number().int().positive().safe()
+    }).strict().safeParse(req.body);
+    if (!organizationId.success || !projectId.success || !body.success) {
+      return res.status(400).json({ error: { code: "GITHUB_PROJECT_SYNC_INVALID", message: "A valid Organization, Project, expected connection revision, and persisted workflow version are required.", retryable: false } });
+    }
+    if (!options.provider) return res.status(503).json({ error: { code: "GITHUB_APP_NOT_CONFIGURED", message: "GitHub App verification is not configured.", retryable: true } });
+
+    const actor = await options.application.getAuthenticatedActor(auth);
+    if (!actor.ok) return res.status(401).json({ error: actor.error });
+    const current = await options.application.getProjectGitHubBinding({ authentication: auth, projectId: projectId.data });
+    if (!current.ok) {
+      const status = current.error.code.includes("FORBIDDEN") ? 403 : current.error.retryable ? 503 : 400;
+      return res.status(status).json({ error: current.error });
+    }
+    const binding = current.value;
+    if (!binding || binding.organizationId !== organizationId.data) {
+      return res.status(404).json({ error: { code: "PROJECT_GITHUB_NOT_CONNECTED", message: "The Project has no GitHub connection in this Organization.", retryable: false } });
+    }
+    if (binding.syncRevision !== body.data.expectedSyncRevision) {
+      return res.status(409).json({ error: { code: "PROJECT_GITHUB_STATE_CONFLICT", message: "The GitHub connection changed. Reload it before publishing.", retryable: true } });
+    }
+
+    const begun = await options.application.beginProjectGitHubSync({
+      ...auth, projectId: projectId.data, expectedSyncRevision: body.data.expectedSyncRevision,
+      projectRevision: body.data.workflowVersion, expectedHeadSha: binding.lastSyncedCommitSha,
+      startedAt: new Date().toISOString()
+    });
+    if (!begun.ok) {
+      const status = begun.error.code.includes("FORBIDDEN") ? 403 : begun.error.code.includes("CONFLICT") ? 409 : begun.error.retryable ? 503 : 400;
+      return res.status(status).json({ error: begun.error });
+    }
+    const syncing = begun.value;
+    const failSync = async (errorCode: string, status: number, message: string) => {
+      await options.application.recordProjectGitHubFailure({
+        ...auth, projectId: projectId.data, expectedSyncRevision: syncing.syncRevision, errorCode
+      });
+      return res.status(status).json({ error: { code: errorCode, message, retryable: status >= 500 } });
+    };
+
+    const artifact = await compileAndPersistWorkflowVersion({
+      workflowId: projectId.data, userId: actor.value.actorId, versionNumber: body.data.workflowVersion
+    });
+    if (!artifact.ok) {
+      await options.application.recordProjectGitHubFailure({
+        ...auth, projectId: projectId.data, expectedSyncRevision: syncing.syncRevision,
+        errorCode: "WORKFLOW_ARTIFACT_COMPILE_FAILED"
+      });
+      const status = artifact.error.retryable ? 503 : 422;
+      return res.status(status).json({ error: artifact.error });
+    }
+    if (!syncing.syncBaseCommitSha) {
+      return failSync("GITHUB_SYNC_BASE_MISSING", 409, "The connection has no verified remote baseline. Reconfigure the connection before publishing.");
+    }
+
+    try {
+      const repository = {
+        ownerLogin: syncing.repositoryFullName.split("/")[0]!,
+        name: syncing.repositoryFullName.split("/")[1]!
+      };
+      const remoteHeadSha = await options.provider.getBranchHead(syncing.installationId, repository, syncing.branch);
+      if (remoteHeadSha.toLowerCase() !== syncing.syncBaseCommitSha.toLowerCase()) {
+        const comparison = await options.provider.compareCommits(
+          syncing.installationId, repository, syncing.syncBaseCommitSha, remoteHeadSha
+        );
+        const conflict = await options.application.recordProjectGitHubConflict({
+          ...auth, projectId: projectId.data, expectedSyncRevision: syncing.syncRevision,
+          conflict: {
+            baseCommitSha: syncing.syncBaseCommitSha, localProjectRevision: body.data.workflowVersion,
+            remoteCommitSha: remoteHeadSha, detectedAt: new Date().toISOString(),
+            reason: comparison.aheadBy > 0 && comparison.behindBy === 0 ? "remote_advanced" : "diverged"
+          }
+        });
+        if (!conflict.ok) {
+          const status = conflict.error.code.includes("CONFLICT") ? 409 : conflict.error.retryable ? 503 : 400;
+          return res.status(status).json({ error: conflict.error });
+        }
+        return res.status(409).json({ data: conflict.value, error: {
+          code: "PROJECT_GITHUB_REMOTE_ADVANCED",
+          message: "The remote branch changed after the last synchronization. Resolve the repository conflict before publishing.",
+          retryable: false
+        } });
+      }
+      const commit = await options.provider.commitFiles(syncing.installationId, repository, {
+        branch: syncing.branch, expectedHeadSha: remoteHeadSha,
+        message: "Publish workflow version " + body.data.workflowVersion,
+        files: [{ path: syncing.assemblyPath, content: artifact.value.content }]
+      });
+      const completed = await options.application.completeProjectGitHubSync({
+        ...auth, projectId: projectId.data, expectedSyncRevision: syncing.syncRevision,
+        projectRevision: body.data.workflowVersion, commitSha: commit.sha, committedAt: new Date().toISOString()
+      });
+      if (!completed.ok) {
+        return res.status(completed.error.retryable ? 503 : 409).json({ error: completed.error, commit: { sha: commit.sha, url: commit.htmlUrl } });
+      }
+      return res.status(200).json({ data: completed.value, commit: { sha: commit.sha, url: commit.htmlUrl } });
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "GITHUB_PROVIDER_UNAVAILABLE";
+      const known = new Set(["GITHUB_REMOTE_HEAD_CHANGED", "GITHUB_BRANCH_NOT_FOUND", "GITHUB_INSTALLATION_NOT_FOUND", "GITHUB_PROVIDER_UNAVAILABLE"]);
+      const safeCode = known.has(code) ? code : "GITHUB_SYNC_PUBLICATION_FAILED";
+      const status = safeCode === "GITHUB_REMOTE_HEAD_CHANGED" ? 409 :
+        safeCode === "GITHUB_BRANCH_NOT_FOUND" ? 422 :
+        safeCode === "GITHUB_INSTALLATION_NOT_FOUND" ? 404 : 502;
+      return failSync(safeCode, status, status === 409
+        ? "The remote branch changed during publication. Reload the connection and resolve the conflict."
+        : status === 422 ? "The configured branch no longer exists."
+        : "The workflow version could not be published to GitHub.");
     }
   });
   return router;

@@ -2281,3 +2281,10 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Deferred reduced-motion-dependent glow rendering until after mount to keep server and first-client markup consistent.
 - Why: resolve the theme-contract test and the concrete interaction, reduced-motion, and hydration defects identified during PR review.
 - Validation: awaiting GitHub Actions for the latest commit; no build/test pass is claimed until the full workflow completes.
+
+
+### FND-049 — Project workflow version publication to GitHub
+- Added an authenticated publication operation that compiles the exact persisted workflow version, starts the existing compare-and-swap sync state transition, verifies the remote branch still matches the recorded baseline, and commits the canonical Assembly artifact to the configured repository path.
+- Remote advancement is recorded as a durable conflict instead of being overwritten. Publication completion advances the persisted commit SHA and workflow-version checkpoint; provider failures are recorded through the existing failure transition.
+- Why: the repository binding and provider commit primitives existed, but there was no end-to-end application path connecting an immutable workflow version to a guarded GitHub publication.
+- Validation: added route coverage for successful publication and remote-advance conflict handling. Awaiting GitHub Actions for the implementation commit.
