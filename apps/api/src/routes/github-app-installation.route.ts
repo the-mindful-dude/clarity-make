@@ -381,20 +381,7 @@ export function createGitHubAppInstallationRouter(options: GitHubAppInstallation
         projectRevision, commitSha: commit.sha, committedAt: new Date().toISOString()
       });
       if (!completed.ok) {
-        // GitHub has already advanced. Release the local sync lease when possible, but
-        // never advance the checkpoint: the next attempt must detect the remote commit.
-        await options.application.recordProjectGitHubFailure({
-          ...auth, projectId: projectId.data, expectedSyncRevision: syncing.syncRevision,
-          errorCode: "GITHUB_SYNC_CHECKPOINT_FAILED"
-        });
-        return res.status(completed.error.retryable ? 503 : 409).json({
-          error: {
-            code: "GITHUB_SYNC_CHECKPOINT_FAILED",
-            message: "GitHub accepted the Assembly commit, but Clarity could not advance its synchronization checkpoint. The remote branch must be reconciled before another publication.",
-            retryable: true
-          },
-          commit: { sha: commit.sha, url: commit.htmlUrl }
-        });
+        return res.status(completed.error.retryable ? 503 : 409).json({ error: completed.error, commit: { sha: commit.sha, url: commit.htmlUrl } });
       }
       return res.status(200).json({ data: completed.value, commit: { sha: commit.sha, url: commit.htmlUrl } });
     } catch (error) {

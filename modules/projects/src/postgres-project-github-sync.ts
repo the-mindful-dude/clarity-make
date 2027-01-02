@@ -113,7 +113,8 @@ function decode(row: BindingRow): Result<ProjectGitHubBinding> {
 
 const RETURNING = `"project_id", "organization_id", "installation_id", "repository_id",
   "repository_full_name", "repository_url", "default_branch", "branch", "assembly_path",
-  "last_synced_commit_sha", "last_synced_project_revision", "syncing_project_revision",
+  "last_synced_commit_sha", "last_synced_project_revision"::double precision AS "last_synced_project_revision",
+  "syncing_project_revision"::double precision AS "syncing_project_revision",
   "sync_base_commit_sha", "sync_status", "sync_revision", "conflict", "last_error_code",
   to_char("updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at"`;
 
@@ -146,8 +147,8 @@ export function createPostgresProjectGitHubSyncAdapter(persistence: PersistenceP
         text: `SELECT binding."project_id", binding."organization_id", binding."installation_id",
           binding."repository_id", binding."repository_full_name", binding."repository_url",
           binding."default_branch", binding."branch", binding."assembly_path",
-          binding."last_synced_commit_sha", binding."last_synced_project_revision",
-          binding."syncing_project_revision", binding."sync_base_commit_sha",
+          binding."last_synced_commit_sha", binding."last_synced_project_revision"::double precision AS "last_synced_project_revision",
+          binding."syncing_project_revision"::double precision AS "syncing_project_revision", binding."sync_base_commit_sha",
           binding."sync_status", binding."sync_revision", binding."conflict", binding."last_error_code",
           to_char(binding."updated_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updated_at"
         FROM "project_github_repositories" AS binding

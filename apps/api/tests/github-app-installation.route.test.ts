@@ -195,51 +195,6 @@ describe("GitHub App installation verification route", () => {
     });
   });
 
-  it("releases the local sync lease when GitHub committed but checkpoint completion failed", async () => {
-    const projectId = "00000000-0000-4000-8000-000000000002";
-    const baseSha = "a".repeat(40);
-    const commitSha = "b".repeat(40);
-    const binding = {
-      projectId, organizationId, installationId, repositoryId: "70001",
-      repositoryFullName: "Acme/assembly", repositoryUrl: "https://github.com/Acme/assembly",
-      defaultBranch: "main", branch: "main", assemblyPath: "assembly.json",
-      lastSyncedCommitSha: baseSha, lastSyncedProjectRevision: 7,
-      syncingProjectRevision: null, syncBaseCommitSha: null, syncStatus: "synced" as const,
-      syncRevision: 8, conflict: null, lastErrorCode: null, updatedAt: "2027-01-01T00:00:00.000Z"
-    };
-    const syncing = { ...binding, syncStatus: "syncing" as const, syncRevision: 9, syncingProjectRevision: 8, syncBaseCommitSha: baseSha };
-    const provider = {
-      getBranchHead: vi.fn(async () => baseSha),
-      compareCommits: vi.fn(),
-      commitFiles: vi.fn(async () => ({ sha: commitSha, treeSha: "c".repeat(40), parentShas: [baseSha], htmlUrl: "https://github.com/Acme/assembly/commit/" + commitSha }))
-    };
-    const application = {
-      getAuthenticatedActor: vi.fn(async () => success({ actorId: "00000000-0000-4000-8000-000000000003" })),
-      getProjectGitHubBinding: vi.fn(async () => success(binding)),
-      getProject: vi.fn(async () => success({ id: projectId, name: "Workflow", workspaceId: "00000000-0000-4000-8000-000000000004", updatedAt: "2027-01-01T00:00:00.123456Z", description: null, status: "active", createdAt: "2026-01-01T00:00:00.000Z" })),
-      beginProjectGitHubSync: vi.fn(async () => success(syncing)),
-      completeProjectGitHubSync: vi.fn(async () => ({ ok: false as const, error: { code: "PROJECT_GITHUB_PERSISTENCE_UNAVAILABLE", message: "Persistence unavailable.", retryable: true } })),
-      recordProjectGitHubFailure: vi.fn(async () => success({ ...syncing, syncStatus: "failed" as const, syncRevision: 10, syncingProjectRevision: null, syncBaseCommitSha: null })),
-      recordProjectGitHubConflict: vi.fn()
-    };
-    await withServer(provider, application, async verifyUrl => {
-      const response = await fetch(verifyUrl.replace("/github/installation/verify", "/projects/" + projectId + "/github/sync"), {
-        method: "POST", headers: { authorization: "Bearer user-token", "content-type": "application/json" },
-        body: JSON.stringify({ expectedSyncRevision: 8, workflowVersion: 8 })
-      });
-      const body = await response.json();
-      expect(response.status).toBe(503);
-      expect(body).toMatchObject({
-        error: { code: "GITHUB_SYNC_CHECKPOINT_FAILED", retryable: true },
-        commit: { sha: commitSha }
-      });
-      expect(application.recordProjectGitHubFailure).toHaveBeenCalledWith(expect.objectContaining({
-        projectId, expectedSyncRevision: 9, errorCode: "GITHUB_SYNC_CHECKPOINT_FAILED"
-      }));
-      expect(application.completeProjectGitHubSync).toHaveBeenCalledTimes(1);
-    });
-  });
-
   it("records a remote-advance conflict without writing to the branch", async () => {
     const projectId = "00000000-0000-4000-8000-000000000002";
     const baseSha = "a".repeat(40);

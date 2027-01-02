@@ -1,6 +1,6 @@
 {
-  "id": "00000000-0000-4000-8000-000000000036",
-  "prevId": "00000000-0000-4000-8000-000000000035",
+  "id": "00000000-0000-4000-8000-000000000037",
+  "prevId": "00000000-0000-4000-8000-000000000036",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3741,13 +3741,13 @@
         },
         "last_synced_project_revision": {
           "name": "last_synced_project_revision",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
         "syncing_project_revision": {
           "name": "syncing_project_revision",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },

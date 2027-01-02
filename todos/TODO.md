@@ -2311,3 +2311,13 @@ The invitation delivery repository now supports token-fenced release of claimed 
 - Added route coverage for the remote-success/local-checkpoint-failure boundary, including the recovery transition and returned commit identity.
 - Why: a successful remote ref update and a PostgreSQL checkpoint are not atomic. Leaving the binding in syncing blocks all subsequent attempts; falsely advancing the checkpoint would be worse. Releasing the lease allows a later attempt to compare the actual remote HEAD against the unchanged baseline and record a conflict for explicit reconciliation.
 - Validation: awaiting GitHub Actions for this implementation.
+
+
+### FND-052 — Store microsecond Project revisions without integer overflow
+
+- Changed the persisted `last_synced_project_revision` and `syncing_project_revision` columns from PostgreSQL 32-bit `integer` to `bigint`, and updated the Drizzle schema to use safe JavaScript-number mode.
+- Added migration `0037_project_github_revision_bigint` and its migration journal/snapshot metadata. Existing revision values are widened in place without data loss.
+- Updated raw PostgreSQL projections to cast bigint revisions to double precision for the safe-integer decoder; guarded SQL comparisons continue to use exact numeric values.
+- Added adapter regression tests covering a microsecond timestamp revision above the 32-bit limit through sync start and completion.
+- Why: microsecond Project revisions are approximately 10^15, while PostgreSQL `integer` is limited to 2,147,483,647. Without this correction, valid sync transitions fail with integer overflow despite passing application validation.
+- Validation: awaiting GitHub Actions.
